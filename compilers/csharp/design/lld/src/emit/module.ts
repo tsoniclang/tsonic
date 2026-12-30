@@ -1,23 +1,33 @@
+import type { Alternatives } from "../layout/view.js";
+import type { CSharpOptions } from "../selection/options.js";
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import type { Selection } from "@program/targets/selection/selection";
 import type { Layout } from "../layout/layout.js";
 import { Tree } from "../tree/tree.js";
 
-export function reserveModule(program: Program, selected: Selection, layout: mut<Layout>): Tree | Refusal {
+/** [lld] Reserve and write each reached host variant and closure before sealing the native type inventory. Device demands have already been refused before binding. */
+export function reserveModule(
+    program: Program,
+    choices: Alternatives,
+    layout: mut<Layout>,
+    options: CSharpOptions,
+    main: uint32 | null,
+): Tree | Refusal {
     design();
 }
 
+/** [lld] After reserveModule calls writeBody once per definition, materialize the native environment, dispatch and release helpers. */
 export function emitModule(
     program: Program,
-    selected: Selection,
+    choices: Alternatives,
     layout: mut<Layout>,
     tree: mut<Tree>,
 ): Refusal | null {
     design();
 }
 
-export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32 | null): void {
+/** [lld] Mark selected entries and closed dispatch suppliers that need an explicit receiver before building any method. */
+function entries(program: Program, choices: Alternatives, layout: mut<Layout>, main: uint32 | null): void {
     design();
 }

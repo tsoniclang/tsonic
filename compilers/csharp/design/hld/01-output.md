@@ -75,6 +75,7 @@ Check the remaining files against this list in both directions.
       command-package.mjs
       native-command.mjs
       notices.mjs
+      target.d.ts
       target.mjs
     test/
       architecture/
@@ -97,6 +98,11 @@ Check the remaining files against this list in both directions.
           machine.test.mjs
           machine.tsonic.ts
           ticket.test.mjs
+        readings/
+          broker.mjs
+          emit.mjs
+          sizes.test.mjs
+          sources.mjs
         checked.test.mjs
         control.test.mjs
         memory.test.mjs
@@ -191,7 +197,11 @@ emitProject reserves methods before emitTypes and emitModule. startModule suppli
 
 ## 3. What is read from Program
 
-The exported `emitCSharp` borrows the checked program and consumes `owned<CSharpOptions>` from `createOptions` on both success and [refusal](07-command.md).
+`emitCSharp` borrows `mut<Assembly>` for selection, consumes the options
+on either outcome and lends only the selected program and facts to
+`emitProject`. Publication allocates its stamps on the owning assembly.
+See [the writer entry points](LLD.md#entry-points).
+
 `externals(program)` gives one row per external id in program order. Read
 `instance` and `source` from the declaring module and `name`, `declaringClass`
 and `constructs` from the checked external. `externalTypes(program)` lists
@@ -205,7 +215,7 @@ Project files are relative names and text, plus requests for the command to supp
 
 ## 4. Tree
 
-The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the reached driver identities, closed actions and CLR bindings. The runtime printers consume these rows and symbols without importing layout, selection or Program. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
+The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the reached driver identities, closed actions and CLR bindings. The runtime printers consume these rows and symbols without importing layout, selection or Program. Native variables and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
 part 4 §8. A return in a local consumer stays a return. The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
 
@@ -222,7 +232,7 @@ own nullable settings. Never change project-wide warnings for this.
 ## 6. Names
 
 Keep installed aggregate layouts by TypeId for this emission. A recursive edge cannot expose an incomplete layout. Borrow field rows from the program
-during selection. The printer shares local spellings, default declarations and module constant references within one output, indexed by slot or
+during selection. The printer shares local spellings, default declarations and module constant references within one output, indexed by native variable or
 constant id. No name table survives into the next project.
 Shapes borrows the selected module owners directly from OutputNames. Resolve native types, including nested arguments, when constructing
 the closed type. Print and check the same spelling. Never link names by substitution in C# or a serialized signature. Refuse a missing owner.
@@ -247,7 +257,9 @@ Use the auto-generated header. Only the compiler's Command.csproj disables Enabl
 of closed generated code. Preserve the IL checks at NativeAOT publication and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
-Use the checked name for a named local. Use the supplied origins of operations and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
+Preserve the authored binding name. Attach sites from declarations,
+events, faults and cleanup actions to their native expressions and statements.
+
 Keep authored names on public types, fields, methods and export parameters. In each routine allocate identifiers across nested scopes together. Count catch variables,
 wait results and flags too. A source variable called failure must survive a cleanup catch.
 Reserve generated storage members in the internal type and field name allocators. A stored `Set` must not share its CLR name with its `Set` method. Keep public names unchanged.
@@ -262,7 +274,7 @@ in Tsonic.Generated. Put all conversion bodies and projection helpers there.
 Qualify references across these namespaces. A public Text, M0 or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
 together in the embedded reader and case batches. Test Text with a string field.
 
-Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`. Skip pure moves, labels and declarations. For an invalid directive path
+Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels and declarations. For an invalid directive path
 (quote or line separator) or a line outside the CLR range, retain the
 original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Count physical lines between
 calls. Use a number-only directive when the logical line would drift, including two calls on one source line. Map to the actual source in force, with a path relative to the generated
@@ -289,18 +301,19 @@ requests a runtime file.
 
 ## 8. Selection
 
-1. Call `select(program, choices)` once under [the selection contract](../../../shared/design/lld/program/targets/selection/selection.ts).
+1. Call `select(assembly, choices)` once under [the selection contract](../../../shared/design/lld/program/targets/control/select.ts).
    Pass no choices for an application. Keep library requests in order.
    Report the first SelectionIssue with its supplied position or whole request.
    Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
    Missing, Ambiguous and Repeated, including a repeated name across id and name requests.
-2. Schedule `selection.demand` in supplied order by subject, reason and
-   exporting home. Keep first sites and process every use. Emit a CLR
-   definition once. Respect separate construction, ownership and End demand,
-   including exported results. Read bodies, contents, loans, names
-   and selected attributes from this selection. Use `nextReached` for
-   dependencies and `reached` in written order even without completion.
-   Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.
+2. Schedule `selection.facts.demand` by subject, reason and exporting
+   home, preserving first sites. Use `facts.entries`, `index`, `bodies`,
+   `kernels`, `contents`, `names`, `outside`, `dispatch`, `driver` and
+   `attributes` for selection-wide obligations. Every distinct reached
+   host number gets one definition. Operands and effects come from the
+   [selected body](LLD.md#body-and-native-tree) alone. Omit the language
+   module only for empty packageInstance, name and displayPath together.
+
 3. Apply [device policy](09-kernels.md) before Supply. Gather file and
    assembly providers. Bind each demanded external to its provider position
    once with Supply. A missing or repeated provider stops here.
@@ -372,7 +385,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
-| Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
+| Union | Public typed union for disjoint, unambiguous, freely transferable CLR arms | Convert just the active arm. Preserve its tag when handout would expose ownership or the CLR types overlap. Use distinct exports when there is no lossless public form. |
 | Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous compatible data without retention. Otherwise P[]. | Pass the actual span through synchronous users. For conversion copy in order, keep through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
 | Package class | The class rules below | Keep the declared identity and all component obligations. |
@@ -385,7 +398,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Bare null | No standalone representation | Use a nullable value for absence. |
 
 Follow [the public names](../../../shared/design/lld/program/rows/demand.ts).
-Use `selection.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,
+Use `selection.facts.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.
 List each generated public type transitively under `types` with kind, parts, origin, other `aliases` as {instance,module,name} even for the same name in another root, qualified CLR `type` and `collided`. Omit private types.
@@ -405,11 +418,13 @@ libraries exposing reference handles need the registry.
 
 ### Single-owner value handles
 
-Read `selection.contents.finish` before choosing a public form and
-`selection.contents.containsLoan` before giving out a handle. Propagate
-only hiding needs over shared owned edges. Keep one managed cell per handle.
-The handle contains no public fields. It shares the lease protocol with reference handles. A read can coexist with reads. A mutable or consuming
-call excludes all other access, including callback reentry and other threads.
+Use the [shared contents decisions](LLD.md#shared-storage-decisions)
+and `facts.contents.containsLoan` before publishing a handle. Keep one
+managed cell per handle. The handle contains no public fields. It shares
+the lease protocol with reference handles. A read can coexist with reads.
+A mutable or consuming call excludes every other access, including reentry.
+
+The exclusion also applies across threads.
 Acquire every handle lease in order before allocating any converted argument cell. In `see(text, ticket)` a disposed ticket must leave no text cell.
 Hold async loans through completion. Move only after conversion. Mutate the actual slot.
 

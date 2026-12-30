@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -49,6 +50,7 @@ test("a folder imports only from earlier ones, and nothing is declared without a
         }
     }
     checkStructure(rules, files);
+    jumpOwners(files);
     assert.deepEqual(unused(files), []);
 });
 
@@ -79,11 +81,57 @@ test("the rules refuse a later folder and a stage of the frontend that a program
     }
 });
 
-test("jump labels have one owner and no duplicate definitions", () => {
-    const label = 'const one = new Jump("test");';
-    inspect(rules, "tree/statement.ts", label);
-    assert.throws(() => inspect(rules, "tree/other.ts", label), /Jump belongs to tree\/statement/);
-    assert.throws(() => inspect(rules, "tree/statement.ts", label + 'const two = new Jump("test");'), /Duplicate/);
+// Goto and Label carry numbers allocated per routine. They are not a
+// fixed vocabulary of string literals. The cases exercise their emitted targets.
+const ts = createRequire(import.meta.resolve("@tsonic/host/build"))("typescript");
+function jumpOwners(files) {
+    const owner = "tree/statement.ts";
+    const names = ["Goto", "Label"];
+    const declared = new Set();
+    const members = [];
+    for (const [file, source] of files) {
+        const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+        for (const node of tree.statements) {
+            if (ts.isClassDeclaration(node) && node.name) {
+                const name = node.name.text;
+                assert.notEqual(name, "Jump", file + " declares obsolete Jump");
+                if (names.includes(name)) {
+                    assert.equal(file, owner, name + " belongs to " + owner);
+                    assert.ok(!declared.has(name), "Duplicate " + name);
+                    declared.add(name);
+                }
+            }
+            if (file === owner && ts.isTypeAliasDeclaration(node) && node.name.text === "Statement") {
+                assert.ok(ts.isUnionTypeNode(node.type));
+                for (const member of node.type.types) {
+                    const name = member.getText(tree);
+                    if (names.includes(name)) {
+                        members.push(name);
+                    }
+                }
+            }
+        }
+    }
+    assert.deepEqual([...declared].sort(), names, "Missing statement class");
+    assert.deepEqual(members.sort(), names, "Statement members");
+}
+
+test("numeric jumps and labels each have one declaration and one statement alternative", () => {
+    const types = "class Goto {} class Label {} ";
+    const statement = "type Statement = Goto | Label;";
+    const sample = (source, other = "") =>
+        jumpOwners(
+            new Map([
+                ["tree/statement.ts", source],
+                ["tree/other.ts", other],
+            ]),
+        );
+    sample(types + statement);
+    assert.throws(() => sample(types + statement, "class Label {}"), /Label belongs to tree\/statement/);
+    assert.throws(() => sample(types + statement + "class Goto {}"), /Duplicate Goto/);
+    assert.throws(() => sample("class Label {} " + statement), /Missing statement class/);
+    assert.throws(() => sample(types + "type Statement = Goto | Label | Label;"), /Statement members/);
+    assert.throws(() => sample(types + statement, "class Jump {}"), /obsolete Jump/);
 });
 
 test("the C# target reads only shared part 24 including its entry and generated modules", async () => {
@@ -110,7 +158,7 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
                 ["src/project/emission.ts", 'import { route } from "../emit/control/path.js";'],
                 [
                     "src/emit/control/path.ts",
-                    'import { Verified as V } from "@core/bodies/verified"; ' +
+                    'import { SelectedBody as V } from "@program/targets/control/bodies"; ' +
                         'import type { Program } from "@program/rows/program"; ' +
                         "export function route(p: Program, v: V) { " +
                         body +
@@ -118,12 +166,13 @@ test("C# readers cannot rebuild an answer from action lists or change shared evi
                 ],
             ]),
         );
-    assert.throws(() => check("return v.facts.lists.at(0) === v.facts.lists.at(1);"), /Verified.facts/);
+    assert.throws(() => check("return v.facts;"), /SelectedBody[.]facts/);
+    assert.throws(() => check("return v.rows;"), /SelectedBody[.]rows/);
     assert.throws(() => check("const program = p; return program.rows;"), /Program.rows/);
-    assert.throws(() => check("return new V();"), /construct.*Verified/);
+    assert.throws(() => check("return new V();"), /construct.*SelectedBody/);
     assert.throws(() => check("p.main = null;"), /write/);
-    assert.throws(() => check("return v.reached(0) ?? false;"), /required/);
-    check("return v.reached(0);");
+    assert.throws(() => check("return v.canSuspend ?? false;"), /required/);
+    check("return v.canSuspend;");
 });
 
 test("the files are the ones in the design", async () => {

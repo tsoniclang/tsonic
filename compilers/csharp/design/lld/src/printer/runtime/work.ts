@@ -2,10 +2,16 @@ import { design } from "../../../design.js";
 import type { Routine } from "../../tree/routine.js";
 import { type Symbols } from "../types.js";
 
-export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, environment: boolean): void {
+/** [lld] Keep the environment part internal to match the capture declaration. An independent action stays private. */
+export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     design();
 }
 
-export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
+    design();
+}
+
+/** [lld] Print pending actions without lexical function ownership. */
+function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     design();
 }

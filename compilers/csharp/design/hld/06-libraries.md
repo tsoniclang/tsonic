@@ -491,7 +491,7 @@ its checked thread rule even for a synchronous post. No emitter nodes.
 
 ### Export identity and internal roots
 
-Part 1 owns public identity and `selection.names`. For the CLR spelling
+Part 1 owns public identity and `selection.facts.names`. For the CLR spelling
 use a legal ASCII name unless it starts with `Encoded_`. Otherwise append
 each decimal scalar with an underscore to `Encoded`. Never normalize.
 
@@ -548,7 +548,7 @@ uses a managed root. A noncopyable platform owner can have private
 representation fields. They describe containment. Its IDisposable provider
 owns the actual layout. Dispose has no entry to a generated item policy.
 For each selected Type of a generic platform owner check the closed owned
-fields with Selection.hasDuty. If any has a duty, give CSHARP_LINK at that
+fields with Facts.hasDuty. If any has a duty, give CSHARP_LINK at that
 type demand before emission. Do not infer the absence of a hook from the
 size or storage of an item. A loan field transfers no end. For Deque<T>
 with private items: T[], accept the integer case and refuse a class with

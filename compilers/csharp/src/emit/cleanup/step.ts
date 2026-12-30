@@ -1,0 +1,245 @@
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
+import { fieldMember } from "../../tree/expression.js";
+import { type Shapes, separate } from "../../layout/size.js";
+import { kindCallable, kindInterface } from "@types/domains/domains";
+import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
+import { tagged } from "../../layout/union.js";
+import type { Releasing } from "@program/targets/releasing";
+import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
+import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { armTag } from "../../layout/union.js";
+import { ArmTest, Member, Reference } from "../../tree/expression.js";
+import type { Routine } from "../../tree/routine.js";
+import { ReleaseValue, Line, If } from "../../tree/statement.js";
+
+function location(source: Reference): Reference {
+    let result = new Reference(source.slot);
+    for (const member of source.fields) {
+        result.fields.push(member);
+    }
+    return move(result);
+}
+
+export class EndStack {
+    readonly shapes: borrow<Shapes, shapes>;
+    readonly program: borrow<Program, shapes>;
+    readonly releasing: borrow<Releasing, releasing>;
+    constructor(shapes: Shapes, releasing: Releasing) {
+        this.shapes = shapes;
+        this.program = shapes.program;
+        this.releasing = releasing;
+    }
+}
+
+// The branch for a tagged arm does not materialize any inactive field.
+function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const armIndex = armTag(steps.program, type);
+    let active = new ArmTest(location(place));
+    active.tags.push(armIndex);
+    const yes = routine.child();
+    routine.enter(yes);
+    let child = location(place);
+    child.fields.push(new Member("Data", null));
+    child.fields.push(new Member("a", armIndex));
+    stepRelease(steps, type, child, routine, group);
+    routine.leave();
+    const at = routine.expressions.len();
+    const site = new Line("", 1, 1, true);
+    routine.expressions.push(move(active));
+    routine.expressionTypes.push(routine.result);
+    routine.add(new If(at, yes, null), site);
+}
+
+// Whole aggregates share the same field walk as collection elements.
+// A lone hook or a plain shell needs only the call itself.
+function compound(steps: EndStack, type: TypeId): boolean {
+    const program: borrow<Program> = steps.program;
+    if (!steps.releasing.has(type)) {
+        return false;
+    }
+    if (tagged(program, type)) {
+        return true;
+    }
+    if (!ownStruct(program, type)) {
+        return false;
+    }
+    const cleanup = program.cleanup(type);
+    if (is<Cleanup>(cleanup)) {
+        if (cleanup.parts.count !== 0) {
+            return true;
+        }
+        if (cleanup.hook !== null && storage(steps.shapes, type)) {
+            return true;
+        }
+    } else if (separate(steps.shapes, type)) {
+        return false;
+    }
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        if (field.content.owned() && steps.releasing.has(field.type)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
+    const kind = shapes.program.types.kind(type);
+    return (kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(shapes, type);
+}
+
+export function stepRelease(
+    steps: EndStack,
+    type: TypeId,
+    place: Reference,
+    routine: mut<Routine>,
+    group: uint32 | null,
+): void {
+    const releasing: borrow<Releasing> = steps.releasing;
+    if (plainWrapper(steps.shapes, type)) {
+        return;
+    }
+    if (
+        !place.constant &&
+        place.fields.len() === 0 &&
+        place.slot < routine.variables.len() &&
+        (!routine.variables[place.slot].type.listForm.isEmpty() || routine.variables[place.slot].type.plainCollection())
+    ) {
+        return;
+    }
+    // Removing the last live element and freeing its raw block are
+    // distinct operations. Only an element can descend into this group.
+    const carrier = steps.program.types.carrier(type);
+    if (carrier !== null && carrierBlock.same(carrier.kind)) {
+        expand(steps, type, place, routine);
+        return;
+    }
+    const target = releasing.group(type);
+    if (target === null && !compound(steps, type)) {
+        expand(steps, type, place, routine);
+        return;
+    }
+    let call = new ReleaseValue(location(place), null, false);
+    if (target === null) {
+        call.policy = type.position;
+        routine.endPolicies.push(type.position);
+    } else {
+        call.binding =
+            steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
+        call.group = type.position;
+        call.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
+        call.push = group !== null && target === group;
+    }
+    call.collect = !call.push && routine.collecting && releasing.throws(type);
+    routine.add(move(call), new Line("", 1, 1, true));
+}
+
+// Inline the immediate parts once. Only an edge within the same group
+// can put a child on the current work stack.
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const program: borrow<Program> = steps.program;
+    const releasing: borrow<Releasing> = steps.releasing;
+    const group = releasing.group(type);
+    const cleanup = program.cleanup(type);
+    const carrier = program.types.carrier(type);
+    if (carrier !== null) {
+        const item = carrier.element;
+        if (carrierBlock.same(carrier.kind)) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.block = true;
+            routine.add(move(release), new Line("", 1, 1, true));
+        } else if (carrierUnsafeCell.same(carrier.kind) && (releasing.has(item) || storage(steps.shapes, item))) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.retire = item.position;
+            release.collect = routine.collecting && releasing.throws(item);
+            routine.endPolicies.push(item.position);
+            routine.add(move(release), new Line("", 1, 1, true));
+        }
+        return;
+    }
+    const free = storage(steps.shapes, type);
+    if (is<Cleanup>(cleanup)) {
+        const hook = cleanup.hook;
+        if (hook !== null) {
+            const body = steps.shapes.selected.facts.bodies.instance(hook);
+            let invoke = new ReleaseValue(location(place), body, false);
+            invoke.collect = routine.collecting && releasing.hookThrows(type);
+            routine.add(move(invoke), new Line("", 1, 1, true));
+        }
+    }
+    if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
+        const kind = program.types.kind(type);
+        const binding = kind.same(kindInterface) || kind.same(kindCallable);
+        let end = new ReleaseValue(location(place), null, !binding);
+        if (binding) {
+            end.binding = true;
+            end.group = type.position;
+            end.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
+        } else if (blockKind(kind)) {
+            end.element = program.types.argument(type, 0).position;
+        }
+        end.collect = routine.collecting && releasing.throws(type);
+        routine.add(move(end), new Line("", 1, 1, true));
+        return;
+    }
+    if (is<Cleanup>(cleanup)) {
+        for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+            const part = program.part(program.at(cleanup.parts, i));
+            if (is<FieldPart>(part)) {
+                let child = location(place);
+                if (identity(program, type)) {
+                    child.fields.push(new Member("object", type.position));
+                }
+                child.fields.push(fieldMember(type.position, part.position));
+                stepRelease(steps, part.type, child, routine, group);
+            } else if (is<ArmPart>(part)) {
+                arm(steps, part.type, place, routine, group);
+            }
+            // A wrapper with any observable last-owner duty ended above.
+            // A plain Shared or Mutex has no countdown or payload action.
+            else if (!is<PayloadPart>(part)) {
+                throw new Error("Missing cleanup layout");
+            }
+        }
+    }
+    if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) {
+        physicalParts(steps, type, place, routine);
+    }
+    if (free) {
+        routine.add(new ReleaseValue(location(place), null, true), new Line("", 1, 1, true));
+    }
+}
+
+// Shared cleanup rows omit parts whose only cost is physical storage.
+// Their owned edges come from the same layouts, never from slot liveness.
+function physicalParts(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+    const program: borrow<Program> = steps.program;
+    const releasing: borrow<Releasing> = steps.releasing;
+    const group = releasing.group(type);
+    if (tagged(program, type)) {
+        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+            const child = program.types.member(type, i);
+            if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) {
+                arm(steps, child, place, routine, group);
+            }
+        }
+    } else if (ownStruct(program, type)) {
+        let i = fieldRun(program, type).count;
+        while (i !== 0) {
+            i -= 1;
+            const field: Field = fieldAt(program, type, i);
+            if (!field.content.owned() || is<Cleanup>(program.cleanup(field.type)) || !releasing.has(field.type)) {
+                continue;
+            }
+            let child = location(place);
+            if (identity(program, type)) {
+                child.fields.push(new Member("object", type.position));
+            }
+            child.fields.push(fieldMember(type.position, i));
+            stepRelease(steps, field.type, child, routine, group);
+        }
+    }
+}

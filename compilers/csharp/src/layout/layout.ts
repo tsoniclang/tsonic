@@ -1,3 +1,5 @@
+import type { Routine } from "../tree/routine.js";
+import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
 import { type Shapes, separate, fits } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
@@ -6,7 +8,6 @@ import { Id } from "@base/identity/id";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -30,13 +31,20 @@ import {
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
-    readonly frames: Frames;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
     private done: Set<uint32>;
     private active: Set<uint32>;
-    boxes: Set<uint32>;
+    requests: Requirements;
+    cells: Set<uint32>;
+    locals: Map<uint32, string[]>;
+    executor: string;
+    detached: Set<uint32>;
+    members: Set<string>;
+    symbols: Set<string>;
+    named: Set<uint32>;
+    environments: Routine[];
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
@@ -60,11 +68,18 @@ export class Layout {
                 own.replace(i, 1);
             }
         }
-        this.frames = new Frames(program, shapes.selected.bodies);
-        this.releasing = new Releasing(program, shapes.selected, own);
+        this.releasing = new Releasing(program, shapes.selected.facts, own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
-        this.boxes = new Set<uint32>();
+        this.requests = new Requirements();
+        this.cells = new Set<uint32>();
+        this.locals = new Map<uint32, string[]>();
+        this.executor = "";
+        this.detached = new Set<uint32>();
+        this.members = new Set<string>();
+        this.symbols = new Set<string>();
+        this.named = new Set<uint32>();
+        this.environments = [];
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];

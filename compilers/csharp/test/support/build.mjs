@@ -15,7 +15,7 @@ const profile = out =>
 // Share only identical runtime closures. Each case has a child namespace.
 // Rewrite generated declarations and qualifications, never source literals.
 function scoped(text, space, local = space, sites = false) {
-    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)Tsonic\.(Runtime|Generated)\b/g;
+    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)@?Tsonic\.@?(Runtime|Generated)\b/g;
     return text.replace(scopes, (token, kind, position) => {
         if (!kind) {
             return token;
@@ -178,13 +178,18 @@ function batch(rows, results, generated) {
                   "-o",
                   "native",
                   "-p:PublishAot=true",
+                  "-p:AllowUnsafeBlocks=false",
                   "-p:IlcSingleThreaded=true",
                   "--nologo",
                   "-clp:ErrorsOnly",
               ],
               900,
           )
-        : execute(cwd, ["build", "Example.csproj", "-m:1", "--nologo", "-clp:ErrorsOnly"], generated ? 600 : 160);
+        : execute(
+              cwd,
+              ["build", "Example.csproj", "-m:1", "-p:AllowUnsafeBlocks=false", "--nologo", "-clp:ErrorsOnly"],
+              generated ? 600 : 160,
+          );
     if (log !== null) {
         const errors = new Map();
         for (const line of log.split("\n")) {

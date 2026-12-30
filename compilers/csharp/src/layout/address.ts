@@ -4,7 +4,7 @@ import type { ExternalKey } from "@core/storage/key";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { kindArray, kindSlice } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { rowAt, rowCount } from "@platform/list";
 import { fieldAt, ownStruct } from "./class.js";
 
@@ -19,8 +19,8 @@ export class Addressed {
         let elements = new Set<uint32>();
         let ranges = false;
         let pending: TypeId[] = [];
-        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-            const item = rowAt(selected.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+            const item = rowAt(selected.facts.demand, i);
             const key = item.subject;
             if (item.reason === "Type" && is<Id<TypeRow>>(key) && program.packed(key) !== null) {
                 pending.push(key);

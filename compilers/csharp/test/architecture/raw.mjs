@@ -3,10 +3,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const printer = "src/printer/pointer.ts";
+const printer = "src/printer/machine/pointer.ts";
 const digests = new Map([
     ["reader/inspection/Fields.cs", "a7499b2e9ec104cec2935a68af7951561bc3c6ecba2f850d750cb96c51cdc375"],
-    [printer, "1ae4e1765db880b5ab511e98c9db2510bbc52ffdc593898903fad188e02eaf0b"],
+    [printer, "4279f1a93191f295cc70679183c2d96766a78ee3df68362e2c021af4e71fb779"],
     ["command/raw.ts", "5c66c33e9fc1af882ab5ab7b990a1e8d7563cfd365fb66f2eba5f920b5c53af1"],
 ]);
 

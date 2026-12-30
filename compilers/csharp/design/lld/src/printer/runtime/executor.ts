@@ -1,6 +1,5 @@
 import { design } from "../../../design.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Invoke } from "../../tree/expression.js";
 
 export class ExecutorInputs {
     readonly releases: Set<uint32>;
@@ -24,10 +23,6 @@ export class ExecutorInputs {
     }
 
     callable(id: uint32): boolean {
-        design();
-    }
-
-    passes(value: Invoke): boolean {
         design();
     }
 }

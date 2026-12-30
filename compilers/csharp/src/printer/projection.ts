@@ -1,25 +1,63 @@
+import { unionMembers } from "./struct.js";
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { frameParameter, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
 import { converted, returned } from "./native.js";
 
+function publicUnion(api: mut<string[]>, shape: Projection): void {
+    const name = shape.slot.spelling;
+    const contract = shape.unionPattern ? " : global::System.Runtime.CompilerServices.IUnion" : "";
+    if (shape.unionPattern) {
+        api.push("[global::System.Runtime.CompilerServices.Union]");
+    }
+    api.push(`public struct ${name}${contract} {`);
+    api.push("    internal uint Tag;");
+    let types: string[] = [];
+    for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
+        const field = shape.fields[i].native;
+        const tag = shape.tags[i];
+        types.push(field);
+        api.push(`    internal ${field} a${tag};`);
+        if (!shape.unionPattern) {
+            api.push(
+                `    public static ${name} From${tag}(${field} value) => new() { Tag = ${tag}U, a${tag} = value };`,
+            );
+            api.push(`    public readonly bool Is${tag} => Tag == ${tag}U;`);
+            api.push(
+                `    public readonly ${field} As${tag} => Is${tag} ? a${tag} : throw new global::System.InvalidOperationException();`,
+            );
+        }
+    }
+    if (shape.unionPattern) {
+        unionMembers(api, name, shape.tags, types, false);
+    }
+    api.push("}");
+}
+
 function importVariant(lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
-    lines.push(`    internal static ${type} Import(object? source) => source switch {`);
+    const pattern = shape.unionPattern;
+    const subject = pattern ? "source" : "source.Tag";
+    lines.push(`    internal static ${type} Import(${slot.native} source) => ${subject} switch {`);
     if (shape.absent) {
-        lines.push("        null => default,");
+        lines.push(pattern ? "        null => default," : "        0 => default,");
     }
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const tag = shape.tags[i];
         const field = shape.fields[i];
-        const value = returned(field, "item");
+        const input = pattern ? "item" : `source.a${tag}`;
+        const value = returned(field, input);
+        const match = pattern ? field.native + " item" : `${tag}U`;
         lines.push(
-            `        ${field.native} item => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`,
+            `        ${match} => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`,
         );
     }
-    lines.push("        _ => throw new global::System.ArgumentException(nameof(source)) };");
+    if (!shape.absent && pattern) {
+        lines.push("        null => throw new global::System.ArgumentException(nameof(source)),");
+    }
+    lines.push(pattern ? "    };" : "        _ => throw new global::System.ArgumentException(nameof(source)) };");
 }
 
 function variant(lines: mut<string[]>, shape: Projection): void {
@@ -27,14 +65,16 @@ function variant(lines: mut<string[]>, shape: Projection): void {
         importVariant(lines, shape);
     }
     const type = shape.slot.type.keyword;
-    lines.push(`    internal static object? Export(${type} source${frameParameter(shape)}) => source.Tag switch {`);
+    const result = shape.slot.native;
+    lines.push(`    internal static ${result} Export(${type} source${frameParameter(shape)}) => source.Tag switch {`);
     if (shape.absent) {
-        lines.push("        0 => null,");
+        lines.push("        0 => default,");
     }
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const tag = shape.tags[i];
         const value = converted(shape.fields[i], `source.Data.a${tag}`);
-        lines.push(`        ${tag}U => ${value},`);
+        const wrapped = shape.unionPattern ? `new ${result}(${value})` : `${result}.From${tag}(${value})`;
+        lines.push(`        ${tag}U => ${wrapped},`);
     }
     lines.push("        _ => throw new global::System.Diagnostics.UnreachableException() };");
 }
@@ -116,7 +156,9 @@ export function projections(
             if (!seen.insert(slot.conversion)) {
                 continue;
             }
-            if (slot.type.item.isEmpty() && !slot.type.union && !slot.type.block) {
+            if (slot.type.union) {
+                publicUnion(api, shape);
+            } else if (slot.type.item.isEmpty() && !slot.type.block) {
                 api.push(
                     `${notices.types.get(slot.type.keyword) ?? ""}public struct ${slot.spelling.startsWith("@") ? "" : "@"}${slot.spelling} {`,
                 );

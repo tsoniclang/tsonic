@@ -10,7 +10,6 @@ export class Symbols {
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
-    readonly immediate: Set<uint32>;
     scope: Set<string>;
     nullable: Set<uint32>;
     stackProducts: Set<uint32>;
@@ -18,7 +17,15 @@ export class Symbols {
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
+    /** [lld] Receiver signatures using a stable address, from the method declaration. A list clone delegate adapts its readonly seed to this formal. */
+    readonly storedReceivers: Set<uint32>;
+    /** [lld] Index exactly the release implementations emitted for captured environments. */
+    readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    /** [lld] Index a native routine by its selected method number for lexical printing. */
+    rows: Map<uint32, uint32>;
+    /** [lld] The active routine’s native loan spellings for captured owners. */
+    backing: string[];
     patternLocal: string;
     cleanupFailure: string;
     taskFailure: string;
@@ -61,6 +68,7 @@ export class Symbols {
         design();
     }
 
+    /** [lld] Seed the printer names from the complete routine reservation set, including delayed handler storage. Allocate catch names from that set so no generated local can shadow the pending fault. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }
@@ -71,13 +79,5 @@ export class Symbols {
 }
 
 export function typeName(type: Type): string {
-    design();
-}
-
-export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
-    design();
-}
-
-export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
     design();
 }

@@ -1,9 +1,8 @@
 import { ExecutorInputs } from "./runtime/executor.js";
-import { BeginScan, Guard, If, IfReleaseFailed, Loop, RequestItem, Scan, Try } from "../tree/statement.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls } from "../tree/tree.js";
-import type { Routine, Variable } from "../tree/routine.js";
+import type { Routine } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
@@ -12,7 +11,6 @@ export class Symbols {
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly hidden: Set<string>;
-    readonly immediate: Set<uint32>;
     scope: Set<string>;
     nullable: Set<uint32>;
     stackProducts: Set<uint32>;
@@ -20,7 +18,11 @@ export class Symbols {
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
+    readonly storedReceivers: Set<uint32>;
+    readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    rows: Map<uint32, uint32>;
+    backing: string[];
     patternLocal: string;
     cleanupFailure: string;
     taskFailure: string;
@@ -37,7 +39,6 @@ export class Symbols {
         this.root = tree.root;
         this.runtime = runtime;
         this.hidden = conflicts(tree, types);
-        this.immediate = immediateBodies(tree);
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         this.stackProducts = new Set<uint32>();
@@ -58,6 +59,7 @@ export class Symbols {
         this.fields = move(fields);
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
+        let storedReceivers = new Set<uint32>();
         let names = new Map<uint32, string>();
         let taken = new Set<string>();
         taken.insert("M0");
@@ -65,12 +67,20 @@ export class Symbols {
             taken.insert("AdmitRoot");
         }
         for (const row of tree.methods) {
+            const formal = row.receiver;
+            if (formal !== null && row.variables[formal].type.address) {
+                storedReceivers.insert(row.method);
+            }
+            if (row.lexical) {
+                names.set(row.method, row.authored);
+                continue;
+            }
             if (row.authored.isEmpty()) {
                 continue;
             }
             const receiver = row.receiver;
-            if (receiver !== null) {
-                const owner = row.slots[receiver].type.keyword;
+            if (receiver !== null && !row.explicitReceiver) {
+                const owner = row.variables[receiver].type.keyword;
                 if (row.constructs) {
                     constructors.set(row.method, owner);
                 } else {
@@ -89,6 +99,12 @@ export class Symbols {
         }
         this.methods = move(names);
         this.members = move(members);
+        this.storedReceivers = move(storedReceivers);
+        let ends = new Set<uint32>();
+        for (const row of tree.environments) {
+            ends.insert(row.method);
+        }
+        this.environmentEnds = move(ends);
         this.constructors = move(constructors);
         this.patternLocal = "arm";
         this.cleanupFailure = "failure";
@@ -98,6 +114,8 @@ export class Symbols {
         this.policies = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         this.slots = ["v0"];
+        this.rows = new Map<uint32, uint32>();
+        this.backing = [""];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) {
@@ -108,14 +126,18 @@ export class Symbols {
 
     private positions(this: mut<Symbols>, tree: Tree): void {
         let next: uint32 = 0;
+        let index: uint32 = 0;
         for (const row of tree.methods) {
-            if (row.sites.len() !== 0) {
+            this.rows.set(row.method, index);
+            index += 1;
+            if (row.expressionSites.len() !== 0) {
                 this.offsets.set(row.method, next);
             }
-            next += row.sites.len();
-            while (this.slots.len() < row.slots.len()) {
+            next += row.expressionSites.len();
+            while (this.slots.len() < row.variables.len()) {
                 const name = `v${this.slots.len()}`;
                 this.slots.push(name);
+                this.backing.push("");
                 this.defaults.push(name + " = default!");
             }
         }
@@ -191,63 +213,36 @@ export class Symbols {
     }
 
     enter(this: mut<Symbols>, row: Routine): void {
-        this.lists = new Map<uint32, string>();
-        this.policies = new Map<uint32, string>();
+        this.lists.clear();
+        this.policies.clear();
+        this.nullable.clear();
         let taken = new Set<string>();
-        reserve(row, taken);
-        this.nullable = new Set<uint32>();
-        if (row.captures.len() !== 0) {
-            taken.insert("context");
+        for (const name of row.taken) {
+            taken.insert(name);
         }
-        if (row.outcome !== null) {
-            taken.insert("flow");
-            taken.insert("Execute");
-            taken.insert("Interrupted");
-            taken.insert("wasInterrupted");
-        }
-        if (row.savesFailure) {
-            taken.insert("lastRelease");
-        }
-        if (row.collecting || row.fallible) {
-            taken.insert("releaseError");
-        }
-        for (const flag of row.flags) {
-            taken.insert(`flag${flag}`);
-        }
-        for (const scope of row.selectors) {
-            taken.insert(`case${scope}`);
-        }
-        for (const id of row.kept) {
-            taken.insert(`loan${id}`);
-        }
-        for (const name of row.sourceNames) {
-            this.slots[name.key] = distinct(name.value, taken);
-        }
-        for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
-            if (!row.sourceNames.containsKey(i)) {
-                this.slots[i] = distinct(`v${i}`, taken);
-            }
-            if (row.receiver !== null && row.receiver === i) {
-                this.slots[i] = "this";
+        for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+            const slot = row.variables[i];
+            taken.insert(slot.name);
+            this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : slot.name;
+            this.backing[i] = slot.backing;
+            if (!slot.backing.isEmpty()) {
+                taken.insert(slot.backing);
+                this.slots[i] = slot.backing + ".Value";
             }
             this.defaults[i] = this.slots[i] + " = default!";
-            if (!row.slots[i].optional.isEmpty()) {
+            if (!slot.optional.isEmpty()) {
                 this.nullable.insert(i);
             }
-            const item = row.slots[i].type;
+            const item = slot.type;
             if (item.block) {
                 const policy = this.executor.policy(item.policy);
                 if (!policy.isEmpty()) {
                     this.policies.set(i, policy);
                 }
             }
-            const form = item.listForm;
-            if (!form.isEmpty() && form !== "slice") {
-                this.lists.set(i, form);
+            if (!item.listForm.isEmpty() && item.listForm !== "slice") {
+                this.lists.set(i, item.listForm);
             }
-        }
-        for (const alias of row.aliases) {
-            this.slots[alias.key] = this.slots[alias.value];
         }
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);
@@ -276,56 +271,6 @@ export function typeName(type: Type): string {
     return type.address ? `Loan<${name}>` : name;
 }
 
-// Uninitialized slots can cross labels. Keep their default initialization
-// before control flow, and never mix ref bindings with value declarations.
-export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
-    let declarations: string[][] = [];
-    let positions = new Map<string, uint32>();
-    for (let slot: uint32 = 0; slot < row.slots.len(); slot += 1) {
-        const variable: borrow<Variable> = row.slots[slot];
-        if (row.receiver !== null && slot === row.receiver) {
-            continue;
-        }
-        if (row.omitted.contains(slot) || row.atBinding.contains(slot) || variable.captured || inputs.contains(slot)) {
-            continue;
-        }
-        const type = symbols.spelling(typeName(variable.type));
-        if (variable.mode !== "") {
-            const mode = variable.mode === "in " ? "ref readonly" : "ref";
-            if (row.kept.contains(slot)) {
-                lines.push(`        Loan<${type}> loan${slot} = default;`);
-            }
-            lines.push(`        ${type} vacant${slot} = default!;`);
-            lines.push(`        scoped ${mode} ${type} ${symbols.slots[slot]} = ref vacant${slot};`);
-            continue;
-        }
-        if (row.kept.contains(slot)) {
-            cell(symbols, lines, slot, type, "default!");
-            continue;
-        }
-        const span = variable.type.view && !row.result.view && type.startsWith("global::System.");
-        const binding = variable.type.stackOnly || span ? "scoped " + type : type;
-        const index = positions.get(binding);
-        const name: borrow<string> = symbols.defaults[slot];
-        if (index === null) {
-            positions.set(binding, declarations.len());
-            declarations.push([name]);
-        } else {
-            declarations[index].push(name);
-        }
-    }
-    for (const entry of positions) {
-        lines.push(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
-    }
-}
-
-export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
-    lines.push(
-        `        var loan${slot} = new ${symbols.support("Loan")}<${type}>(new ${symbols.support("Cell")}<${type}>(${initial}));`,
-    );
-    lines.push(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
-}
-
 function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
@@ -340,72 +285,4 @@ function conflicts(tree: Tree, types: Struct[]): Set<string> {
         }
     }
     return move(hidden);
-}
-
-function immediateBodies(tree: Tree): Set<uint32> {
-    let ids = new Set<uint32>();
-    for (const row of tree.methods) {
-        if (row.onlyReady) {
-            ids.insert(row.method);
-        }
-    }
-    return move(ids);
-}
-
-function reserve(row: Routine, taken: mut<Set<string>>): void {
-    if (!row.executor.isEmpty()) {
-        taken.insert("__executor");
-    }
-    taken.insert("M0");
-    for (const input of row.inputs) {
-        if (row.kept.contains(input)) {
-            taken.insert(`input${input}`);
-        }
-    }
-    for (const cell of row.cells) {
-        taken.insert(`storage${cell.key}`);
-    }
-    for (let id: uint32 = 0; id < row.slots.len(); id += 1) {
-        if (!row.slots[id].mode.isEmpty() && !row.atBinding.contains(id)) {
-            taken.insert(`vacant${id}`);
-        }
-    }
-    for (const item of row.nodes) {
-        if (is<Guard>(item)) {
-            taken.insert(`way${item.id}`);
-            taken.insert(`pending${item.id}`);
-            taken.insert(`e${item.id}`);
-        } else if (is<Try>(item)) {
-            if (item.handler !== null) {
-                taken.insert(`caught${item.handler}`);
-                taken.insert(`closing${item.handler}`);
-            }
-            if (item.operation !== null) {
-                taken.insert(`done${item.operation}`);
-                taken.insert(`interrupted${item.operation}`);
-            }
-        } else if (is<Loop>(item) && row.outcome !== null) {
-            taken.insert(`closingLoop${item.mark}`);
-        } else if (is<If>(item) && is<IfReleaseFailed>(item.test)) {
-            taken.insert(`fault${item.test.start}`);
-        } else if (is<BeginScan>(item)) {
-            taken.insert(`scan${item.source}`);
-            if (item.bounded) {
-                taken.insert(`extent${item.source}`);
-            }
-        } else if (is<Scan>(item)) {
-            taken.insert(`more${item.result}`);
-        } else if (is<RequestItem>(item)) {
-            const id = item.result;
-            taken.insert(`more${id}`);
-            taken.insert(`turn${id}`);
-            taken.insert(`reader${id}`);
-            taken.insert(`moves${id}`);
-            taken.insert(`pendingMove${id}`);
-            taken.insert(`pending${id}`);
-            taken.insert(`item${id}`);
-            taken.insert(`live${id}`);
-            taken.insert(`Take${id}`);
-        }
-    }
 }

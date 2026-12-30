@@ -1,9 +1,10 @@
 import { design } from "../../../design.js";
-import type { InterfaceBuild } from "@core/operations/build";
-import type { OperationId } from "@core/operations/operation";
-import type { Plan } from "../slots/plan.js";
-import type { Routine } from "../../tree/routine.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: mut<Routine>): boolean {
+/** [lld] Use the selected delivery with its closed receiver and dispatch, keeping ref access and the actual end. */
+export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     design();
 }

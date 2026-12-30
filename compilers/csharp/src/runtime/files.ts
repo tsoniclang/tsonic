@@ -1,4 +1,4 @@
-import type { Runtime } from "./catalog.js";
+import type { Runtime } from "../tree/catalog.js";
 
 export function needsFault(used: Runtime): boolean {
     return (

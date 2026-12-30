@@ -1,22 +1,37 @@
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { TypeTest, Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Body } from "@core/bodies/body";
-import type { Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
-import type { Widen } from "@core/operations/build";
-import type { Test } from "@core/operations/compute";
-import type { Program } from "@program/rows/program";
-import { Assign } from "../../tree/statement.js";
 
-export function optionalTags(program: Program, element: TypeId): uint32[] {
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. */
+export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }
 
-export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null {
+/** [lld] Construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
+export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }
 
-export function widenValue(shapes: Shapes, code: Verified, id: OperationId, operation: Widen): Assign | null {
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. For equal tagged types at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
+export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. Snapshot an unaddressed read value, including an unchanged foreach element, since the CLR forbids taking a writable reference to that iteration variable. */
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Print the supplied source or narrowed set of tags directly for one transition between two tagged representations. Write cases for fields present in both CLR layouts. A narrowed source never gains a field for an alternative first introduced in the destination. */
+export function deliverArms(
+    frame: mut<Frame>,
+    source: Source,
+    selected: TypeId,
+    target: TypeId,
+    value: uint32,
+): uint32 {
     design();
 }

@@ -1,3 +1,4 @@
+import type { Runtime } from "../../tree/catalog.js";
 import { className } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
 import { largePayload } from "../../layout/size.js";
@@ -10,11 +11,13 @@ import { aggregateType, armType } from "../../layout/shape.js";
 import { Struct, distinct, reserveStorage } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 
-export function emitTypes(program: Program, layout: Layout): Struct[] {
+export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>): Struct[] {
     let declarations: Struct[] = [];
     for (const id of layout.structs) {
         if (tagged(program, id)) {
-            declarations.push(variant(program, layout, id));
+            const union = variant(program, layout, id);
+            used.declaration(union);
+            declarations.push(move(union));
             continue;
         }
         let payload = identity(program, id)
@@ -38,23 +41,24 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field: Field = fieldAt(program, id, i);
-            const type = field.type;
-            let value = armType(layout.shapes, type);
-            const descriptor = field.content.read() && tagged(program, type);
-            if (descriptor) {
-                value = new Type("global::Tsonic.Runtime.UnionLoan");
-            }
-            value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
-            value.address =
-                !(field.content.read() && value.scalar) &&
-                !value.borrowed &&
-                !descriptor &&
-                !value.view &&
-                !field.content.owned();
+            const value = fieldStorage(layout, field);
             declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : className(field.name), names));
             declaration.fields.push(value);
         }
+        used.declaration(declaration);
         declarations.push(move(declaration));
     }
     return move(declarations);
+}
+
+export function fieldStorage(layout: Layout, field: Field): Type {
+    const type = field.type;
+    let value = armType(layout.shapes, type);
+    const descriptor = field.content.read() && tagged(layout.shapes.program, type);
+    if (descriptor) {
+        value = new Type("global::Tsonic.Runtime.UnionLoan");
+    }
+    value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
+    value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
+    return value;
 }

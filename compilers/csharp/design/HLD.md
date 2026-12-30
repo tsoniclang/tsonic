@@ -2,8 +2,8 @@
 
 [The checked program](../../shared/design/HLD.md#5-core-program) defines meaning.
 [The target interface](../../shared/design/hld/writers.md) supplies target queries.
-The numbered parts below describe the C# target. The [low-level design](lld/design.ts)
-pairs each compiler source with its declarations. [Part 1](hld/01-output.md#1-directory-structure)
+The numbered parts below describe the C# target. The [writer design](hld/LLD.md) links the file inventory and the
+[declaration skeleton](lld/design.ts). [Part 1](hld/01-output.md#1-directory-structure)
 lists the other files.
 
 C# is output. A CLR value copy, safe context or collector root cannot
@@ -42,7 +42,7 @@ The compiler project disables the trim, AOT and single-file analyzers,
 while NativeAOT publication retains the IL checks.
 
     project and installed assemblies -> descriptions -> shared compiler
-    select(Program, choices) -> native bindings -> layout -> C# tree -> source files
+    select(assembly, choices) -> native bindings -> layout -> C# tree -> source files
     user project + generated and native sources -> .NET SDK -> application or library
 
 The target uses the same source collection, compiler and command as the other
@@ -64,7 +64,7 @@ release rules. Report an incompatible boundary before emitting the project.
 | Shared compiler | Publish checked rows, selection, storage proofs and control | The checked program and writer interface |
 | `src/selection/` | Bind selected uses to CLR members and place native definitions | [1. Output](hld/01-output.md) |
 | `src/layout/` | Closed field and union layouts, storage, access to loans, runtime obligations | [2. Values](hld/02-values.md), [3. Loans and releases](hld/03-loans-and-releases.md) |
-| `src/emit/` | Write actions, in checked order, using the selected storage | [3](hld/03-loans-and-releases.md), [4. Functions](hld/04-functions.md), [5. Tasks, sequences and threads](hld/05-tasks-and-threads.md) |
+| `src/emit/` | Visit the selected statements and expressions in their authored order | [3](hld/03-loans-and-releases.md), [4. Functions](hld/04-functions.md), [5. Tasks, sequences and threads](hld/05-tasks-and-threads.md) |
 | `src/tree/` and `src/printer/` | Typed C# units and their text, escaping and source positions | [1](hld/01-output.md) |
 | `runtime/` | Target services used by emitted code, written in C# | [2](hld/02-values.md)–[5](hld/05-tasks-and-threads.md) |
 | `src/project/` | Generated entry and source set | [1](hld/01-output.md) |
@@ -97,10 +97,10 @@ main. For a library preserve the exported signature and caller executor.
 Use the closed hidden-argument decisions of [part 5a](hld/05a-executor-boundary.md).
 The driver package owns waiting, thread services and shutdown.
 
-For `for (const x of xs) use(x)`, `request(loop)` supplies the traversal.
-An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
-`prefix(write)` allows appending at Replace only with
-`canGive`. Without permission emit Copy and Join as supplied.
+Use `foreach` for unchanged elements needing no reference. Otherwise
+retain the backing and select each location in request order. For
+`s = s + part()`, grow in place only if `Event.giveTo` identifies this
+store. Preserve the old value until the right operand succeeds.
 
 ## 4. Native forms and necessary differences
 

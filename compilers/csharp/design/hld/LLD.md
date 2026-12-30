@@ -1,0 +1,364 @@
+# C# writer
+
+Use the [common outline and direction of calls](../../../shared/design/hld/writers.md#common-writer-outline).
+[Forty shared answers](writer/answers.md) map the published fields to C# choices.
+[File inventory and size](writer/inventory.md) covers `src`. The [declarations](../lld/src/emit/body.ts)
+give the signatures, with a separate function per [statement](../lld/src/emit/statements/statement.ts)
+and [expression](../lld/src/emit/expressions/expression.ts). Use the same names in all four writers.
+The numbered chapters own the C# choices. [Fourteen readings](readings.md)
+show complete source spans, C# and length charges. Generated output is subject to a
+limit of four times each source function, including attributed helpers.
+
+## C# 14 and 15 on .NET 11
+
+Use the SDK default language version. Decisions apply after CLR mapping.
+
+| Feature | Rule and owner |
+| --- | --- |
+| Union patterns | `emit/types/variant` and `printer/struct` use [§4](02-values.md#4-absence-and-unions). On SDK 11.0.100 the coordinator measured 24 B per numeric short-union payload versus 0 B with typed fields over 20 million iterations. Keep the typed representation for all value arms. |
+| Collection expressions and argument lists | `writeConstruct` uses `[.. xs, last]` for reading 8. Supply `with(capacity: n)` only on a growable CLR collection with the matching constructor and a selected fixed count. Arrays and inline arrays have no capacity argument. |
+| Labeled break and continue | `writeBreakLoop` and `writeContinueLoop` use the target loop body label when an intervening loop or switch would intercept the exit. Reserve labels after authored names. Emit only referenced labels. |
+| Inline arrays, spans, ref fields | `printTypes` retains inline storage for compatible fixed extents. Use first-class span conversions at calls and ref fields in stack-only carriers. Permit a ref struct generic argument only at a matching `allows ref struct` constraint with no escape or suspension. |
+| Extensions, `field`, conditional assignment, compound operators | Prefer direct members, auto-properties and an ordinary assignment. Use an extension for a foreign receiver only if it removes a helper, `field` for a custom accessor without a byref home, `?.` only with exactly the same skipped operands, and `op=` only for the selected in-place operation with identical checks. Reading 4 keeps the exchange because both outgoing values have ends. |
+| Closed classes | No generated inheritance family needs closing. Source classes supply no such hierarchy. |
+| Runtime async | Use the SDK async lowering for native waits with the selected scheduling and cancellation obligations. No compiler-generated frame just to duplicate the CLR continuation. |
+| Preview memory safety | Excluded from the SDK default. Reassess when stable. |
+
+## Entry points
+
+The library function `emitCSharp` and the command `CSharp.emit` each
+enter `selectProgram` once with the owning assembly. Its `selectExports`
+call is the only use of shared `select`. The command imports
+`selectName` from `selection/public/exports`. `command/native.local` uses
+`selection.selected.facts.demand` for the selected provider identities.
+End the module lookup loan before selection. After selection borrow
+`assembly.program` and lend it together with
+the same selection to `emitProject`. Never call `emitCSharp` to select
+again from the command.
+Resolve unsupported demands before Supply, link the native ABI and reserve
+names by selected identity. A missing required answer withholds the selection.
+No target file opens verifier instructions, including for layout, public
+signatures, diagnostics, native callback selection or printing.
+
+| Selected definition or request | Owner in `src` | Action |
+| --- | --- | --- |
+| Synchronous function, static member, driver or entry | `emit/module.emitModule → emit/body.writeBody` | Write `Ordinary` with its exact result and failure contract. The entry wrapper in `project/start` calls the chosen member. |
+| Instance method, operator, accessor, implementation of an interface requirement | `writeBody` | Read `signature.receiver`, owner and closed actuals. Use the member or a static helper with an explicit receiver where CLR access requires it. `emit/types/dispatch.dispatch` emits only the selected dispatch. |
+| Constructor | `writeBody` for `ConstructorBody` | Bind the supplied receiver and completion. Fields, partial construction and their failure exits follow their own points. |
+| Authored end hook or structural copy with a selected definition | `writeBody` | Use its own identity, even for a generated copy. `cleanup/ends.writeEnd` invokes the selected hook or applies structural cleanup. |
+| Local function or closure | `writeBody` for the closure number | `writeFunctionValue → emit/expressions/expression.environment` acquires captures at the expression. The closure definition is written separately from its selected signature. |
+| Task, including async closure | `writeBody` for `Task` | `writeWait → suspension/resume.suspend`. Use the selected executor and task convention. |
+| Generator or async generator | `writeBody` for `SequenceBody` or `AsyncSequence` | Start lazily. Use `closeUnopened`, `writeOffer`, `resume` and `closePaused` for the matching state. |
+| Specialized host forward | `writeCall → expressions/calls.invoke` | Call the reservation for `Forward.number`. `emitModule` schedules that variant independently, even when another body has identical code. |
+| Device code, placement or launch | `selection/modules.selectProgram` | [Part 9](09-kernels.md) refuses the reached demand. No substitute host method. |
+| External, machine, constant, generated boundary bridge without a selected definition | `selection/links`, `expressions/machine.emitMachine`, `emit/values/constant.constants`, `printer/projection.projections` | Use the linked target, closed instruction, constant record or selected public signature respectively. None supplies a second source of executable bodies. |
+
+## Recursion and module ownership
+
+The expression, statement and cleanup dispatchers own all recursive
+calls in their respective families. This includes type imports in
+the module order. Read downwards from the statement writer.
+
+| Owner under `emit` | Recursive work | Native operations outside the recursion |
+| --- | --- | --- |
+| `statements/statement` | Child statements, nested protection, iteration and branch bodies | `choices` evaluates tests and reserves their joins. `stores` installs pattern parts. `exits` manages pending transfers and handlers. |
+| `expressions/expression` | Child uses including coalescing, construction groups and capture values | `calls` completes observations and calls. `places` preserves an evaluated location. `construction` stages groups and installs fields. `types/environment` selects a capture home. |
+| `cleanup/entries` | Entering a cleanup, ordered and general routes, actions and their failure paths | `ordered` writes a suffix. `general` owns a prepared content call and successor jumps. `ends` emits a single duty. |
+
+`frame/bindings` chooses a range type without importing the live frame.
+`frame/frame` owns stable homes and redirects between joins and readers.
+Both suspension and statement exits use those operations. A projection
+or cleanup can select a place without invoking an expression or statement
+writer. No callback or second dispatcher connects the families.
+
+## Body and native tree
+
+1. Enumerate reached host instances and closures using `facts.bodies` and
+   the selected host numbers in `facts.kernels`. Key the reservation by
+   domain and number. `frame/source.selectedBody` calls `selection.body`.
+   `reserveModule` writes the native routines while the layout is mutable,
+   so every selected binding type is registered before printing CLR types.
+   `emitModule` then closes dispatch, environment and end policies.
+   Carry the returned owner stamp on all shared references. A private
+   C# name or local index cannot stand in for a shared reference.
+2. Choose homes in `bindings` order through `body.binding`. Name authored
+   parameters, variables, fields and members at declaration with exact
+   spelling, including case. Escape keywords with `@`. Allocate helper
+   names after reserving user names. Record required physical releases and
+   call `body.cleanup(retained)` once. Managed storage alone contributes
+   nothing. Keep all semantic ends. Use the same choices for signatures,
+   call sites, captures and return paths.
+3. `writeStatement` starts at `root` and reads `body.statement`.
+   `writeUse` visits each operand at its observation, delegates once to
+   `writeExpression` using `body.expression`, then applies the supplied
+   save and activation. The parent applies a shared handoff once at
+   the named point after its children have succeeded. No child applies
+   that handoff independently. Emit a native collection expression for
+   a sequence of values or ranges unless an intervening check, transfer
+   or fallible end requires incremental installation. Use capacity only
+   for a growable list of known extent. Keep a generated traversal index
+   in the `for` header. A suspended local needs a separate home only for
+   a shared cell or a byref that must be reconstituted after suspension. Nested forms stay in the two dispatch
+   files. Events are fields on those rows. `eventAt` addresses the named
+   point and `outcomesAt` selects its waiting and closing context. These
+   are the five reads. Never use a verifier position as a key.
+4. The compile-time `Frame` holds one building `Routine`, its native homes
+   and current context. After `Homes` chooses the representations,
+   `Source` owns the immutable cleanup projection and lends the closed
+   inputs. This lets the writer mutate the routine while reading an
+   ordered suffix or residual departure without aliasing its own state.
+   The writer chooses the native block before visiting a conditional
+   child. `Frame.value` appends an expression and site. A `Child` refers to
+   an earlier expression in this routine. `Frame.keep` emits a typed
+   declaration at the observation point when separate native statements
+   would otherwise move a read or call. Keep a location as a location.
+   An expression with observable evaluation has one consumer unless saved.
+   A native block owns the ordered indices of its declarations, statements
+   and compound children. A `LocalFunction` names an already reserved
+   routine placed in that block. A single placement excludes that routine
+   from module-level printing. No second body traversal for pretty printing.
+5. Record every CLR field needed as a location when constructing native
+   references, including nested writes, byrefs and ends. Resolve CLR
+   property attributes after the requirements of every routine are known.
+   Render native blocks with `printer/control.control` and expressions with
+   `printer/code.expression`. Lend the current native routine for child
+   indices. No reference to a routine survives a printing call. Use parentheses for the exact precedence and
+   association, preserve sites and print authored spelling on every use.
+   A printer receives no selected body. A source map never participates
+   in choosing control flow.
+
+## Owning structs and CLR receivers
+
+An owning struct has one live occupant until a selected move or an
+explicit selected copy. A defensive C# copy is never a legal way to
+satisfy a loan. Resolve the receiver when reserving the member from
+`Signature.receiver` and its binding mode. Record that choice in the
+native routine and use it at each `invoke`, including dispatch and
+provider adaptation.
+
+* A generated instance member reached through `in` or `ref readonly`
+  must be `readonly` on a struct, including a property getter. Its
+  nested reads obey the same rule. Pass an addressable expression with
+  explicit `in` and the exact formal type. An implicit conversion or a
+  value-returning property can introduce a temporary.
+* If direct readonly member syntax cannot represent a read, use a static
+  helper with an explicit `in` receiver. Read the actual field, or bind
+  `ref readonly var part = ref file.part` and pass `in part`. Calling
+  a non-readonly instance member through that alias would still copy it.
+  Keep each projected field addressable via `NativeFields.requireField`.
+  A provider must support the selected access without changing the
+  source rights. Report an incompatible external contract at linkage.
+* Use `ref` or the actual writable variable for mutation and disposal.
+  For an owning struct requiring a mutable end, use `try/finally` on
+  that variable. Never pass a boxed struct, pass a borrowed owner by
+  value, copy it into a delegate or mutate a defensive copy. A selected
+  move vacates the original duty before reentry. Only a selected copy
+  invokes a copy policy and creates another owner.
+
+In [reading 3](readings.md#3-one-file-and-three-calls) both `read` and
+`check` consume a readonly loan. `write` receives `ref file` and
+`file.close()` acts on that same variable in the finalizer. Only one
+occupant acquires an end.
+
+## Shared storage decisions
+
+* Shared answer 10 belongs to `facts.contents`. `hasRestrictedField(type)`
+  and `hasExplicitHook(type)` each include owned contents. Use the former
+  for inaccessible state and both in `selection/public/ownership.needsHandle`
+  alongside native identity and class eligibility. A hidden field is not
+  evidence of a hook. No target propagation tables.
+* Shared answer 11 belongs to `binding.storage`. `list` is nullable.
+  `lengthChange`, `capacity`, `removal`, `readProjection`, `changeProjection`
+  and `readInput` belong to the entire selected use. `requiresBacking`
+  preserves backing even when the current use is a scalar observation.
+  `frame/bindings.listHome` chooses only compatible private forms.
+  No traversal of loan groups, reconstructed inputs or target storage analysis.
+
+Each folder has at most 20 immediate children including subfolders. Each
+source file has at most 1,050 lines, each function 120 lines and five
+inputs. The declaration skeleton describes the destination. The current
+implementation changes only after design acceptance.
+
+## C# package boundary
+
+The package declaration in `build/target.d.ts` shares the host's Assembly.
+Checking owns the program and its stamp supply together. Selection consumes
+that supply through the mutable assembly. Enumeration and provider binding
+only inspect its program. An embedding passes the assembly itself to
+`emitCSharp` and receives either the project or a located refusal.
+The fixture builder includes the shared ownership fixtures' proof authoring
+helper in the same test source set. The writer never imports that helper.
+
+## Choices, patterns and whole ranges
+
+* Use C# labels only for a switch whose non-default arms all supply
+  `constants` with integral, Boolean or string equality and no separate
+  guard. Consume the subject once. Otherwise keep the ordered predicates,
+  enter a guard only on a hit and share its body between keys. A miss
+  has its own body when provided. Test expressions and guards can themselves
+  emit declarations, so each has a conditional evaluation point.
+* Save a pattern input once, reuse any selected save and bind `count`
+  before taking an element. Field positions on block and view storage
+  are element indices. A skipped element joins the supplied `skipped`
+  home when present. The tail starts at the rest position. Transfer its
+  elements into the selected list representation with independent storage.
+* `AppendRange.whole` identifies the whole collection. Pass it directly
+  for a native enumerable and expose its read span for a runtime block.
+  A supplied range keeps its bounds. Direct collection expressions require
+  independent plain items, no install check, no flag changes and no
+  partial construction duty. Otherwise use the selected collection's
+  incremental acquisition operations.
+* Element loops use the selected storage's enumeration view. A borrowed
+  slice exposes its read span, a runtime list its live part, and inline
+  arrays their occupied span. Indexing and counting follow the same choice.
+
+## Requirements collected during construction
+
+The module owns a single set of requests in `layout/requirements`.
+While writing one body, `Frame` owns that set and gives it back on
+completion. `Frame.value` records the selected support, lent constant,
+owned view or indirect call before consuming the expression. A dispatch
+request carries the selected source site and exact type and slot.
+`Frame.emit` records handler and fault support. Slot allocation,
+constant storage, policy creation and type publication each contribute
+their own types. The adapter boundary records conversions when it accepts
+suppliers. The runtime file list consumes those answers directly. Only
+the printer reads the completed statement and expression arenas.
+
+## Lexical exits and labels
+
+The direct switch reads the subject in its header. With constant labels
+there are no key expressions needing an extra observation slot. An empty
+key list names the default arm, and `miss` can point to that same body.
+Write that body once. A sequence with no native cleanup uses the enclosing
+lexical block. Routine-wide distinct names already separate nested bindings.
+A transfer reads only the event whose phase is `Leave`. Native `Fault`
+crosses a CLR throw boundary, and a catch binds the source `ErrorValue`
+using its exception representation. An installation whose supplied plan
+is exactly one terminal Install needs only an assignment to the prepared
+location, with the published changes at their original points.
+
+`tree/catalog` owns the native feature set produced during construction.
+Only `runtime/files` maps that set to support files. This keeps emission
+and layout independent of runtime packaging. A projection used as a
+writable or returned loan keeps the declaring home's address. The
+formal passing mode and physical representation determine the argument
+prefix. A read of an interior-mutable record takes `ref` even if the
+owner needs no persistent address. The public ownership decision reads
+`TypeContents` directly, including transitive hidden fields and hooks.
+An invocation carries only its selected method, slot, arguments and
+native calling convention. It has no verifier operation number.
+A returned or thrown expression is evaluated before its explicit cleanup.
+When the CLR itself owns the surrounding finalizer the normal return
+expression already has this property. No value copy is needed to compare
+borrowed text. Capture an update target only when its selection would
+otherwise evaluate a call or another observable operation more than once.
+
+## Acquisitions, transfers and native prefixes
+
+For one unconditional ordered end enter CLR protection at the beginning
+of the scope on `OrderedEnd.activeFrom = Enter`, or after the statement
+named by the supplied `Point` in this scope. The latter is the
+completion of the acquisition. No site or name identifies it.
+A failing initializer has acquired nothing. For any scope without
+this certified interval, including a conditional move before a jump,
+keep the declaration in place. Use each exit's `Entry.start` and
+execute exactly its suffix with its snapshot. A null `activeFrom`
+does not certify that the entire scope needs a finally. Protect a
+fallible explicit suffix with the residual `Entry.onFailure` when
+it has work. Propagate the last fault and run only `Entry.success`
+on the normal edge.
+An explicit departure uses its own native prefix block. If nonempty,
+evaluate the result first into a value or ref local, append that prefix
+and return or throw the held result. If empty, use the expression directly.
+A general plan starting with consecutive Actions emits those Actions in
+order until the first branch. Only the remaining branching graph needs
+labels. A residual failure with no native work needs no rethrow wrapper.
+
+Use the old observation of an Update at the left operand of the native
+operation. A right operand with a statement prefix requires the earlier
+observation before that prefix. Use the published saved home whenever
+present. The same left-to-right evaluation rule applies to a place whose
+selectors have already been saved. An int or uint binary result whose
+native type already matches uses `unchecked(a + b)` without another cast.
+
+## CLR suspension storage
+
+Use a local async function when every input to `AsyncTask` passes by
+value and the routine has neither a receiver nor a capture environment.
+The native input modes already exclude every suspended byref. Keep
+the selected storage on the binding. A second list of fields would
+repeat that decision. Both sequence forms keep the request mode and
+read the single unopened close block from `Routine.unopened`.
+The surrounding function creates the runtime Execution and attaches the
+returned CLR task. The local function shares that Execution as caller.
+An explicit activation instead passes itself. A Job hands the child to
+Wait exactly once. The CLR awaiter consumes a ready child immediately
+and installs the owner gate only when the child is pending. A native producer request already has its awaitable. No CLR task
+scheduler owns language cancellation. A span enumerator cannot survive
+a yield or wait. For such a traversal use the supplied stable collection
+with a native index and form the short-lived element access per iteration.
+Keep foreach on an ordinary stable value traversal.
+
+## Source failures at entry
+
+Raise.located selects the constant site of the exception projection
+created at the throw statement. Fault.AtThrow(site) supplies this origin
+once on the same language fault. A residual CLR rethrow leaves it intact.
+The entry catch writes the message and optional site from the escaping
+fault. See [entry and executor](05-tasks-and-threads.md#11-entry).
+
+## Control destinations in the printer
+
+A lexical loop owns two possible target names. A break crossing a switch
+or a nested loop uses C# 15 labelled break. A continue crossing a loop
+uses labelled continue. Only a transfer to a step or condition prefix
+inside a lowered body uses goto, including a local continue that would
+otherwise skip the prefix. Use native break and continue in
+all other cases. Record the boundary when building the body. An ordinary
+block never needs these destinations.
+
+Each outer action of runtime Pending.Step has its own integer case,
+including a conditional release with its entire nested arm. The runtime
+advances before this action can push more work. Terminate each case and
+pop only on the default case. Policy.End uses the same statement printer
+without an advance switch. The printer consumes native blocks directly.
+
+## Native signatures and support at construction
+
+Before writing methods, reserve the selected main, library entries,
+callable suppliers and interface implementations with explicit receivers
+where dispatch requires them. During signature construction choose the
+receiver convention from that reservation, native type, executor and
+erased signature. The first nonconflicting native instance member keeps
+its source name. Another method with the same CLR signature gets an
+explicit receiver. Retaining fields or a hook does not force a separate
+static method. Native calls and release policies share this decision.
+Select each symbol and method attribute against its own header. Validate
+unclaimed C names before packaging. A closure's environment and any
+consuming flag use the selected capture signature and supplier at creation.
+
+Requirements owns addressable fields across the module. The attribute
+selector consults those facts directly. Each accepted adapter registers
+its transport features and callback needs at its own link site. Select
+executor inputs from the closed callable or requirement and provider
+rules there. Build each requested dispatch once, reporting a refusal at
+the actual invocation before any provider-only request for the same key.
+Preparation of an ordinary root, release policy or environment also
+selects its own executor. Only printing traverses finished routines.
+
+The binding writer owns the erased signature key and receiver decision
+alongside the slot modifiers. This avoids a dependency back from the body
+writer to the module writer. Construct environment release routines with
+the corresponding signature, before the first statement. Transfer their
+list into the module once. Adapter registration also records the element
+types needed for raw layout and the exact load and store directions.
+The plain layout builder consumes these requirements even if a type
+is needed only by a provider.
+
+## Detailed writer rules
+
+- [Operands, construction and delivery](writer/values.md)
+- [Locations, calls and captures](writer/locations.md)
+- [Decisions, failure and cleanup](writer/control.md)
+- [Iteration and suspension](writer/iteration.md)

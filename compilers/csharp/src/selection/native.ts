@@ -44,7 +44,11 @@ export function plainAdapter(
     }
     const owner = row.application.owner;
     if (link.signature !== null) {
-        if (productCall(program, row)) {
+        if (owner !== null && storedHandle(program, owner)) {
+            if (!storageMatches(program, layout, row, owner, link)) {
+                return null;
+            }
+        } else if (productCall(program, row)) {
             const adapter = sourceAdapter(program, layout, row, id, link);
             if (adapter === null) {
                 return null;
@@ -54,12 +58,8 @@ export function plainAdapter(
                 return issue;
             }
             return move(adapter);
-        }
-        if (owner === null || !storedHandle(program, owner)) {
+        } else {
             return assemblyAdapter(program, layout, row, id, link);
-        }
-        if (!storageMatches(program, layout, row, owner, link)) {
-            return null;
         }
     }
     return sourceAdapter(program, layout, row, id, link);

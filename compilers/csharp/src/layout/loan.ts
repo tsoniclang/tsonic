@@ -1,10 +1,16 @@
+import { rowAt, rowCount } from "@platform/list";
+import type { BindingRef } from "@core/bodies/structure";
+import {
+    type Result,
+    type SelectedBody,
+    type Storage,
+    Task,
+    SequenceBody,
+    AsyncSequence,
+} from "@program/targets/control/bodies";
 import type { ResultBinding } from "@types/rows/origins";
-import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
-import type { Reference } from "../tree/expression.js";
 import { Type } from "../tree/type.js";
 import { kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { scalarName } from "./shape.js";
@@ -40,7 +46,11 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     );
 }
 
-export function resultType(type: Type, read: boolean, ownedResult: boolean, native: boolean): Type {
+export function selectedResult(type: Type, result: Result): Type {
+    return resultType(type, result.mode.read(), result.mode.owned(), result.storedLoan || result.interfaceLoan);
+}
+
+export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     if (read && type.union) {
         return new Type("global::Tsonic.Runtime.UnionLoan");
     }
@@ -48,19 +58,43 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
     result.writableView = type.view && !read;
     result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
     result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
-    if (result.address && !native) {
+    if (result.address && !descriptor) {
         result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
     }
     return result;
 }
 
-// The saved value of a read loan already contains the address.
-export function lend(rows: Body, value: Reference): boolean {
-    if (value.descriptor) {
+export function copiedInput(body: SelectedBody, input: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
+        if (rowAt(body.signature.homes, i).input.position === input) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function retainedLoan(storage: Storage): boolean {
+    return storage.storedLoan || storage.interfaceLoan || storage.captured || storage.suspended;
+}
+
+export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
+    if (copiedInput(body, id.position)) {
         return false;
     }
-    if (value.constant || value.fields.len() !== 0) {
-        return true;
-    }
-    return !rows.slot(new Id<Slot>(value.slot)).content.read();
+    const input = body.binding(id);
+    const activation = is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
+    const storage: borrow<Storage> = input.storage;
+    return (
+        !input.mode.owned() &&
+        (retainedLoan(storage) || activation || (storage.escapes && body.signature.result.mode.owned())) &&
+        !type.view &&
+        !(
+            input.mode.read() &&
+            ((type.scalar && !storage.addressRequired && !storage.escapes) ||
+                type.union ||
+                type.borrowed ||
+                type.keyword === "global::Tsonic.Runtime.Binding" ||
+                type.keyword === "global::Tsonic.Runtime.UnionLoan")
+        )
+    );
 }

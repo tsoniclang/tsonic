@@ -29,6 +29,7 @@ export class Struct {
     names: string[];
     fields: Type[];
     tags: uint32[];
+    unionPattern: boolean;
 
     constructor(type: Type) {
         this.type = type;
@@ -42,6 +43,7 @@ export class Struct {
         this.names = [];
         this.fields = [];
         this.tags = [];
+        this.unionPattern = false;
     }
 }
 
@@ -61,5 +63,25 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
         if (taken.insert(next)) {
             return next;
         }
+    }
+}
+
+export class NativeFields {
+    private fields: Map<uint32, Set<uint32>>;
+
+    constructor() {
+        this.fields = new Map<uint32, Set<uint32>>();
+    }
+
+    requireField(this: mut<NativeFields>, type: uint32, field: uint32): void {
+        if (!this.fields.containsKey(type)) {
+            this.fields.set(type, new Set<uint32>());
+        }
+        this.fields[type].insert(field);
+    }
+
+    needsAddress(type: uint32, field: uint32): boolean {
+        const keys = this.fields.get(type);
+        return keys !== null && keys.contains(field);
     }
 }

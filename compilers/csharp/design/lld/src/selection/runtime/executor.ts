@@ -1,15 +1,26 @@
 import { design } from "../../../design.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Publication } from "../../tree/publication.js";
-import type { Tree } from "../../tree/tree.js";
+import type { Dispatch } from "../../tree/tree.js";
+import type { Adapter } from "../../tree/binding.js";
 
+/** [lld] Finalize public bridges with the already selected executor and root admission convention. */
 export function executorInputs(
-    program: Program,
     selected: Selection,
     type: string,
-    tree: mut<Tree>,
+    admission: boolean,
     exports: mut<Publication[]>,
 ): void {
+    design();
+}
+
+/** [lld] Supply the provider caller and callback capabilities directly from the selected external rules. */
+export function adapterInputs(program: Program, selected: Selection, type: string, row: mut<Adapter>): void {
+    design();
+}
+
+/** [lld] Select the callable or requirement executor on its own dispatch before publication. */
+export function dispatchInput(program: Program, selected: Selection, type: string, row: mut<Dispatch>): void {
     design();
 }

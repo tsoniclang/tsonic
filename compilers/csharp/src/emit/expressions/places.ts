@@ -1,0 +1,282 @@
+import { type Frame, discard, stableHome, retainLocal } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import {
+    type Location,
+    type Use,
+    SelectOnly,
+    Lend,
+    CopyValue,
+    MoveValue,
+    type Suspension,
+} from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
+import { rowCount, rowAt } from "@platform/list";
+import { projection, armOf } from "../values/place.js";
+import { armType } from "../../layout/shape.js";
+import { Syntax, type Expression, Reference } from "../../tree/expression.js";
+import {
+    type ExpressionKind,
+    Call,
+    Read,
+    Projection,
+    Conditional,
+    Construct,
+    Fill,
+    Literal,
+    FunctionValue,
+} from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import { CallSignature } from "@core/storage/signature";
+import { Variable } from "../../tree/routine.js";
+import { unionRead, deliverValue } from "../values/union.js";
+import { Declare } from "../../tree/statement.js";
+import { retainedLoan } from "../../layout/loan.js";
+
+export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
+    let value = root;
+    const origin = place.root;
+    let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        value = projection(frame, source, part, value, owner);
+        owner = part.type;
+    }
+    return value;
+}
+
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    if (is<SelectOnly>(use.access)) {
+        return value;
+    }
+    const type = frame.routine.expressionTypes[value];
+    if (is<Lend>(use.access)) {
+        return value;
+    }
+    if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
+        const supplied = source.body.expression(use.expression).type;
+        const owner = armType(source.layout.shapes, supplied);
+        if (!owner.union) {
+            return armOf(frame, source, value, supplied);
+        }
+        frame.type = owner;
+        return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [value]));
+    }
+    if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
+        return frame.add(new Syntax(["", ".Copy()"], [value]));
+    }
+    if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
+        return frame.add(new Syntax(["", ".Take()"], [value]));
+    }
+    return value;
+}
+
+export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    let saved = use.save;
+    if (saved === null && is<Lend>(use.access)) {
+        const place: borrow<Location | null> = use.place;
+        const expression = source.body.expression(use.expression);
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (
+            place !== null &&
+            is<BindingRef>(place.root) &&
+            rowCount(place.path) === 0 &&
+            is<Call<Use, Invocation>>(node)
+        ) {
+            const signature = node.target.signature;
+            const owner = source.body.binding(place.root);
+            const type = frame.routine.expressionTypes[value];
+            if (
+                is<CallSignature>(signature) &&
+                signature.content.owned() &&
+                owner.mode.owned() &&
+                owner.type.position === expression.type.position &&
+                ((type.storage() && !type.plainCollection()) || source.layout.shapes.selected.facts.hasDuty(owner.type))
+            ) {
+                saved = place.root;
+            }
+        }
+    }
+    if (saved === null) {
+        return value;
+    }
+    const index = frame.homes.local(saved);
+    const actual: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Reference>(actual) && !actual.constant && actual.slot === index) {
+        return value;
+    }
+    if (is<Reference>(actual) && !actual.constant) {
+        const origin: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+        if (
+            is<Read>(origin) &&
+            is<BindingRef>(origin.root) &&
+            frame.homes.functions.containsKey(origin.root.position)
+        ) {
+            return value;
+        }
+    }
+    const destination = source.body.binding(saved);
+    const input = frame.routine.expressionTypes[value];
+    const keepSlice = input.view && !input.stackOnly && frame.routine.variables[index].type.view;
+    const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
+    if ((input.address || keepSlice || keepUnion) && !destination.mode.owned()) {
+        const existing = frame.routine.variables[index];
+        let descriptor = new Variable(input, "", existing.scope);
+        descriptor.name = existing.name;
+        descriptor.captured = existing.captured;
+        descriptor.localStorage = false;
+        frame.routine.variables[index] = descriptor;
+    }
+    const target = frame.routine.variables[index].type;
+    let initial = value;
+    if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        initial = unionRead(frame, source, use, value);
+    } else if (target.union && destination.mode.owned()) {
+        const original = source.body.expression(use.expression).type;
+        initial = deliverValue(frame, source, original, destination.type, value);
+    }
+    let declaration = new Declare(index, initial, false);
+    const address = addressable(source, use);
+    declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
+    if (address && retainedLoan(destination.storage) && !frame.routine.variables[index].mode.isEmpty()) {
+        frame.type = target;
+        frame.type.address = true;
+        let home = "";
+        const whole: borrow<Location | null> = use.wholeBacking;
+        const place: borrow<Location | null> = whole !== null ? whole : use.place;
+        if (
+            whole !== null &&
+            is<Call<Use, Invocation>>(source.body.expression(use.expression).kind) &&
+            (!is<BindingRef>(whole.root) || whole.root.position !== saved.position)
+        ) {
+            discard(frame, initial);
+            initial = location(frame, source, whole);
+        }
+        if (place !== null && is<BindingRef>(place.root)) {
+            const root = frame.homes.local(place.root);
+            stableHome(frame, root);
+        }
+        const operand: borrow<Expression> = frame.routine.expressions[initial];
+        if (is<Reference>(operand) && !operand.constant) {
+            const slot: uint32 = operand.slot;
+            stableHome(frame, slot);
+            home = frame.routine.variables[slot].backing;
+        }
+        const descriptor = !home.isEmpty()
+            ? frame.add(new Syntax([home], []))
+            : frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
+        retainLocal(frame, index, descriptor);
+    } else {
+        frame.emit(move(declaration));
+    }
+    frame.type = frame.routine.variables[index].type;
+    return frame.add(new Reference(index));
+}
+
+export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
+    const root = place.root;
+    if (is<BindingRef>(root)) {
+        const index = frame.homes.local(root);
+        const previous = frame.type;
+        frame.type = frame.routine.variables[index].type;
+        const value = frame.add(new Reference(index));
+        const result = selectPlace(frame, source, place, value);
+        frame.type = previous;
+        return result;
+    }
+    let name = new Reference(source.program.constant(root).value.position);
+    name.constant = true;
+    const index = frame.add(move(name));
+    return selectPlace(frame, source, place, index);
+}
+
+export function addressable(source: Source, use: Use): boolean {
+    if (!is<Lend | SelectOnly>(use.access)) {
+        return false;
+    }
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    if (is<Call<Use, Invocation>>(node)) {
+        const signature = node.target.signature;
+        return is<CallSignature>(signature) && !signature.content.owned();
+    }
+    return is<Read | Projection<Use> | Conditional<Use>>(node);
+}
+
+export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const native = frame.routine.expressionTypes[value];
+    if (native.address) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = native;
+    frame.type.address = true;
+    frame.requests.runtime.addresses = true;
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    const named = is<Reference>(row);
+    const whole: borrow<Location | null> = use.wholeBacking;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
+    if (is<Call<Use, Invocation>>(kind)) {
+        const signature = kind.target.signature;
+        temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
+    }
+    let independent = false;
+    if (is<Reference>(row) && !row.constant && native.scalar && use.mode.read()) {
+        const input = frame.routine.variables[row.slot];
+        independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
+    }
+    if (independent || is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
+        const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
+        frame.type = outer;
+        return initial;
+    }
+    let selected = value;
+    if (
+        is<Call<Use, Invocation>>(kind) &&
+        !named &&
+        (whole !== null || (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow))
+    ) {
+        discard(frame, value);
+    }
+    if (whole !== null) {
+        selected = location(frame, source, whole);
+    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        selected = location(frame, source, rowAt(use.support, 0).backing);
+    } else if (use.place === null && !named) {
+        frame.type = native;
+        selected = frame.keep(value);
+    }
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, home);
+    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, home);
+        }
+    } else if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, home);
+    }
+    frame.type = native;
+    frame.type.address = true;
+    if (frame.routine.expressionTypes[selected].address) {
+        frame.type = outer;
+        return selected;
+    }
+    const item: borrow<Expression> = frame.routine.expressions[selected];
+    if (is<Reference>(item) && !item.constant) {
+        const slot: uint32 = item.slot;
+        stableHome(frame, slot);
+        const backing = frame.routine.variables[slot].backing;
+        if (!backing.isEmpty()) {
+            const loan = frame.add(new Syntax([backing], []));
+            frame.type = outer;
+            return loan;
+        }
+    }
+    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
+    frame.type = outer;
+    return result;
+}

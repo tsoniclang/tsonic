@@ -1,0 +1,327 @@
+import { type Frame, retainLocal } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { type Traversal, type Protocol, Cursor, Producer } from "@core/bodies/statements";
+import {
+    type Use,
+    type Suspension,
+    type ItemDelivery,
+    type Outcome,
+    Path,
+    MoveValue,
+    type Event,
+    CopyValue,
+} from "@program/targets/control/events";
+import { eventAt, handled, emitGroup } from "../frame/events.js";
+import { writeUse } from "../expressions/expression.js";
+import { protectedValue, finishValue } from "../expressions/calls.js";
+import { suspend } from "../suspension/resume.js";
+import { Type } from "../../tree/type.js";
+import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { Syntax, Reference } from "../../tree/expression.js";
+import { completeAt } from "../cleanup/entries.js";
+import { rowCount, rowAt } from "@platform/list";
+import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
+import { depart } from "./exits.js";
+import { retainedLoan } from "../../layout/loan.js";
+import { elementOf, extentOf, enumerate } from "../values/array.js";
+import { Variable } from "../../tree/routine.js";
+import { Arrive } from "@program/targets/control/cleanup";
+import { armOf } from "../values/place.js";
+
+export function request(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    producer: uint32,
+): uint32 {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    const at = eventAt(source.body, loop.request);
+    if (is<Cursor<Use>>(protocol)) {
+        const value = writeUse(frame, source, protocol.advance);
+        return waiting === null
+            ? protectedValue(frame, source, at, value, "")
+            : suspend(frame, source, waiting, value, true);
+    }
+    const outer = frame.type;
+    frame.type = new Type("bool");
+    let next: uint32;
+    if (is<Producer>(protocol) && waiting === null) {
+        const home = frame.homes.local(loop.item);
+        const name = frame.routine.variables[home].name;
+        frame.emit(new Declare(home, null, false));
+        next = frame.add(new Syntax(["", `.MoveNext(out ${name})`], [producer]));
+    } else {
+        next = frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
+    }
+    const result =
+        waiting === null ? protectedValue(frame, source, at, next, "") : suspend(frame, source, waiting, next, false);
+    frame.type = outer;
+    return result;
+}
+
+export function deliver(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    value: uint32,
+): void {
+    const home = frame.homes.local(loop.item);
+    if (frame.routine.expressionTypes[value].address && !frame.routine.variables[home].mode.isEmpty()) {
+        retainLocal(frame, home, value);
+    } else {
+        frame.emit(new Declare(home, value, false));
+    }
+    completeAt(frame, source, loop.deliver.point);
+}
+
+export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    const at = eventAt(source.body, loop.request);
+    if (at.reachable) {
+        const groups = source.cleanup.nativeGroups(at);
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            const group = rowAt(groups, i);
+            const outcome: borrow<Outcome | null> = at.at(group.representative).exhausted;
+            handled(frame, at, group, signalExhausted, outcome);
+            if (is<Path>(outcome)) {
+                const block = frame.routine.child();
+                frame.routine.enter(block);
+                depart(frame, source, outcome.transfer);
+                frame.routine.leave();
+                emitGroup(frame, at, group, rowCount(groups), block);
+            }
+        }
+    }
+    implicitLeave(frame, source, eventAt(source.body, loop.exhausted));
+}
+
+export function close(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    value: uint32,
+): void {
+    const close: borrow<Use | null> = loop.close;
+    if (close !== null) {
+        const action = writeUse(frame, source, close);
+        frame.emit(new Evaluate(action));
+    } else if (requestWork(source, eventAt(source.body, loop.onBreak))) {
+        completeAt(frame, source, loop.onBreak);
+        return;
+    } else if (is<Producer>(loop.protocol)) {
+        const finish =
+            loop.waiting === null
+                ? frame.add(new Syntax(["", ".End()"], [value]))
+                : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
+        frame.emit(new Evaluate(finish));
+    }
+    completeAt(frame, source, loop.onBreak);
+}
+
+export function traversalElement(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    index: uint32,
+): uint32 {
+    const binding = source.body.binding(loop.item);
+    const home = frame.homes.local(loop.item);
+    const type = frame.routine.expressionTypes[collection];
+    if (
+        !retainedLoan(binding.storage) ||
+        frame.routine.variables[home].mode.isEmpty() ||
+        !type.inlineStorage.isEmpty() ||
+        type.stackOnly ||
+        type.listForm === "list"
+    ) {
+        frame.type = frame.routine.variables[home].type;
+        return elementOf(frame, collection, index, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
+    }
+    frame.type = frame.routine.variables[home].type;
+    frame.type.address = true;
+    const part = type.listForm === "array" ? "a[(int)i]" : "a.Element(i)";
+    return frame.add(
+        new Syntax(
+            ["global::Tsonic.Runtime.Loan.Index(", ", (uint)", `, static (a, i) => ref ${part})`],
+            [collection, index],
+        ),
+    );
+}
+
+export function traversalSource(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+): uint32 {
+    const saved = loop.source.save;
+    if (saved !== null && loop.deliver.sourceUnchanged) {
+        const storage: borrow<Storage> = source.body.binding(saved).storage;
+        const slot = frame.homes.local(saved);
+        const previous = frame.routine.variables[slot];
+        if (
+            storage.suspended &&
+            !storage.addressRequired &&
+            previous.mode === "in " &&
+            (previous.type.block || previous.type.view || !previous.type.listForm.isEmpty())
+        ) {
+            let descriptor = new Variable(previous.type, "", previous.scope);
+            descriptor.name = previous.name;
+            descriptor.localStorage = false;
+            frame.routine.variables[slot] = descriptor;
+        }
+    }
+    const value = writeUse(frame, source, loop.source);
+    return finishValue(frame, source, loop.source.handoff, value, "");
+}
+
+export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): void {
+    if (!event.reachable) {
+        return;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const outcome: borrow<Outcome | null> = event.at(group.representative).left;
+        handled(frame, event, group, signalLeft, outcome);
+        if (is<Path>(outcome)) {
+            const block = frame.routine.child();
+            frame.routine.enter(block);
+            depart(frame, source, outcome.transfer);
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), block);
+        }
+    }
+}
+
+export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
+    if (
+        requestWork(source, eventAt(source.body, loop.request)) ||
+        requestWork(source, eventAt(source.body, loop.exhausted)) ||
+        requestWork(source, eventAt(source.body, loop.onBreak))
+    ) {
+        return false;
+    }
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    return (
+        waiting === null ||
+        (rowCount(waiting.cases) === 0 &&
+            !requestWork(source, eventAt(source.body, waiting.resume)) &&
+            !requestWork(source, eventAt(source.body, waiting.pending)))
+    );
+}
+
+function requestWork(source: Source, event: Event): boolean {
+    if (!event.reachable) {
+        return false;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const row = event.at(rowAt(groups, i).representative);
+        const done: borrow<Outcome | null> = row.completed;
+        const empty: borrow<Outcome | null> = row.exhausted;
+        const fault: borrow<Outcome | null> = row.failed;
+        const left: borrow<Outcome | null> = row.left;
+        if (
+            (is<Path>(done) && !is<Arrive>(source.cleanup.first(done.transfer.entry))) ||
+            (is<Path>(empty) && !is<Arrive>(source.cleanup.first(empty.transfer.entry))) ||
+            (is<Path>(fault) && !is<Arrive>(source.cleanup.first(fault.transfer.entry))) ||
+            (is<Path>(left) && !is<Arrive>(source.cleanup.first(left.transfer.entry)))
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function cursorItem(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    result: uint32,
+): uint32 {
+    const item = source.body.binding(loop.item);
+    const previous = frame.type;
+    const type = frame.routine.variables[frame.homes.local(loop.item)].type;
+    if (
+        retainedLoan(item.storage) &&
+        !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
+        frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
+    ) {
+        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        frame.type = type;
+        frame.type.address = true;
+        const descriptor = frame.add(new Syntax(["", `.Place<${spelling}>()`], [result]));
+        frame.type = previous;
+        return descriptor;
+    }
+    const payload = armOf(frame, source, result, item.type);
+    const access = loop.deliver.access;
+    let suffix = "";
+    if (type.storage()) {
+        if (is<MoveValue>(access)) {
+            suffix = ".Take()";
+        } else if (is<CopyValue>(access) && type.copyMethod()) {
+            suffix = ".Copy()";
+        }
+    }
+    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
+    frame.type = previous;
+    return value;
+}
+
+export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const receiver = frame.add(new Reference(home));
+    const cursor = frame.temporary(new Type("uint"), "index");
+    const name = frame.routine.variables[cursor].name;
+    const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
+    const index = frame.add(new Reference(cursor));
+    const length = extentOf(frame, base);
+    const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
+    const step = frame.add(new Syntax(["", "++"], [index]));
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const value = elementOf(frame, base, index, true, true);
+    const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+    frame.emit(new Evaluate(append));
+    frame.routine.leave();
+    frame.emit(new For(start, test, step, block));
+}
+
+export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    const type = frame.routine.variables[home].type;
+    const from = frame.routine.expressionTypes[base];
+    if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new Declare(home, empty, false));
+        appendTail(frame, base, home, first);
+        return;
+    }
+    if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new Declare(home, empty, false));
+        const receiver = frame.add(new Reference(home));
+        const action = frame.add(new Syntax(["", ".Range(ref ", `, ${first}U, uint.MaxValue)`], [receiver, base]));
+        frame.emit(new Evaluate(action));
+        return;
+    }
+    const span =
+        from.listForm === "list"
+            ? frame.add(new Syntax(["global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(", ")"], [base]))
+            : enumerate(frame, base);
+    const before = type.listForm.isEmpty() ? type.keyword + ".Adopt(" : "[.. ";
+    const after = type.listForm.isEmpty() ? ".ToArray())" : "]";
+    const result = frame.add(new Syntax([before, `[${first}..]${after}`], [span]));
+    frame.emit(new Declare(home, result, false));
+}
+
+export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
+    frame.routine.appendPrefix(block);
+    const exit = frame.routine.child();
+    frame.routine.enter(exit);
+    frame.routine.appendPrefix(stop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    const failed = frame.add(new Syntax(["!(", ")"], [test]));
+    frame.emit(new If(failed, exit, null));
+}

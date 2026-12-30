@@ -1,132 +1,178 @@
-import type { Shapes } from "../../layout/size.js";
+import { type Frame, discard, stableHome } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { TypeTest, Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import { tagged, armTag, absence } from "../../layout/union.js";
+import { rowCount, rowAt } from "@platform/list";
+import {
+    type Expression,
+    Reference,
+    Literal,
+    TextLiteral,
+    Syntax,
+    ArmTest,
+    Child,
+    DefaultValue,
+    Aggregate,
+    Widening,
+} from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Body } from "@core/bodies/body";
-import type { Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
-import type { Widen } from "@core/operations/build";
-import type { Test } from "@core/operations/compute";
-import type { Program } from "@program/rows/program";
-import { descriptorConversion } from "../../layout/view.js";
-import { armTag, tagged } from "../../layout/union.js";
-import { armType, storage } from "../../layout/shape.js";
-import { projection } from "./place.js";
-import { Member, Reference, Aggregate, ArmTest, localLiteral, Widening } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
+import { armType } from "../../layout/shape.js";
+import { kindNever } from "@types/domains/domains";
+import { armOf } from "./place.js";
 import { Type } from "../../tree/type.js";
-import { operand, argumentValue } from "../slots/operand.js";
 
-export function optionalTags(program: Program, element: TypeId): uint32[] {
-    let tags: uint32[] = [];
-    if (tagged(program, element)) {
-        for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
-            tags.push(armTag(program, program.types.member(element, i)));
-        }
-    }
-    return move(tags);
-}
-
-export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null {
-    const program: borrow<Program> = shapes.program;
-    const place = rows.place(operation.place);
-    const source = operand(shapes, rows, operation.place);
-    if (source === null) {
-        return null;
-    }
-    let check = new ArmTest(move(source));
-    let matches = false;
-    for (let i: uint32 = 0; i < operation.arms.count; i += 1) {
-        const type = rows.at(operation.arms, i);
-        check.tags.push(armTag(program, type));
-        if (type.same(place.type)) {
-            matches = true;
-        }
-    }
-    if (!tagged(program, place.type)) {
-        return new Assign(operation.result.position, localLiteral(new Type("bool"), 0, matches ? 1 : 0));
-    }
-    return new Assign(operation.result.position, move(check));
-}
-
-export function widenValue(shapes: Shapes, code: Verified, id: OperationId, operation: Widen): Assign | null {
-    const program: borrow<Program> = shapes.program;
-    const closed = code.conversion(id);
-    const access = closed.access;
-    let source = argumentValue(shapes, operation.value, access.read());
-    if (source === null) {
-        return null;
-    }
-    const descriptor = descriptorConversion(program, closed.from, closed.to);
-    if (access.read()) {
-        if (!is<Reference>(source)) {
-            return null;
-        }
-        if (descriptor) {
-            return new Assign(operation.result.position, move(source));
-        }
-        if (tagged(program, closed.to)) {
-            if (!tagged(program, closed.from)) {
-                source.arm = armTag(program, closed.from);
-                source.scalarArm = armType(shapes, closed.from).scalar;
-            } else if (source.constant) {
-                source.lend = true;
+export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
+    const id = source.body.expression(node.value.expression).type;
+    if (!tagged(source.program, id)) {
+        let match = false;
+        for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
+            if (rowAt(node.types, i).position === id.position) {
+                match = true;
             }
-            return new Assign(operation.result.position, move(source));
         }
-        if (!tagged(program, closed.from)) {
-            return null;
+        const expression: borrow<Expression> = frame.routine.expressions[value];
+        if (!is<Reference | Literal | TextLiteral>(expression)) {
+            discard(frame, value);
         }
-        const payload = closed.payload;
-        const single = payload === null && closed.absent ? closed.to : payload;
-        if (single === null) {
-            return null;
+        return frame.add(new Syntax([match ? "true" : "false"], []));
+    }
+    let result = new ArmTest(new Child(value));
+    for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
+        result.tags.push(armTag(source.program, rowAt(node.types, i)));
+    }
+    return frame.add(move(result));
+}
+
+export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
+    const original = source.body.expression(node.value.expression).type;
+    if (original.position !== target.position && tagged(source.program, original) && tagged(source.program, target)) {
+        return deliverArms(frame, source, original, target, value);
+    }
+    return deliverValue(frame, source, original, target, value);
+}
+
+export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    if (
+        from.position === to.position &&
+        frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        tagged(source.program, to)
+    ) {
+        const previous = frame.type;
+        frame.type = armType(source.layout.shapes, to);
+        frame.variants.push(to);
+        const loaded = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        frame.type = previous;
+        return loaded;
+    }
+    if (from.position === to.position || source.program.types.kind(from).same(kindNever)) {
+        return value;
+    }
+    const outer = frame.type;
+    const type = armType(source.layout.shapes, to);
+    if (!tagged(source.program, to)) {
+        if (!tagged(source.program, from)) {
+            return value;
         }
-        const arm = armType(shapes, single);
-        if (source.constant) {
-            source.fields.push(new Member("Data", null));
-            source.fields.push(new Member("a", armTag(program, single)));
+        const projected = armOf(frame, source, value, to);
+        frame.type = outer;
+        return projected;
+    }
+    frame.type = type;
+    let result: uint32;
+    if (tagged(source.program, from)) {
+        result = deliverArms(frame, source, from, to, value);
+    } else {
+        if (absence(source.program, from)) {
+            const item: borrow<Expression> = frame.routine.expressions[value];
+            if (!is<Literal | Reference | DefaultValue>(item)) {
+                discard(frame, value);
+            }
+        }
+        frame.variants.push(to);
+        let aggregate = new Aggregate(type);
+        aggregate.armIndex = armTag(source.program, from);
+        aggregate.items.push(new Child(value));
+        result = frame.add(move(aggregate));
+    }
+    frame.type = outer;
+    return result;
+}
+
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const native = frame.routine.expressionTypes[value];
+    if (native.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        return value;
+    }
+    const saved = use.save;
+    const id =
+        saved !== null && native.union ? source.body.binding(saved).type : source.body.expression(use.expression).type;
+    const outer = frame.type;
+    frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
+    frame.requests.runtime.addresses = true;
+    const original: borrow<Expression> = frame.routine.expressions[value];
+    let result: uint32;
+    if (absence(source.program, id)) {
+        if (!is<Literal | Reference | DefaultValue>(original)) {
+            discard(frame, value);
+        }
+        result = frame.add(new Syntax(["default(global::Tsonic.Runtime.UnionLoan)"], []));
+    } else {
+        const whole = tagged(source.program, id);
+        const tag = armTag(source.program, id);
+        if (is<Reference>(original) && !original.constant && !native.scalar && !native.indirect) {
+            const slot: uint32 = original.slot;
+            stableHome(frame, slot);
+        }
+        const item: borrow<Expression> = frame.routine.expressions[value];
+        if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
+            let descriptor = new Reference(item.slot);
+            descriptor.constant = item.constant;
+            if (whole) {
+                descriptor.lend = true;
+            } else {
+                descriptor.arm = tag;
+            }
+            result = frame.add(move(descriptor));
         } else {
-            source.fields.push(projection(arm));
+            const prefix = whole ? "From(" : `Of(${tag}U, `;
+            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan.Snapshot(";
+            result = frame.add(new Syntax([text, "))"], [value]));
         }
-        let narrow = new Assign(operation.result.position, move(source));
-        narrow.bind = !arm.scalar && arm.keyword !== "global::Tsonic.Runtime.Binding";
-        return move(narrow);
     }
-    if (!access.owned()) {
-        return null;
+    frame.type = outer;
+    return result;
+}
+
+export function deliverArms(
+    frame: mut<Frame>,
+    source: Source,
+    selected: TypeId,
+    target: TypeId,
+    value: uint32,
+): uint32 {
+    const outer = frame.type;
+    const type = armType(source.layout.shapes, target);
+    frame.type = type;
+    frame.variants.push(target);
+    let input = value;
+    if (frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan") {
+        frame.variants.push(selected);
+        frame.type = armType(source.layout.shapes, selected);
+        input = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        frame.type = type;
     }
-    const owns = storage(shapes, closed.to);
-    if (descriptor || closed.from.same(closed.to)) {
-        if (owns && is<Reference>(source)) {
-            source.take = true;
+    let arms = new Widening(new Child(input), type);
+    for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
+        const member = source.program.types.member(selected, i);
+        for (let j: uint32 = 0; j < source.program.types.memberCount(target); j += 1) {
+            if (member.position === source.program.types.member(target, j).position) {
+                arms.tags.push(armTag(source.program, member));
+                break;
+            }
         }
-        let same = new Assign(operation.result.position, move(source));
-        same.install = owns;
-        return move(same);
     }
-    const name = new Type(`T${closed.to.position}`);
-    if (!tagged(program, closed.from)) {
-        if (!tagged(program, closed.to)) {
-            return null;
-        }
-        let aggregate = new Aggregate(name);
-        aggregate.armIndex = armTag(program, closed.from);
-        if (storage(shapes, closed.from) && is<Reference>(source)) {
-            source.take = true;
-        }
-        aggregate.items.push(move(source));
-        let assign = new Assign(operation.result.position, move(aggregate));
-        assign.install = owns;
-        return move(assign);
-    }
-    if (storage(shapes, closed.from) && is<Reference>(source)) {
-        source.take = true;
-    }
-    const destination = tagged(program, closed.to) ? name : null;
-    let conversion = new Widening(move(source), destination);
-    for (let i: uint32 = 0; i < closed.possible.count; i += 1) {
-        conversion.tags.push(armTag(program, code.at(closed.possible, i)));
-    }
-    let moved = new Assign(operation.result.position, move(conversion));
-    moved.install = owns;
-    return move(moved);
+    const result = frame.add(move(arms));
+    frame.type = outer;
+    return result;
 }

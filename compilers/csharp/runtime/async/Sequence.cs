@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -59,8 +60,10 @@ internal abstract class Iterator<T> : Source<T> where T : struct
             // The generated Start runs its close edge and stops right here.
             if (iterator.MoveNext()) throw new InvalidOperationException("Unopened sequence yielded");
         }
-        iterator.Dispose();
+        CloseCurrent(iterator);
     }
+
+    protected virtual void CloseCurrent(IEnumerator<T> active) => active.Dispose();
 }
 
 internal readonly struct Turn<T> where T : struct
@@ -78,6 +81,7 @@ internal struct Cursor<T> where T : struct
     private sealed class Registration(Source<T> source)
     {
         internal Source<T>? Active = source;
+        internal T Current;
     }
 
     private readonly Registration? registration;
@@ -113,12 +117,72 @@ internal struct Cursor<T> where T : struct
         return view;
     }
 
-    private Source<T> Begin()
+    public Enumerator GetEnumerator() => new(Take());
+
+    internal struct Enumerator(Cursor<T> cursor) : IDisposable
     {
-        var source = Source;
-        try { source.Request(); }
-        catch { Forget(); throw; }
-        return source;
+        private Cursor<T> remaining = cursor;
+        private T current;
+        public readonly T Current => current;
+        public bool MoveNext() => remaining.MoveNext(out current);
+        public void Dispose() => remaining.End();
+    }
+
+    internal AsyncReader ReadAsync(Flow owner) => new(Take(), owner);
+
+    internal struct AsyncReader(Cursor<T> cursor, Flow owner)
+    {
+        private Cursor<T> remaining = cursor;
+        public AsyncReader GetAsyncEnumerator() => new(remaining.Take(), owner);
+
+        public readonly T Current
+        {
+            get
+            {
+                var cell = remaining.registration!;
+                var value = cell.Current;
+                cell.Current = default;
+                return value;
+            }
+        }
+
+        public Request MoveNextAsync() => remaining.RequestNext(owner);
+
+        public ValueTask DisposeAsync()
+        {
+            remaining.End();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    // A ready request only transports the answer. A pending request uses
+    // the same gate for owner wake-up and close as the producer itself.
+    internal readonly struct Request : ICriticalNotifyCompletion
+    {
+        private readonly Registration? cell;
+        private readonly Advance<T>? pending;
+        private readonly bool more;
+
+        internal Request(bool more) => this.more = more;
+        internal Request(Cursor<T> cursor, Advance<T> pending)
+        {
+            cell = cursor.registration;
+            this.pending = pending;
+        }
+
+        public Request GetAwaiter() => this;
+        public bool IsCompleted => pending is null || pending.IsCompleted;
+        public void OnCompleted(Action next) => pending!.OnCompleted(next);
+        public void UnsafeOnCompleted(Action next) => pending!.UnsafeOnCompleted(next);
+
+        public bool GetResult()
+        {
+            if (pending is null) return more;
+            var turn = pending.GetResult();
+            if (!turn.More) return false;
+            cell!.Current = turn.Item;
+            return true;
+        }
     }
 
     // Only synchronous, plain elements enter the provider ABI.
@@ -221,16 +285,30 @@ internal struct Cursor<T> where T : struct
 
     internal readonly AsyncIterator<T>? Moves => Source as AsyncIterator<T>;
 
-    internal Advance<T>? Next(Flow owner, out Turn<T> reply)
+    private Request RequestNext(Flow owner)
     {
-        var source = Begin();
-        if (source.Worker is { Available: false } child)
+        var source = Source;
+        var cell = registration!;
+        try
         {
-            reply = default;
-            return new(owner, Take(), source, child);
+            if (source is AsyncIterator<T> moves)
+            {
+                bool more = moves.Step(out cell.Current, out bool waiting);
+                if (waiting) return new(this, new Advance<T>(owner, this, moves, moves));
+                if (!more) Forget();
+                return new(more);
+            }
+
+            source.Request();
+            if (source.Worker is { Available: false } child)
+                return new(this, new Advance<T>(owner, this, source, child));
+            return new(Read(source, out cell.Current));
         }
-        reply = Receive(source);
-        return null;
+        catch
+        {
+            Forget();
+            throw;
+        }
     }
 
     internal Turn<T> Receive(Source<T> source) =>

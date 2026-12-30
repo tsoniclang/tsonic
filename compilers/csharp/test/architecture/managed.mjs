@@ -40,7 +40,11 @@ const declaration =
     'lines.push(`    private static extern ${typeName(row.result.type)} Foreign${row.id}(${parameters.join(", ")});`);';
 
 function template(path, rows, source = readFileSync(path, "utf8")) {
-    if (path === "command/raw.ts" || path === "src/printer/pointer.ts" || path === "reader/inspection/Fields.cs") {
+    if (
+        path === "command/raw.ts" ||
+        path === "src/printer/machine/pointer.ts" ||
+        path === "reader/inspection/Fields.cs"
+    ) {
         if (!rawTemplate(path, source)) {
             rows.push(path + " altered raw projection");
         }

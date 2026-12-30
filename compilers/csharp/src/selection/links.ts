@@ -1,3 +1,4 @@
+import { adapterInputs } from "./runtime/executor.js";
 import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { kindArray } from "@types/domains/domains";
@@ -14,7 +15,7 @@ import type { External } from "@program/rows/boundary";
 import { metadata, displayScalar, transport } from "./arguments.js";
 import { Mismatch } from "./assembly.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Link, type OutputNames, type Supplier } from "./names.js";
@@ -36,7 +37,7 @@ function retained(program: Program, selected: Selection, type: Id<TypeRow>, orig
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = program.field(program.at(row.fields, i));
-        if (!field.content.owned() || !selected.hasDuty(field.type)) {
+        if (!field.content.owned() || !selected.facts.hasDuty(field.type)) {
             continue;
         }
         return new Refusal(
@@ -149,8 +150,8 @@ export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusa
     }
     let used = new IdList<ExternalKey>();
     let origins = createList<Origin>();
-    for (let n: uint32 = 0; n < rowCount(selected.demand); n += 1) {
-        const item = rowAt(selected.demand, n);
+    for (let n: uint32 = 0; n < rowCount(selected.facts.demand); n += 1) {
+        const item = rowAt(selected.facts.demand, n);
         const key = item.subject;
         if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
             if (opaqueValue(program, key)) {
@@ -262,15 +263,17 @@ export function buildAdapters(
         const external = program.external(key);
         const supplier = binding.supplier;
         if (external.rules.effects.foreign !== null) {
-            const call = foreignAdapter(program, layout, external, key.position, names.images);
+            let call = foreignAdapter(program, layout, external, key.position, names.images);
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
+            adapterInputs(program, selected, layout.executor, call);
+            layout.requests.adapter(call, binding.site);
             result.push(move(call));
             continue;
         }
         if (supplier === null) {
-            const runtime = runtimeAdapter(program, selected, layout, external, key.position);
+            let runtime = runtimeAdapter(program, selected, layout, external, key.position);
             if (runtime === null) {
                 const role = external.rules.effects.runtime;
                 return new Refusal(
@@ -279,11 +282,13 @@ export function buildAdapters(
                     binding.site,
                 );
             }
+            adapterInputs(program, selected, layout.executor, runtime);
+            layout.requests.adapter(runtime, binding.site);
             result.push(move(runtime));
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
-        const adapter = family(program, layout, external, key.position, link);
+        let adapter = family(program, layout, external, key.position, link);
         if (is<string>(adapter)) {
             return new Refusal("CSHARP_LINK", adapter, binding.site);
         }
@@ -311,6 +316,8 @@ export function buildAdapters(
                 );
             }
         }
+        adapterInputs(program, selected, layout.executor, adapter);
+        layout.requests.adapter(adapter, binding.site);
         result.push(move(adapter));
     }
     return move(result);

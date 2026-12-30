@@ -1,15 +1,14 @@
 import { design } from "../../design.js";
 import { Addressed } from "./address.js";
-import { type StorageUses } from "@program/targets/selection/storage";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Type } from "../tree/type.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
     readonly addressed: Addressed;
-    readonly uses: StorageUses;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;

@@ -32,7 +32,7 @@ export const rules: Rules = {
         return (local ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],
-    choices: new Map([["Jump", "tree/statement.ts"]]),
+    choices: new Map(),
 };
 
 // The hand-maintained inventory in part 1 covers files outside the paired compiler sources.

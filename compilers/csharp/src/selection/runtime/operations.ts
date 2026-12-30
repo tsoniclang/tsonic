@@ -22,7 +22,7 @@ import {
 import type { RuntimeRole } from "@source/facts";
 import { inlineCount } from "../../layout/class.js";
 import { failureTags } from "./reports.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import { kindArray, kindCallable, kindError, kindUInt32, kindSlice, kindVoid } from "@types/domains/domains";
@@ -39,7 +39,7 @@ function action(id: uint32, name: string): DelegateCall {
 }
 
 function subscription(program: Program, selected: Selection, layout: mut<Layout>, row: mut<Adapter>): boolean {
-    const install = selected.driver.install;
+    const install = selected.facts.driver.install;
     if (install === null) {
         return false;
     }
@@ -51,7 +51,7 @@ function subscription(program: Program, selected: Selection, layout: mut<Layout>
         return false;
     }
     row.subscription = new Subscription(
-        selected.bodies.instance(install),
+        selected.facts.bodies.instance(install),
         signature.result.position,
         carrier,
         armTag(program, present),

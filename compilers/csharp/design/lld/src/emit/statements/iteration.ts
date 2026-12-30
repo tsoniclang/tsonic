@@ -1,0 +1,100 @@
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Traversal } from "@core/bodies/statements";
+import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
+import { design } from "../../../design.js";
+
+/** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Its out slot is visible after a protected call. An async cursor protects the await once. The expression that starts the advance has its own boundaries. The cursor advance supplies the test, distinct from the request. Its null observation is evaluated once. */
+export function request(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    producer: uint32,
+): uint32 {
+    design();
+}
+
+/** [lld] Declare the item with the selected access, source stability and support. A suspended list element loan uses Loan.Index over the actual block and current saved position. Capture neither an advancing loop counter nor a transient CLR byref. Only an explicit index creates a source index binding. */
+export function deliver(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    value: uint32,
+): void {
+    design();
+}
+
+/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. Read exhausted on request even when the advance waits. Then follow left at the named exhaustion point. The two events can have different work. */
+export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Run the selected early source close after the current item. Preserve failed-request consumption and failure precedence. Follow onBreak at the common close. When that point owns a producer end the checked guard and end replace an additional unconditional Dispose. */
+export function close(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    value: uint32,
+): void {
+    design();
+}
+
+/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Capture the selected storage and position once, before the first suspension. Use the same indexed location for other retained byref items including a borrowed interface receiver. */
+export function traversalElement(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    index: uint32,
+): uint32 {
+    design();
+}
+
+/** [lld] Evaluate the traversal source once. For a suspended, unchanged read descriptor with no address requirement reserve a value save. Other byref saves keep their location. Finish the source handoff after the saved value is available. Its guard can feed both failure and exhaustion. */
+export function traversalSource(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+): uint32 {
+    design();
+}
+
+/** [lld] At a loop test or a traversal exhaustion, follow each active implicit left edge in its group. A native break implements the destination. */
+export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): void {
+    design();
+}
+
+/** [lld] An implicit native request needs no separate work on success, exhaustion, failure or close. An explicit advance is required when any selected start still has work. */
+export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
+    design();
+}
+
+/** [lld] Read only the native residual work of the request or close point. Never infer a lifetime from its place. */
+function requestWork(source: Source, event: Event): boolean {
+    design();
+}
+
+/** [lld] Select the payload after the cursor’s presence test. For a borrowed structured item with a retained address use UnionLoan.Place<T> before suspension. For an immediate use, project the arm directly. Copy or take only as directed by delivery. A receiver supplied to an interface also requires this location. */
+export function cursorItem(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    result: uint32,
+): uint32 {
+    design();
+}
+
+/** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
+export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    design();
+}
+
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. */
+export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    design();
+}
+
+/** [lld] Place the condition prefix and negative break at the actual loop test point. */
+export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
+    design();
+}

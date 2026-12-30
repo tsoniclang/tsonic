@@ -23,8 +23,8 @@ function compile(source, library = null) {
     assert.equal(checked.issue, null);
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
-    assert.ok(checked.program);
-    const output = api.emitCSharp(checked.program, api.createOptions());
+    assert.ok(checked.assembly);
+    const output = api.emitCSharp(checked.assembly, api.createOptions());
     assert.equal(output.diagnostic, null);
     assert.ok(output.project);
     return output.project;
@@ -80,7 +80,7 @@ export function main(): void {
         const result = run(project);
         assert.equal(result.status, expected === 42 ? 0 : 1, result.stderr);
         assert.equal(result.stdout, "");
-        assert.equal(result.stderr, expected === 42 ? "" : "Error: answer\n");
+        assert.equal(result.stderr, expected === 42 ? "" : "Error: answer\n    at main.ts:5:9\n");
     });
 }
 

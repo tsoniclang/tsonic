@@ -1,0 +1,179 @@
+import { type Frame, stableHome } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { type End, EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
+import { BindingRef } from "@core/bodies/structure";
+import { rowCount, type List, rowAt } from "@platform/list";
+import { carrierWord, carrierBlock } from "@types/rows/carrier";
+import { location } from "../expressions/places.js";
+import { Syntax, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
+import { Cleanup } from "@core/storage/layout";
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import { Host } from "@program/targets/control/bodies";
+import { storedInput } from "../../layout/loan.js";
+import { armType } from "../../layout/shape.js";
+import { eventAt } from "../frame/events.js";
+import type { Fault } from "@types/domains/operators";
+import { BoundCheck, type Change, type Guard, Location, MeasuredLength } from "@program/targets/control/events";
+import { Type } from "../../tree/type.js";
+import type { ConstantId } from "@core/storage/constant";
+import { constantOperand } from "../values/constant.js";
+
+export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
+    if (is<EndValue>(end)) {
+        const root = end.value.root;
+        if (
+            is<BindingRef>(root) &&
+            rowCount(end.value.path) === 0 &&
+            frame.claimed !== null &&
+            frame.claimed === root.position
+        ) {
+            return;
+        }
+        if (is<BindingRef>(root) && frame.homes.functions.containsKey(root.position)) {
+            return;
+        }
+        const carrier = source.program.types.carrier(end.type);
+        if (carrier !== null && carrierWord.same(carrier.kind)) {
+            return;
+        }
+        const value = location(frame, source, end.value);
+        if (carrier !== null && carrierBlock.same(carrier.kind)) {
+            const free = frame.add(new Syntax(["", ".Free()"], [value]));
+            frame.emit(new Evaluate(free));
+            return;
+        }
+        const hook = end.hook;
+        const layout = source.program.cleanup(end.type);
+        if (is<Cleanup>(layout) && layout.parts.count !== 0) {
+            const type = end.type.position;
+            frame.routine.endPolicies.push(type);
+            const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type) ? "__executor, " : "";
+            const code = frame.add(new Syntax([`M0.R${type}.End(${extra}ref `, ")"], [value]));
+            frame.emit(new Evaluate(code));
+            return;
+        }
+        if (hook !== null) {
+            const method = is<Id<ExternalKey>>(hook)
+                ? hook.position
+                : source.layout.shapes.selected.facts.bodies.instance(hook);
+            const executor = is<Id<ExternalKey>>(hook)
+                ? source.program.external(hook).rules.effects.needsExecutor
+                : source.layout.shapes.selected.facts.needsExecutor(method);
+            let call = new Invoke(method, executor);
+            call.native = is<Id<ExternalKey>>(hook);
+            let receiver = value;
+            if (!is<Id<ExternalKey>>(hook)) {
+                const body = source.layout.shapes.selected.body(method, new Host());
+                const formal = body.signature.receiver;
+                if (formal !== null && storedInput(body, formal, armType(source.layout.shapes, end.type))) {
+                    let cell = "";
+                    if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+                        const home = frame.homes.local(root);
+                        stableHome(frame, home);
+                        cell = frame.routine.variables[home].backing;
+                    }
+                    receiver = cell.isEmpty()
+                        ? frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]))
+                        : frame.add(new Syntax([cell], []));
+                    frame.requests.runtime.addresses = true;
+                }
+            }
+            call.arguments.push(new Child(receiver));
+            call.modes.push(receiver === value ? "ref " : "");
+            const code = frame.add(move(call));
+            frame.emit(new Evaluate(code));
+            return;
+        }
+        const call = frame.add(new Syntax(["", ".End()"], [value]));
+        frame.emit(new Evaluate(call));
+        return;
+    }
+    if (is<EndRange>(end)) {
+        const list = frame.homes.local(end.source);
+        const value = frame.add(new Reference(list));
+        const range = eventAt(source.body, end.bounds);
+        const check: borrow<Fault | BoundCheck | null> = range.check;
+        if (!is<BoundCheck>(check)) {
+            throw new Error("Missing detached range bounds");
+        }
+        const high = bound(frame, source, check.length);
+        const low = bound(frame, source, check.index);
+        const cursor = frame.temporary(new Type("uint"), "end");
+        frame.emit(new Declare(cursor, high, false));
+        const index = frame.add(new Reference(cursor));
+        const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        const type = armType(source.layout.shapes, end.element);
+        const call = frame.add(new Syntax([`${type.keyword}.End(ref `, "[(int)--", "])"], [value, index]));
+        frame.emit(new Evaluate(call));
+        frame.routine.leave();
+        frame.emit(new While(more, block, false));
+        return;
+    }
+    const owner = is<EndOffer>(end) ? end.value : end.binding;
+    if (frame.claimed !== null && frame.claimed === owner.position) {
+        return;
+    }
+    const index = frame.homes.local(owner);
+    const carrier = source.program.types.carrier(source.body.binding(owner).type);
+    const release = carrier !== null && carrierBlock.same(carrier.kind) ? ".Free()" : ".End()";
+    const reference = frame.add(new Reference(index));
+    const call = frame.add(new Syntax(["", release], [reference]));
+    frame.emit(new Evaluate(call));
+}
+
+export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Change>): void {
+    let tests: (uint32 | null)[] = [];
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const unless = rowAt(changes, i).unless;
+        if (unless === null) {
+            tests.push(null);
+        } else {
+            const name = flag(frame, unless, false);
+            const saved = frame.temporary(new Type("bool"), "unless");
+            frame.emit(new Declare(saved, name, false));
+            tests.push(saved);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        const target = flag(frame, change.guard, false);
+        const value = frame.add(new Syntax([change.value ? "true" : "false"], []));
+        const test = tests[i];
+        if (test !== null) {
+            const block = frame.routine.child();
+            const local = frame.add(new Reference(test));
+            const take = frame.add(new Syntax(["!", ""], [local]));
+            frame.routine.enter(block);
+            frame.emit(new Assign(target, value, "="));
+            frame.routine.leave();
+            frame.emit(new If(take, block, null));
+        } else {
+            frame.emit(new Assign(target, value, "="));
+        }
+    }
+}
+
+export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32 {
+    const key = `${guard.scope.position}.${guard.position}`;
+    const saved = frame.samples.get(key);
+    const home = snapshot && saved !== null ? saved : frame.guards[key];
+    return frame.add(new Reference(home));
+}
+
+function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId | MeasuredLength): uint32 {
+    if (is<MeasuredLength>(input)) {
+        return frame.add(new Reference(frame.homes.local(input.binding)));
+    }
+    if (is<Location>(input)) {
+        return location(frame, source, input);
+    }
+    const value = constantOperand(source.layout.shapes, input);
+    if (value === null) {
+        throw new Error("Missing bound constant");
+    }
+    return frame.add(move(value));
+}

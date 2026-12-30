@@ -13,6 +13,14 @@ Generated program files are output. Splitting those follows part 1.
 
 [Part 1](01-output.md#1-directory-structure) lists the files under `test/`.
 * `architecture/` checks the inventory, dependencies and use of shared answers.
+  Exercise `SelectedBody` under an import alias. Allow the required
+  `canSuspend` read. Reject a fallback for that fact, access to private
+  rows or facts, construction of a selected body, and writes to the program.
+  A removed verifier class cannot exercise the writer's current boundary.
+* `programs/readings/` checks the fourteen source examples, including the
+  broker fixture. Count C# including private helpers against the source
+  limit. Keep the build entry types under `build/target.d.ts` in the
+  inventory because clients use them to describe the public adapter.
 * `cases/` runs the shared cases and checks selection, including repeated names.
 * `command/` checks installation, native metadata, projection and generated output against the manifest.
 * `cost/` compares each group with handwritten C# kept beside its runner.
@@ -197,8 +205,14 @@ release JavaScript compiler in a fresh temporary directory.
 Read the manifest's `exports`, require Direct results and pass Direct inputs
 unchanged. For each Location pass the argument array and its original index.
 For `supplySerialSource(program, options, ...)` that index is 1.
-For `supplySourceClass(options, ...)` it is 0. The Ticket and shared case
-clients supply `CancellationTokenSource` as their synthetic executor class.
+For `supplySourceClass(options, ...)` it is 0. The standalone Ticket fixture supplies `CancellationTokenSource`.
+Shared case clients and their exit-status probe supply `CaseExecutor`, the
+same type accepted by `CaseFrames.registerFrame` and `stopFrame`. The probe
+compares the executor objects by identity across successive calls. Its second
+poll stops its own ticket and checks that release waits until poll returns.
+Build each safe case batch, including direct NativeAOT clients, with
+`AllowUnsafeBlocks=false` explicitly. A generated unsafe context must fail
+compilation. Keep pointer-only tests in their separate projects.
 For both reflective and direct calls read `Exported.executor`, pass the same
 reference first for each demanding call and dispose it after the case. Pure
 calls keep their source arguments. There is no per-project host entry.
@@ -232,8 +246,19 @@ independent of selection. The printer may use its own files, tree and formatting
 Reject even an import of runtime/catalog by the printer. The Tsonic runtime
 selector reads tree. The shipped C# runtime builds without compiler imports.
 Only the command combines reader and emitter.
-Each listed choice must have its class in the named owner. Check Jump and
-its unique labels in tree/statement. NumericMethod is a name and a mode.
+Check that `tree/statement.ts` alone declares `Goto` and `Label`, each
+exactly once, and includes each once in its `Statement` union. Fail on a
+missing, duplicate or misplaced declaration or a reintroduced `Jump`.
+Use the shared TypeScript parser for these declarations. The literal
+choice check is for fixed vocabularies. The destination numbers in this
+writer are local to a routine. Check the generated method for
+`failure/releases/order:result-evaluated-before-finalizer-return-1`.
+Require an actual jump, exactly one definition for each label and a
+definition for every jump target. Include negative examples with
+duplicate definitions and a missing destination. The SDK also checks
+these properties in each compiled application.
+
+NumericMethod is a name and a mode.
 Test both Right modes with -2 >> 1 and -2 >>> 1.
 Enforce the import restrictions by resolved symbol, including aliases,
 relative paths, re-exports, type imports, generated and transitive code.
@@ -249,7 +274,7 @@ evidence or an unmatched return must stop before body publication.
 These are compiler defects. No C# file may be produced for the bad body.
 The writer consumes the published result without a second validator.
 Test malformed steps, retained typing-only forms in unreachable blocks,
-impossible arrivals, missing Empty and a wrong FailedEnd suffix upstream.
+impossible arrivals, missing empty-sequence events and a wrong failed-end suffix upstream.
 For `if(c)break;else continue` change only the consumer's destination.
 Keep both work lists empty. The control test must fail.
 
@@ -314,7 +339,7 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | optional | 1.20 | Test the checked arm tag and move the selected payload into the join slot. The reference tests the CLR nullable presence bit. |
 | caught | 1.50 | A thrown fault keeps its immutable message and site. Reading the message creates no release duty. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
-| items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
+| items | 1.40 | Each request takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
 | stored | 1.20 | The sequence held in a record carries a movable handle. Resolve its reader on each request and consume it if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
 | passed, repeated | 1.25 | Resolve the movable parameter or each fresh cursor on every request. Restore the owner only after Current and keep the first cursor live for a possible early break. The CLR control retains a fixed enumerator per loop. |
 
@@ -337,13 +362,14 @@ Suspend in nested rounds. Dispose with the current item used only in a
 finalizer. Check current versus next, pending versus restored producer,
 a failed request without another close, a failed item end and a later
 failed close. The last failure wins. Require separate observable Indexed
-calls. Reject wrong indices, early takes and either incorrect `canGive`.
+calls. Reject wrong indices, early takes and a wrong or omitted `Event.giveTo`.
 Cover a protected wait, a finished read, a rebind and a saved copy.
 On rebind keep the snapshot. With permission and shared storage require
 one private copy at Replace. Reject missing evidence even on dead rows.
 
-Race item claim against Yield.closed. Only IfReady may test occupancy.
-Inject an error into the first outstanding RunEnd and check FailedEnd
+Race item claim against the closed outcome at an offer. Check that only
+the supplied held offer is ended. Fail the outstanding end and check its
+residual departure
 with closing still active. Repeat before first request with input duties,
 and after arrival before take. Verify Exhausted for the open requester.
 Test Storage, NoEnd and Cleanup independently of explicit copy permission.
@@ -355,7 +381,7 @@ Reject unexpected observable differences.
 
 Double iterations for `s=s+(p?part():".")` and `xs=[...xs,f()]` on
 locals, fields and indexed places. Cover formatting, independent calls,
-Widen and choices. Require linear copying only for `canGive`. Count bytes,
+Widen and choices. Require linear copying on the matching `Event.giveTo` grant. Count bytes,
 elements, relocations and each owner's ends separately from operand work.
 Fail the suffix before Replace and a temporary end after Replace. Check
 old then installed value in catch, exact end order and one release per
@@ -474,13 +500,20 @@ to the owner. Keep every existing budget. No result selects a fallback.
 Check [names and placement](01a-managed-forms.md), [values](02-values.md),
 [numbers](02a-numbers.md), [loans](03-loans-and-releases.md#reference-forms),
 [departures](03a-departures.md), [calls and control](04-functions.md),
-[frames](05-tasks-and-threads.md#requests-outcomes-and-frame-cases),
+[frames](05-tasks-and-threads.md#2-the-frame),
 [external calls](06-bindings.md#native-effects-in-emitted-source),
 [devices](09-kernels.md), [access](10-target-access.md) and
 [machine instructions](11-machine.md). Pair each permitted simplification
 with an input that needs the general form. Check the retained source site.
 
 ## Managed output checks
+
+The isolated raw printer has one pinned template at
+`src/printer/machine/pointer.ts`. Check its full SHA-256 in
+`test/architecture/raw.mjs`. The module writer calls the two generated
+`internal static` methods from a separate type in the same assembly.
+The approved relocation changes only those two access modifiers and the
+relative paths of the imports. Reject the former path as an exception.
 
 The architecture test scans the printer templates and runtime, the compiler
 project templates and the generated C# collected by program and case tests.
@@ -540,6 +573,8 @@ of libs, globals-native and node-native. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
 full trimmed source and multiplicity in test/architecture/pending.json.
 A line cannot move between files. Reject a new, changed or stale site.
+`test/programs/memory.test.mjs` checks native block behavior through
+the library. It has no permission to instrument NativeMemory calls.
 The C# platform owns descriptor access in native/Io.cs. No ordinary
 runtime or generated file may call a SafeHandle operation. Keep the
 separate inventory of the three SafeHandle operations
@@ -595,3 +630,81 @@ unsafe blocks disabled.
 ## Dependency inventory
 
 [Part 8a](08a-dependencies.md) owns dependency and native-file checks.
+
+## Stored handle access
+
+In the shared payload and collections example in `programs/owners`,
+read the record through both the original Arc and its clone before
+either is released. Require the constructor argument through each
+accessor. The C# compiler must bind the generic byref result even
+when its closed payload is a user record with a release duty.
+
+## Typed body writer gate
+
+Enforce the [file inventory](writer/inventory.md) and the [shared outline](../../../shared/design/hld/writers.md#common-writer-outline).
+No source, utility, printing, layout or test-only path in the writer
+can inspect verification instructions, construct a proof, follow a loan
+graph to infer backing, recover control or repeat an effect decision.
+Permit the projected cleanup plans through the typed interface. Check
+every concrete kind and its writer signature. Reject a missing form,
+unreachable second implementation, over-limit unit or dependency
+through a re-export. Check the two public contents answers independently
+and test a null list answer beside a fixed and growing list.
+
+For an owning struct with both read and write calls inspect the generated
+member declarations and each projected receiver. Require a readonly
+instance member or a static `in` helper for a readonly loan, `ref` for
+a mutable loan and no interface conversion or implicit temporary.
+Include a nested field. Check that mutation reaches the original owner,
+that its last value reaches its hook and that exactly one hook runs.
+Include a negative example with a non-readonly struct getter through
+`in`. Check the native handler for an unused error binding separately
+from a handler that reads the error and must preserve its spelling.
+
+Use the [fourteen readings](readings.md) as independent fixtures. Compare
+actual results and failure traces including close before first request,
+conditional transfer, failure of each argument, call, old end and later
+end, replacement installation and exact broker unlock order. Measure
+each emitted instance under the [four-times rule](../../../shared/design/hld/body-examples.md#4-size-tests)
+before compiling. Require complete attribution, including separate
+closures and any private wrappers. Scale failing sites while holding
+two fixed owners and count the same two scope ends. Keep the existing
+behavior, architecture, size and cost requirements in addition to this
+gate. Run the language programs with real results, then the compiler
+and library suites after the complete implementation.
+
+## Typed body readings
+
+The C# gate compiles all fourteen source spans with their fixture
+declarations. Measure the complete declarations in the emitted projects,
+including exclusive helpers, generated iterator methods and activation
+classes. The broker fixture selects shutdown to reach retire. Measure
+retire itself. Measure the arrow in accumulate both inside the parent
+and separately, and include the full File type and its individual
+constructor and close method. Feed the complete set to the common
+`checkReadingSizes` once. Missing declarations and compilation errors
+fail the gate. Test extraction keeps the exact emitted bytes and never
+rewrites the output. The approved denominators are in [readings](readings.md).
+
+### Suppliers for called language cases
+
+The called-case adapter links the shared fixtures in addition to the
+driver and boundary modules. Give `optionsFor` a separate
+`called` argument, false by default. Only `emit` sets it. Internal
+visibility has no bearing on native linkage. `selected` continues to
+require the missing-supplier diagnostic for an uncalled library
+whose external declaration has no fixture.
+
+Use the external module, declaring class and member as published.
+`fixtureMember(site)` maps the app's `native.ts` module to the
+existing `CaseProvider` operations. Its free `pass` forwards through
+`same`, its free `get` through `forward`, and `Cell.get` keeps
+its name. The constructor and external class use `CaseProvider.Cell`.
+The external class is fully qualified as `Tsonic.Generated.CaseProvider.Cell`
+in the fixture binding. When compiling several cases in one project, relocate
+this generated qualification along with its case namespace, preserving all
+string literals.
+For `app/entry`, `foreign` is the identity operation `same` and
+boolean `read` is the boolean overload of `abs`. Use the existing
+typed callback and class suppliers. No product binding depends
+on these fixture names.

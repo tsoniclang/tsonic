@@ -415,7 +415,11 @@ inputs, a handoff and a returned failure.
 ### Stored arguments of a copyable handle
 
 Close a generic source handle over the physical types of all stored
-arguments. A copy aliases the same CLR object and ends no payload.
+arguments. Select this contract by owner before examining record-shaped
+arguments or results for ordinary product conversion. For example, an
+allocation with a record payload returns `&T1` from its accessor.
+Substitute the record for `T1` and preserve the byref marker. Reject
+a mismatched signature without retrying as a product. A copy aliases the same CLR object and ends no payload.
 Emit a constructor as a call with the checked argument list, including
 an empty list. Transfer an owned argument in its selected representation, including
 its cleanup duty. A method returning it by value transfers that duty

@@ -1,145 +1,123 @@
+import { fieldStorage } from "../types/struct.js";
+import { fieldAt } from "../../layout/class.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldMember } from "../../tree/expression.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Type } from "../../tree/type.js";
-import { Id } from "@base/identity/id";
-import type { Body } from "@core/bodies/body";
-import type { Program } from "@program/rows/program";
-import { loan, carried } from "../../layout/loan.js";
-import { armType, sequenceType } from "../../layout/shape.js";
-import { armTag } from "../../layout/union.js";
-import { ScalarConstant } from "@core/storage/constant";
-import { SharedStep, ElementStep, ArmStep, FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
-import type { Slot } from "@core/storage/slot";
-import { identity, fieldAt } from "../../layout/class.js";
-import { Member, Reference } from "../../tree/expression.js";
+import { elementOf } from "./array.js";
+import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
+import { SharedField } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import { rowAt, rowCount } from "@platform/list";
+import { armType } from "../../layout/shape.js";
+import { discard } from "../frame/frame.js";
+import { absence, armTag } from "../../layout/union.js";
+import { Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
+import { constantOperand } from "./constant.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Component } from "@program/targets/control/events";
 
-export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference | null {
-    const program: borrow<Program> = shapes.program;
-    const place = rows.place(id);
-    const root = place.root;
-    let value = new Reference(is<Id<Slot>>(root) ? root.position : program.constant(root).value.position);
-    value.constant = !is<Id<Slot>>(root);
-    let type = is<Id<Slot>>(root) ? rows.slot(root).type : program.constant(root).type;
-    let lent = is<Id<Slot>>(root) && loan(program, type, rows.slot(root).content.read());
-    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        const step = rows.step(rows.at(place.steps, i));
-        if (is<TargetStep>(step)) {
-            if (value.address) {
-                value.fields.push(new Member("Value", null));
-                value.address = false;
-            }
-            type = step.type;
-            continue;
-        }
-        if (is<ArmStep>(step)) {
-            const armIndex = armTag(program, step.type);
-            if (armIndex === 0) {
-                // No payload exists for absence. A loan still needs a
-                // stable byte, including for a default UnionLoan.
-                value.fields.push(new Member(lent ? "absence" : "emptyArm", null));
-            } else if (lent) {
-                value.fields.push(projection(armType(shapes, step.type)));
-            } else {
-                value.fields.push(new Member("Data", null));
-                value.fields.push(new Member("a", armIndex));
-            }
-            lent = false;
-            type = step.type;
-            continue;
-        }
-        if (is<ElementStep>(step)) {
-            const member = indexed(shapes, type, step);
-            if (member === null) {
-                return null;
-            }
-            value.fields.push(member);
-            type = step.type;
-            continue;
-        }
-        if (is<SharedStep>(step)) {
-            if (!common(shapes, rows, step, lent, value)) {
-                return null;
-            }
-            lent = false;
-            type = step.type;
-            continue;
-        }
-        if (!is<FieldStep>(step)) {
-            return null;
-        }
-        if (identity(program, type)) {
-            value.fields.push(new Member("object", type.position));
-        }
-        value.fields.push(fieldMember(type.position, step.position));
-        const content = fieldAt(program, type, step.position).content;
-        lent = loan(program, step.type, content.read());
-        value.borrowed = carried(program, step.type, content.read()) && !content.owned();
-        value.address = !lent && !content.owned() && !value.borrowed;
-        type = step.type;
+export function projection(
+    frame: mut<Frame>,
+    source: Source,
+    part: Component,
+    receiver: uint32,
+    owner: TypeId,
+): uint32 {
+    if (is<FieldPath>(part)) {
+        const field = part.index;
+        const target = fieldStorage(source.layout, fieldAt(source.program, owner, field));
+        frame.type = target;
+        return fieldOf(frame, receiver, field);
     }
-    value.descriptor = lent;
-    return move(value);
+    if (is<SharedField>(part)) {
+        return sharedField(frame, source, receiver, part);
+    }
+    if (is<ArmPath>(part)) {
+        return armOf(frame, source, receiver, part.type);
+    }
+    if (is<SavedIndex>(part)) {
+        const key = part.index;
+        const item = is<BindingRef>(key)
+            ? new Reference(frame.homes.local(key))
+            : constantOperand(source.layout.shapes, key);
+        if (item === null) {
+            throw new Error("No operand for a saved index");
+        }
+        const index = frame.add(move(item));
+        frame.type = armType(source.layout.shapes, part.type);
+        return elementOf(frame, receiver, index, false, true);
+    }
+    if (frame.routine.expressionTypes[receiver].address) {
+        frame.type = armType(source.layout.shapes, part.type);
+        return frame.add(new Syntax(["", ".Value"], [receiver]));
+    }
+    return receiver;
 }
 
-export function projection(type: Type): Member {
-    let member = new Member("payload", null);
-    member.armType = type;
-    return member;
+export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {
+    const owner = frame.routine.expressionTypes[receiver];
+    const base = owner.indirect ? frame.add(new Syntax(["", `.Data<${owner.keyword}>()`], [receiver])) : receiver;
+    return frame.add(new FieldAccess(base, owner.keyword, position));
 }
 
-function element(program: Program, step: ElementStep): Member | null {
-    const index = step.index;
-    let member = new Member(is<Id<Slot>>(index) ? "variable" : "literal", null);
-    if (is<Id<Slot>>(index)) {
-        member.index = index.position;
-    } else {
-        const constant = program.value(index);
-        if (!is<ScalarConstant>(constant)) {
-            return null;
+export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
+    const owner = frame.routine.expressionTypes[receiver];
+    const type = armType(source.layout.shapes, arm);
+    frame.type = type;
+    if (absence(source.program, arm)) {
+        if (!is<Reference>(frame.routine.expressions[receiver])) {
+            discard(frame, receiver);
         }
-        member.index = constant.value.bits.word3;
+        return frame.add(new Syntax(["default(byte)"], []));
     }
-    return member;
+    if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        const method = type.scalar ? "Read" : "As";
+        return frame.add(new Syntax(["", `.${method}<${spelling}>()`], [receiver]));
+    }
+    const tag = armTag(source.program, arm);
+    return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
 }
 
-function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, value: mut<Reference>): boolean {
-    const program: borrow<Program> = shapes.program;
-    if (step.fields.count === 0) {
-        return false;
+export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
+    const native = frame.routine.expressionTypes[receiver];
+    const tagged = native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const target = armType(source.layout.shapes, part.type);
+    let value: uint32 | null = null;
+    let base = receiver;
+    if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
+        base = is<FieldAccess>(frame.routine.expressions[receiver])
+            ? frame.hold(receiver, "ref ")
+            : frame.keep(receiver);
     }
-    for (let i: uint32 = 0; i < step.fields.count; i += 1) {
-        const row = rows.member(rows.at(step.fields, i));
-        const index = row.position;
-        if (index === null) {
-            return false;
+    let i = rowCount(part.members);
+    while (i !== 0) {
+        i -= 1;
+        const member = rowAt(part.members, i);
+        const field = member.field;
+        if (field === null) {
+            continue;
         }
-        if (!fieldAt(program, row.member, index).content.owned()) {
-            return false;
+        const arm = member.type;
+        const owner = armType(source.layout.shapes, arm);
+        if (!tagged && owner.keyword !== native.keyword) {
+            continue;
         }
-        let member = new Member("common", armTag(program, row.member));
-        if (identity(program, row.member)) {
-            member.payload = row.member.position;
+        const item = tagged ? armOf(frame, source, base, arm) : base;
+        frame.requests.required.requireField(arm.position, field);
+        frame.type = target;
+        const current = fieldOf(frame, item, field);
+        if (value === null) {
+            value = current;
+        } else {
+            const tag = armTag(source.program, arm);
+            const condition = frame.add(new Syntax(["", `.Tag == ${tag}U`], [base]));
+            let selected = new Conditional(condition, current, value);
+            selected.byRef = true;
+            value = frame.add(move(selected));
         }
-        member.index = index;
-        member.product = row.member.position;
-        if (lent) {
-            member.armType = armType(shapes, row.member);
-        }
-        value.fields.push(member);
     }
-    value.fields.push(new Member("selected", null));
-    return true;
-}
-
-function indexed(shapes: Shapes, type: TypeId, step: ElementStep): Member | null {
-    let member = element(shapes.program, step);
-    if (member === null) {
-        return null;
+    if (value === null) {
+        throw new Error("No physical field in the selected union projection");
     }
-    const sequence = sequenceType(shapes, type);
-    if (sequence !== null) {
-        member.inline = !sequence.inlineStorage.isEmpty();
-    }
-    return member;
+    return value;
 }

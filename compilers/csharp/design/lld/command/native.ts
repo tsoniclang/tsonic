@@ -15,6 +15,7 @@ export function metadata(modules: Library[], names: mut<OutputNames>): void {
     design();
 }
 
+/** [lld] Bind local providers against the existing selection’s demand list. Never reselect from Program. */
 export function local(
     program: Program,
     selection: CSharpSelection,

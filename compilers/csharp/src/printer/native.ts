@@ -1,4 +1,4 @@
-import { printRawCall } from "./pointer.js";
+import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 import { printForeign } from "./foreign.js";
@@ -489,7 +489,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
           : collect(symbols, row, call, before);
     const statement = row.impossible || result === "void" ? expression : "return " + expression;
     const action = statement + ";";
-    lines.push(`    private static ${result} N${row.id}(${signature.join(", ")})`);
+    lines.push(`    internal static ${result} N${row.id}(${signature.join(", ")})`);
     lines.push("    {");
     writebacks(symbols, lines, row, cleanup);
     if (row.exclusive) {

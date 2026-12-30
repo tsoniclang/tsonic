@@ -2,96 +2,97 @@ import { design } from "../../design.js";
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import {
-    Line,
-    type Round,
-    type Statement,
-    type IfFlag,
-    type When,
-    type SelectCase,
-    type RememberFailure,
-    type IfReleaseFailed,
-    type IfEnded,
-} from "./statement.js";
+import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
+/** [lld] Lexical C# block. Children are appended directly by the statement writer. */
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
-    work: boolean;
-    replacesFailure: boolean;
-    yieldsItem: boolean;
-    terminal: boolean;
+    /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
+    label: string;
+    advance: string;
+    /** [lld] Index immediately after the authored loop body when a step or post-test prefix follows. */
+    advanceAt: uint32 | null;
     constructor(parent: uint32) {
         design();
     }
 }
 
-export class LoopScope {
-    readonly mark: uint32;
-    readonly step: boolean;
-    stepping: boolean;
-    readonly switches: uint32;
-    constructor(mark: uint32, step: boolean, switches: uint32) {
+/** [lld] Synchronous method or constructor with no control state after return. */
+export class Direct implements ImplicitlyCopyable {}
+
+/** [lld] A completed task retains its owned outcome without storing a continuation. */
+export class ReadyTask implements ImplicitlyCopyable {}
+
+/** [lld] A suspending task. Its selected inputs and native continuation own its storage. */
+export class AsyncTask implements ImplicitlyCopyable {}
+
+/** [lld] Native yield return. The request API can be asynchronous even when the underlying iteration never awaits. */
+export class IteratorBody implements ImplicitlyCopyable {
+    readonly asyncRequest: boolean;
+    constructor(asyncRequest: boolean) {
         design();
     }
 }
 
+/** [lld] Use the runtime request and offer gates when ordinary CLR disposal or yield cannot implement the required close. */
+export class GatedBody implements ImplicitlyCopyable {
+    readonly asyncRequest: boolean;
+    constructor(asyncRequest: boolean) {
+        design();
+    }
+}
+
+export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBody;
+
+/** [lld] A finished member with C# expressions, blocks and variables. Native suspension storage is separate from the writer's temporary Frame. */
 export class Routine {
+    readonly method: uint32;
     executor: string;
-    readyPairs: Map<uint32, uint32>;
-    inlineBody: boolean;
-    consumesEnvironment: boolean;
     authored: string;
-    receiver: uint32 | null;
-    onlyReady: boolean;
-    aliases: Map<uint32, uint32>;
-    constructs: boolean;
-    scalarChoice: boolean;
-    switches: uint32;
-    loops: LoopScope[];
-    crossings: Set<string>;
-    finishes: Set<uint32>;
-    sourceNames: Map<uint32, string>;
-    sourceModule: uint32;
+    /** [lld] True only for a lexical declaration at a LocalFunction node. */
+    lexical: boolean;
+    /** [lld] Local names reserved after every authored name, for the task owner and the SDK async function. */
+    flow: string;
+    execute: string;
+    /** [lld] Export symbol named by the selected cname attribute. */
     symbol: string | null;
+    sourceModule: uint32;
+    /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
+    receiver: uint32 | null;
+    /** [lld] The result borrows the struct receiver according to Signature.result.origins. A byref result requires an explicit receiver to preserve the CLR escape rules. */
+    returnsReceiver: boolean;
+    /** [lld] A static method takes the actual receiver as a byref argument instead of making a defensive struct copy. */
+    explicitReceiver: boolean;
+    constructs: boolean;
+    execution: Execution;
+    fallible: boolean;
+    outcome: Type;
+    collecting: boolean;
+    endPolicies: uint32[];
+    consumesEnvironment: boolean;
     element: uint32 | null;
     elementBinding: boolean;
-    readonly method: uint32;
+    unopened: uint32 | null;
+    gated: boolean;
+    /** [lld] At least one offer must resume into a selected overriding finalizer on close. */
+    resumeOnClose: boolean;
     result: Type;
-    outcome: Type | null;
-    iterator: boolean;
-    asyncIterator: boolean;
-    kept: Set<uint32>;
-    nativeSlots: Set<uint32>;
-    directIterator: boolean;
-    relays: Set<uint32>;
-    makers: Map<uint32, Round>;
     attributes: Attribute[];
-    flags: uint32[];
-    selectors: Set<uint32>;
-    selectedCases: Set<string>;
-    endPolicies: uint32[];
-    savesFailure: boolean;
-    collecting: boolean;
-    fallible: boolean;
-    returns: Set<uint32>;
-    lent: Set<uint32>;
-    omitted: Set<uint32>;
-    atBinding: Set<uint32>;
     captures: uint32[];
-    cells: Map<uint32, Type>;
-    stackEnvironment: boolean;
     inputs: uint32[];
-    slots: Variable[];
+    variables: Variable[];
+    expressions: Expression[];
+    expressionSites: Line[];
+    expressionTypes: Type[];
+    taken: Set<string>;
+    statements: Statement[];
     sites: Line[];
-    nodes: Statement[];
     blocks: Block[];
     current: uint32;
-    catches: uint32;
-    caughtYield: boolean;
 
-    add(this: mut<Routine>, item: owned<Statement>): void {
+    add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         design();
     }
 
@@ -103,28 +104,12 @@ export class Routine {
         design();
     }
 
+    /** [lld] Append a finished operand prefix at the current evaluation point after preserving the earlier operands. Keep lexical compound statements intact. */
+    appendPrefix(this: mut<Routine>, child: uint32): void {
+        design();
+    }
+
     leave(this: mut<Routine>): void {
-        design();
-    }
-
-    requireExit(this: mut<Routine>): void {
-        design();
-    }
-
-    branch(
-        this: mut<Routine>,
-        test: owned<Expression | IfFlag | When | SelectCase>,
-        yes: uint32,
-        no: uint32 | null,
-    ): void {
-        design();
-    }
-
-    conditional(this: mut<Routine>, test: RememberFailure | IfReleaseFailed | IfEnded): void {
-        design();
-    }
-
-    hasBlock(): boolean {
         design();
     }
 
@@ -134,10 +119,17 @@ export class Routine {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    name: string;
     type: Type;
     optional: string;
     readonly mode: string;
     captured: boolean;
+    /** [lld] A declaration emitted in the routine can host a cell. Never promote an incoming reference or the receiver this way. */
+    localStorage: boolean;
+    /** [lld] An anonymous owned temporary with conditional occupancy needs storage visible to its later guarded end. */
+    conditional: boolean;
+    /** [lld] Native name of the stable Loan for a captured owner that needs a shared cell. Empty for a lexical capture. */
+    backing: string;
     readonly scope: uint32;
 
     constructor(type: Type, mode: string, scope: uint32) {
