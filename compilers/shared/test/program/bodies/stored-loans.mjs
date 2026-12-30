@@ -473,3 +473,70 @@ export async function resultLoans(api) {
     check(api.textBody(sent, "relay", null), false, true);
     check(api.textBody(sent, "send", null), false, false);
 }
+
+export async function indirectResults(api) {
+    const source = await readFile(
+        "test/cases/corpus/loans/origins/loan-lifetimes/view-of-part-of-returned-loan.ts",
+        "utf8",
+    );
+    const choices =
+        source +
+        `
+        function other(v: F): borrow<F, v> { return v; }
+        type Read = (v: F) => borrow<F, v>;
+        function store(fn: Read, x: F): int32 { const kept = new V(fn(x).parsed); return kept.p.n; }
+        function look(fn: Read, x: F): int32 { return fn(x).parsed.n; }
+        export function apply(x: F): int32 { return store(id, x) + look(other, x); }
+        export function once(x: F): int32 { return look(id, x); }
+
+        interface Pick { get(v: F): borrow<F, v>; }
+        class First implements Pick { constructor() {} get(v: F): borrow<F, v> { return v; } }
+        class Last implements Pick { constructor() {} get(v: F): borrow<F, v> { return v; } }
+        function stored(fn: Pick, x: F): int32 { const kept = new V(fn.get(x).parsed); return kept.p.n; }
+        function looked(fn: Pick, x: F): int32 { return fn.get(x).parsed.n; }
+        export function dispatch(x: F): int32 { return stored(new First(), x) + looked(new Last(), x); }
+        export function inspect(x: F): int32 { return looked(new First(), x); }
+    `;
+    for (const [entry, kind, methods, retained] of [
+        ["apply", "Callable", ["id", "other"], true],
+        ["once", "Callable", ["id"], false],
+        ["dispatch", "DispatchSlot", ["get", "get"], true],
+        ["inspect", "DispatchSlot", ["get"], false],
+    ]) {
+        const project = projectOf({ library: true, source: choices, ambient: { app: ["lang:all"] } });
+        const { assembly, diagnostics } = api.checkSource(build(api, project));
+        assert.deepEqual(diagnostics, []);
+        const selected = api.textSelection(assembly, entry);
+        const seen = [];
+        const results = [];
+        for (const { number, device, proof } of api.readings(assembly, selected)) {
+            const body = api.readingBody(selected, number, device);
+            if (methods.includes(body.definition.name)) {
+                seen.push(body.definition.name);
+                results.push(body.signature.result);
+            }
+            for (const id of proof.expressions) {
+                const row = api.textExpression(body, id);
+                if (api.variantExpression(row.kind) !== "Call") {
+                    continue;
+                }
+                const target = row.kind.value.target.target;
+                if (api.variantTarget(target) !== kind) {
+                    continue;
+                }
+                if (kind === "Callable") {
+                    assert.equal(target.value.known, null);
+                } else {
+                    assert.equal(target.value.suppliers.length, methods.length);
+                }
+                results.push(target.value.result);
+            }
+        }
+        assert.deepEqual(seen.sort(), methods, entry);
+        assert.equal(results.length, methods.length * 2, entry);
+        for (const result of results) {
+            assert.equal(result.storedLoan, retained, entry);
+            assert.equal(result.interfaceLoan, false, entry);
+        }
+    }
+}
