@@ -9,7 +9,13 @@ import { projectOf } from "../../cases/read.mjs";
 import { initialGuards, joinedGuards, terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
 import { closePermission, endPermissions, endSafety } from "./async-end.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
-import { presentPayload, specializedStores, statementChoices, foldedStatement } from "./specialization.mjs";
+import {
+    conversionWaits,
+    presentPayload,
+    specializedStores,
+    statementChoices,
+    foldedStatement,
+} from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
 import {
     acknowledgement,
@@ -51,6 +57,7 @@ test("statement choices hand off each reached task and have no value", () =>
         addFrame(client, project);
     }));
 test("a proven present statement only observes its input", () => foldedStatement(api));
+test("a closed numeric conversion carries only its own failure into finally", () => conversionWaits(compile));
 test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
 test("a failed clear ends the partial receiver and then the unconsumed constructor argument", () =>

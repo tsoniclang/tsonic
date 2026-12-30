@@ -32,6 +32,32 @@ function assignment(api, source) {
     }
 }
 
+// A non-failing closed conversion has no exceptional entry into its caller's finally.
+export function conversionWaits(compile) {
+    for (const [source, operand, canFailForByte] of [
+        ["float64", "x", true],
+        ["float64", "300.5", true],
+        ["float64", "3.7", false],
+        ["T", "x", false],
+    ]) {
+        for (const target of ["uint8", "float32"]) {
+            const body = compile(`
+                function convert<T extends uint8 | float32>(x: ${source}): T { return T(${operand}); }
+                export function run(x: ${source === "T" ? target : source}): ${target} {
+                    let result: ${target} = 0;
+                    let seen: int32 = 0;
+                    try { result = convert<${target}>(x); } finally { seen += 1; }
+                    return result;
+                }
+            `)();
+            const region = body.named("protected")[0].value;
+            const finalizer = body.statements[region.finalizer.position].value;
+            const waits = [body.event(finalizer.fallthrough).outcomes.value].flat();
+            assert.equal(waits.length, canFailForByte && target === "uint8" ? 2 : 1, body.source);
+        }
+    }
+}
+
 export function specializedStores(api) {
     // The conversion is an identity for int32, a proper injection for string.
     for (const actual of ["int32", "string"]) {
