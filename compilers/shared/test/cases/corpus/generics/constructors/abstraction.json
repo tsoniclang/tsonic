@@ -262,11 +262,17 @@
           "library": true,
           "refused": [
             {
-              "code": "SIG05",
-              "at": "Mappable<F>",
+              "code": "CAP01",
+              "at": "Mappable",
               "start": 179,
-              "end": 190,
-              "related": []
+              "end": 187,
+              "related": [
+                {
+                  "at": "Mappable",
+                  "start": 50,
+                  "end": 58
+                }
+              ]
             }
           ]
         }

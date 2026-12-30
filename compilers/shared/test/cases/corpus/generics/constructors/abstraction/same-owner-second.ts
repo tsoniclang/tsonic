@@ -4,7 +4,7 @@ interface Mappable<F extends typefn<1>> {
     map<U>(value: owned<F<U>>): origins<F<U>, value>;
 }
 class Result<T, E> implements Mappable<Result<_, E>> {
-    map<U>(value: owned<Result<U, E>>): origins<Result<U, E>, value> { return move(value); }
+    map<U>(value: owned<Result<U, E>>): Result<U, E> { return move(value); }
 }
 function through<F extends typefn<1>, U, M extends Mappable<F>>(m: M, value: owned<F<U>>): origins<F<U>, value> {
     return m.map<U>(move(value));
