@@ -156,8 +156,8 @@ test("the abandoned task finishes on an exceptional exit and releases a late res
     );
 });
 
-test("for await waits for return and preserves the error of the loop body", () => {
-    const output = traced(
+test("a waiting loop waits for return and fails with the close error, also after a failed body", () => {
+    traced(
         `
         async function* rows(): AsyncSequence<int32> {
             try { yield 3; } finally { note(4); throw new Error("closing"); }
@@ -173,10 +173,26 @@ test("for await waits for return and preserves the error of the loop body", () =
         ["run"],
         `
         for (const flag of [true, false]) {
-            await assert.rejects(api.run(flag), {message: flag ? "body" : "closing"});
+            await assert.rejects(api.run(flag), {message: "closing"});
             events(3, 4);
         }
     `,
+    );
+});
+
+test("a waiting loop whose body and close cannot both fail is a native for await", () => {
+    const output = traced(
+        `
+        async function* rows(): AsyncSequence<int32> { try { yield 3; yield 5; } finally { note(4); } }
+        export async function run(): Task<void> {
+            for await (const item of rows()) {
+                note(item);
+                break;
+            }
+        }
+    `,
+        ["run"],
+        "await api.run(); events(3, 4);",
     );
     assert.match(sourceOf(output), /for await \(const /);
     assert.doesNotMatch(sourceOf(output), /\.return\(/);

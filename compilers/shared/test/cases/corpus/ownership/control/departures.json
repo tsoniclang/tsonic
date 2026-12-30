@@ -151,6 +151,20 @@
       "rule": "Breaking a waiting loop closes the generator and delivers the cleanup failure",
       "noRuntime": "Application main checks the error and cannot be selected as a library call.",
       "cases": [{ "name": "async-close", "accepted": true }]
+    },
+    {
+      "rule": "When the body of a loop and the close of its producer both fail, the loop fails with the close error, waiting or not",
+      "noRuntime": "Application main checks the error and cannot be selected as a library call.",
+      "cases": [
+        {
+          "name": "async-close-after-a-failed-body",
+          "accepted": true
+        },
+        {
+          "name": "close-after-a-failed-body",
+          "accepted": true
+        }
+      ]
     }
   ]
 }
