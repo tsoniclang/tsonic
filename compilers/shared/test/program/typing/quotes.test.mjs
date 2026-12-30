@@ -8,7 +8,7 @@ before(async () => {
     api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function checked(modules) {
+function check(modules) {
     const project = api.createProject(false);
     addSchema(api, project);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -18,7 +18,11 @@ function checked(modules) {
         api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
     }
     api.addRoot(project, "app", "entry.ts");
-    const { assembly, diagnostics } = api.checkSource(project);
+    return api.checkSource(project);
+}
+
+function checked(modules) {
+    const { assembly, diagnostics } = check(modules);
     const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify([...diagnostics].map(row => [row.code, row.site.start, row.site.end])));
     return program;
@@ -137,11 +141,8 @@ test("an invalid call or transfer points back to the quoted declaration", () => 
     ]) {
         const source = `import { move } from "lang:ownership"; const test: ast<(x: int32) => boolean> = x => x > 1;
             export function run(): void { const bad = ${use}; }`;
-        const project = api.createProject(false);
-        addSchema(api, project);
-        api.addModule(project, "app", "entry.ts", Buffer.from(source + graphImports));
-        api.addRoot(project, "app", "entry.ts");
-        const { diagnostics } = api.checkSource(project);
+        const { issue, diagnostics } = check({ entry: source });
+        assert.equal(issue, null);
         assert.deepEqual(
             [...diagnostics].map(row => [row.code, row.site.start, row.related[0]?.start]),
             [[code, source.lastIndexOf("test"), source.indexOf("test")]],
