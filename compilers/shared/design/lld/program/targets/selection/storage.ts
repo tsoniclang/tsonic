@@ -146,6 +146,10 @@ export class StorageUses {
  * edges even when no replacement occurs. Do not infer a write or retention.
  * A closed direct call alone adds no such requirement.
  *
+ * Input zero of ReplaceValue exchanges the value at its original place.
+ * Retain the whole replacement fact, but the operation creates no address
+ * requirement. Preserve any address required by a separate use.
+ *
  * Close replacement first. Require an address where a mutable loan can
  * replace its whole referent across a call (both actual and formal),
  * a return or storage in a local or field. Include a named owner lent
