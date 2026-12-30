@@ -1,7 +1,7 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runtime as runtimeFolder } from "../support/build.mjs";
@@ -41,7 +41,10 @@ export function commandResult(command, cwd, action, status, env = process.env) {
     return report;
 }
 
-export function supplyRuntime(dir) {
+// The projects of one test file share their inspected crates, as the projects below one installation do.
+const inspections = temporaryDirectory("rust inspections ");
+
+export function supplyRuntime(dir, shared = true) {
     const libs = fileURLToPath(libraries);
     const packages = join(dir, "node_modules/@tsonic");
     cpSync(runtimeFolder, join(packages, "rust/runtime"), { recursive: true });
@@ -77,4 +80,7 @@ export function supplyRuntime(dir) {
         dependencies: { "@tsonic/common": "0.3.0" },
     };
     writeFileSync(join(dir, "node_modules/@tsonic/rust/package.json"), JSON.stringify(wrapper));
+    if (shared) {
+        symlinkSync(inspections, join(dir, "node_modules/.cache"), "dir");
+    }
 }

@@ -8,7 +8,7 @@ import { Tools } from "./cargo";
 import { Marker } from "./markers";
 import { Document } from "./document";
 import { Homes } from "./homes";
-import { Loaded } from "./loaded";
+import { Documents, Loaded } from "./loaded";
 import { Crate, Library, Link, Item } from "./links";
 
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
@@ -24,6 +24,8 @@ export function standard(root: string): boolean {
 }
 
 export class Reader {
+    /** Where the documents of the crates come from. */
+    supplied: Documents;
     tools: Tools;
     folder: string;
     aliases: Map<string, string>;
@@ -39,7 +41,7 @@ export class Reader {
     }
     wrapperHomes: Map<string, string>;
 
-    constructor() {
+    constructor(supplied: owned<Documents>) {
         design();
     }
 

@@ -1,6 +1,19 @@
 // Bootstrap for Node. Return Cargo fields verbatim. The version policy lives in cargo.ts.
-import { readFileSync, realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    realpathSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
 
 export function version() {
     return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -86,18 +99,12 @@ export function archive(pkg, locked, homes) {
             const bytes = readFileSync(file);
             const checksum = digest(bytes);
             if (locked.includes("\n" + record + '\nchecksum = "' + checksum + '"\n')) {
-                return { bytes, checksum };
+                return { file, bytes, checksum };
             }
         }
     }
     throw Error("No cached archive matches Cargo.lock for " + filename);
 }
-
-import { homedir } from "node:os";
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, relative } from "node:path";
 
 function run(folder, command, args, inspect = false, architecture = null) {
     const env = { ...process.env, CARGO_NET_OFFLINE: "true", CARGO_BUILD_JOBS: "1" };
@@ -183,7 +190,7 @@ export function targetTriple(folder) {
     return targetOf(ask(realpathSync(folder), compilerCommand(), ["-vV"]));
 }
 
-function digest(value) {
+export function digest(value) {
     return createHash("sha256").update(value).digest("hex");
 }
 
@@ -210,20 +217,25 @@ function cargoHome() {
     return process.env.CARGO_HOME ?? join(homedir(), ".cargo");
 }
 
-// The files that decide the graph of a folder, with their contents: the lock, each manifest outside of the registry, also
-// those of packages that no crate uses, and the settings of Cargo.
-function graphInputs(folder, graph) {
-    const settings = [cargoHome()];
+// The files with settings of Cargo for a folder.
+function settings(folder) {
+    const places = [cargoHome()];
     for (let dir = folder; ; dir = dirname(dir)) {
-        settings.push(join(dir, ".cargo"));
+        places.push(join(dir, ".cargo"));
         if (dirname(dir) === dir) {
             break;
         }
     }
+    return places.flatMap(dir => ["config", "config.toml"].map(name => join(dir, name))).filter(existsSync);
+}
+
+// The files that decide the graph of a folder, with their contents: the lock, each manifest outside of the registry, also
+// those of packages that no crate uses, and the settings of Cargo.
+function graphInputs(folder, graph) {
     const files = [join(graph.workspace_root, "Cargo.lock"), join(graph.workspace_root, "Cargo.toml")]
         .concat(graph.packages.filter(p => p.source === null).map(p => p.manifest_path))
-        .concat(settings.flatMap(dir => ["config", "config.toml"].map(name => join(dir, name))).filter(existsSync));
-    return [...new Set(files)].map(path => [path, contentOf(path).digest]);
+        .concat(settings(folder));
+    return [...new Set(files)].map(path => [path, contentOf(path)]);
 }
 
 // The graph is asked once. An inspection may use it only while the files that decided it are the same.
@@ -232,22 +244,55 @@ function unchanged(folder, target, graph) {
     if (JSON.stringify(known.inputs) !== JSON.stringify(graphInputs(folder, graph))) {
         throw Error(changed);
     }
-    return known.inputs;
 }
 
-// The content is read once for each state of the file. A write changes the state time, which no program can set.
-function contentOf(path) {
-    const { dev, ino, size, mtimeNs, ctimeNs } = statSync(path, { bigint: true });
-    const state = [dev, ino, size, mtimeNs, ctimeNs].join(" ");
-    let known = contents.get(path);
-    if (known === undefined || known.state !== state) {
-        const data = readFileSync(path);
-        const reaches =
-            path.endsWith(".rs") && /\b(?:include\w*|env|option_env)\s*!|#\s*\[\s*path\b/.test(data.toString());
-        known = { state, digest: digest(data), reaches };
-        contents.set(path, known);
+// The state and the contents of an input. A write changes the state time, which no program can set.
+function observe(path) {
+    try {
+        const found = statSync(path, { bigint: true });
+        const recent = found.ctimeMs + 2000n > BigInt(Date.now());
+        const { dev, ino, size, mtimeNs, ctimeNs } = found;
+        return { found, recent, state: [dev, ino, size, mtimeNs, ctimeNs].join(" ") };
+    } catch (error) {
+        if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+            throw error;
+        }
+        return { found: null, recent: false, state: absent };
     }
-    return known;
+}
+
+const absent = "absent";
+
+// Empty for a file that changed in the last two seconds: a second write could leave the same state.
+export function states(paths) {
+    return paths.map(path => {
+        const { recent, state } = observe(path);
+        return recent ? "" : state;
+    });
+}
+
+// The content is read once for each state of the file. The content of a folder is the names in it.
+function contentOf(path) {
+    const { found, state } = observe(path);
+    if (found === null) {
+        return absent;
+    }
+    const known = contents.get(path);
+    if (known !== undefined && known.state === state) {
+        return known.digest;
+    }
+    const hash = digest(found.isDirectory() ? readdirSync(path).sort().join("\0") : readFileSync(path));
+    contents.set(path, { state, digest: hash });
+    return hash;
+}
+
+export function variable(name) {
+    const value = process.env[name];
+    return value === undefined ? [] : [value];
+}
+
+export function digests(paths) {
+    return paths.map(contentOf);
 }
 
 function resolveEdge(graph, folder, alias) {
@@ -266,156 +311,132 @@ function resolveEdge(graph, folder, alias) {
     return { pkg, lib, features: graph.resolve.nodes.find(n => n.id === pkg.id).features };
 }
 
-function sources(root, state) {
-    for (const entry of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
-        Buffer.compare(Buffer.from(a.name), Buffer.from(b.name)),
-    )) {
-        const path = join(root, entry.name);
-        if (entry.isSymbolicLink()) {
-            state.reusable = false;
-            continue;
-        }
-        if (entry.isDirectory()) {
-            if (![".git", "target", "node_modules"].includes(entry.name)) {
-                sources(path, state);
-            }
-        } else if (entry.isFile()) {
-            const content = contentOf(path);
-            state.files.set(path, content.digest);
-            if (content.reaches) {
-                state.reusable = false;
-            }
-        }
-    }
-}
-
-function snapshot(root, graph, selected, compiler, target) {
-    const state = { files: new Map(), reusable: true };
-    const lock = join(graph.workspace_root, "Cargo.lock");
-    const locked = readFileSync(lock);
-    state.files.set(lock, digest(locked));
-    const pkg = selected.pkg;
-    let checksum = pkg.source?.startsWith("registry+") ? archive(pkg, locked.toString(), [cargoHome()]).checksum : null;
-    const reached = new Set();
+// The part of the locked graph that a package reaches without its development dependencies.
+function below(graph, id) {
+    const rows = new Map();
     function visit(id) {
-        if (reached.has(id)) {
+        if (rows.has(id)) {
             return;
         }
-        reached.add(id);
-        const pkg = graph.packages.find(p => p.id === id);
         const node = graph.resolve.nodes.find(n => n.id === id);
-        if (pkg.targets.some(t => t.kind.some(k => ["custom-build", "proc-macro"].includes(k)))) {
-            state.reusable = false;
-        }
-        const folder = dirname(pkg.manifest_path);
-        sources(folder, state);
-        // The selected crate is visited first. For path and git packages
-        // record its own files before descending into the dependency graph.
-        if (id === selected.pkg.id && !checksum) {
-            checksum = digest(
-                JSON.stringify(
-                    [...state.files]
-                        .filter(([file]) => file !== lock)
-                        .map(([file, hash]) => [relative(folder, file), hash]),
-                ),
-            );
-        }
-        for (const edge of node.deps) {
-            if (edge.dep_kinds.some(k => k.kind !== "dev")) {
-                visit(edge.pkg);
-            }
-        }
+        const deps = node.deps
+            .map(d => [d.name, d.pkg, d.dep_kinds.filter(k => k.kind !== "dev").map(k => [k.kind, k.target])])
+            .filter(([, , kinds]) => kinds.length)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        rows.set(id, [id, node.features, deps]);
+        deps.forEach(([, pkg]) => visit(pkg));
     }
-    visit(selected.pkg.id);
-    // Also the manifests of packages that this crate does not use: they decide the graph.
-    for (const [path, hash] of unchanged(root, target, graph)) {
-        state.files.set(path, hash);
-    }
-    const environment = Object.entries(process.env)
-        .filter(([key]) => /^(CARGO|RUST|HOST|TARGET|PATH)/.test(key))
-        .sort();
-    const key = digest(JSON.stringify([compiler, target, environment, selected.pkg.id, graph, [...state.files]]));
-    return { key, files: [...state.files.keys()], reusable: state.reusable, checksum };
+    visit(id);
+    return [...rows.values()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-// Only Cargo's intermediate artifacts are shared. Every inspection still
-// writes Rustdoc JSON to its own empty target directory.
-function intermediates(folder, graph, compiler, target) {
-    const root = realpathSync(folder);
-    const state = { files: new Map(), reusable: true };
-    for (const pkg of graph.packages) {
-        if (pkg.source !== null || dirname(pkg.manifest_path) === root) {
+// What Cargo and Rustdoc read apart from the graph and the files of the packages.
+function surroundings(folder, graph) {
+    const environment = Object.entries(process.env)
+        .filter(([key]) => /^(CARGO|RUST|HOST|TARGET)/.test(key))
+        .sort();
+    const workspace = join(graph.workspace_root, "Cargo.toml");
+    const profiles = /^\s*\[\s*profile\b/m.test(readFileSync(workspace, "utf8")) ? contentOf(workspace) : "";
+    return [environment, settings(folder).map(path => [path, contentOf(path)]), profiles];
+}
+
+const signatures = ["-Z", "unstable-options", "--document-private-items", "--document-hidden-items"];
+const printed = ["--output-format", "json"];
+
+// Cargo decides which build products in the shared folder of the project are fresh. It runs in the root of the inspected
+// project, and Rustdoc writes to a folder of its own.
+function rustdoc([project, root], target, work, options, output) {
+    const build = join(project, "target/tsonic/read/build");
+    const shared = /[{}]/.test(build) ? [] : ["--config", "build.build-dir=" + JSON.stringify(build)];
+    const place = ["--locked", "--offline", "--target", target, "--target-dir", work];
+    const messages = ["--message-format", "json-render-diagnostics"];
+    return run(
+        root,
+        "cargo",
+        ["rustdoc", ...shared, ...options, ...place, ...messages, "--", ...signatures, ...output],
+        true,
+    );
+}
+
+// Relative names in the answers for a package of the workspace start at its root, others at the package.
+function base(graph, pkg) {
+    const folder = dirname(pkg.manifest_path);
+    const inside = pkg.source === null && !relative(graph.workspace_root, folder).startsWith("..");
+    return inside ? graph.workspace_root : folder;
+}
+
+// The dependency file of a product stands beside it: for a library without its prefix, for a build script, which has a
+// folder of its own, under the name that the compiler gave it.
+function dependencyFile(file, script) {
+    const folder = dirname(file);
+    if (script) {
+        const name = readdirSync(folder).find(entry => /^build_script_.*\.d$/.test(entry));
+        return name === undefined ? undefined : join(folder, name);
+    }
+    const name = basename(file).replace(/\.[^.]*$/, "");
+    return [name, name.replace(/^lib/, "")].map(stem => join(folder, stem + ".d")).find(existsSync);
+}
+
+function productInputs(graph, messages) {
+    const rows = [];
+    for (const line of messages.split("\n").filter(text => text.startsWith("{"))) {
+        const row = JSON.parse(line);
+        const pkg = graph.packages.find(p => p.id === row.package_id);
+        if (pkg === undefined) {
             continue;
         }
-        sources(dirname(pkg.manifest_path), state);
+        const folder = dirname(pkg.manifest_path);
+        rows.push("file", pkg.manifest_path, "");
+        if (row.reason === "build-script-executed") {
+            rows.push("script", join(dirname(row.out_dir), "output"), folder);
+        } else if (row.reason === "compiler-artifact") {
+            for (const file of row.filenames) {
+                const found = dependencyFile(file, row.target.kind.includes("custom-build"));
+                if (found !== undefined) {
+                    rows.push("products", found, base(graph, pkg));
+                }
+            }
+        }
     }
-    const lock = digest(readFileSync(join(graph.workspace_root, "Cargo.lock")));
-    const graphId = digest(JSON.stringify([compiler, target, lock, graph.resolve, [...state.files]]));
-    const dir = join(root, "target/tsonic/read/build", graphId);
-    if (/[{}]/.test(dir)) {
-        return [];
-    }
-    return ["--config", "build.build-dir=" + JSON.stringify(dir)];
+    return rows;
 }
 
-function inspect(folder, alias, compiler, target, producer) {
+function crate(folder, alias, producer) {
+    const compiler = report(folder);
+    const target = targetOf(compiler);
     const graph = metadata(folder, target);
-    const selected = resolveEdge(graph, producer, alias);
-    const { pkg, lib, features } = selected;
-    const before = snapshot(folder, graph, selected, compiler, target);
-    const base = join(folder, "target/tsonic/read", before.key);
-    const cache = join(base, "signature-private.json");
-    let text;
-    if (before.reusable && existsSync(cache)) {
-        text = readFileSync(cache, "utf8");
-    } else {
-        text = workspace(base, "inspection-", work => {
-            run(
-                folder,
-                "cargo",
-                [
-                    "rustdoc",
-                    ...intermediates(folder, graph, compiler, target),
-                    "--locked",
-                    "--offline",
-                    "--package",
-                    pkg.id,
-                    "--lib",
-                    ...(graph.workspace_members.includes(pkg.id) ? featureArgs(features) : []),
-                    "--target",
-                    target,
-                    "--target-dir",
-                    work,
-                    "--",
-                    "-Z",
-                    "unstable-options",
-                    "--document-private-items",
-                    "--document-hidden-items",
-                    "--output-format",
-                    "json",
-                ],
-                true,
-            );
-            const text = readFileSync(join(work, target, "doc", lib.name + ".json"), "utf8");
-            // The key holds every manifest that decides the graph, so the graph needs no second question.
-            const after = snapshot(folder, graph, selected, compiler, target);
-            if (after.key !== before.key) {
-                throw Error(changed);
-            }
-            if (before.reusable && after.reusable) {
-                JSON.parse(text);
-                const temporary = join(work, "signature-private.json");
-                writeFileSync(temporary, text);
-                renameSync(temporary, cache);
-            }
-            return text;
-        });
-    }
+    unchanged(folder, target, graph);
+    const { pkg, lib, features } = resolveEdge(graph, producer, alias);
+    const member = graph.workspace_members.includes(pkg.id) ? featureArgs(features) : [];
+    const options = ["--package", pkg.id, "--lib", ...member];
+    const doc = (work, output) => rustdoc([folder, folder], target, work, options, output);
+    const own = dirname(pkg.manifest_path);
     return {
-        text,
-        files: before.files,
-        identity: pkg.id + "#" + before.key,
-        crate: [pkg.name, pkg.version, before.checksum],
+        question: ["crate", compiler, target, options, lib.name, below(graph, pkg.id), surroundings(folder, graph)],
+        place: [pkg.name, pkg.version, digest(JSON.stringify([pkg.source ?? own, features, target]))],
+        used: graph.packages.filter(p => p.name === pkg.name).map(p => p.version),
+        identity: pkg.id,
+        crate: [pkg.name, pkg.version, own],
+        base: base(graph, pkg),
+        lock: join(graph.workspace_root, "Cargo.lock"),
+        work: join(folder, "target/tsonic/read"),
+        inputs(work) {
+            const depended = join(work, "own.d");
+            const messages = doc(work, ["--emit=dep-info=" + depended]);
+            const rows = ["dependencies", readFileSync(depended, "utf8"), base(graph, pkg)];
+            if (pkg.source?.startsWith("registry+")) {
+                const locked = readFileSync(join(graph.workspace_root, "Cargo.lock"), "utf8");
+                const { file, checksum } = archive(pkg, locked, [cargoHome()]);
+                rows.push("file", file, "", "checksum", checksum, "");
+            }
+            return [...rows, ...productInputs(graph, messages)];
+        },
+        text(work) {
+            doc(work, printed);
+            // The graph needs no second question while the files that decided it are the same.
+            unchanged(folder, target, graph);
+            return readFileSync(join(work, target, "doc", lib.name + ".json"), "utf8");
+        },
     };
 }
 
@@ -467,48 +488,47 @@ function toolchain(folder, compiler, name, target) {
     );
 }
 
-function standardInputs(source, root, target, compiler, name) {
-    const state = { files: new Map() };
-    sources(source, state);
-    const lib = join(root, "lib/rustlib", target, "lib");
-    for (const entry of readdirSync(lib).sort()) {
-        if (!entry.endsWith(".rmeta")) {
-            continue;
-        }
-        const path = join(lib, entry);
-        state.files.set(path, contentOf(path).digest);
-    }
-    const key = digest(JSON.stringify([name, compiler, target, [...state.files]]));
-    return { key, files: [...state.files.keys()] };
+function sources(folder) {
+    return readdirSync(folder, { withFileTypes: true, recursive: true })
+        .filter(entry => entry.isFile())
+        .map(entry => join(entry.parentPath, entry.name))
+        .sort();
 }
 
-function standard(folder, name, compiler, target) {
-    const { root, file, source } = toolchain(folder, compiler, name, target);
-    if (file) {
-        const text = readFileSync(file, "utf8");
-        return { identity: name + "#" + digest(compiler + target + text), files: [file], text };
-    }
-    const before = standardInputs(source, root, target, compiler, name);
-    const out = join(folder, "target/tsonic/read", before.key);
-    const cached = join(out, name + ".json");
-    if (!existsSync(cached)) {
-        workspace(out, "rustdoc-", work => {
-            const args = [
-                join(source, name, "src/lib.rs"),
-                "--sysroot",
-                root,
-                "--crate-name",
-                name,
-                "--edition=2024",
-                "--target",
-                target,
-                "-Z",
-                "unstable-options",
-                "--output-format",
-                "json",
-                "-o",
-                work,
-            ];
+function standard(folder, name) {
+    const compiler = ask(folder, compilerCommand(), ["-vV"]);
+    const target = targetOf(compiler);
+    const release = /^release: (.+)$/m.exec(compiler)[1];
+    return {
+        question: ["standard", name, compiler, target],
+        place: [name, release, digest(target)],
+        used: [release],
+        identity: name,
+        crate: [name, release, ""],
+        base: "/",
+        lock: "",
+        work: join(folder, "target/tsonic/read"),
+        // Rustdoc needs as long for a dependency file as for the document. All sources of the library count instead.
+        inputs() {
+            const { root, file, source } = toolchain(folder, compiler, name, target);
+            if (file) {
+                return ["file", file, ""];
+            }
+            const lib = join(root, "lib/rustlib", target, "lib");
+            const compiled = readdirSync(lib).filter(entry => entry.endsWith(".rmeta"));
+            return [...compiled.sort().map(entry => join(lib, entry)), ...sources(source)].flatMap(path => [
+                "file",
+                path,
+                "",
+            ]);
+        },
+        text(work) {
+            const { root, file, source } = toolchain(folder, compiler, name, target);
+            if (file) {
+                return readFileSync(file, "utf8");
+            }
+            const args = [join(source, name, "src/lib.rs"), "--sysroot", root, "--crate-name", name, "--edition=2024"];
+            args.push("--target", target, "-Z", "unstable-options", "-o", work, ...printed);
             if (name === "std") {
                 args.push("-Zcrate-attr=feature(rustc_private)", "--cfg", "backtrace_in_libstd");
                 for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) {
@@ -516,15 +536,9 @@ function standard(folder, name, compiler, target) {
                 }
             }
             run(folder, join(root, "bin/rustdoc"), args, true, target.split("-")[0]);
-            if (standardInputs(source, root, target, compiler, name).key !== before.key) {
-                throw Error("Rust sources changed");
-            }
-            const fresh = join(work, name + ".json");
-            JSON.parse(readFileSync(fresh, "utf8"));
-            renameSync(fresh, cached);
-        });
-    }
-    return { identity: name + "#" + before.key, files: before.files, text: readFileSync(cached, "utf8") };
+            return readFileSync(join(work, name + ".json"), "utf8");
+        },
+    };
 }
 
 // Preserve exact strings and field order. Offsets are in rows, not bytes.
@@ -554,24 +568,51 @@ export function cargoGraph(folder) {
     }
 }
 
-export function documentation(folder, alias, producer = folder) {
-    const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
+// One inspection: a crate of the standard library, a crate of the graph or the native files of the application.
+function selected(folder, alias, producer, modules) {
+    if (modules.length) {
+        return native(folder, modules);
+    }
+    return isStandard(alias) ? standard(folder, alias) : crate(folder, alias, producer);
+}
+
+function isStandard(alias) {
+    return ["std", "alloc", "core"].includes(alias);
+}
+
+function answer(folder, alias, producer, modules, action) {
     try {
-        const root = realpathSync(folder);
-        const compiler = read === standard ? ask(root, compilerCommand(), ["-vV"]) : report(root);
-        const doc = read(root, alias, compiler, targetOf(compiler), producer);
-        if (read === standard) {
-            doc.crate = [alias, /^release: (.+)$/m.exec(compiler)?.[1] ?? "", digest(doc.text)];
-        }
-        return result(doc);
+        return ["", ...action(selected(realpathSync(folder), alias, producer, modules))];
     } catch (error) {
         const message = String(error.stderr || error.message);
-        return [
-            read === standard
-                ? message
-                : message + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies.",
-        ];
+        const help = "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies.";
+        return [modules.length || isStandard(alias) ? message : message + help];
     }
+}
+
+// The question of the document, its place, the identity of the crate, the folder for relative names, the lock and
+// the versions that the project uses.
+export function request(folder, alias, producer, modules) {
+    return answer(folder, alias, producer, modules, found => [
+        JSON.stringify(found.question),
+        ...found.place,
+        found.identity,
+        ...found.crate,
+        found.base,
+        found.lock,
+        ...found.used,
+    ]);
+}
+
+// Rows of a kind, a value and the folder for relative names.
+export function inputs(folder, alias, producer, modules) {
+    return answer(folder, alias, producer, modules, found => workspace(found.work, "inspection-", found.inputs));
+}
+
+export function documentation(folder, alias, producer, modules) {
+    return answer(folder, alias, producer, modules, found =>
+        flatten(JSON.parse(workspace(found.work, "inspection-", found.text))),
+    );
 }
 
 // Cargo reports physical manifest paths, even below a linked project.
@@ -601,17 +642,6 @@ export function dependency(folder, packageFolder) {
     } catch (error) {
         return [error.message];
     }
-}
-
-function result(doc) {
-    return [
-        "",
-        doc.identity,
-        digest(doc.text),
-        String(doc.files.length),
-        ...(doc.crate ?? ["", "", ""]),
-        ...doc.files,
-    ].concat(flatten(JSON.parse(doc.text)));
 }
 
 function featureArgs(features) {
@@ -735,76 +765,54 @@ function probeManifest(pkg, graph) {
 }
 
 // Each generated module identifier is paired with its explicit Rust source path.
-export function application(folder, modules) {
-    try {
-        folder = realpathSync(folder);
-        const compiler = report(folder);
-        const target = targetOf(compiler);
-        const graph = metadata(folder, target);
-        unchanged(folder, target, graph);
-        const pkg = localPackage(graph, folder);
-        const lock = join(graph.workspace_root, "Cargo.lock");
-        const files = [pkg.manifest_path, lock];
-        if (graph.workspace_root !== folder) {
-            files.push(join(graph.workspace_root, "Cargo.toml"));
+function native(folder, modules) {
+    const compiler = report(folder);
+    const target = targetOf(compiler);
+    const graph = metadata(folder, target);
+    unchanged(folder, target, graph);
+    const pkg = localPackage(graph, folder);
+    const lines = [];
+    for (let i = 0; i < modules.length; i += 2) {
+        const name = modules[i];
+        const path = realpathSync(resolve(folder, modules[i + 1]));
+        if (!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) || !path.endsWith(".rs") || /[\x00-\x1f]/.test(path)) {
+            throw Error("Invalid native module " + name);
         }
-        const lines = [];
-        for (let i = 0; i < modules.length; i += 2) {
-            const name = modules[i];
-            const path = realpathSync(resolve(folder, modules[i + 1]));
-            if (!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) || !path.endsWith(".rs") || /[\x00-\x1f]/.test(path)) {
-                throw Error("Invalid native module " + name);
-            }
-            lines.push("#[path = " + JSON.stringify(path) + "] pub mod " + name + ";");
-            files.push(path);
-        }
-        const base = join(folder, "target/tsonic/read/native");
-        return workspace(base, "probe-", work => {
-            const manifest = join(work, "Cargo.toml");
-            const before = files.map(file => digest(readFileSync(file)));
-            writeFileSync(manifest, probeManifest(pkg, graph));
-            writeFileSync(join(work, "lib.rs"), lines.join("\n"));
-            writeFileSync(join(work, "Cargo.lock"), readFileSync(lock));
-            const probe = metadata(work, target);
-            if (JSON.stringify(dependencies(probe, work)) !== JSON.stringify(dependencies(graph, folder))) {
-                throw Error("Native probe does not reproduce the locked dependency graph");
-            }
-            run(
-                work,
-                "cargo",
-                [
-                    "rustdoc",
-                    ...intermediates(folder, graph, compiler, target),
-                    "--lib",
-                    "--locked",
-                    "--offline",
-                    "--target",
-                    target,
-                    "--target-dir",
-                    work,
-                    "--",
-                    "-Z",
-                    "unstable-options",
-                    "--document-private-items",
-                    "--document-hidden-items",
-                    "--output-format",
-                    "json",
-                ],
-                true,
-            );
-            if (files.some((file, i) => digest(readFileSync(file)) !== before[i])) {
-                throw Error("Native inputs changed");
-            }
-            const text = readFileSync(join(work, target, "doc/tsonic_probe.json"), "utf8");
-            return result({
-                files,
-                text,
-                identity: pkg.id + "#" + digest(JSON.stringify([compiler, target, before, lines])),
-            });
-        });
-    } catch (error) {
-        return [String(error.stderr || error.message)];
+        lines.push("#[path = " + JSON.stringify(path) + "] pub mod " + name + ";");
     }
+    const manifest = probeManifest(pkg, graph);
+    function doc(work, output) {
+        const lock = readFileSync(join(graph.workspace_root, "Cargo.lock"));
+        writeFileSync(join(work, "Cargo.toml"), manifest);
+        writeFileSync(join(work, "lib.rs"), lines.join("\n"));
+        writeFileSync(join(work, "Cargo.lock"), lock);
+        const probe = metadata(work, target);
+        if (JSON.stringify(dependencies(probe, work)) !== JSON.stringify(dependencies(graph, folder))) {
+            throw Error("Native probe does not reproduce the locked dependency graph");
+        }
+        return [probe, rustdoc([folder, work], target, work, ["--lib"], output)];
+    }
+    return {
+        question: ["native", compiler, target, manifest, lines, below(graph, pkg.id), surroundings(folder, graph)],
+        place: [pkg.name + "+native", pkg.version, digest(JSON.stringify([folder, target]))],
+        used: [pkg.version],
+        identity: pkg.id,
+        crate: ["", "", ""],
+        base: folder,
+        lock: join(graph.workspace_root, "Cargo.lock"),
+        work: join(folder, "target/tsonic/read"),
+        inputs(work) {
+            const depended = join(work, "own.d");
+            const [probe, messages] = doc(work, ["--emit=dep-info=" + depended]);
+            const rows = ["dependencies", readFileSync(depended, "utf8"), work];
+            return [...rows, "file", pkg.manifest_path, "", ...productInputs(probe, messages)];
+        },
+        text(work) {
+            doc(work, printed);
+            unchanged(folder, target, graph);
+            return readFileSync(join(work, target, "doc/tsonic_probe.json"), "utf8");
+        },
+    };
 }
 
 export function feature(folder, alias, modules) {

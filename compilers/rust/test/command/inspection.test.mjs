@@ -1,9 +1,20 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import {
+    chmodSync,
+    cpSync,
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    truncateSync,
+    writeFileSync,
+} from "node:fs";
+import { delimiter, join, relative } from "node:path";
 import test from "node:test";
-import { execute } from "../support/build.mjs";
+import { execute, executeAsync } from "../support/build.mjs";
 import { begin, cargoGraph, documentation } from "../../reader/tool.mjs";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
 
@@ -43,7 +54,10 @@ export function main(): void {
 }
 `,
     );
-    supplyRuntime(folder);
+    supplyRuntime(folder, false);
+    if (existsSync(library)) {
+        cpSync(library, join(store(folder), "rust"), { recursive: true });
+    }
     const lock = execute(folder, "cargo", ["generate-lockfile", "--offline"]);
     assert.equal(lock.status, 0, lock.stderr);
     return write;
@@ -80,13 +94,38 @@ INSPECTION_PARENT=1 PATH="$INSPECTION_PATH" exec ${tool} "$@"
     };
 }
 
+// Every file below a folder with its contents.
+function contents(folder) {
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile());
+    const paths = files.map(entry => join(entry.parentPath, entry.name)).sort();
+    return paths.map(path => [relative(folder, path), readFileSync(path, "utf8")]);
+}
+
+// The entries of the standard library from the first test, which starts without any. The others need not wait for them.
+const library = join(temporaryDirectory("rust library "), "rust");
+
+const store = folder => join(folder, "node_modules/.cache/tsonic");
+
+// The one entry of a crate.
+function entryOf(folder, name) {
+    const place = join(store(folder), "rust", name);
+    const files = readdirSync(place, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile());
+    assert.equal(files.length, 1, "entries of " + name);
+    return join(files[0].parentPath, files[0].name);
+}
+
+const inspected = rows =>
+    [...new Set(rows.filter(row => row.includes("cargo rustdoc")))].map(row => row.split(" ").at(-1));
+
 function leftovers(folder) {
     const read = join(folder, "target/tsonic/read");
     const names = existsSync(read) ? readdirSync(read, { recursive: true }) : [];
-    return names.filter(name => /(^|\/)(inspection|rustdoc|probe)-[^/]*$/.test(name));
+    const works = names.filter(name => /(^|\/)inspection-[^/]*$/.test(name));
+    const kept = existsSync(store(folder)) ? readdirSync(store(folder), { recursive: true }) : [];
+    return works.concat(kept.filter(name => /(^|\/)new-[^/]*$/.test(name)));
 }
 
-test("two modules of one crate need one inspection and each question to the tools once", async () => {
+test("two modules of one crate need one inspection, and the next command needs none", async () => {
     for (const command of await commandsForInputs()) {
         const folder = temporaryDirectory("rust inspection ");
         const app = join(folder, "app");
@@ -98,8 +137,12 @@ test("two modules of one crate need one inspection and each question to the tool
             "app: cargo metadata",
             "app: cargo metadata",
             "app: cargo rustdoc calc",
+            "app: cargo rustdoc calc",
+            "app: cargo rustdoc libc",
             "app: cargo rustdoc libc",
             "app: cargo rustdoc platform_rust",
+            "app: cargo rustdoc platform_rust",
+            "app: cargo rustdoc tsonic_runtime",
             "app: cargo rustdoc tsonic_runtime",
             "app: rustc -vV",
             "app: rustdoc -vV",
@@ -110,6 +153,18 @@ test("two modules of one crate need one inspection and each question to the tool
             "runtime: cargo metadata",
         ]);
         assert.deepEqual(leftovers(app), []);
+        const first = contents(join(app, "out"));
+        for (const name of ["alloc", "core", "std"]) {
+            cpSync(join(store(app), "rust", name), join(library, name), { recursive: true });
+        }
+        commandResult(command, app, "build", 0, env);
+        assert.deepEqual(inspected(starts()), []);
+        assert.deepEqual(contents(join(app, "out")), first);
+        // Any part of the store can be deleted at any time.
+        rmSync(join(store(app), "rust/calc"), { recursive: true });
+        commandResult(command, app, "build", 0, env);
+        assert.deepEqual(inspected(starts()), ["calc"]);
+        assert.deepEqual(contents(join(app, "out")), first);
     }
 });
 
@@ -131,9 +186,175 @@ test("a manifest that changes after the graph was read stops the inspection", ()
     const manifest = readFileSync(join(folder, "math/Cargo.toml"), "utf8");
     write("math/Cargo.toml", manifest + '\n[features]\ndefault=["more"]\nmore=[]\n');
     assert.match(
-        documentation(folder, "calc", folder)[0],
+        documentation(folder, "calc", folder, [])[0],
         /^Dependency inputs changed during documentation inspection/,
     );
     begin();
-    assert.equal(documentation(folder, "calc", folder)[0], "");
+    assert.equal(documentation(folder, "calc", folder, [])[0], "");
+});
+
+// Builds a project once, so that each case starts with a full store.
+async function stored(name, change, check) {
+    for (const command of await commandsForInputs()) {
+        const folder = temporaryDirectory(name);
+        const app = join(folder, "app");
+        const write = project(app);
+        change(write, app);
+        const { env, starts } = recorder(folder);
+        commandResult(command, app, "check", 0, env);
+        starts();
+        const build = more => {
+            commandResult(command, app, "check", 0, { ...env, ...more });
+            return inspected(starts());
+        };
+        assert.deepEqual(build(), [], "unchanged");
+        check(build, write, app);
+        assert.deepEqual(build(), [], "after the last change");
+        assert.deepEqual(leftovers(app), []);
+    }
+}
+
+test("a changed source is inspected again, a source with a new time is not", () =>
+    stored(
+        "rust store source ",
+        () => {},
+        (build, write, app) => {
+            const file = join(app, "math/src/lib.rs");
+            const text = readFileSync(file, "utf8");
+            write("math/src/lib.rs", text);
+            assert.deepEqual(build(), []);
+            write("math/src/lib.rs", text + "pub fn more_of_it() {}");
+            assert.deepEqual(build(), ["calc"]);
+        },
+    ));
+
+test("a build script that declares nothing depends on every file of its package", () =>
+    stored(
+        "rust store script ",
+        write => {
+            write("math/build.rs", "fn main() {}");
+            write("math/notes/first.txt", "1");
+        },
+        (build, write) => {
+            write("math/notes/first.txt", "2");
+            assert.deepEqual(build(), ["calc"]);
+            write("math/notes/second.txt", "1");
+            assert.deepEqual(build(), ["calc"]);
+        },
+    ));
+
+test("a build script that names a file or a variable depends on these alone", () =>
+    stored(
+        "rust store named ",
+        write => {
+            write(
+                "math/build.rs",
+                'fn main() { println!("cargo::rerun-if-changed=later.txt"); println!("cargo:rerun-if-env-changed=CALC_MODE"); }',
+            );
+            write("math/notes/first.txt", "1");
+        },
+        (build, write, app) => {
+            write("math/notes/first.txt", "2");
+            assert.deepEqual(build(), []);
+            // Cargo compiles the script again if its own source changes.
+            write("math/build.rs", readFileSync(join(app, "math/build.rs"), "utf8") + "// changed");
+            assert.deepEqual(build(), ["calc"]);
+            // The file was absent when the entry was made.
+            write("math/later.txt", "");
+            assert.deepEqual(build(), ["calc"]);
+            assert.deepEqual(build({ CALC_MODE: "fast" }), ["calc"]);
+            assert.deepEqual(build({ CALC_MODE: "fast" }), []);
+            assert.deepEqual(build(), ["calc"]);
+        },
+    ));
+
+test("a variable and a file that the source reads while it is compiled are inputs", () =>
+    stored(
+        "rust store include ",
+        write => {
+            const more =
+                'pub const MODE: Option<&str> = option_env!("CALC_MODE"); pub const NOTE: &str = include_str!("note.txt");';
+            write(
+                "math/src/lib.rs",
+                "pub fn twice(n:i32)->i32 {n*2} pub mod more {pub fn inc(n:i32)->i32 {n+1}} " + more,
+            );
+            write("math/src/note.txt", "1");
+        },
+        (build, write) => {
+            write("math/src/note.txt", "2");
+            assert.deepEqual(build(), ["calc"]);
+            assert.deepEqual(build({ CALC_MODE: "fast" }), ["calc"]);
+            assert.deepEqual(build(), ["calc"]);
+        },
+    ));
+
+test("a damaged entry, a cut entry and an entry of another format are replaced", () =>
+    stored(
+        "rust store damaged ",
+        () => {},
+        (build, write, app) => {
+            const file = entryOf(app, "calc");
+            const whole = readFileSync(file);
+            const damaged = Buffer.from(whole);
+            damaged[damaged.length - 1] ^= 1;
+            const other = Buffer.from(
+                whole.toString("latin1").replace("tsonic inspection 1", "tsonic inspection 0"),
+                "latin1",
+            );
+            for (const bytes of [damaged, other, Buffer.alloc(0)]) {
+                writeFileSync(file, bytes);
+                assert.deepEqual(build(), ["calc"]);
+                assert.deepEqual(readFileSync(file).subarray(-64), whole.subarray(-64));
+            }
+            truncateSync(file, statSync(file).size - 10);
+            assert.deepEqual(build(), ["calc"]);
+        },
+    ));
+
+test("a changed feature, a changed setting of Cargo and a new version of the crate replace its entry", () =>
+    stored(
+        "rust store graph ",
+        write =>
+            write("math/Cargo.toml", '[package]\nname="calc"\nversion="1.2.3"\nedition="2024"\n[features]\nextra=[]\n'),
+        (build, write, app) => {
+            const manifest = readFileSync(join(app, "Cargo.toml"), "utf8");
+            write("Cargo.toml", manifest.replace('calc={path="math"}', 'calc={path="math",features=["extra"]}'));
+            assert.deepEqual(build(), ["calc"]);
+            write(".cargo/config.toml", '[build]\nrustdocflags=["--cfg","other"]\n');
+            assert.ok(build().includes("calc"));
+            const math = readFileSync(join(app, "math/Cargo.toml"), "utf8");
+            write("math/Cargo.toml", math.replace("1.2.3", "1.3.0"));
+            const lock = execute(app, "cargo", ["update", "--offline", "calc"]);
+            assert.equal(lock.status, 0, lock.stderr);
+            assert.deepEqual(build(), ["calc"]);
+            // The older version is not in use any more.
+            assert.match(relative(app, entryOf(app, "calc")), /calc\/1\.3\.0\//);
+        },
+    ));
+
+test("two commands at once give the same output and whole entries", async () => {
+    for (const [tool, ...args] of await commandsForInputs()) {
+        const folder = temporaryDirectory("rust store together ");
+        const app = join(folder, "app");
+        project(app);
+        // The second project uses the installation above it.
+        const inner = join(app, "inner");
+        for (const path of ["src", "math", "Cargo.toml", "Cargo.lock", "tsonic.json", "package.json"]) {
+            cpSync(join(app, path), join(inner, path), { recursive: true });
+        }
+        const manifest = readFileSync(join(app, "Cargo.toml"), "utf8").replaceAll("node_modules/", "../node_modules/");
+        writeFileSync(join(inner, "Cargo.toml"), manifest);
+        const runs = await Promise.all([app, inner].map(place => executeAsync(place, tool, [...args, "build"])));
+        for (const run of runs) {
+            assert.equal(run.status, 0, run.stdout + run.stderr);
+        }
+        assert.ok(existsSync(store(app)));
+        assert.equal(existsSync(join(inner, "node_modules")), false);
+        assert.deepEqual(leftovers(app), []);
+        const { env, starts } = recorder(folder);
+        for (const place of [app, inner]) {
+            commandResult([tool, ...args], place, "check", 0, env);
+            assert.deepEqual(inspected(starts()), []);
+        }
+    }
 });

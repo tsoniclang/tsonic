@@ -2,12 +2,12 @@ import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { commandSources, compilerImports } from "../../build/command-package.mjs";
 import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
-import { application, begin, dependency, documentation, feature } from "../../reader/tool.mjs";
+import { begin, dependency, documentation, feature, inputs, request } from "../../reader/tool.mjs";
 const source = `
 pub struct Measure { pub width: i32 }
 #[allow(non_snake_case)]
@@ -78,6 +78,11 @@ pub unsafe fn missing() {}
 pub unsafe fn checked(_x: i32) {}
 #[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
 `;
+// The rows of a crate that the application uses by a name.
+function crate(folder, alias) {
+    return documentation(folder, alias, folder, []);
+}
+
 function fixture(enabled = false) {
     const folder = temporaryDirectory("reader test ");
     mkdirSync(join(folder, "src"));
@@ -124,10 +129,10 @@ test("select a renamed dependency by package path and preserve the selected feat
     const folder = fixture();
     assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
     assert.match(feature(folder, "calc", "extra")[0], /feature extra/);
-    assert.match(documentation(folder, "reader_math")[0], /direct dependency/);
+    assert.match(crate(folder, "reader_math")[0], /direct dependency/);
     const enabled = fixture(true);
     assert.deepEqual(feature(enabled, "calc", "extra"), ["", ""]);
-    const rows = documentation(enabled, "calc");
+    const rows = crate(enabled, "calc");
     assert.equal(rows[0], "");
     assert.ok(rows.includes("available"));
 });
@@ -150,38 +155,38 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
     // Each call stands for a command of its own.
     function inspect(visible) {
         begin();
-        const rows = documentation(app, "dep");
+        const rows = crate(app, "dep");
         assert.equal(rows[0], "");
         assert.ok(rows.includes("original"));
         assert.equal(rows.includes("switched"), visible);
-        return rows;
+        return request(app, "dep", app, [])[1];
     }
     const first = inspect(false);
     mkdirSync(join(app, ".cargo"));
     const config = join(app, ".cargo/config.toml");
     writeFileSync(config, '[build]\nrustdocflags=["--cfg","test_mode"]\n');
     const enabled = inspect(true);
-    assert.notEqual(enabled[1], first[1]);
-    assert.ok(enabled.slice(7, 7 + Number(enabled[3])).includes(realpathSync(config)));
-    assert.equal(inspect(true)[1], enabled[1]);
+    assert.notEqual(enabled, first);
+    assert.ok(enabled.includes(realpathSync(config)));
+    assert.equal(inspect(true), enabled);
     writeFileSync(config, "[build]\nrustdocflags=[]\n");
-    assert.notEqual(inspect(false)[1], enabled[1]);
+    assert.notEqual(inspect(false), enabled);
 });
 
-test("editing the dependency invalidates a successful read, a failed refresh cannot return the old answer", () => {
+test("the dependency file names each source, and a broken source gives no document", () => {
     const folder = fixture();
-    const read = () => documentation(folder, "calc");
-    const initial = read();
-    assert.equal(initial[0], "");
     const file = join(folder, "math/src/lib.rs");
+    const sources = inputs(folder, "calc", folder, []);
+    assert.equal(sources[0], "");
+    const own = sources.indexOf("dependencies");
+    assert.equal((own - 1) % 3, 0);
+    const named = sources[own + 1].split("\n").filter(line => line.endsWith(":"));
+    assert.ok(named.map(line => resolve(sources[own + 2], line.slice(0, -1))).includes(file), sources[own + 1]);
     writeFileSync(file, "pub fn changed() {}");
-    const changed = read();
-    assert.equal(changed[0], "");
-    assert.notEqual(changed[1], initial[1]);
-    assert.notEqual(changed[2], initial[2]);
-    assert.ok(changed.includes("changed"));
+    assert.ok(crate(folder, "calc").includes("changed"));
     writeFileSync(file, "pub fn invalid(");
-    assert.notEqual(read()[0], "");
+    assert.notEqual(crate(folder, "calc")[0], "");
+    assert.notEqual(inputs(folder, "calc", folder, [])[0], "");
 });
 
 test("application probe reads only selected native files and leaves the manifest and lock intact", () => {
@@ -191,17 +196,18 @@ test("application probe reads only selected native files and leaves the manifest
     writeFileSync(join(folder, "Cargo.lock"), lock);
     writeFileSync(join(folder, "src/render.rs"), "pub fn half(n:i32)->i32 {n/2}");
     writeFileSync(join(folder, "src/lib.rs"), "not the application");
-    const result = application(folder, ["app_render", "src/render.rs"]);
+    const result = documentation(folder, "", folder, ["app_render", "src/render.rs"]);
     assert.equal(result[0], "");
     assert.ok(result.includes("half"));
     assert.equal(readFileSync(join(folder, "Cargo.toml"), "utf8"), manifest);
     assert.equal(readFileSync(join(folder, "Cargo.lock"), "utf8"), lock);
-    assert.match(application(folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
+    assert.match(documentation(folder, "", folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
 });
 
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.
 const client = `
 import { Set } from "common:collections";
+import { Inspections } from "../command/inspection";
 import { Reader } from "./describe";
 import { closeLink, closeMember } from "./native";
 import { Link, Item, Library, InputShape } from "./links";
@@ -473,7 +479,7 @@ function checkMarkers(reader: mut<Reader>): void {
 }
 
 export function main(): void {
-    let reader = new Reader();
+    let reader = new Reader(new Inspections());
     const lib = reader.read(".", "calc");
     if (!lib.error.isEmpty()) { throw new Error(lib.error); }
     const fileCount = reader.files.len();
@@ -560,11 +566,9 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
     const folder = fixture();
     const link = join(temporaryDirectory("linked project "), "app");
     symlinkSync(folder, link, "dir");
-    const direct = documentation(folder, "calc");
+    const direct = request(folder, "calc", folder, []);
     assert.equal(direct[0], "");
-    const linked = documentation(link, "calc");
-    assert.equal(linked[0], "");
-    assert.equal(linked[1], direct[1]);
+    assert.deepEqual(request(link, "calc", link, []), direct);
     assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
     assert.equal(
         feature(link, "calc", "extra")[0],
@@ -599,7 +603,7 @@ test("standard imports require matching sources and target libraries", () => {
                     "-e",
                     "import { documentation } from " +
                         JSON.stringify(tool) +
-                        ';console.log(JSON.stringify(documentation(".", "core")));',
+                        ';console.log(JSON.stringify(documentation(".", "core", ".", [])));',
                 ],
                 { cwd: folder, env, encoding: "utf8" },
             ),

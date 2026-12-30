@@ -115,6 +115,10 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
             plan.ts             what is built, and where
+        store/
+            bytes.ts            numbers and texts in the content of an entry
+            place.ts            the folder of the store and the place of an entry
+            store.ts            finding, recording and publishing an entry
         output/
             place.ts            line and column of an offset
             finding.ts          a finding of the command
@@ -150,6 +154,9 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
+| `store/bytes` | the encoding of numbers and texts, a failure for a damaged or missing part | what the content means |
+| `store/place` | `Place` with the names allowed in a path, the `node_modules` that has the common library, removing versions that are not in use | what an entry holds |
+| `store/store` | `Store`: `find` by place and question, `record` the inputs before a tool runs, `keep` its result. `Files` is what it asks of the computer. The one format of the head | starting a tool, the form of a document |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
@@ -168,7 +175,7 @@ and reopening them around an escaped apostrophe. A relative path starting
 with a dash gets a leading `./` before quoting so it stays a path.
 A library build prints no command.
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. `store` also uses `common:text`, because its entries are bytes. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
@@ -330,7 +337,7 @@ a failed output check prints no success notices. Build instructions use
 A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [The build rules](#7-writing-the-output) govern inspection in both commands. Both use the [shared rules for reusing native inspection documents](../../../compilers/shared/design/hld/writers.md#reusing-native-inspection-documents).
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
-- Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
+- Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures from [the store](../../../compilers/shared/design/hld/writers.md#reusing-native-inspection-documents). On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`, and only the store keeps its result. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
 - A type reader can execute package code ([the external declaration rules](../../../docs/language/BOUNDARIES.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
@@ -657,7 +664,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 The runner in `test/cases/command` uses the [shared adapter](../../../compilers/shared/test/cases/runner.mjs). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `help`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
-- Compare the folder before and after `check` outside the permitted inspection cache. Check the cache separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Compare the folder before and after `check` outside `node_modules/.cache/tsonic` and the work folder of the target. Check the store separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
 - Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
 
 ## 11. Choices

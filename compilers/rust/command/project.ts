@@ -3,7 +3,7 @@ import { cleaned } from "@command/settings/paths";
 import { commandLine, pathArgument } from "@command/output/line";
 import { realpathSync } from "node:fs";
 import { relative } from "node:path";
-import { Json } from "../reader/json";
+import { Json, jsonOf } from "../reader/json";
 import { roots, cargoGraph } from "../reader/tool";
 
 // Cargo resolves the target path from the directory of the manifest.
@@ -218,7 +218,7 @@ export class CargoEdges {
                 result.error = rows[0] + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies.";
                 return move(result);
             }
-            this.graph = new Json(move(rows), 1);
+            this.graph = jsonOf(rows, 1, false);
         }
         const app: borrow<Json | null> = this.graph;
         if (app === null) {
@@ -234,7 +234,7 @@ export class CargoEdges {
                 result.error = rows[0];
                 return move(result);
             }
-            const producer = new Json(move(rows), 1);
+            const producer = jsonOf(rows, 1, false);
             resolvedImport(app, producer, this.project, result);
         }
         return move(result);

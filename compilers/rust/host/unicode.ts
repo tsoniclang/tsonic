@@ -13,16 +13,16 @@ export function createText(): TextPieces {
 
 export function appendText(output: mut<TextPieces>, part: string): void {
     if (part !== "") {
-        output.parts.add(part);
+        output.parts.push(part);
     }
 }
 
 export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
-    const text = string.fromCode(scalar);
+    const text = fromCode(scalar);
     if (text === null) {
         throw new Error("Expected a Unicode scalar");
     }
-    output.parts.add(text);
+    output.parts.push(text);
 }
 
 export function finishText(output: TextPieces): string {

@@ -2,9 +2,9 @@ import { resolve } from "node:path";
 import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
-import { Loaded, refusal } from "./loaded";
+import { Documents, Loaded } from "./loaded";
 import { spelling } from "./signatures";
-import { application, begin, documentation } from "./tool";
+import { begin } from "./tool";
 import { Document } from "./document";
 import { Home, Homes } from "./homes";
 import { Crate, Library, Link, Reference, Item, Forward } from "./links";
@@ -41,16 +41,15 @@ function selected(folder: string, module: string, requested: string[], reader: m
 
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
     reader.folder = folder;
-    let rows = application(folder, modules);
-    const issue = refusal(rows);
+    const found = reader.supplied.document(folder, "", folder, modules);
     let result: Library[] = [];
-    if (!issue.isEmpty()) {
+    if (is<string>(found)) {
         for (let i: uint32 = 0; i < modules.len(); i += 2) {
-            result.push(failed("crate::" + modules[i], issue));
+            result.push(failed("crate::" + modules[i], found));
         }
         return move(result);
     }
-    let loaded = new Loaded(move(rows), "crate");
+    let loaded = new Loaded(move(found), "crate");
     reader.enter(loaded);
     loaded.homes.nativeFile = true;
     for (let i: uint32 = 0; i < modules.len(); i += 2) {
@@ -70,7 +69,7 @@ export function installedSource(folder: string, alias: string, file: string, rea
     }
     let loaded = reader.take(folder, alias, folder);
     loaded.homes.nativeFile = true;
-    const path = sourceModule(loaded.doc, loaded.homes, alias, folder, file);
+    const path = sourceModule(loaded.doc, loaded.homes, alias, loaded.base, file);
     let result: Library[] = [loaded.library(path ?? alias)];
     if (path === null) {
         result[0].code = "RUST_LINK";
@@ -86,7 +85,6 @@ export function installedSource(folder: string, alias: string, file: string, rea
 function atSource(doc: Document, item: uint32, folder: string, file: string): boolean {
     const span = doc.json.get(item, "span");
     const name = doc.json.field(span, "filename");
-    // Cargo invokes rustdoc from the producer, including for path dependencies.
     return !name.isEmpty() && resolve(folder, name) === file;
 }
 
@@ -208,6 +206,8 @@ export class Reader {
     symbols: Set<string>;
     crates: Crate[];
     private described: Set<string>;
+    /** Where the documents of the crates come from. */
+    supplied: Documents;
     // Each crate that this command has inspected.
     private documents: Map<string, Loaded>;
 
@@ -227,8 +227,9 @@ export class Reader {
     private standardIds: Map<string, string>;
     private exposed: Map<string, string>;
 
-    constructor() {
+    constructor(supplied: owned<Documents>) {
         begin();
+        this.supplied = move(supplied);
         this.tools = new Tools();
         this.folder = "";
         this.aliases = new Map<string, string>();
@@ -262,14 +263,15 @@ export class Reader {
         if (this.documents.containsKey(key)) {
             return "";
         }
-        let rows = documentation(folder, root, producer);
-        const issue = refusal(rows);
-        if (issue.isEmpty()) {
-            let loaded = new Loaded(move(rows), root);
-            this.enter(loaded);
-            this.documents.set(key, move(loaded));
+        const none: string[] = [];
+        const found = this.supplied.document(folder, root, producer, none);
+        if (is<string>(found)) {
+            return found;
         }
-        return issue;
+        let loaded = new Loaded(move(found), root);
+        this.enter(loaded);
+        this.documents.set(key, move(loaded));
+        return "";
     }
 
     /** Registers the input files and the linker symbols of an inspected crate. */

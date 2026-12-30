@@ -209,7 +209,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       forms.ts                the form of a type in Tsonic, and its conversion
       overloads.ts            what a function, a method or a constructor of Rust is in Tsonic
       homes.ts                the public path, the names and the ids of the declarations
-      json.ts                 the form in which cargo and rustdoc answer
+      json.ts                 the answers of cargo and rustdoc as one table
       lifetimes.ts            where a loan of an input can go
       loaded.ts               one inspected crate, kept for all its modules and questions
       links.ts                the function behind each id, and what a call needs
@@ -217,7 +217,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       standard.ts             pinned public methods omitted by Rust documentation
-      tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
+      tool.ts                 what the command needs from the computer: Cargo, rustdoc, states and digests of files
       tool.mjs                the same functions on Node, only for building
       workspace.rs            inherited Cargo fields and dependencies for the native probe
       tool.rs                 the same functions in the finished command
@@ -251,6 +251,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       build.ts                the build line for an application
       project.ts              check the Cargo target path and release profile
       describe.ts             the answers of the reader as calls of the shared command
+      documents.ts            a document of the reader as the content of an entry
+      inspection.ts           a document from the store, or from rustdoc on a miss
       links.ts                the links of the reader as calls of the backend
       manifest.ts             platform fields in the shared JSON format
       main.ts                 tsonic-rust: makes the target and runs the shared command

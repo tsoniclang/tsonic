@@ -14,7 +14,7 @@ export function createNames(): Names {
 }
 
 export function nameCount(names: Names): uint32 {
-    return names.keys.count;
+    return names.keys.len();
 }
 
 export function findName(names: Names, key: string): uint32 | null {
@@ -30,8 +30,8 @@ export function internName(names: mut<Names>, key: string): uint32 | null {
     if (prior !== null) {
         return prior;
     }
-    const next = names.keys.count;
-    names.keys.add(key);
+    const next = names.keys.len();
+    names.keys.push(key);
     names.ordinals.set(key, next);
     return next;
 }

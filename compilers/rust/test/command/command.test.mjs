@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { execute, runtime } from "../support/build.mjs";
 import { installProvider } from "../../build/native-command.mjs";
 import { executable, commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
-import { application, documentation } from "../../reader/tool.mjs";
+import { documentation } from "../../reader/tool.mjs";
 
 const markers = 'import { attr, native } from "lang:attributes";\n';
 const plain = 'attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));\n';
@@ -153,8 +153,7 @@ test("an installed package accepts a detached future but refuses one capturing i
     write(root + "src/native.rs", "pub mod left; pub mod right;");
     const future = (name, fails) =>
         markers +
-        `import { attr, native } from "lang:attributes";
-attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
+        `attr(native({ fails: ${fails}, thread: "program", requires: "nothing", reenters: false }));
 export declare function ${name}(text: string): Task<void>;`;
     for (const name of ["left", "right"]) {
         write(root + "src/" + name + ".ts", future(name, false));
@@ -225,7 +224,6 @@ function nativeFiles(write) {
         "src/data.ts",
         markers +
             `import { Copy } from "lang:capabilities";
-import { attr, native } from "lang:attributes";
 attr(native({ category: "value" }));
 export declare class Pair implements Copy { left: int32; }`,
     );
@@ -245,8 +243,7 @@ test("a macro implementation discharges the bound only for its closed scalar", a
     write(
         "src/lane.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
+            `attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function width<T extends int32 | int64>(): uint32;`,
     );
     write(
@@ -279,8 +276,7 @@ test("a native closure can borrow a function during the call", async () => {
     write(
         "src/run.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "program", requires: "nothing" }),
+            `attr(native({ thread: "program", requires: "nothing" }),
     { visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" }) });
 export declare function run(visit: (word: string) => void): void;`,
     );
@@ -311,8 +307,7 @@ test("static methods with the same name retain distinct owners without instances
         markers +
             names
                 .map(
-                    n => `import { attr, native } from "lang:attributes";
-attr(native({ category: "owner", release: "platform" }),
+                    n => `attr(native({ category: "owner", release: "platform" }),
     { constructor: ${operation}, read: ${operation} });
 export declare class ${n} { private constructor(); static read(): int32; }`,
                 )
@@ -368,8 +363,7 @@ test("native Send and Sync need the corresponding closed language proof", async 
         write(
             "src/lane.ts",
             markers +
-                `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
+                `attr(native({ types: [{ takes: "any" }], thread: "any", requires: "nothing" }));
 export declare function width<T extends ${bound}>(): uint32;`,
         );
         write(
@@ -400,7 +394,6 @@ test("the adapter lends a temporary option containing a copied native handle", a
         "src/port.ts",
         markers +
             `import { Copy } from "lang:capabilities";
-import { attr, native } from "lang:attributes";
 attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
 export declare class Port implements Copy { private constructor(); }
 attr(${operation});
@@ -433,8 +426,7 @@ test("owned nullable scalars use Rust Option by value", async () => {
     write(
         "src/set.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }));
+            `attr(native({ thread: "any", requires: "nothing" }));
 export declare function set(flag: owned<boolean | null>, size: owned<uint32 | null>): void;`,
     );
     write("src/set.rs", "pub fn set(_flag: Option<bool>, _size: Option<u32>) {}");
@@ -452,8 +444,7 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
     write(
         "src/path.ts",
         markers +
-            `import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }));
+            `attr(native({ thread: "any", requires: "nothing" }));
 export declare function put(a: string, b: owned<string>): void;`,
     );
     write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");
@@ -462,28 +453,27 @@ export declare function put(a: string, b: owned<string>): void;`,
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("fresh Rustdoc output shares Cargo intermediates only within the same graph", () => {
+test("each Rustdoc output is fresh and shares the build products of Cargo", () => {
     const folder = temporaryDirectory("rustdoc reuse ");
     const write = project(folder);
     write("math/build.rs", "fn main() {}");
-    const build = join(folder, "target/tsonic/read/build");
-    const inspect = () => {
-        const result = documentation(folder, "calc");
+    const products = () =>
+        readdirSync(join(folder, "target/tsonic/read/build"), { recursive: true }).filter(name =>
+            name.endsWith("/output"),
+        );
+    const inspect = (alias, modules) => {
+        const result = documentation(folder, alias, folder, modules);
         assert.equal(result[0], "");
         return result;
     };
-    assert.ok(inspect().includes("twice"));
-    const initial = readdirSync(build);
+    assert.ok(inspect("calc", []).includes("twice"));
+    const initial = products();
     assert.equal(initial.length, 1);
-    assert.ok(inspect().includes("twice"));
     write("src/helper.rs", "pub fn direct(n: i32) -> i32 { calc::twice(n) }");
-    const probe = application(folder, ["helper", "src/helper.rs"]);
-    assert.equal(probe[0], "");
-    assert.ok(probe.includes("direct"));
-    assert.deepEqual(readdirSync(build), initial);
+    assert.ok(inspect("", ["helper", "src/helper.rs"]).includes("direct"));
+    assert.deepEqual(products(), initial);
     write("math/src/lib.rs", "pub fn changed() {}");
-    assert.ok(inspect().includes("changed"));
-    assert.equal(readdirSync(build).length, 2);
+    assert.ok(inspect("calc", []).includes("changed"));
 });
 
 test("a mismatched native field fails at the declaration before output", async () => {

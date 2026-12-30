@@ -17,7 +17,8 @@ const sources = new Map(
         .map(path => [path, readFileSync(join("../../cli/command/src", path), "utf8")]),
 );
 
-// What the command can use besides its own files: the interface of the frontend, and three libraries.
+// What the command can use besides its own files: the interface of the frontend, and three libraries. Only the store writes
+// bytes, so only it uses a fourth.
 const outside = [
     /^@index$/,
     /^@public\/[a-z-]+$/,
@@ -33,7 +34,7 @@ function importsOf(file: string, source: string): string[] {
     for (const { fileName: path } of ts.preProcessFile(source).importedFiles) {
         if (!path.startsWith(".")) {
             assert.ok(
-                outside.some(allowed => allowed.test(path)),
+                outside.some(allowed => allowed.test(path)) || (path === "common:text" && file.startsWith("store/")),
                 file + " imports " + path,
             );
             continue;
@@ -92,6 +93,7 @@ test("a file of the command imports what the design allows, and never itself", (
     assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/bodies/check";'), /imports @typing/);
     assert.throws(() => importsOf("run.ts", 'import { x } from "node:child_process";'), /imports node:/);
     assert.throws(() => importsOf("settings/read.ts", 'import { x } from "../run";'), /imports/);
+    assert.throws(() => importsOf("run.ts", 'import { x } from "common:text";'), /imports common:text/);
 });
 
 test("the files and functions of the command are as short as those of the compiler", () => {

@@ -17,9 +17,9 @@ const approved = [
     ],
     [
         "reader/tool.rs",
-        626,
-        "8b12d4d04b727cb35a08db64200cf5cc32a6a7d38e0991f9d7900f4e1271d4ca",
-        "Claude 560, Ada A-2940, Rust LLD 6. Inspect producer edges and validate registry archives against Cargo.lock.",
+        728,
+        "100f8a7b315cef2bb53506c8060c6476724f8f49d896b3d153edd724a038efcb",
+        "Claude 2026-12-30, Ada A-3327, Rust LLD 6. One question per tool, a graph kept with its inputs, crates.io archives.",
     ],
     [
         "runtime/async/sequence.rs",
