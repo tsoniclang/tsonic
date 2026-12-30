@@ -326,7 +326,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         join.mjs              many cases as one program
         frames.mojo           case driver tickets and owner callbacks
         natives.mjs           the functions of the native files in `programs`
-        handbook.mjs          builds and runs handbook projects for the shared checker
         immediate.mjs         completed task in the package-free release context
         program.mjs           compiles the sources of a folder and writes the output
         signatures.mjs        small libraries with each kind of type in each place of a signature

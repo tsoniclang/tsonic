@@ -144,7 +144,7 @@ A `return`, `break` or error ends the current item and closes the sequence once.
 
 ## Supply your own collection
 
-A [collection of your own](../collections/indexed.md) returns a cursor
+A [collection of your own](../collections/cursors.md) returns a cursor
 from `[operators.iterate]`. The loop calls `[operators.next]` until the
 cursor returns `null`. Here the cursor produces the numbers 3 and 4.
 
@@ -152,7 +152,7 @@ cursor returns `null`. Here the cursor produces the numbers 3 and 4.
 import { operators } from "lang:arithmetic";
 
 class Steps {
-    n: int32;
+    private n: int32;
     constructor(start: int32) { this.n = start; }
     [operators.next](this: mut<Steps>): int32 | null {
         if (this.n >= 5) { return null; }
@@ -163,17 +163,10 @@ class Steps {
 }
 
 class Row {
-    start: int32;
-    constructor() { this.start = 3; }
-    [operators.iterate](this: Row): origins<Steps, this> {
-        return new Steps(this.start);
-    }
-}
-class Row {
-    items: int32[];
-    constructor() { this.items = [3, 4]; }
-    [operators.iterate](this: Row): origins<Walk, this> {
-        return new Walk(this.items);
+    private first: int32;
+    constructor() { this.first = 3; }
+    [operators.iterate](this: Row): Steps {
+        return new Steps(this.first);
     }
 }
 

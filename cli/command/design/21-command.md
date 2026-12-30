@@ -529,10 +529,27 @@ Before creating a library, require a nonempty `plainName` for the command argume
 | a `tsonic.json` with this target | add only a missing `tsconfig.json`. Keep an existing one unchanged and report that it was kept. |
 | a `tsonic.json` without this target | FILE01 at `targets`. The author adds the target there first. |
 
-    { "main": "src/main.ts", "targets": ["js"] }
+    {
+        "main": "src/main.ts",
+        "targets": ["js"],
+        "autoImport": ["lang:defaults", "common:prelude"],
+        "slash": { "module": "common:pattern", "export": "literal" }
+    }
 
     export function main(): void {
     }
+
+A library has `"name": "NAME"` in place of `main`. Both entries of the common
+library stand in the settings, so that `Map`, `Set` and `/[0-9]+/` need no
+import in a new package. The author removes an entry that is not wanted. The
+two entries need `@tsonic/common` as a direct dependency. If `new` writes the
+settings and `package.json` is missing or does not name `@tsonic/common` in
+any of its groups of dependencies, print this as the last line:
+
+    Run npm install @tsonic/common
+
+Say nothing for a `tsonic.json` that exists, because its author chose the
+entries. `new` never changes `package.json`.
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.

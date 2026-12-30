@@ -95,6 +95,8 @@ export function count(): uint32 {
 
 Even for a number, an explicit `move` consumes the original. A plain number passed to an owned input is copied instead.
 
+The [form in the generated code](../reference/generated-code.md) of these three kinds of input is listed for each target.
+
 ## Return an owner
 
 Write the result type alone. `owned<T>` is for a parameter or receiver. Nesting access modes cannot increase the permission at a call. An ordinary result gives the caller ownership. A named local of a type without implicit copying needs `move` when returned.

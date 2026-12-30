@@ -10,6 +10,7 @@ An import on JavaScript fails during package resolution.
 ## Addresses
 
 ```ts
+import { unsafe } from "lang:unsafe";
 import { pointer } from "@tsonic/pointers";
 
 export function example(): int32 {
@@ -18,7 +19,9 @@ export function example(): int32 {
     const last = unsafe(() => first.offset(1));
     unsafe(() => last.write(42));
     const result = unsafe(() => last.read());
-    if (values[2] !== result) throw new Error("write");
+    if (values[2] !== result) {
+        throw new Error("write");
+    }
     return result;
 }
 ```
@@ -33,6 +36,7 @@ carries no loan, and even `--test` leaves these operations unchecked.
 ## Containers
 
 ```ts
+import { unsafe } from "lang:unsafe";
 import { Heap, AllocatedList } from "@tsonic/pointers";
 
 export function example(): uint32 {

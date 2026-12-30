@@ -191,7 +191,12 @@ function starter(folder, key) {
     assert.equal(run(folder, launcher, "--version").trim(), "tsonic " + version);
     const first = run(folder, launcher, "new", key);
     const text = path => readFileSync(join(folder, path), "utf8");
-    assert.deepEqual(JSON.parse(text("tsonic.json")), { main: "src/main.ts", targets: [key] });
+    assert.deepEqual(JSON.parse(text("tsonic.json")), {
+        main: "src/main.ts",
+        targets: [key],
+        autoImport: ["lang:defaults", "common:prelude"],
+        slash: { module: "common:pattern", export: "literal" },
+    });
     assert.equal(text("src/main.ts"), "export function main(): void {\n}\n");
     const options = JSON.parse(text("tsconfig.json")).compilerOptions;
     assert.deepEqual(options.moduleSuffixes, ["." + key, ""]);

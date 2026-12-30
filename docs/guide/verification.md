@@ -27,7 +27,7 @@ node test/cases/run.mjs current
 
 ## Checks with a backend
 
-The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
+The tests of the [JavaScript compiler](../../compilers/js/README.md) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
 Run the [project runner](../../tests/programs/comparisons/run.mjs) from the repository root. It checks each case against its own expectations. For an executable project it also runs the clients and checks their answers.
 

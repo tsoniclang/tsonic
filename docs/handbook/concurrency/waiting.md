@@ -9,28 +9,28 @@ spec: ["RESOURCES.md", "LANGUAGE.md"]
 A program starts with one call of `main`. Mark it `async` to use [`await`](async.md) in the body. The program waits for the task that `main` returns.
 
 ```ts {file="main.ts" prints="Starting\nReady\n"}
-import { console } from "js:globals";
-import { schedulerWait } from "node:timers/promises";
+import { console } from "js:console";
+import { setTimeout as wait } from "node:timers/promises";
 
 export async function main(): Task<void> {
     console.log("Starting");
-    await schedulerWait(1);
+    await wait(1);
     console.log("Ready");
 }
 ```
 
-The console comes from [`js:globals`](../libraries/process.md). The timer comes from [`node:timers/promises`](../libraries/globals.md). It waits at least one turn before continuing. Other work can run in between.
+The console comes from [`js:console`](../libraries/process.md). The timer comes from [`node:timers/promises`](../libraries/globals.md#wait-between-attempts) and is imported under the name `wait`. It waits at least one turn before continuing. Other work can run in between.
 
 ## Return a task directly
 
 A normal function can give the caller a task without waiting inside its own body. The start of the program looks at the return type of `main`. It waits for `Task<void>` either way.
 
 ```ts {file="main.ts" prints="Sent\n"}
-import { console } from "js:globals";
-import { schedulerWait } from "node:timers/promises";
+import { console } from "js:console";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function send(): Task<void> {
-    await schedulerWait(1);
+    await wait(1);
     console.log("Sent");
 }
 
@@ -72,7 +72,7 @@ export async function main(): Task<int32> {
 Give the calculation its own function. Wait for its answer and print it from `main`.
 
 ```ts {file="main.ts" prints="2 parcels\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 async function count(): Task<int32> { return 2; }
 
@@ -93,15 +93,15 @@ There is no built-in timeout for `main`. A timer or an outside request can still
 An [uncaught error](../errors/throwing.md) that escapes `main` before or after a wait ends the program. Here the program handles a refused delivery, then tries the next address.
 
 ```ts {file="main.ts" prints="Office sent\nMissing address\nWarehouse sent\n"}
-import { console } from "js:globals";
-import { schedulerWait } from "node:timers/promises";
+import { console } from "js:console";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function deliver(address: string): Task<void> {
     if (address === "") {
         throw new Error("Missing address");
     }
 
-    await schedulerWait(1);
+    await wait(1);
     console.log(address + " sent");
 }
 

@@ -2,9 +2,8 @@
 
 This backend generates C# for a .NET 11 SDK project that you own.
 See [coverage](design/coverage.md) for supported language features
-and refusals. Linux x64 has run generated programs under the SDK and
-NativeAOT. Final packaging and host checks remain open. The private
-source package here is separate from the launcher and host binaries.
+and refusals. The private source package here is separate from the
+launcher and the host binaries.
 
 ## Worker jobs
 
@@ -17,7 +16,9 @@ import { spawn, pooled } from "common:threads";
 export async function main(): Task<void> {
     const worker = spawn<int32>(() => 21);
     const answer = move(worker).join();
-    if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
+    if (await pooled<int32>(() => answer * 2) !== 42) {
+        throw new Error("answer");
+    }
 }
 ```
 
@@ -54,13 +55,19 @@ Install Tsonic libraries through npm. Use `@tsonic/node-native` for
 `node:` and `@tsonic/globals-native` for `js:`. Both supply Tsonic source.
 Add an SDK reference only for a provider that supplies its own .NET
 project. Restore NuGet dependencies before checking.
-Keep provider native assets with the application on the target host.
 
 ```sh
 dotnet restore
 npx tsonic check csharp
 npx tsonic build csharp
-dotnet run -c Release
+```
+
+Run the `dotnet build` command that the build prints. It names
+`out/csharp/Tsonic.targets` when the program needs code that the SDK
+compiles apart from the project. Then start the program.
+
+```sh
+dotnet run -c Release --no-build
 ```
 
 The default output includes `out/csharp/generated/Start.cs` with
@@ -74,7 +81,7 @@ Use Linux x64 or Apple silicon for the initial host packages.
 - [High-level design](design/HLD.md) and [low-level design by subject](design/HLD.md#2-direction-and-owners)
 - [Command, settings and installation](design/hld/07-command.md)
 - [Native C# files](design/hld/06-libraries.md) and [SDK output](design/hld/01-output.md)
-- [Library plan](docs/libraries.md) and [C# target scope](design/hld/09-kernels.md)
+- [C# target scope](design/hld/09-kernels.md)
 - [Shared specification coverage](design/coverage.md) and [decisions](docs/decisions.md)
 - [Remaining checks](docs/work.md) and [tests and self-build](design/hld/08-tests.md)
 - [Trial measurements and limits](design/measurements.md)

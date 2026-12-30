@@ -6,13 +6,10 @@ spec: ["BOUNDARIES.md", "OWNERSHIP.md"]
 
 ## Take an address
 
-From the [application project](build.md), install the library and
-add the native project reference.
+From the [application project](build.md), install the library.
 
 ```sh
 npm install @tsonic/pointers
-dotnet add reference node_modules/@tsonic/pointers/pointers.csproj
-dotnet restore
 ```
 
 Use a [slice](../collections/slices.md) when you want Tsonic to track
@@ -41,7 +38,11 @@ selects the third, so the write changes `values[2]` to 42.
 ```sh
 npx tsonic check
 npx tsonic build
-dotnet build -c Release
+```
+
+Run the `dotnet build` line that Tsonic printed, then start the program.
+
+```sh
 dotnet run -c Release --no-build
 ```
 

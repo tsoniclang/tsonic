@@ -21,6 +21,7 @@ Install Tsonic and its backend in the package root.
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/csharp
+npm install @tsonic/common
 dotnet restore
 ```
 
@@ -71,15 +72,13 @@ set `main` in a library.
 ```sh
 npx tsonic check
 npx tsonic build
-dotnet build -c Release
 ```
+
+Then run the `dotnet build` line that Tsonic printed.
 
 Open `out/csharp/manifest.json`. For a library `start` is null.
 The `exports` row for `weigh` gives its declaring `type` and `method`.
 It belongs to `main` in the generated `Tsonic.Exports.Package_…`
-namespace. The [package namespace](native-files.md#derive-the-package-namespace)
-for native files you write is separate.
-
-The `types` row for `Row` gives the field name and its CLR type.
+namespace. The `types` row for `Row` gives the field name and its CLR type.
 The [C# caller](embedding.md) reads the namespace and dispatcher name
 from this manifest.

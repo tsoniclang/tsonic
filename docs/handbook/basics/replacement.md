@@ -85,16 +85,15 @@ export function fields(): string {
 
 ## Start at a specific position
 
-A second argument to `find` sets the first position to search. A match may start later. To require a match at that exact place, compare the two [positions](characters.md). The pattern can still see earlier text, including the letter before a word boundary.
+A second argument to `find` sets the first position to search. A match may start later. To require a match at that exact place, [compare the two positions](characters.md#match-a-position-to-its-text). The pattern can still see earlier text, including the letter before a word boundary.
 
 ```ts {file="unit.ts" call='[unit("10kg"), unit("10 kg")]' gives='["kg", "unknown"]'}
 export function unit(label: string): string {
     const amount = /^\d+/.find(label);
     if (amount === null) { return "unknown"; }
     const name = /(?<=\d)[a-z]+/.find(label, amount.end());
-    if (name === null || name.start() !== amount.end()) {
-        return "unknown";
-    }
+    if (name === null) { return "unknown"; }
+    if (name.start().compare(amount.end()) !== 0) { return "unknown"; }
     return name.text();
 }
 ```

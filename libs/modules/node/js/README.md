@@ -29,7 +29,9 @@ import { argv, stdout } from "node:process";
 
 export function main(): void {
     const args = argv();
-    if (args.len() > 2) stdout().write(readFileSync(args[2], "utf8"));
+    if (args.len() > 2) {
+        stdout().write(readFileSync(args[2], "utf8"));
+    }
 }
 ```
 

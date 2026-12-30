@@ -18,6 +18,6 @@
 | [Tsonic in the compiler](guide/compiler-source.md) | How the source uses the language |
 | [Design of the compiler](../compilers/shared/design/HLD.md) | The stages, their folders and what each may use |
 | [Checking](guide/verification.md) | The checks of the compiler and what each can show |
-| [Policy](architecture/workspace-agent-policy.md) | The rules for work in these repositories |
+| [Policy](architecture/workspace-agent-policy.md) | The rules for work in this workspace |
 
 The site [tsonic.org](https://tsonic.org) shows the handbook. Its samples are checked with `tests/handbook/handbook.mjs`, as the [README](../README.md#build-and-test) shows.

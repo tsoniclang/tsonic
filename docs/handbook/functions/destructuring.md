@@ -163,7 +163,7 @@ export function area(): int32 {
 }
 ```
 
-Function types and declarations without a body keep parameter names. Map loops have [their own entry pattern](for-of.md#read-a-map-or-a-set). A `catch` or `using` needs a single name.
+Function types and declarations without a body keep parameter names. Map loops have [their own entry pattern](for-of.md#read-a-map-or-a-set). A `catch` needs a single name.
 
 ## Assign several places
 

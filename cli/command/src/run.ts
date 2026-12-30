@@ -18,6 +18,7 @@ import { prepare, writeOutput } from "./output/write";
 import { Archives } from "./package/archives";
 import { Package, checkInternal, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
+import { commonPackage } from "./package/npm";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
 import { Plan } from "./project/plan";
@@ -97,6 +98,9 @@ function listCreated<T extends Target>(created: Created, target: T): void {
         say(`Left ${path} as it is`);
     }
     setup(target);
+    if (created.lacksCommon) {
+        say(`Run npm install ${commonPackage}`);
+    }
 }
 
 function create<T extends Target>(target: mut<T>, request: Request): int32 {

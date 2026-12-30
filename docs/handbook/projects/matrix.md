@@ -103,7 +103,7 @@ export function multiply<
 Use `src/main.ts` as the entry and install the [globals library](../libraries/globals.md). The compiler works out the dimensions from the arguments. Naming the result type makes the expected shape visible at the call.
 
 ```ts {file="main.ts" project="bakery" prints="350 g flour, 50 g sugar\n350 g flour, 110 g sugar\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { multiply } from "./matrix.ts";
 
 export function main(): void {

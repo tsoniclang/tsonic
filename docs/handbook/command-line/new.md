@@ -63,12 +63,14 @@ The application form of `new` writes only these files.
 
 Create the platform project first. Use npm for all Tsonic packages. Pixi manages Mojo and its platform dependencies, NuGet manages .NET dependencies and Cargo manages Rust crates. Tsonic does not initialize, restore or build a platform project.
 
+The settings contain the entry and the target. Add the entries for the [common library](../start/install.md#turn-on-the-common-library) to use `Map`, `trim` and patterns.
+
 See the build for [JavaScript](../javascript/build.md), [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md) for the files a backend creates. The starting function has no instructions, so the program prints nothing. The compiler reads `tsonic.json`. Its meaning does not depend on the options in `tsconfig.json`.
 
 For C# and Rust finish the platform setup before building. C# needs
 the SDK project in the current folder. Rust needs a Cargo binary path
-and runtime dependency. After `npx tsonic build`, use `dotnet run -c Release`
-or `cargo run --release` in the corresponding project.
+and runtime dependency. After `npx tsonic build`, run the command it
+printed. Then use `dotnet run -c Release --no-build` or `cargo run --release`.
 
 ## Fill in the entry function
 

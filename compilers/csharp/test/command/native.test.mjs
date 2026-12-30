@@ -228,7 +228,10 @@ test("the installed provider uses its actual file-scoped namespace", () => {
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     const put = (name, value) => writeFileSync(join(lib, name), JSON.stringify(value));
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ dependencies: { "@tsonic/common": "*", provider: "1.0.0" } }),
+    );
     put("package.json", { name: "provider", version: "1.0.0" });
     put("tsonic.json", { name: "sample:", targets: ["csharp"] });
     writeFileSync(

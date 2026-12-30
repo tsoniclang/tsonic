@@ -12,7 +12,7 @@ spec: ["../../cli/command/design/21-command.md", "LANGUAGE.md"]
 | --- | --- | --- |
 | [JavaScript](../javascript/build.md) | `npx tsonic build` → `out/js` | Node runs the modules directly with `node out/js/start.mjs` |
 | [Mojo](../mojo/build.md) | `npx tsonic build` → `out/mojo` | `pixi run mojo build -I out/mojo out/mojo/start.mojo -o app` then `./app` |
-| [C#](../csharp/build.md) | `npx tsonic build` → `out/csharp` | `dotnet build -c Release` then `dotnet run -c Release --no-build` |
+| [C#](../csharp/build.md) | `npx tsonic build` → `out/csharp` | The printed `dotnet build` line, then `dotnet run -c Release --no-build` |
 | [Rust](../rust/build.md) | `npx tsonic build` → `out/rust` | `cargo build --release` then `cargo run --release` |
 
 Run `npx tsonic build` from the folder with `tsonic.json`. Use `npx tsonic build js` to generate JavaScript alone. Without a target key, the command builds all configured targets. The launcher checks that every selected backend and its binary are installed before starting any of them. It builds in settings order and stops at the first failure. An earlier successful target keeps its new output.

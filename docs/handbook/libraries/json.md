@@ -16,20 +16,7 @@ JSON is a separate [library](../modules/packages.md). Install it in the package 
 npm install @tsonic/json
 ```
 
-All four targets use the same import. For JavaScript and Mojo the npm
-step installs the library. For C# add the native project and restore.
-
-```sh
-dotnet add reference node_modules/@tsonic/json/json.csproj
-dotnet restore
-```
-
-For Rust add the installed crate by path and fetch its dependencies.
-
-```sh
-cargo add --path node_modules/@tsonic/json
-cargo fetch
-```
+All four targets use the same import. The platform project needs no entry for it.
 
 Choose the expected type before reading. `parse<Order>` reads a JSON object and checks that its fields have the right types. No cast is necessary.
 
@@ -65,7 +52,7 @@ An absent [nullable field](../basics/absence.md) becomes `null`. Any other field
 
 ```ts {file="contact.ts" prints='{\n  "name": "Noor",\n  "phone": null\n}\n'}
 import { parse, stringify } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 type Contact = { name: string, phone: string | null };
 
@@ -92,7 +79,7 @@ export function sum(): int32 {
 
 ```ts {file="labels.ts" prints='[[2,"Rice"],[5,"Tea"]]\n'}
 import { parse, stringify } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     const labels = parse<Map<int32, string>>('[[2,"Rice"],[5,"Tea"]]');
@@ -118,7 +105,7 @@ A class needs public fields. To read it, supply a public constructor that covers
 
 ```ts {file="stock.ts" prints="Tea 3\nRice 2\n$[0] — Quantity must be positive at UTF-16 offset 1\n"}
 import { parse } from "@tsonic/json";
-import { console } from "js:globals";
+import { console } from "js:console";
 
 class Stock {
     readonly name: string;

@@ -7,11 +7,14 @@ Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later
 [Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use) supports `@tsonic/memory` on JavaScript, Mojo, C# and Rust.
 
 ```ts
+import { unsafe } from "lang:unsafe";
 import { unfilled, unfilledArray } from "@tsonic/memory";
 
 export function example(): int32 {
     let page = unsafe(() => unfilled<uint8>(4096));
-    for (let i: uint32 = 0; i < page.len(); i += 1) page[i] = uint8(i % 256);
+    for (let i: uint32 = 0; i < page.len(); i += 1) {
+        page[i] = uint8(i % 256);
+    }
     let pair = unsafe(() => unfilledArray<int32, 2>());
     pair[0] = int32(page[20]);
     pair[1] = int32(page[22]);

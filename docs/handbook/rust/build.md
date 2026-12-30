@@ -20,7 +20,6 @@ after choosing a [build host](../start/install.md). Use Rust 1.98.1 or
 later and edition 2024. Install a C toolchain for linking. On Ubuntu
 use `build-essential`. On macOS use the Xcode command line tools.
 The Mac host reported by `rustc -vV` should be `aarch64-apple-darwin`.
-Check the [library requirements](libraries.md#native-dependencies) for any native dependencies.
 
 Both `check` and `build` require Cargo and `rustc`. Reading imported
 crates also needs `rustdoc` from the selected toolchain. For standard library imports, install the
@@ -45,13 +44,14 @@ enabled so npm can install the compiler for your host.
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/rust
+npm install @tsonic/common
 npx tsonic new rust
 ```
 
 `new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`.
 To [add Rust to an existing Tsonic project](../command-line/new.md#keep-existing-files),
 add `"rust"` to `targets`. Run `npx tsonic help rust` to see the setup
-instructions again.
+instructions again. Then [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 ### 3. Connect the runtime
 
@@ -72,7 +72,7 @@ binary you can set `panic = "abort"` under `[profile.release]` in the
 root manifest. A Rust panic will then end the process without unwinding.
 Ordinary Tsonic failures still use the generated error path.
 
-Add the runtime and the platform package from the npm installation.
+Add the runtime and the platform package from the npm installation. `@tsonic/common` brings the platform package with it.
 Generated Rust calls `libc` directly, so the application needs its own
 dependency on that crate. Use the same runtime path for
 [native libraries](libraries.md).

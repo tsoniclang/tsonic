@@ -23,7 +23,7 @@ export function length(): int32 {
 ```
 
 ```errors
-length.ts:4
+length.ts:8
 return magnitude(-4);
        ^ UNSAFE01 Acknowledge this unsafe operation at the call site. This has to hold: n: not the smallest number of its type
 ```
@@ -36,8 +36,7 @@ Return `null` for the one number the implementation cannot handle. After the che
 
 ```ts {file="length.ts" project="checked" call="[length(-4), length(-2147483648)]" gives="[4, null]"}
 import { unsafe } from "lang:unsafe";
-
-declare function magnitude(n: int32): int32;
+import { magnitude } from "./magnitude.ts";
 
 export function length(n: int32): int32 | null {
     if (n === -2147483648) { return null; }
@@ -45,38 +44,77 @@ export function length(n: int32): int32 | null {
 }
 ```
 
-```js {file="src/length.mjs" project="checked" target="js"}
+Each target has a [declaration](external.md) with the same requirement and its own implementation.
+
+### JavaScript
+
+```ts {file="magnitude.js.ts" project="checked" target="js"}
+import { magnitude as host } from "./native/magnitude.js";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: host, thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
+export declare function magnitude(n: int32): int32;
+```
+
+```js {file="src/native/magnitude.js" project="checked" target="js"}
 export function magnitude(n) { return Math.abs(n); }
 ```
 
-For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+### Mojo
+
+```ts {file="magnitude.mojo.ts" project="checked" target="mojo"}
+import { magnitude as host } from "./magnitude.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: host, thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
+export declare function magnitude(n: int32): int32;
+```
 
 ```mojo {file="src/__init__.mojo" project="checked" target="mojo"}
 # Native files of the application.
 ```
 
-```mojo {file="src/length.mojo" project="checked" target="mojo"}
+```mojo {file="src/magnitude.mojo" project="checked" target="mojo"}
 def magnitude(n: Int32) -> Int32:
     return abs(n)
 ```
 
-Use the same precondition with the [C#](../csharp/native-files.md)
-and [Rust](../rust/native-files.md) implementations.
+### C#
 
-C# file `src/length.cs`
+```ts {file="magnitude.csharp.ts" project="checked" target="csharp"}
+import { Magnitude } from "./magnitude.cs";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: Magnitude.of, thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
+export declare function magnitude(n: int32): int32;
+```
 
-```csharp {file="src/length.cs" project="checked" target="csharp"}
-public static class length
+```csharp {file="src/magnitude.cs" project="checked" target="csharp"}
+public static class Magnitude
 {
-    public static int magnitude(int n) => Math.Abs(n);
+    public static int of(int n) => Math.Abs(n);
 }
 ```
 
-Rust file `src/length.rs`
+### Rust
 
-```rust {file="src/length.rs" project="checked" target="rust"}
+```ts {file="magnitude.rust.ts" project="checked" target="rust"}
+import { magnitude as host } from "./magnitude.rs";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: host, thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
+export declare function magnitude(n: int32): int32;
+```
+
+```rust {file="src/magnitude.rs" project="checked" target="rust"}
 pub fn magnitude(n: i32) -> i32 { n.abs() }
 ```
+
+## Keep the acknowledgement to one call
 
 The `if` statement performs the check. `unsafe` acknowledges the condition and generates no run-time guard. Its argument must be a literal synchronous arrow with no parameters and one call as its expression. A function variable, a block of statements or an async arrow cannot replace it.
 
@@ -86,7 +124,10 @@ The compiler rejects a call when it can see the forbidden value even inside `uns
 
 ```ts {file="length.ts" project="bad" refused="UNSAFE03"}
 import { unsafe } from "lang:unsafe";
-
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
 declare function magnitude(n: int32): int32;
 
 export function length(): int32 {
@@ -95,7 +136,7 @@ export function length(): int32 {
 ```
 
 ```errors
-length.ts:4
+length.ts:9
 return unsafe(() => magnitude(-2147483648));
                               ^ UNSAFE03 A known argument violates the unsafe operation's precondition.
 ```
@@ -106,13 +147,35 @@ Keep the guard even when examples with small inputs work. Acknowledgement applie
 
 Some conditions have no built-in name. Write the exact requirement in `text`. The wrapper below checks both ends of a range before handing the values to a native operation. A caller that supplies the wrong order gets a useful error.
 
-```js {file="src/clip.mjs" project="range" target="js"}
+```ts {file="clip.js.ts" project="range" target="js"}
+import { clip as host } from "./native/clip.js";
+import { attr, native } from "lang:attributes";
+attr(native({
+    binds: host, thread: "any",
+    requires: { text: "The low limit is at most the high limit." }
+}));
+export declare function clip(
+    value: int32, low: int32, high: int32
+): int32;
+```
+
+```js {file="src/native/clip.js" project="range" target="js"}
 export function clip(value, low, high) {
     return Math.min(high, Math.max(low, value));
 }
 ```
 
-For Mojo, put these two files in `src`. The first marks the folder as a Mojo package.
+```ts {file="clip.mojo.ts" project="range" target="mojo"}
+import { clip as host } from "./clip.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({
+    binds: host, thread: "any",
+    requires: { text: "The low limit is at most the high limit." }
+}));
+export declare function clip(
+    value: int32, low: int32, high: int32
+): int32;
+```
 
 ```mojo {file="src/__init__.mojo" project="range" target="mojo"}
 # Native files of the application.
@@ -123,21 +186,37 @@ def clip(value: Int32, low: Int32, high: Int32) -> Int32:
     return min(high, max(low, value))
 ```
 
-On C# put the native file, and `clip.ts` under `src/chapter/`.
-The class is then `chapter_clip` and its method can be called `clip`.
-On Rust keep the files in `src`.
+```ts {file="clip.csharp.ts" project="range" target="csharp"}
+import { Limits } from "./clip.cs";
+import { attr, native } from "lang:attributes";
+attr(native({
+    binds: Limits.clip, thread: "any",
+    requires: { text: "The low limit is at most the high limit." }
+}));
+export declare function clip(
+    value: int32, low: int32, high: int32
+): int32;
+```
 
-C# file `src/chapter/clip.cs`
-
-```csharp {file="src/chapter/clip.cs" project="range" target="csharp"}
-public static class chapter_clip
+```csharp {file="src/clip.cs" project="range" target="csharp"}
+public static class Limits
 {
     public static int clip(int value, int low, int high) =>
         Math.Clamp(value, low, high);
 }
 ```
 
-Rust file `src/clip.rs`
+```ts {file="clip.rust.ts" project="range" target="rust"}
+import { clip as host } from "./clip.rs";
+import { attr, native } from "lang:attributes";
+attr(native({
+    binds: host, thread: "any",
+    requires: { text: "The low limit is at most the high limit." }
+}));
+export declare function clip(
+    value: int32, low: int32, high: int32
+): int32;
+```
 
 ```rust {file="src/clip.rs" project="range" target="rust"}
 pub fn clip(value: i32, low: i32, high: i32) -> i32 {
@@ -145,10 +224,11 @@ pub fn clip(value: i32, low: i32, high: i32) -> i32 {
 }
 ```
 
-```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
-import { unsafe } from "lang:unsafe";
+The wrapper is the same on every target.
 
-declare function clip(value: int32, low: int32, high: int32): int32;
+```ts {file="bounded.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
+import { unsafe } from "lang:unsafe";
+import { clip } from "./clip.ts";
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {
     if (low > high) {
@@ -194,3 +274,27 @@ without a condition can be called directly without it. A method with a
 condition cannot implement an interface method that has none. A function
 value cannot drop a condition, and an automatic hook has no call site
 where the caller could acknowledge one.
+
+## Tell your unsafe code from the compiler's
+
+Two things are called unsafe. They have different owners.
+
+| Where it is | Who is responsible |
+| --- | --- |
+| `unsafe(() => …)` in Tsonic source, an unsafe block in a native file, a raw pointer | The person who writes it |
+| The code that a Tsonic compiler generates for ordinary source, and the runtime and libraries it uses | The Tsonic project |
+
+`unsafe` in Tsonic turns off no check. Types, ownership and bounds are
+still checked inside the arrow. It says that you have met one condition
+which the compiler cannot verify. A call with a wrong condition can read
+or write memory that is no longer valid.
+
+| Target | Generated code for ordinary source |
+| --- | --- |
+| JavaScript | Has no raw memory access. Raw pointers are unavailable. |
+| C# | Is compiled with unsafe blocks turned off. Operations on raw storage are in separate files. |
+| Rust | Starts with `#![forbid(unsafe_code)]`. Raw storage and calls you mark as unsafe are in separate modules. |
+| Mojo | Can contain pointers whose origin Mojo does not check, such as `ImmUnsafeAnyOrigin`. The Tsonic compiler has checked the lifetime before it writes them. |
+
+To find your own unsafe code, search the source for `unsafe`, the native
+files and imports from `@tsonic/pointers`.

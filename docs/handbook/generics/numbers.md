@@ -116,11 +116,24 @@ Every choice is a copyable number with no borrow. It can cross a thread boundary
 
 ## Select one operation for the whole set
 
-Overloads accepting individual numbers cannot accept an open type parameter. The compiler needs one choice when checking the body.
+A call inside the generic body can use overloads that each accept one of the numbers. Every choice of the bound needs exactly one matching overload.
 
-```ts {file="overloads.ts" refused="CALL03"}
+```ts {file="overloads.ts" call='[count(), weight()]' gives='["items", "kg"]'}
 function print(n: int32): string { return "items"; }
 function print(n: float64): string { return "kg"; }
+
+function label<T extends int32 | float64>(n: T): string {
+    return print(n);
+}
+
+export function count(): string { return label(7); }
+export function weight(): string { return label(2.5); }
+```
+
+A choice without an overload is refused in the definition, even if no call uses it.
+
+```ts {file="missing.ts" refused="CALL03"}
+function print(n: int32): string { return "items"; }
 
 function label<T extends int32 | float64>(n: T): string {
     return print(n);
@@ -129,10 +142,10 @@ function label<T extends int32 | float64>(n: T): string {
 
 ```errors
 return print(n);
-             ^ CALL03 expected int32 found T The argument does not match its parameter.
+       ^ CALL03 expected one compatible overload found T = float64 The argument does not match its parameter.
 ```
 
-Give the helper a bound that covers both types. An absence check still narrows `T | null` to `T`.
+A helper with a bound that covers both types works too. An absence check still narrows `T | null` to `T`.
 
 ```ts {file="quantity.ts" call='status()' gives='"items"'}
 function print<T extends int32 | float64>(n: T): string {

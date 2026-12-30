@@ -6,28 +6,35 @@ spec: ["BOUNDARIES.md", "LANGUAGE.md"]
 
 ## Give a program a native function
 
-In the [application project](build.md), put the public function in `src/render.rs`. Declare it in `src/render.ts`.
-
-```ts sketch
-import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing", fails: false }), {
-    n: native({ keeps: false, escapes: "no" })
-});
-export declare function half(n: int32): int32;
-```
+In the [application project](build.md), put the public function in `src/render.rs`.
 
 ```rust
 pub fn half(n: i32) -> i32 { n / 2 }
+```
+
+Declare it in `src/render.rust.ts`. Import the function from the file and
+name it in `binds`.
+
+```ts sketch
+import { half as host } from "./render.rs";
+import { attr, native } from "lang:attributes";
+attr(native({
+    binds: host, thread: "any", requires: "nothing", fails: false
+}), {
+    n: native({ keeps: false, escapes: "no" })
+});
+export declare function half(n: int32): int32;
 ```
 
 The attribute on `half` states which threads may call the operation
 and what it requires, retains and returns. This operation keeps
 nothing, has no precondition and cannot fail.
 
-Replace `src/main.ts` with this caller.
+Replace `src/main.ts` with this caller. The import leaves out the suffix
+of the target.
 
 ```ts sketch
-import { half } from "./render";
+import { half } from "./render.ts";
 
 export function main(): void {
     if (half(42) !== 21) {
@@ -70,22 +77,26 @@ Create `tsonic.json` with the same package name.
 }
 ```
 
-Declare the public function in `src/index.ts`.
+Declare the public function in `src/index.ts`. This package has only the
+Rust target, so the file needs no suffix.
 
 ```ts sketch
+import { count as host } from "./boxes.rs";
 import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing", fails: false }), {
+attr(native({
+    binds: host, thread: "any", requires: "nothing", fails: false
+}), {
     items: native({ escapes: "no", keeps: false })
 });
 export declare function count(items: uint32): uint32;
 ```
 
-The divisor is always
-twelve. A nonnegative input in range always produces a result in range.
+The divisor is always twelve. A nonnegative input in range always
+produces a result in range.
 
 ### Give Cargo a crate root
 
-Put the implementation in `src/index.rs`.
+Put the implementation in `src/boxes.rs`.
 
 ```rust
 pub fn count(items: u32) -> u32 {
@@ -93,17 +104,11 @@ pub fn count(items: u32) -> u32 {
 }
 ```
 
-The package provides a crate. Expose its native module from
-`src/native.rs`.
+The package provides a crate. Name its native modules in `src/lib.rs`.
 
 ```rust
-#[path = "index.rs"]
-pub mod index;
+pub mod boxes;
 ```
-
-For a file below a subfolder, join the path components below `src`
-with underscores for the module name. For example, the line for
-`src/text/render.rs` is `#[path = "text/render.rs"] pub mod text_render;`.
 
 Create `Cargo.toml`. This implementation uses only Rust integers.
 
@@ -115,7 +120,7 @@ edition = "2024"
 publish = false
 
 [lib]
-path = "src/native.rs"
+path = "src/lib.rs"
 ```
 
 ## Pack and test the installed files

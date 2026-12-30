@@ -290,7 +290,10 @@ test("a native provider is linked by the restored project path and reports stabl
     application(cwd, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ dependencies: { "@tsonic/common": "*", provider: "1.0.0" } }),
+    );
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "provider", version: "1.0.0" }));
     writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "sample:", targets: ["csharp"] }));
     writeFileSync(

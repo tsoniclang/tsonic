@@ -2,8 +2,8 @@
 
 The installed packages `@tsonic/node-native` and `@tsonic/globals-native` provide `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [the common library design](../../../libs/common/design/HLD.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/docs/scope.md) and [globals-js](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/js/js/docs/scope.md).
 
-The crate comparisons in sections 3 and 4 describe candidate implementations.
-The manifests in section 2 identify the dependencies used by an installation.
+Section 4 states what each subject uses. The manifests in section 2
+identify the dependencies of an installation.
 
 ## 1. What exists
 
@@ -39,7 +39,7 @@ command and its shutdown clients use these Cargo dependencies.
 Use `cargo generate-lockfile --offline` with a prepared cache, then
 `cargo build --offline --locked`. The native command also needs the
 inspection dependencies in `build/native-command.mjs`. Part 6 of the
-[design](../design/lld/06-libraries.md#8-native-files) specifies explicit
+[design](../design/hld/06-libraries.md#8-native-files) specifies explicit
 imports and linkage. RUST_LINK identifies a missing or mismatched path.
 
 Preserve the import paths of public modules and submodules such as
@@ -48,15 +48,12 @@ the limit of 20 units per folder. Internal helpers count toward it.
 
 ## 3. The loop
 
-Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](../design/lld/05-tasks-and-threads.md#5-the-calling-executor)). What a crate must have:
+Our loop runs the tasks of a thread and waits for descriptors, times and signals from other threads ([part 5](../design/hld/05-tasks-and-threads.md#5-the-calling-executor)).
 
-| Kind of crate | Can our loop drive it? |
-| --- | --- |
-| **without input and output of its own**: it takes bytes and gives bytes (`rustls`, `openssl` with memory buffers, nghttp2, `httparse`, the compression crates) | yes. The native file moves the bytes, and waits with `readable` and `writable`. |
-| **tells its descriptors and times** (`c-ares`) | yes. Each descriptor and the next time are given to the loop. |
-| **gives a future and wakes it with `Waker`** without a reactor (`h2`, channels) | yes. A task of ours has a `Waker` that works from every thread. |
-| **needs the reactor of `tokio`** (`tokio::net`, `hyper-util` with its feature `tokio`, `hickory-resolver` with its default features, `tokio-rustls` with a socket of `tokio`) | no. It panics without this reactor. It would need a thread of its own with a second loop and copies between the two. |
-| **blocks** (`std::fs`, `getaddrinfo`) | on a thread of the pool with `work` |
+The platform crate gives the loop a descriptor or a time to wait for.
+A blocking operation of the system, such as `getaddrinfo` or a read of a
+file, runs on a thread of the pool. No library brings a second loop or a
+reactor of its own.
 
 ## 4. What stands behind the native part
 
@@ -67,7 +64,7 @@ Our loop runs the tasks of a thread and waits for descriptors, times and signals
 | files | libc | `std::fs`, `std::os::unix::fs`; libc for `statfs`, `utimensat`, `copy_file_range`, `mkdtemp`, `access` | `std` has positioned reads and writes, modes, owners, links and times with the error code |
 | watching files | inotify | libc | three functions, and a descriptor that our loop waits for. The crate `inotify` adds only its own form of events. |
 | processes | `posix_spawn`, pidfd | `std::process::Command` with `CommandExt` (user, group, process group, first argument, `pre_exec` for more descriptors); `pidfd_open` of libc for the end | `std` uses `posix_spawn` where it can. The loop waits for the pidfd. |
-| sockets | libc | `socket2`, `std::net` for addresses | `connect` of `std` blocks. `socket2` has the options and a `connect` that does not. |
+| sockets | libc | libc, with the addresses of `std::net` where they fit | `connect` of `std` blocks, and it has few options. |
 | names of hosts | `getaddrinfo` | libc, on the pool | the rules of the system, as Node does |
 | terminal, users, limits, `/proc` | libc, files | libc, `std::fs` | `std` has none of it |
 | signals | `sigaction` and an eventfd | `handler` and `signal` of `tsonic_runtime::wait`, libc | the runtime has the way from another thread already |
@@ -85,27 +82,22 @@ Use buffered copying where a file-range operation is unavailable. Keep
 per-descriptor generation checks across close and reuse on both hosts.
 No exported name may silently require Linux.
 
-**The larger libraries**
+**Larger subjects.** Their code is Tsonic source in `@tsonic/common` and is
+the same on every native target. No crate and no C library stands behind it.
 
-| Subject | Mojo | First choice for Rust | Others, and why not |
-| --- | --- | --- | --- |
-| digests, keys, signatures, ciphers | OpenSSL ≥ 3.5, 204 names in use | **`openssl` 0.10 with `openssl-sys`** on the OpenSSL of the system. About 24 functions that `openssl-sys` does not declare are declared by the library itself. | `ring` and `aws-lc-rs` have no DSA, no Diffie-Hellman with own groups, few old digests and ciphers, and not all forms of keys that `node:crypto` reads and writes. The crates of RustCrypto would be about twenty dependencies, each with its own form. |
-| TLS | OpenSSL | **`openssl`**, as the crypto part needs it already. `Ssl` with a memory `BIO`, and the bytes by our socket. | `rustls` 0.23 is built for a loop of one's own and has TLS 1.2 and 1.3, which are the versions that we offer. But `node:tls` has names of ciphers and curves, PFX files, PSK, tickets and certificates in the form of OpenSSL, and the list of the differences would be long. For `js:fetch` alone it would be enough. One library for both is less. |
-| HTTP/1 | in Tsonic | **the same files** | `hyper` has its own rules for bodies, reuse and errors, and the clients compare ours with Node |
-| HTTP/2 | nghttp2 ≥ 1.69 | **nghttp2 1.72.0** built from the packaged C sources | `h2` can be driven by our loop: it needs only the traits `AsyncRead` and `AsyncWrite` of `tokio`, no reactor. But it has no frames for ALTSVC and ORIGIN and no settings beyond the known ones, and it keeps streams and sessions in its own form, while `node:http2` shows their states. |
-| resolver | c-ares ≥ 1.34 | **`c-ares`** 13, which finds the library of the system or builds its own copy. It has a callback for each descriptor. | `hickory-proto` reads and writes messages without input and output. Servers, repetition, TCP after a cut answer and the settings of the system would have to be written. `hickory-resolver` brings `tokio`. |
-| zlib | libz | **`libz-sys`** | `flate2` does not give the strategy and the level of memory, which are options of `node:zlib`. `libz-rs-sys` has the functions of libz written in Rust and could take the place of `libz-sys` without other changes. |
-| Brotli | libbrotli | **`brotli`**, written in Rust, with streams and parameters | |
-| Zstandard | libzstd | **`zstd-safe`** with its C sources | |
-| ICU | ICU4C ≥ 74, 107 names in use, opened at run time | **ICU4C in the same way**: `dlopen` of libc, the names with the number of the version, and declarations of our own | `icu` 2.4 (ICU4X) is written in Rust and brings its data into the program. Its results differ from those of ICU4C, which Node has, and its forms that are not stable yet, which come with the feature `unstable`, would be needed as well. `rust_icu_sys` needs `libclang` when it is built. |
-| WebSocket | in Tsonic | **the same files**, native only the mask of a frame | |
+| Subject | Source |
+| --- | --- |
+| digests, HMAC, HKDF, PBKDF2 | `common:hash`. The platform supplies random bytes. |
+| HTTP/1, WebSocket | `common:network` and the packages for `js:` and `node:` |
+| HTTP/2 in cleartext | `common:http2` |
+| DNS records | `common:network/dns`. Host names use `getaddrinfo` on the pool. |
+| deflate, gzip, Brotli, Zstandard | `common:compression` |
 
-**What has to be tried first**, in this order, because it could change a choice:
-
-1. `openssl` with a memory `BIO` on our loop: a handshake, a large body in both directions, and a close while a task waits.
-2. Build the packaged nghttp2 sources with `build.rs` and compare the shared HTTP/2 clients on both hosts.
-3. `c-ares`: its callback and `ares_process_fd` with descriptors of our poller, and closing a query.
-4. The time to build with all features. OpenSSL is taken from the system, the C sources of nghttp2, zstd and c-ares are compiled.
+TLS is not part of the library, nor are keys, signatures, ciphers and
+`Intl`. `node:tls` and `node:https` do not exist, and `https:` and `wss:`
+addresses fail with `ERR_TLS_UNAVAILABLE` before a connection.
+[The common library design](../../../libs/common/design/HLD.md) owns
+these decisions and the exact contracts.
 
 ## 5. JavaScript modules on native targets
 

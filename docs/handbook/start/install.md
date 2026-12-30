@@ -19,16 +19,16 @@ the linked instructions for the project file before running `new`. Run `npm init
 
 | Target | 1. Platform | 2. Tsonic |
 | --- | --- | --- |
-| [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript` then `npx tsonic new js` |
-| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add "mojo==1.3.0"` | `npm install --save-dev tsonic @tsonic/mojo` then `npx tsonic new mojo` |
-| [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp` then `npx tsonic new csharp` |
-| [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust` then `npx tsonic new rust` |
+| [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript`, `npm install @tsonic/common`, then `npx tsonic new js` |
+| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add "mojo==1.3.0"` | `npm install --save-dev tsonic @tsonic/mojo`, `npm install @tsonic/common`, then `npx tsonic new mojo` |
+| [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp`, `npm install @tsonic/common`, then `npx tsonic new csharp` |
+| [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust`, `npm install @tsonic/common`, then `npx tsonic new rust` |
 
 ### 1. Platform
 
 On Linux x64 the Rust compiler needs glibc 2.39 or later. The other compilers need glibc 2.38 or later. On Apple silicon the Node 26.13.1 launcher needs macOS 13.5 or later and the C# compiler needs macOS 14.0 or later. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
 
-For deployment, check the application, its runtime and its libraries. The C# providers copy c-ares and nghttp2 into the application. Their Linux builds require glibc 2.25 and 2.17 respectively. Both macOS libraries and the bundled libcrypto target macOS 11.0. Rust and Mojo applications use the libraries selected by Cargo and Pixi.
+For deployment, check the application, its runtime and its libraries. Rust and Mojo applications use the libraries selected by Cargo and Pixi.
 
 A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
 
@@ -36,12 +36,6 @@ For [C#](../csharp/build.md), install the .NET 11 SDK for your machine.
 For [Rust](../rust/build.md), install Rust 1.98.1 or later with Cargo.
 Use arm64 tools and libraries on an Apple silicon Mac. The generated
 sources use the same project and restore steps on both hosts.
-
-For [Rust libraries](../rust/libraries.md#native-dependencies), install
-a C compiler and OpenSSL 3 if your selected features require them.
-On Ubuntu 24.04, use `build-essential`, `libssl-dev` and `pkg-config`. On
-macOS, use the Xcode Command Line Tools and Homebrew’s `openssl@3`.
-Add `cmake` for DNS.
 
 If macOS is newer than the installed SDK, the linker may warn that a Mojo object “was built for newer 'macOS' version”. The program can still run on the Mac that built it. To target macOS 11, set `MACOSX_DEPLOYMENT_TARGET=11.0` for the linker and pass `--target-triple arm64-apple-macosx11.0` to Mojo.
 
@@ -63,20 +57,16 @@ npm init -y
 npm install --save-dev tsonic
 ```
 
-This adds `tsonic` to the project's development dependencies. Run it with `npx tsonic` from this folder. Install a backend separately. This example uses [JavaScript](../javascript/build.md) under Node. For this example use Node 26 from 26.13.1. Install its console library as an application dependency.
+This adds `tsonic` to the project's development dependencies. Run it with `npx tsonic` from this folder. Install a backend separately. This example uses [JavaScript](../javascript/build.md) under Node. For this example use Node 26 from 26.13.1. Install the common library and the console library as application dependencies.
 
 ```sh
 npm install --save-dev @tsonic/javascript
-npm install @tsonic/globals-js
+npm install @tsonic/common @tsonic/globals-js
 ```
 
 For a different target follow the instructions for [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md). The compiler package supplies a backend. It does not install your platform's tools or your program's libraries.
 
-The program below uses `js:globals` on every target. On Mojo install
-`@tsonic/globals-native`. On [C#](../csharp/libraries.md#install-dependencies)
-install `@tsonic/globals-native` and add its SDK project reference.
-On [Rust](../rust/libraries.md#install-dependencies) install
-`@tsonic/globals-native` and add its crate to Cargo.
+The program below uses `js:console`. On Mojo, C# and Rust install `@tsonic/globals-native` for it in place of `@tsonic/globals-js`.
 
 ## Check the installation
 
@@ -119,12 +109,27 @@ The `tsconfig.json` file supplies editor settings.
 TypeScript declarations help with completion, but the editor can report false errors on fixed array sizes and overloads.
 Use `npx tsonic check` for the language rules. A dedicated language server and editor extension are planned for later.
 
+## Turn on the common library
+
+Lists, numbers and ownership need no library. The text functions such as `trim`, the classes `Map` and `Set` and regular expressions come from `@tsonic/common`. Add two entries to `tsonic.json` to use them in every file without an import.
+
+```json
+{
+    "main": "src/main.ts",
+    "targets": ["js"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
+}
+```
+
+`autoImport` lists the modules whose names are available everywhere. `slash` names the function that reads a pattern such as `/tea/i`. The examples of this handbook assume both entries. See [automatic imports](../modules/package-settings.md) for the rules.
+
 ## Print a first line
 
 Replace the contents of `src/main.ts` with this file. The import brings the name `console` into this file. The program starts by calling the exported function `main`. The empty parentheses mean that the function takes no inputs. The result type `void` means that the call returns no value.
 
 ```ts {file="main.ts" prints="Tea costs 125 cents\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 export function main(): void {
     console.log("Tea costs 125 cents");
@@ -154,7 +159,7 @@ run the command in its row after `npx tsonic build`.
 | Target | Run the program |
 | --- | --- |
 | Mojo | `pixi run mojo build -I out/mojo out/mojo/start.mojo -o app` then `./app` |
-| C# | `dotnet run -c Release` |
+| C# | The `dotnet build` line that Tsonic printed, then `dotnet run -c Release --no-build` |
 | Rust | `cargo run --release` |
 
 The application prints `Tea costs 125 cents`. If a name or package is missing, [read the compiler error](diagnostics.md) and check the project's dependencies.
@@ -164,7 +169,7 @@ The application prints `Tea costs 125 cents`. If a name or package is missing, [
 Change `src/main.ts` to this version. A second function calculates the price of several cups. The program calls it with a count of three and puts the result inside a [template](../basics/strings.md).
 
 ```ts {file="main.ts" prints="3 cups cost 375 cents\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 
 function price(cups: int32): int32 {
     return cups * 125;
