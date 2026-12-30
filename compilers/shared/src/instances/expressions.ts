@@ -407,7 +407,12 @@ export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRo
         if (is<Renumbering>(change) && !change.retained().expression(id)) {
             continue;
         }
-        const type = translated(ids, rowAt(ids.source.expressions, i).type);
+        const row: borrow<ExpressionRow> = rowAt(ids.source.expressions, i);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        const type =
+            is<Specialization>(change) && is<Literal>(kind)
+                ? change.map.literal(kind.constant, row.type)
+                : translated(ids, row.type);
         appendRow(result, new ExpressionRow(ids.site(id, rows), type, expression(ids, rows, id)));
     }
     return move(result);

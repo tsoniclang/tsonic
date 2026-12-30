@@ -1,3 +1,4 @@
+import { Id } from "../../base/identity/id.js";
 import { WrappingOperator } from "../../names/declarations/core.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueAST04 } from "../../diagnostics/codes.js";
@@ -173,7 +174,7 @@ function openName(operation: OpenOperation): string | null {
     if (is<WrappingOperator>(form)) {
         return null;
     }
-    return is<NumericDomain>(form) ? "convert" : operatorName(form);
+    return is<Id<TypeRow>>(form) ? "convert" : operatorName(form);
 }
 
 function comparisonName(form: Comparison): string | null {

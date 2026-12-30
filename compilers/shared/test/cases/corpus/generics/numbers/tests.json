@@ -1,10 +1,10 @@
 {
   "rules": [
     {
-      "rule": "a T converts to a numeric type, and nothing converts to a T",
+      "rule": "explicit conversions admit numeric parameters at either end",
       "cases": [
         { "name": "to-a-uint8", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 44 }] },
-        { "name": "to-a-T", "library": true, "refused": [{ "code": "BIND04", "at": "T", "start": 60, "end": 61, "related": [] }] },
+        { "name": "to-a-T", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "to-the-union", "library": true,
           "refused": [{ "code": "BODY02", "at": "x", "start": 70, "end": 71, "related": [{ "at": "int32 | float64", "start": 45, "end": 60 }] }]

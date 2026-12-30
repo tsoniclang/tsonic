@@ -1,4 +1,6 @@
 /** [lld]
+ * Substitute the source and destination of a conversion independently. A written operand
+ * uses its relocated literal type. Use the ordinary conversion to decide the remaining fault.
  * Owns: Recover numeric results of closed scalar operations and prove absence of faults
  * Excludes: Evaluating user functions or mutable reads
  * Narrow an answer to a scalar before inspecting bits. Text contributes neither an index nor

@@ -1,4 +1,7 @@
 /** [lld]
+ * For a direct conversion, fit the digits to the source domain selected by each destination.
+ * A floating token uses its default for an integer destination. Ordinary contextual fitting
+ * does not acquire this permission.
  * Owns: Signed literals, peer and destination evidence
  * Excludes: Bit encoding
  * Check representability across the projected alternatives in canonical order. Never use a literal to
@@ -58,6 +61,7 @@ export function fitNumber(
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
+    conversion: boolean,
 ): Scalar | OpenNumber | Unfit | null {
     design();
 }

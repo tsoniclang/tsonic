@@ -39,14 +39,22 @@ import {
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { Child } from "../../../core/bodies/links.js";
-import { Store, StorePoints, Update } from "../../../core/bodies/statements.js";
+import { Protected, Store, StorePoints, Update } from "../../../core/bodies/statements.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { FrameOccupied, FrameVacant, Guard, type FrameOccupancy } from "./events.js";
-import { type BodyStamp, type Point, samePoint, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    type BodyStamp,
+    ExpressionRef,
+    type Point,
+    ProofOnly,
+    samePoint,
+    ScopeRef,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Edge, wayCompleted, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
-import { BreakExit, ContinueExit, Leave, ReturnExit, ThrowExit } from "../../../core/operations/control.js";
+import { BreakExit, ContinueExit, Leave, Protect, ReturnExit, ThrowExit } from "../../../core/operations/control.js";
 import {
     Breaking,
     ClosingBody,
@@ -814,4 +822,28 @@ export function sameEscape(code: Verified, left: StartId, right: StartId): boole
         return !is<Handler>(q);
     }
     return false;
+}
+
+export function proofOnly(code: Verified, point: Point): boolean {
+    const tree = code.body.structure();
+    const node = point.node;
+    if (is<ExpressionRef>(node)) {
+        return is<ProofOnly>(rowAt(rowAt(tree.expressions, node.position).site.phases, point.phase));
+    }
+    return is<ProofOnly>(rowAt(rowAt(tree.statements, node.position).site.phases, point.phase));
+}
+
+// A Protect is entered at its linked point. A normal exit from the
+// body or handler, including through a finalizer, completes at after.
+export function completionPoint(code: Verified, id: OperationId): Point {
+    const tree = code.body.structure();
+    const linked = tree.link(id).point;
+    const node = linked.node;
+    if (is<StatementRef>(node) && is<Protect>(code.body.row(id).operation)) {
+        const row = rowAt(tree.statements, node.position);
+        if (is<Protected>(row.kind)) {
+            return row.kind.after;
+        }
+    }
+    return linked;
 }

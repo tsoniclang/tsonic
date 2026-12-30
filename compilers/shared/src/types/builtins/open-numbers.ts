@@ -12,10 +12,10 @@ import {
 } from "../../names/declarations/standard.js";
 import { hashPair } from "../../platform/words.js";
 import { NumericBits } from "../../platform/bits.js";
-import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
 import { floating, Kind, kindBoolean, kindString } from "../domains/domains.js";
-import { arithmeticFails, conversionFails } from "./faults.js";
+import { arithmeticFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
 import { encodeLiteral, widthOf } from "../domains/numbers.js";
 import { convertingTo, NumericConversion, NumericOperation, Relation } from "../domains/operators.js";
@@ -104,18 +104,19 @@ export class ScalarSet implements ImplicitlyCopyable {
 
 export const noScalars = new ScalarSet(0);
 
-// A written number whose type is a parameter. For the integers it has the two's complement in 128 bits. The bits of a kind that is
-// no member are zero.
+// A written number is encoded directly for each input domain. A whole number
+// uses two's complement in 128 bits. When a conversion has only floating inputs,
+// an integer destination takes the default floating input.
 export class OpenNumber implements ImplicitlyCopyable {
     readonly type: TypeId;
-    private readonly whole: NumericBits;
+    private readonly whole: NumericBits | null;
     private readonly small: NumericBits;
     private readonly single: NumericBits;
     private readonly double: NumericBits;
 
     private constructor(
         type: TypeId,
-        whole: NumericBits,
+        whole: NumericBits | null,
         small: NumericBits,
         single: NumericBits,
         double: NumericBits,
@@ -141,7 +142,7 @@ export class OpenNumber implements ImplicitlyCopyable {
         const small = new NumericBits(0, 0, half === null ? 0 : half.word3, bfloat === null ? 0 : bfloat.word3);
         const single = set.has(domainFloat32) ? encodeLiteral(value, negative, domainFloat32) : null;
         const double = set.has(domainFloat64) ? encodeLiteral(value, negative, domainFloat64) : null;
-        return new OpenNumber(type, whole ?? zeroBits, small, single ?? zeroBits, double ?? zeroBits);
+        return new OpenNumber(type, whole, small, single ?? zeroBits, double ?? zeroBits);
     }
 
     value(domain: NumericDomain): Scalar {
@@ -154,30 +155,31 @@ export class OpenNumber implements ImplicitlyCopyable {
         if (domain.same(domainFloat32)) {
             return Scalar.number(domain, this.single);
         }
-        if (domain.same(domainFloat64)) {
-            return Scalar.number(domain, this.double);
+        const whole = this.whole;
+        if (domain.same(domainFloat64) || whole === null) {
+            return Scalar.number(domainFloat64, this.double);
         }
         const width = widthOf(domain);
         if (width === 128) {
-            return Scalar.number(domain, this.whole);
+            return Scalar.number(domain, whole);
         }
         if (width === 64) {
-            return Scalar.number(domain, new NumericBits(0, 0, this.whole.word2, this.whole.word3));
+            return Scalar.number(domain, new NumericBits(0, 0, whole.word2, whole.word3));
         }
         const all: uint32 = 0xffff_ffff;
-        return Scalar.number(domain, new NumericBits(0, 0, 0, this.whole.word3 & (all >> (32 - width))));
+        return Scalar.number(domain, new NumericBits(0, 0, 0, whole.word3 & (all >> (32 - width))));
     }
 
     hash(): uint32 {
         return hashPair(
-            hashPair(this.whole.hash(), this.small.hash()),
+            hashPair(this.whole === null ? 0 : this.whole.hash(), this.small.hash()),
             hashPair(this.single.hash(), this.double.hash()),
         );
     }
 
     same(other: OpenNumber): boolean {
         return (
-            this.whole.same(other.whole) &&
+            (this.whole === null ? other.whole === null : other.whole !== null && this.whole.same(other.whole)) &&
             this.small.same(other.small) &&
             this.single.same(other.single) &&
             this.double.same(other.double)
@@ -186,7 +188,7 @@ export class OpenNumber implements ImplicitlyCopyable {
 }
 
 // An operator, a comparison, or the target of a conversion.
-type OpenForm = NumericOperator | WrappingOperator | Relation | NumericDomain;
+type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
 
 // A comparison after its type is known.
 export class ClosedRelation implements ImplicitlyCopyable {
@@ -211,7 +213,7 @@ export class OpenOperation implements ImplicitlyCopyable {
         this.type = type;
     }
 
-    close(domain: NumericDomain): ClosedOperation {
+    close(domain: NumericDomain, destination: NumericDomain | null): ClosedOperation {
         const form = this.form;
         if (is<WrappingOperator>(form)) {
             return NumericOperation.wrapping(form, domain);
@@ -222,20 +224,20 @@ export class OpenOperation implements ImplicitlyCopyable {
         if (is<Relation>(form)) {
             return new ClosedRelation(form, domain);
         }
-        return convertingTo(domain, form);
+        if (destination === null) {
+            throw new Error("Missing numeric conversion destination");
+        }
+        return convertingTo(domain, destination);
     }
 
-    // Whether the operation can fail in one member. Of the operands only the count of a shift is known.
+    // Whether arithmetic can fail in one member. Of the operands only the count of a shift is known.
     fails(set: ScalarSet, count: NumericBits | null): boolean {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (!set.at(position)) {
                 continue;
             }
-            const closed = this.close(domainAt(position));
+            const closed = this.close(domainAt(position), null);
             if (is<NumericOperation>(closed) && arithmeticFails(closed, count)) {
-                return true;
-            }
-            if (is<NumericConversion>(closed) && conversionFails(closed, null)) {
                 return true;
             }
         }

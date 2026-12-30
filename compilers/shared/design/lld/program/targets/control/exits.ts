@@ -183,3 +183,13 @@ export function bit(code: Verified, owner: BodyStamp, id: Id<Flag>): Guard {
 export function frameOccupancy(code: Verified, owner: BodyStamp, points: PointUses, at: Point): FrameOccupancy | null {
     design();
 }
+
+/** [lld] Test the recorded phase at the supplied occurrence. */
+export function proofOnly(code: Verified, point: Point): boolean {
+    design();
+}
+
+/** [lld] A protected body finishes at its after point. Other operations finish at their linked point. */
+export function completionPoint(code: Verified, id: OperationId): Point {
+    design();
+}

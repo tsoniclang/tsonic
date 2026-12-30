@@ -6,12 +6,13 @@ import { TextLiteral } from "../../syntax/nodes/production.js";
 import { issueCALL03, issueTEXT01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { domainFloat64, type NumericDomain } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable, type mut, is } from "../../platform/core.js";
+import { domainAt, numericTypes } from "../../names/declarations/standard.js";
+import { type ImplicitlyCopyable, type mut, type uint32, is } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindChar, kindUInt32, floating, Kind, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { conversionFails } from "../../types/builtins/faults.js";
-import { OpenOperation } from "../../types/builtins/open-numbers.js";
+import type { NumericBits } from "../../platform/bits.js";
+import { OpenNumber, OpenOperation, type ScalarSet } from "../../types/builtins/open-numbers.js";
 import { convertingTo, type NumericConversion } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -25,39 +26,58 @@ function conversion(rows: TypedRows, operation: NumericConversion, operand: Expr
     return new Conversion(operation, operand, conversionFails(operation, known));
 }
 
+// A single parameter at both ends has one choice. Independent parameters
+// range over the product. A contextual token carries its own source bits.
+function mayFail(
+    sources: ScalarSet,
+    targets: ScalarSet,
+    same: boolean,
+    literal: OpenNumber | null,
+    bits: NumericBits | null,
+): boolean {
+    for (let i: uint32 = 0; i < numericTypes; i += 1) {
+        if (!sources.at(i)) {
+            continue;
+        }
+        const member = domainAt(i);
+        const known = literal === null ? null : literal.value(member);
+        const from = known === null ? member : (known.kind.domain() ?? member);
+        for (let j: uint32 = 0; j < numericTypes; j += 1) {
+            if (
+                targets.at(j) &&
+                (!same || i === j) &&
+                conversionFails(convertingTo(from, domainAt(j)), known === null ? bits : known.bits)
+            ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
-    readonly target: NumericDomain;
+    readonly target: TypeId;
 
-    constructor(site: NodeId, callee: NodeId, target: NumericDomain) {
+    constructor(site: NodeId, callee: NodeId, target: TypeId) {
         this.site = site;
         this.callee = callee;
         this.target = target;
     }
 
-    // A fractional operand of an integer conversion is a float before it is truncated.
-    input(context: Context, node: NodeId): TypeId | null {
-        const written = writtenNumber(context.bindings.syntax(), node);
-        if (written === null) {
-            return null;
-        }
-        const source = written.floating && !floating(this.target) ? domainFloat64 : this.target;
-        return context.headers.types().existingPrimitive(new Kind(source));
-    }
-
     select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const types = context.headers.types();
         const value = rows.expressions.at(operand);
-        const kind = types.kind(value.type);
-        const result = types.existingPrimitive(new Kind(this.target));
-        const set = numericChoices(types, context.declared(value.type), true);
-        if (set !== null) {
-            const open = new OpenOperation(this.target, value.type);
-            return rows.expression(this.site, result, new OpenCalculation(open, operand, null, open.fails(set, null)));
+        const from = numeric(types.kind(value.type));
+        const to = numeric(types.kind(this.target));
+        if (from !== null && to !== null) {
+            const selected = conversion(rows, convertingTo(from, to), operand);
+            return rows.expression(this.site, this.target, selected);
         }
-        const from = numeric(kind);
-        if (from === null) {
+        const sources = numericChoices(types, context.declared(value.type), false);
+        const targets = numericChoices(types, context.declared(this.target), false);
+        if (sources === null || targets === null) {
             const syntax = context.bindings.syntax();
             reports.report(
                 Finding.difference(
@@ -70,8 +90,17 @@ export class ScalarCall implements ImplicitlyCopyable {
             );
             return null;
         }
-        const selected = conversion(rows, convertingTo(from, this.target), operand);
-        return rows.expression(this.site, result, selected);
+        const meaning = value.meaning;
+        const literal = is<OpenNumber>(meaning) ? meaning : null;
+        const fails = mayFail(
+            sources,
+            targets,
+            value.type.same(this.target),
+            literal,
+            rows.known.bits(rows.expressions, operand),
+        );
+        const open = new OpenOperation(this.target, value.type);
+        return rows.expression(this.site, this.target, new OpenCalculation(open, operand, null, fails));
     }
 }
 

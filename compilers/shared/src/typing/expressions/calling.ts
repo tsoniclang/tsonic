@@ -303,7 +303,7 @@ export class Calls {
         const direct = context.bindings.named(site);
         if (direct || !is<Member>(form)) {
             const name = direct ? context.bindings.value(site) : null;
-            if (!is<Family | CoreDeclaration>(name)) {
+            if (!is<Family | CoreDeclaration | BinderValue>(name)) {
                 this.stack.push(new Through(invocation, callee));
                 this.stack.push(new Request(callee, null, false));
                 return;
@@ -959,8 +959,9 @@ export class Calls {
                 this.stack.push(new Request(node, null, false));
             } else if (is<CharacterCall>(target)) {
                 this.stack.push(new Request(node, target.codeInput(context, node), false));
-            } else if (is<ScalarCall>(target)) {
-                this.stack.push(new Request(node, target.input(context, node), false));
+            } else if (is<ScalarCall>(target) && writtenNumber(context.bindings.syntax(), node) !== null) {
+                const request = new Request(node, target.target, false);
+                this.stack.results.append(request.number(context, rows, reports, true));
             } else {
                 this.stack.push(new Request(node, null, false));
             }
