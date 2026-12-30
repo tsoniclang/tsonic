@@ -65,7 +65,7 @@ The last column names the test folder relative to `test`.
 | lowering/statements | Turns a typed statement into control edges and storage effects | lower | program/typing |
 | verify/state | Defines the facts that a verification step receives and leaves behind | arms entries evidence inside makers recording remainder returns scopes state storage subjects supports | verify |
 | verify/effects | Computes the ways a body can finish, escape or wait | callers course crossings effects escapes frames outcome rule suppliers waiting | verify |
-| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands journal lists origins overlap pins prefixes records splits supply uses | verify |
+| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands holders journal lists origins overlap pins prefixes records splits supply uses | verify |
 | verify/obligations | Determines which values must remain available or be discharged on a path | arrival blame closing fallible holdings installing known parts quiet threads unfinished | verify |
 | verify/releases | Determines how control edges discharge the obligations of a scope | handover publish release retention routes standing suspension | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | coverage occupancy scan verify ways | verify |
