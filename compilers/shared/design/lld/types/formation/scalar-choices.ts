@@ -14,3 +14,9 @@ import type { ScalarSet } from "../builtins/open-numbers.js";
 export function scalarChoices(types: Types, subject: Subject): ScalarSet | null {
     design();
 }
+
+// [lld] Require every possible member to be numeric. For an open operation
+// [lld] exclude an already concrete numeric type.
+export function numericChoices(types: Types, subject: Subject, open: boolean): ScalarSet | null {
+    design();
+}

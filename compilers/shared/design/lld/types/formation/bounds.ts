@@ -126,8 +126,6 @@ export class TypeBounds {
         design();
     }
 
-    // The parent must already be sealed, including the global region at the root.
-    // A child's inherited views can then be materialized once, on first extension.
     // [lld] For alternative paths retain only common predicates. For
     // [lld] simultaneous knowledge retain both. Reuse a shared scope without
     // [lld] extending it and preserve only a common ancestor on divergent paths.
@@ -135,6 +133,8 @@ export class TypeBounds {
         design();
     }
 
+    // The parent must already be sealed, including the global region at the root.
+    // A child's inherited views can then be materialized once, on first extension.
     enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
         design();
     }

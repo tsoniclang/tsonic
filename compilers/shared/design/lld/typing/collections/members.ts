@@ -51,7 +51,12 @@ export class Projector implements ImplicitlyCopyable {
         design();
     }
 
-    family(context: Context, rows: mut<TypedRows>, base: Receiver, reports: mut<Reports>): Family | BoundFamily | null {
+    family(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        base: Receiver,
+        reports: mut<Reports>,
+    ): Family | BoundFamily | null {
         design();
     }
 }

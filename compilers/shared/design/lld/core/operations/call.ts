@@ -48,14 +48,22 @@ export class CopyTarget implements ImplicitlyCopyable {
     }
 }
 
+// [lld] A condition selects an applied interface TypeId. A finite scalar
+// [lld] dispatch uses its existing choice site. Never equate their id spaces.
 export class RequirementTarget implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly requirement: DeclarationId;
     readonly actuals: TypeRange;
-    readonly head: NodeId;
+    readonly head: TypeId | NodeId;
     readonly signature: TypeId;
 
-    constructor(owner: TypeId, requirement: DeclarationId, actuals: TypeRange, head: NodeId, signature: TypeId) {
+    constructor(
+        owner: TypeId,
+        requirement: DeclarationId,
+        actuals: TypeRange,
+        head: TypeId | NodeId,
+        signature: TypeId,
+    ) {
         design();
     }
 }

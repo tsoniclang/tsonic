@@ -55,10 +55,10 @@ export class RequiredOperator implements ImplicitlyCopyable {
 }
 
 export function requiredMembers(
-    context: Context,
+    context: mut<Context>,
     receiver: Receiver,
     name: NodeId | RequiredOperator,
-    rows: mut<List<Requirement>>,
+    rows: mut<TypedRows>,
     reports: mut<Reports>,
 ): BoundFamily | null {
     design();

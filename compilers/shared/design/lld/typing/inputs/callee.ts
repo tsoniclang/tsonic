@@ -1,3 +1,4 @@
+import type { Subject } from "../../types/formation/bounds.js";
 /** [lld]
  * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
  *   argument of a unary operation
@@ -22,7 +23,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
 import type { Context } from "../context/context.js";
-import { Selected } from "../rows/targets.js";
+import { Selected, type Requirement } from "../rows/targets.js";
 import { type ValueBinding } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Child, Siblings } from "../../syntax/nodes/children.js";
@@ -103,17 +104,33 @@ export function checkInput(context: mut<Context>, request: Projection, reports: 
     design();
 }
 
+// [lld] Enumerate only complete interface heads entailed by this subject.
+// [lld] Retain the applied interface, including its arguments. Two independent
+// [lld] claims in a compound condition can share a source location.
+export function memberClaims(context: mut<Context>, subject: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+    design();
+}
+export function projectMember(
+    context: mut<Context>,
+    receiver: TypeId,
+    contract: TypeId,
+    method: DeclarationId,
+    reports: mut<Reports>,
+): Requirement | null {
+    design();
+}
+
 export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
     readonly header: CallableHeader;
-    readonly bound: NodeId | null;
+    readonly bound: TypeId | null;
 
     constructor(
         declaration: DeclarationId,
         owner: TypeId | null,
         header: CallableHeader,
-        bound: NodeId | null,
+        bound: TypeId | null,
         supplied: NodeId | null,
     ) {
         design();
