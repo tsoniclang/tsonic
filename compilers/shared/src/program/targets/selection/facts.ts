@@ -1,12 +1,23 @@
+import { slotOf, type Verified } from "../../../core/bodies/verified.js";
+import type { Frame } from "../../../core/bodies/release.js";
+import type { LoanNodes } from "../../loans/nodes.js";
 import type { Origin } from "../../../core/storage/origin.js";
-import type { Requirement } from "../../../core/storage/layout.js";
+import type { Field, Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { ExternalId } from "../../../core/storage/key.js";
 import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow, LoanScope } from "../../loans/flow.js";
@@ -162,6 +173,79 @@ function wakeIssue(program: Program, index: DemandIndex, executor: Reached): str
     return executor.value(wake) || executor.release(wake) ? "Frame wake requires an executor" : null;
 }
 
+// Both marks seed escape. Only direct frame members keep the second mark
+// when towardsOrigins adds the remaining origins.
+const escaping: uint32 = 1;
+const suspended: uint32 = 2;
+
+function frameStorage(code: Verified, frame: Frame, nodes: LoanNodes, body: uint32, marks: mut<Uint32Vector>): void {
+    const offer = frame.ready;
+    if (offer !== null) {
+        marks.replace(nodes.slot(body, offer), suspended);
+    }
+    const outstanding = frame.outstanding;
+    if (outstanding !== null) {
+        marks.replace(nodes.slot(body, outstanding), suspended);
+    }
+    for (let i: uint32 = 0; i < frame.live.count; i += 1) {
+        const item = code.livePlace(code.at(frame.live, i));
+        const slot = slotOf(code, item.place);
+        if (slot !== null) {
+            marks.replace(nodes.slot(body, slot), suspended);
+        }
+        for (let j: uint32 = 0; j < item.indices.count; j += 1) {
+            marks.replace(nodes.slot(body, code.at(item.indices, j)), suspended);
+        }
+        for (let j: uint32 = 0; j < item.supports.count; j += 1) {
+            const right = code.support(code.at(item.supports, j));
+            const backing = slotOf(code, right.backing);
+            if (backing !== null) {
+                marks.replace(nodes.slot(body, backing), suspended);
+            }
+        }
+    }
+}
+
+export class LoanLifetimes {
+    private readonly marks: Uint32Vector;
+
+    constructor(program: Program, bodies: BodyList, index: DemandIndex, loans: LoanFlow) {
+        const nodes: borrow<LoanNodes> = loans.nodes;
+        let marks = zeros(nodes.count());
+        marks.replace(nodes.outside, escaping);
+        for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
+            marks.replace(nodes.field(new Id<Field>(i)), escaping);
+        }
+        for (let i: uint32 = 0; i < bodies.count; i += 1) {
+            if (!index.body(i)) {
+                continue;
+            }
+            marks.replace(nodes.slots.result(program, bodies, i), escaping);
+            const code = bodies.code(program, i);
+            const form = bodies.form(program, i);
+            if (form.waits || form.yields) {
+                for (let j: uint32 = 0; j < code.body.captures.count; j += 1) {
+                    const slot = code.body.at(code.body.captures, j);
+                    marks.replace(nodes.slot(i, slot), escaping);
+                }
+            }
+            for (let j: uint32 = 0; j < code.frameRowCount(); j += 1) {
+                frameStorage(code, code.frameRow(new Id<Frame>(j)), nodes, i, marks);
+            }
+        }
+        loans.towardsOrigins(marks, zeros(loans.edgeCount()));
+        this.marks = move(marks);
+    }
+
+    suspended(node: uint32): boolean {
+        return this.marks.at(node) === suspended;
+    }
+
+    escapes(node: uint32): boolean {
+        return this.marks.at(node) !== 0;
+    }
+}
+
 export class Facts {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
@@ -169,6 +253,7 @@ export class Facts {
     readonly contents: TypeContents;
     readonly bodies: BodyList;
     readonly loans: LoanFlow;
+    readonly lifetimes: LoanLifetimes;
     readonly outside: Outside;
     readonly dispatch: Dispatch;
     readonly failures: Failures;
@@ -244,7 +329,9 @@ export class Facts {
         this.ends = move(ends);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
-        this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
+        const loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
+        this.lifetimes = new LoanLifetimes(program, bodies, index, loans);
+        this.loans = move(loans);
         this.outside = move(outside);
         this.index = move(index);
         this.kernels = move(kernels);

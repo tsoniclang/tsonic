@@ -1,6 +1,5 @@
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { FunctionValue } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
@@ -12,7 +11,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../../plat
 import { type Assembly, type Program } from "../../rows/program.js";
 import { type Choice, entriesOf, Facts, SelectionIssue } from "../selection/facts.js";
 import type { DeviceEnvironment } from "../selection/demand.js";
-import { escapingConstants, storage } from "../selection/storage.js";
+import { storage } from "../selection/storage.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
 import { ReadyTasks } from "../selection/ready.js";
@@ -99,7 +98,6 @@ export class Selection {
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
     private readonly environments: Environments;
-    private readonly constantEscapes: Uint32Vector;
 
     constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
         let positions = new PairIndex();
@@ -117,7 +115,6 @@ export class Selection {
         }
         this.positions = move(positions);
         this.environments = new Environments(program, facts, bodies);
-        this.constantEscapes = escapingConstants(program, facts);
         this.facts = move(facts);
         this.rows = move(bodies);
     }
@@ -127,7 +124,7 @@ export class Selection {
     }
 
     constantLoanEscapes(id: ModuleConstantId): boolean {
-        return this.constantEscapes.at(id.position) !== 0;
+        return this.facts.lifetimes.escapes(this.facts.loans.nodes.constant(id));
     }
 
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {

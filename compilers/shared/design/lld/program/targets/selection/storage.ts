@@ -182,15 +182,3 @@ export class StorageUses {
 export function storage(program: Program, selected: Facts): StorageUses {
     design();
 }
-
-/** [lld]
- * Return one flag per ModuleConstantId. Mark the outside node, each
- * selected body's result and every field. Follow all selected loan
- * edges back to their origins, including reborrows and projections.
- * Set the flag exactly when the declaration's node is reached. Equal
- * constant values can have different origins. Keep only the flags,
- * so a writer need not reconstruct lifetimes from the loan graph.
- */
-export function escapingConstants(program: Program, selected: Facts): Uint32Vector {
-    design();
-}
