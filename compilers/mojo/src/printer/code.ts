@@ -436,14 +436,20 @@ export class Code {
                 }
             }
         }
-        if (block.count === 0) {
+        let empty = true;
+        for (let position: uint32 = 0; position < block.count; position += 1) {
+            const row = this.tree.statement(block, position);
+            // A local without a value that nothing names is no line.
+            if (is<Variable>(row) && row.value === null && !this.tree.used(row.binding)) {
+                continue;
+            }
+            empty = false;
+            this.text.out.line();
+            this.statement(row);
+        }
+        if (empty) {
             this.text.out.line();
             this.text.out.text("pass");
-        }
-        for (let position: uint32 = 0; position < block.count; position += 1) {
-            this.text.out.line();
-            const row = this.tree.statement(block, position);
-            this.statement(row);
         }
         this.text.names.leave(mark);
         this.text.out.depth -= 1;

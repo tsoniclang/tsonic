@@ -652,7 +652,7 @@ function writeShortCircuit(
         complete(reading, frame, direct);
     }
     const keep = frame.end();
-    frame.statement(new If(condition, other, keep.count === 0 ? null : keep));
+    frame.statement(new If(condition, other, keep));
     if (point !== null) {
         complete(reading, frame, point);
     }

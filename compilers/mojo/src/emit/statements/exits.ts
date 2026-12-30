@@ -880,7 +880,7 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
         }
         const selected = inGroup(frame, event, group, selector);
         frame.begin();
-        frame.statement(new If(selected, body, rest.count === 0 ? null : rest));
+        frame.statement(new If(selected, body, rest));
         rest = frame.end();
     }
     if (rest !== null) {

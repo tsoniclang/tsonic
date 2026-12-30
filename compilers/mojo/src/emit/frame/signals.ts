@@ -7,6 +7,7 @@ import {
     type Signal,
     type Disposition,
     signalYes,
+    signalFailed,
     signalNo,
     nativeSignal,
     writtenSignal,

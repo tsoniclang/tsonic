@@ -75,7 +75,7 @@ export class If implements ImplicitlyCopyable {
         this.compileTime = false;
         this.test = test;
         this.yes = yes;
-        this.no = no;
+        this.no = no !== null && no.count === 0 ? null : no;
     }
 }
 

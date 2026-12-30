@@ -439,7 +439,7 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     frame.begin();
     runtimeChain(reading, frame, node, at + 1);
     const no = frame.end();
-    frame.statement(new If(accept, yes, no.count === 0 ? null : no));
+    frame.statement(new If(accept, yes, no));
     if (guard !== null && guard.decision !== null) {
         frame.begin();
         complete(reading, frame, guard.decision);
@@ -767,7 +767,7 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
     frame.begin();
     labelChain(reading, frame, id, new LabelSubject(subject.type, subject.value, present), at + 1);
     const no = frame.end();
-    frame.statement(new If(test, yes, no.count === 0 ? null : no));
+    frame.statement(new If(test, yes, no));
 }
 
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: CatchSuite | null): Block {
