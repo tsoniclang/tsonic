@@ -33,7 +33,7 @@ export class InspectedHeaders {
         this.rows = null;
     }
 
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: mut<SignatureFormation>): void {
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
         const fresh = new Substitutions(null);
         const projections = move(formation.substitutions);
         formation.substitutions = move(fresh);

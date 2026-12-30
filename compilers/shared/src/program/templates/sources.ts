@@ -179,7 +179,7 @@ export class Sources {
     }
 
     // These bodies are checked again when somebody asks for them.
-    private without(this: mut<Sources>, left: PairIndex): void {
+    private without(left: PairIndex): PairIndex {
         let kept = new PairIndex();
         for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
             const id = this.positions.leftAt(i);
@@ -191,7 +191,7 @@ export class Sources {
                 kept.insert(id, 0, position);
             }
         }
-        this.positions = move(kept);
+        return move(kept);
     }
 
     // All values are there, and these bodies were checked without one of them.
@@ -207,7 +207,7 @@ export class Sources {
                 left.insert(id, 0, 0);
             }
         }
-        this.without(left);
+        this.positions = this.without(left);
     }
 
     // The findings of a search are gone, so the bodies have to give them again.
@@ -215,9 +215,8 @@ export class Sources {
         if (this.refused.count() === 0) {
             return;
         }
-        const refused = move(this.refused);
+        this.positions = this.without(this.refused);
         this.refused = new PairIndex();
-        this.without(refused);
     }
 
     selected(): IdList<Declaration> {
