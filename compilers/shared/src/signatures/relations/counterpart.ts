@@ -280,11 +280,12 @@ export class Comparison {
 
     private operation(this: mut<Comparison>, sides: Sides, left: CalculationOp, right: CalculationOp): boolean {
         if (is<SelectedCall>(left)) {
-            return (
-                is<SelectedCall>(right) &&
-                left.selection === right.selection &&
-                this.declaration(sides, left.target, right.target)
-            );
+            if (!is<SelectedCall>(right) || !this.declaration(sides, left.target, right.target)) {
+                return false;
+            }
+            return left.selection === null
+                ? right.selection === null
+                : right.selection !== null && left.selection === right.selection;
         }
         if (is<NumericOperation>(left)) {
             return (
