@@ -1,42 +1,10 @@
-import type { Departure } from "@program/targets/control/events";
-import { StatementRef, Enter } from "@core/bodies/structure";
-import { Raise } from "../../tree/statement.js";
-import { enterCleanup } from "./entries.js";
-import { rowAt, rowCount } from "@platform/list";
-import { OrderedStart } from "@program/targets/control/cleanup";
-import { mark } from "../frame/frame.js";
-import { If, Try } from "../../tree/statement.js";
-import { applyChanges, flag, writeEnd } from "./ends.js";
-import type { Frame } from "../frame/frame.js";
+import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Ordered, Entry } from "@program/targets/control/cleanup";
-
-export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
-    const start = entry.start;
-    if (!is<OrderedStart>(start)) {
-        throw new Error("Missing ordered cleanup index");
-    }
-    const failure: borrow<Departure | null> = entry.onFailure;
-    if (failure === null) {
-        suffix(frame, source, region, start.index, rowCount(region.ends));
-        return;
-    }
-    const handler = frame.routine.child();
-    frame.routine.enter(handler);
-    enterCleanup(frame, source, failure, null);
-    if (frame.routine.blocks[handler].nodes.len() === 0) {
-        frame.routine.leave();
-        suffix(frame, source, region, start.index, rowCount(region.ends));
-        return;
-    }
-    frame.emit(new Raise(null));
-    frame.routine.leave();
-    const body = frame.routine.child();
-    frame.routine.enter(body);
-    suffix(frame, source, region, start.index, rowCount(region.ends));
-    frame.routine.leave();
-    frame.emit(new Try(body, null, handler, null));
-}
+import type { Ordered } from "@program/targets/control/cleanup";
+import { rowAt, rowCount } from "@platform/list";
+import { Try, If } from "../../tree/statement.js";
+import { flag, applyChanges, writeEnd } from "./ends.js";
+import { Enter, StatementRef } from "@core/bodies/structure";
 
 export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
     const origin = frame.line;

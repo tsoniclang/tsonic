@@ -1,18 +1,14 @@
-import { Suspend } from "@core/bodies/structure";
-import { signalClosed } from "@program/targets/control/bodies";
-import { SequenceBody } from "@program/targets/control/bodies";
-import { rowAt, rowCount } from "@platform/list";
-import { Type } from "../../tree/type.js";
-import type { Outcome } from "@program/targets/control/events";
-import { redirect } from "../statements/exits.js";
-import { Path, FinalizeAt } from "@program/targets/control/events";
-import { eventAt, emitGroup, resumeAt, handled } from "../frame/events.js";
-import { enterCleanup } from "../cleanup/entries.js";
-import { Reference, Syntax } from "../../tree/expression.js";
-import { Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
-import type { Frame } from "../frame/frame.js";
+import { type Frame, redirect } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Suspension } from "@program/targets/control/events";
+import { type Suspension, type Outcome, Path, FinalizeAt } from "@program/targets/control/events";
+import { eventAt, handled, emitGroup, resumeAt } from "../frame/events.js";
+import { signalClosed, SequenceBody } from "@program/targets/control/bodies";
+import { enterCleanup } from "../cleanup/entries.js";
+import { Yield, Declare, Assign, If, Try } from "../../tree/statement.js";
+import { rowCount, rowAt } from "@platform/list";
+import { Suspend } from "@core/bodies/structure";
+import { Type } from "../../tree/type.js";
+import { Syntax, Reference } from "../../tree/expression.js";
 
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     const at = eventAt(source.body, initial.point);

@@ -1,13 +1,12 @@
-import { kindArray, kindList } from "@types/domains/domains";
-import { Type } from "../../tree/type.js";
-import { DefaultValue, type Expression, Reference } from "../../tree/expression.js";
-import { rowAt, rowCount } from "@platform/list";
-import { AppendRange, Initializer } from "@core/bodies/expressions";
-import { Aggregate, Child, Syntax, Allocate } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Construct } from "@core/bodies/expressions";
+import { type Construct, AppendRange, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
+import { rowCount, rowAt } from "@platform/list";
+import { Syntax, Aggregate, Child, Allocate, DefaultValue, type Expression, Reference } from "../../tree/expression.js";
+import { kindArray, kindList } from "@types/domains/domains";
+import { Type } from "../../tree/type.js";
+import { spanType } from "../frame/bindings.js";
 
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     const type = frame.type;
@@ -149,15 +148,4 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     }
     frame.type = outer;
     return result;
-}
-
-export function spanType(type: Type, mutable: boolean): Type {
-    const name = mutable ? "Span" : "ReadOnlySpan";
-    let range = new Type(`global::System.${name}<${type.viewItem}>`);
-    range.view = true;
-    range.stackOnly = true;
-    range.viewItem = type.viewItem;
-    range.writableView = mutable;
-    range.include(type);
-    return range;
 }

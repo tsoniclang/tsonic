@@ -1,36 +1,36 @@
-import { storedInput, copiedInput, retainedLoan } from "../../layout/loan.js";
-import { spanType } from "../values/array.js";
-import type { Selection } from "@program/targets/control/select";
-import { Id } from "@base/identity/id";
-import type { ClosureKey } from "@core/storage/key";
-import { Read, FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
-import { Declare, type StatementKind } from "@core/bodies/statements";
-import { Lend, type Use, type ItemDelivery, type Suspension } from "@program/targets/control/events";
 import {
-    ConstructorBody,
-    Ordinary,
+    type SelectedBody,
+    type Binding,
+    type Storage,
     SequenceBody,
     AsyncSequence,
+    type Signature,
+    Ordinary,
+    ConstructorBody,
     Task,
-    Host,
     type Invocation,
+    Host,
 } from "@program/targets/control/bodies";
-import type { Shapes } from "../../layout/size.js";
-import type { Program } from "@program/rows/program";
-import type { Signature } from "@program/targets/control/bodies";
-import { kindList, kindNever } from "@types/domains/domains";
-import { distinct } from "../../tree/item.js";
-import { className } from "../../layout/platform.js";
-import { internal } from "../../selection/diagnostic.js";
-import { appendRow, rowAt, rowCount, createList } from "@platform/list";
-import type { Refusal } from "@program/targets/refusal";
-import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
 import { BindingRef } from "@core/bodies/structure";
-import type { List } from "@platform/list";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
-import type { PassingMode } from "@types/rows/type-rows";
+import { retainedLoan, storedInput, copiedInput } from "../../layout/loan.js";
+import type { Shapes } from "../../layout/size.js";
+import { kindList, kindNever } from "@types/domains/domains";
+import { type List, createList, rowCount, rowAt, appendRow } from "@platform/list";
+import type { Refusal } from "@program/targets/refusal";
 import { type Routine, Variable } from "../../tree/routine.js";
+import type { Program } from "@program/rows/program";
+import { internal } from "../../selection/diagnostic.js";
+import { distinct } from "../../tree/item.js";
+import { className } from "../../layout/platform.js";
+import type { PassingMode } from "@types/rows/type-rows";
+import { type StatementKind, Declare } from "@core/bodies/statements";
+import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/targets/control/events";
+import { type ExpressionKind, FunctionValue, Read } from "@core/bodies/expressions";
+import { Id } from "@base/identity/id";
+import type { ClosureKey } from "@core/storage/key";
+import type { Selection } from "@program/targets/control/select";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     return body.binding(id);
@@ -373,4 +373,15 @@ function installInput(
         routine.variables[slot] = copied;
     }
     routine.variables[slot].localStorage = body.binding(id).mode.owned();
+}
+
+export function spanType(type: Type, mutable: boolean): Type {
+    const name = mutable ? "Span" : "ReadOnlySpan";
+    let range = new Type(`global::System.${name}<${type.viewItem}>`);
+    range.view = true;
+    range.stackOnly = true;
+    range.viewItem = type.viewItem;
+    range.writableView = mutable;
+    range.include(type);
+    return range;
 }

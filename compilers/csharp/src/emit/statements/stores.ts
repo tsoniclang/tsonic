@@ -1,17 +1,19 @@
-import { signalReplacement, writtenSignal, signalCompleted } from "@program/targets/control/bodies";
-import { completeAt, enterCleanup } from "../cleanup/entries.js";
-import { Reference, type Expression } from "../../tree/expression.js";
-import { writeUse } from "../expressions/expression.js";
-import { rowCount } from "@platform/list";
-import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
-import { rowAt } from "@platform/list";
-import { eventAt, emitGroup, handled } from "../frame/events.js";
-import { Try, Assign } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { type Store, type Update, Destructure } from "@core/bodies/statements";
+import { type Use, type Outcome, Path, MoveValue } from "@program/targets/control/events";
+import { eventAt, handled, emitGroup } from "../frame/events.js";
+import { rowCount, rowAt } from "@platform/list";
+import { signalCompleted, signalReplacement, writtenSignal } from "@program/targets/control/bodies";
+import { enterCleanup, completeAt } from "../cleanup/entries.js";
+import { StepRef, Arrive, Action, Install } from "@program/targets/control/cleanup";
+import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
-import { type Use, type Outcome, Path } from "@program/targets/control/events";
-import type { Store, Update } from "@core/bodies/statements";
+import { writeUse } from "../expressions/expression.js";
+import { type Expression, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import { extentOf, elementOf } from "../values/array.js";
+import { collectTail, appendTail } from "./iteration.js";
+import { deliverValue } from "../values/union.js";
 
 export function replace(
     frame: mut<Frame>,
@@ -98,4 +100,71 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
         return target;
     }
     return frame.hold(target, "ref ");
+}
+
+export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<Use>, base: uint32): void {
+    const owner = frame.routine.expressionTypes[base];
+    const count = node.count;
+    if (count !== null) {
+        const size = extentOf(frame, base);
+        frame.emit(new NativeDeclare(frame.homes.local(count), size, false));
+    }
+    const skipped = node.skipped;
+    if (skipped !== null) {
+        const slot = frame.homes.local(skipped);
+        const type = frame.routine.variables[slot].type;
+        const empty = frame.add(new Syntax([type.listForm.isEmpty() ? "default" : "[]"], []));
+        frame.emit(new NativeDeclare(slot, empty, false));
+    }
+    const take = is<MoveValue>(node.source.access);
+    let rest = false;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const item = rowAt(node.parts, i);
+        const field = item.field;
+        const selector: borrow<Use | null> = item.selector;
+        const target = item.binding;
+        const position = field ?? i;
+        const index =
+            selector === null ? frame.add(new Syntax([`${position}U`], [])) : writeUse(frame, source, selector);
+        if (target !== null) {
+            const home = frame.homes.local(target);
+            if (item.rest) {
+                rest = true;
+                collectTail(frame, base, home, position);
+            } else {
+                const value =
+                    field !== null && !owner.block && !owner.view
+                        ? frame.add(new FieldAccess(base, owner.keyword, field))
+                        : elementOf(frame, base, index, take, false);
+                if (count !== null && (owner.block || owner.view)) {
+                    const size = frame.add(new Reference(frame.homes.local(count)));
+                    const original = source.body.expression(node.source.expression).type;
+                    const element = source.program.types.argument(original, 0);
+                    const staged = deliverValue(frame, source, element, source.body.binding(target).type, value);
+                    const safe = frame.add(
+                        new Syntax(["(uint)", " < (uint)", " ? ", " : default"], [index, size, staged]),
+                    );
+                    frame.emit(new NativeDeclare(home, safe, false));
+                } else {
+                    frame.emit(new NativeDeclare(home, value, false));
+                }
+            }
+        } else if (skipped !== null) {
+            const home = frame.homes.local(skipped);
+            const size = count === null ? extentOf(frame, base) : frame.add(new Reference(frame.homes.local(count)));
+            const present = frame.add(new Syntax(["(uint)", " < (uint)", ""], [index, size]));
+            const block = frame.routine.child();
+            frame.routine.enter(block);
+            const receiver = frame.add(new Reference(home));
+            const value = elementOf(frame, base, index, take, false);
+            const call = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+            frame.emit(new NativeEvaluate(call));
+            frame.routine.leave();
+            frame.emit(new If(present, block, null));
+        }
+        completeAt(frame, source, item.acquire);
+    }
+    if (skipped !== null && take && !rest && owner.block) {
+        appendTail(frame, base, frame.homes.local(skipped), rowCount(node.parts));
+    }
 }

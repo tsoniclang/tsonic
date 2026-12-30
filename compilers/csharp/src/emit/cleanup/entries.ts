@@ -1,25 +1,43 @@
-import { signalCompleted, signalFailed } from "@program/targets/control/bodies";
-import type { ImplicitlyCopyable } from "@platform/core";
-import { selectNative } from "../statements/exits.js";
-import { eventAt, emitGroup, handled } from "../frame/events.js";
-import { type Event, type Outcome, Path, Outcomes } from "@program/targets/control/events";
-import type { Point } from "@core/bodies/structure";
-import { Syntax } from "../../tree/expression.js";
-import { replace } from "lang:storage";
-import { rowAt, rowCount, type List } from "@platform/list";
-import { OrderedStart, Ordered, StepRef, Arrive } from "@program/targets/control/cleanup";
-import { retained } from "../frame/bindings.js";
-import { Type } from "../../tree/type.js";
-import { Declare } from "../../tree/statement.js";
-import { flag, applyChanges } from "./ends.js";
-import { writeOrdered } from "./ordered.js";
-import { writeGeneral } from "./general.js";
-import type { Frame } from "../frame/frame.js";
+import { type SelectedBody, signalCompleted, signalFailed } from "@program/targets/control/bodies";
+import { type Homes, retained } from "../frame/bindings.js";
+import {
+    type Cleanup,
+    Arrive,
+    OrderedStart,
+    Ordered,
+    StepRef,
+    type Region,
+    Guarded,
+    type Action,
+    type Work,
+    EndRange,
+    Install,
+    type InstallValue,
+    type Entry,
+} from "@program/targets/control/cleanup";
+import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Cleanup, Region } from "@program/targets/control/cleanup";
-import { Departure, type EntryKey } from "@program/targets/control/events";
-import type { Homes } from "../frame/bindings.js";
+import {
+    Departure,
+    type EntryKey,
+    Outcomes,
+    Path,
+    type Outcome,
+    type Event,
+    FinalizeAt,
+} from "@program/targets/control/events";
+import { ContentCall, jump } from "./general.js";
+import { rowAt, rowCount, type List } from "@platform/list";
+import { replace } from "lang:storage";
+import { flag, applyChanges, writeEnd } from "./ends.js";
+import { Type } from "../../tree/type.js";
+import { Declare, Label, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
+import { Syntax, Reference } from "../../tree/expression.js";
+import { type Point, BindingRef } from "@core/bodies/structure";
+import { eventAt, handled, emitGroup } from "../frame/events.js";
+import { location } from "../expressions/places.js";
+import { constantOperand } from "../values/constant.js";
+import { suffix } from "./ordered.js";
 
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
     return body.cleanup(retained(homes));
@@ -182,9 +200,154 @@ export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
     }
 }
 
-export class ContentCall implements ImplicitlyCopyable {
-    readonly expression: uint32;
-    constructor(expression: uint32) {
-        this.expression = expression;
+export function writeGeneral(
+    frame: mut<Frame>,
+    source: Source,
+    start: StepRef,
+    installation: uint32 | ContentCall | null,
+): void {
+    const rows = rowAt(source.cleanup.generals, start.plan.position);
+    let first = start;
+    while (true) {
+        const step = rowAt(rows.steps, first.position);
+        if (is<Guarded>(step)) {
+            break;
+        }
+        action(frame, source, step, installation);
+        const next = step.success;
+        if (next === null) {
+            return;
+        }
+        first = next;
+    }
+    const base = frame.nextLabel;
+    const finish = base + rowCount(rows.steps);
+    frame.nextLabel = finish + 1;
+    let pending: uint32[] = [first.position];
+    let written = new Set<uint32>();
+    const origin = frame.line;
+    for (let i: uint32 = 0; i < pending.len(); i += 1) {
+        const at = pending[i];
+        if (!written.insert(at)) {
+            continue;
+        }
+        frame.emit(new Label(base + at));
+        const row = rowAt(rows.steps, at);
+        if (is<Guarded>(row)) {
+            const test = flag(frame, row.sample, true);
+            const yes = frame.routine.child();
+            frame.routine.enter(yes);
+            jump(frame, pending, row.yes, base, finish);
+            frame.routine.leave();
+            frame.emit(new If(test, yes, null));
+            jump(frame, pending, row.no, base, finish);
+            continue;
+        }
+        action(frame, source, row, installation);
+        jump(frame, pending, row.success, base, finish);
+    }
+    frame.emit(new Label(finish));
+    frame.line = origin;
+}
+
+function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
+    const origin = frame.line;
+    const failure: borrow<Departure | null> = row.failure;
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    frame.line = mark(source.program, source.layout.sourceRoot, row.site);
+    applyChanges(frame, source, row.before);
+    const work: borrow<Work> = row.work;
+    if (is<EndRange>(work) && is<ContentCall>(installation)) {
+        const operation = installation.expression;
+        frame.emit(new Evaluate(operation));
+        frame.performed = operation;
+    } else if (is<Install>(work)) {
+        const entry = rowAt(source.cleanup.entries, work.entry.position);
+        const target: borrow<InstallValue | null> = entry.install;
+        if (target === null) {
+            throw new Error("No value for a replacement installation");
+        }
+        const destination = location(frame, source, target.destination);
+        const input = target.source;
+        if (is<uint32>(installation)) {
+            frame.emit(new Assign(destination, installation, "="));
+        } else if (input === null) {
+            throw new Error("Missing computed replacement at installation");
+        } else if (is<BindingRef>(input)) {
+            const index = frame.homes.local(input);
+            const value = frame.add(new Reference(index));
+            frame.emit(new Assign(destination, value, "="));
+        } else {
+            const operand = constantOperand(source.layout.shapes, input);
+            if (operand === null) {
+                throw new Error("No replacement constant");
+            }
+            const value = frame.add(move(operand));
+            frame.emit(new Assign(destination, value, "="));
+        }
+        completeAt(frame, source, target.at);
+    } else {
+        writeEnd(frame, source, work);
+    }
+    frame.routine.leave();
+    if (failure !== null) {
+        const handler = frame.routine.child();
+        frame.routine.enter(handler);
+        enterCleanup(frame, source, failure, is<ContentCall>(installation) ? null : installation);
+        if (frame.routine.blocks[handler].nodes.len() !== 0) {
+            frame.emit(new Raise(null));
+            frame.routine.leave();
+            frame.emit(new Try(block, null, handler, null));
+            frame.line = origin;
+            return;
+        }
+        frame.routine.leave();
+    }
+    frame.routine.appendPrefix(block);
+    frame.line = origin;
+}
+
+export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
+    const start = entry.start;
+    if (!is<OrderedStart>(start)) {
+        throw new Error("Missing ordered cleanup index");
+    }
+    const failure: borrow<Departure | null> = entry.onFailure;
+    if (failure === null) {
+        suffix(frame, source, region, start.index, rowCount(region.ends));
+        return;
+    }
+    const handler = frame.routine.child();
+    frame.routine.enter(handler);
+    enterCleanup(frame, source, failure, null);
+    if (frame.routine.blocks[handler].nodes.len() === 0) {
+        frame.routine.leave();
+        suffix(frame, source, region, start.index, rowCount(region.ends));
+        return;
+    }
+    frame.emit(new Raise(null));
+    frame.routine.leave();
+    const body = frame.routine.child();
+    frame.routine.enter(body);
+    suffix(frame, source, region, start.index, rowCount(region.ends));
+    frame.routine.leave();
+    frame.emit(new Try(body, null, handler, null));
+}
+
+export function selectNative(frame: mut<Frame>, departure: Departure): void {
+    if (frame.waiting.len() === 0) {
+        return;
+    }
+    for (let i: uint32 = 0; i <= rowCount(departure.continuation); i += 1) {
+        const destination = i === 0 ? departure.arrival : rowAt(departure.continuation, i - 1);
+        if (is<FinalizeAt>(destination)) {
+            const selector: uint32 | null = frame.waiting.get(destination.body.position);
+            if (selector !== null) {
+                const home = frame.add(new Reference(selector));
+                const index = frame.add(new Syntax([`${destination.context}U`], []));
+                frame.emit(new Assign(home, index, "="));
+            }
+        }
     }
 }

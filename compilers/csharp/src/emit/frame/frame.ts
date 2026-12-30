@@ -1,24 +1,30 @@
-import { Syntax, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
-import { Evaluate } from "../../tree/statement.js";
-import type { StatementRef } from "@core/bodies/structure";
-import type { ImplicitlyCopyable } from "@platform/core";
-import type { Emission } from "@program/targets/control/bodies";
-import { internal } from "../../selection/diagnostic.js";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../../layout/layout.js";
 import { Requirements } from "../../layout/requirements.js";
+import type { SourceSite, Program } from "@program/rows/program";
+import type { Homes } from "./bindings.js";
+import { type Routine, Variable } from "../../tree/routine.js";
+import type { Emission } from "@program/targets/control/bodies";
+import type { Refusal } from "@program/targets/refusal";
+import { Line, type Statement, Declare, Evaluate, Assign, Yield, Goto } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { distinct } from "../../tree/item.js";
+import {
+    type Expression,
+    Reference,
+    Invoke,
+    Await,
+    TextCall,
+    MachineUnit,
+    CollectionCall,
+    Syntax,
+} from "../../tree/expression.js";
+import type { Layout } from "../../layout/layout.js";
+import { internal } from "../../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { distinct } from "../../tree/item.js";
-import { Variable } from "../../tree/routine.js";
-import { Reference } from "../../tree/expression.js";
-import type { Homes } from "./bindings.js";
-import type { Routine } from "../../tree/routine.js";
-import { Type } from "../../tree/type.js";
-import { Line, type Statement, Declare } from "../../tree/statement.js";
-import type { Refusal } from "@program/targets/refusal";
-import type { Program, SourceSite } from "@program/rows/program";
-import type { Expression } from "../../tree/expression.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { StatementRef } from "@core/bodies/structure";
+import { FinalizeAt } from "@program/targets/control/events";
 
 export class Frame {
     variants: TypeId[];
@@ -217,4 +223,89 @@ export function discard(frame: mut<Frame>, value: uint32): void {
         const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
         frame.emit(new Evaluate(ignored));
     }
+}
+
+export function stableHome(frame: mut<Frame>, slot: uint32): void {
+    const local = frame.routine.variables[slot];
+    if (
+        !local.localStorage ||
+        !local.backing.isEmpty() ||
+        !local.mode.isEmpty() ||
+        local.type.address ||
+        local.type.stackOnly ||
+        local.type.view
+    ) {
+        return;
+    }
+    const backing = distinct(local.name, frame.routine.taken);
+    frame.routine.variables[slot].backing = backing;
+}
+
+export function redirect(
+    frame: mut<Frame>,
+    destination: FinalizeAt,
+    payload: uint32 | null,
+    result: uint32 | null,
+    prefix: uint32 | null,
+): boolean {
+    let i = frame.joins.len();
+    while (i !== 0) {
+        i -= 1;
+        if (frame.joins[i].body !== destination.body.position) {
+            continue;
+        }
+        if (payload !== null && result !== null) {
+            const place = frame.add(new Reference(result));
+            frame.emit(new Assign(place, payload, "="));
+        }
+        if (prefix !== null) {
+            frame.routine.appendPrefix(prefix);
+        }
+        const selector = frame.joins[i].selector;
+        if (selector !== null) {
+            const place = frame.add(new Reference(selector));
+            const choice = frame.add(new Syntax([`${destination.context}U`], []));
+            frame.emit(new Assign(place, choice, "="));
+        }
+        if (prefix !== null) {
+            jumpToJoin(frame, i);
+        }
+        return true;
+    }
+    return false;
+}
+
+export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
+    const depth = frame.readers.len();
+    if (depth === 0) {
+        return false;
+    }
+    const index = depth - 1;
+    const limit = exit.loop === null ? frame.readers[index].joins : frame.readers[index].loops;
+    if (exit.position >= limit) {
+        return false;
+    }
+    const slot = frame.readers[index].selector;
+    const code = frame.readers[index].exits.len() + 2;
+    frame.readers[index].exits.push(exit);
+    const selector = frame.add(new Reference(slot));
+    const value = frame.add(new Syntax([`${code}U`], []));
+    frame.emit(new Assign(selector, value, "="));
+    frame.emit(new Yield(null));
+    return true;
+}
+
+export function jumpToJoin(frame: mut<Frame>, position: uint32): void {
+    if (!acrossReader(frame, new ReaderExit(position, null, false))) {
+        frame.joins[position].jumped = true;
+        const label = frame.joins[position].label;
+        frame.emit(new Goto(label));
+    }
+}
+
+export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
+    const name = frame.routine.variables[home].name;
+    frame.routine.variables[home].backing = name;
+    frame.requests.runtime.addresses = true;
+    frame.emit(new Declare(home, descriptor, false));
 }

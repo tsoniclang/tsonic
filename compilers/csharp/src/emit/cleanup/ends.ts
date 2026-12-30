@@ -1,29 +1,24 @@
+import { type Frame, stableHome } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { type End, EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { BindingRef } from "@core/bodies/structure";
+import { rowCount, type List, rowAt } from "@platform/list";
 import { carrierWord, carrierBlock } from "@types/rows/carrier";
-import { Host } from "@program/targets/control/bodies";
-import { storedInput } from "../../layout/loan.js";
-import { stableHome } from "../expressions/expression.js";
+import { location } from "../expressions/places.js";
+import { Syntax, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
 import { Cleanup } from "@core/storage/layout";
-import { MeasuredLength } from "@program/targets/control/events";
-import type { Fault } from "@types/domains/operators";
-import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
-import type { ConstantId } from "@core/storage/constant";
-import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
-import { Location, BoundCheck } from "@program/targets/control/events";
-import { Child, Reference, Invoke, Syntax } from "../../tree/expression.js";
-import { Type } from "../../tree/type.js";
-import { Assign, Evaluate, If, While, Declare } from "../../tree/statement.js";
-import { location } from "../expressions/places.js";
-import { constantOperand } from "../values/constant.js";
-import { eventAt } from "../frame/events.js";
+import { Host } from "@program/targets/control/bodies";
+import { storedInput } from "../../layout/loan.js";
 import { armType } from "../../layout/shape.js";
-import type { Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
-import type { End } from "@program/targets/control/cleanup";
-import type { Change, Guard } from "@program/targets/control/events";
-import type { List } from "@platform/list";
+import { eventAt } from "../frame/events.js";
+import type { Fault } from "@types/domains/operators";
+import { BoundCheck, type Change, type Guard, Location, MeasuredLength } from "@program/targets/control/events";
+import { Type } from "../../tree/type.js";
+import type { ConstantId } from "@core/storage/constant";
+import { constantOperand } from "../values/constant.js";
 
 export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     if (is<EndValue>(end)) {

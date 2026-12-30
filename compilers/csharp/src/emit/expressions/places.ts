@@ -1,30 +1,36 @@
-import { retainedLoan } from "../../layout/loan.js";
-import { nativeAt } from "../frame/events.js";
-import { signalFailed } from "@program/targets/control/bodies";
-import { stableHome } from "./expression.js";
-import { retainLocal } from "../statements/iteration.js";
-import { failAt, completeAt, completedAt } from "../cleanup/entries.js";
+import { type Frame, discard, stableHome, retainLocal } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import {
+    type Location,
+    type Use,
+    SelectOnly,
+    Lend,
+    CopyValue,
+    MoveValue,
+    type Suspension,
+} from "@program/targets/control/events";
+import { BindingRef } from "@core/bodies/structure";
+import { rowCount, rowAt } from "@platform/list";
+import { projection, armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
-import { deliverValue, unionRead } from "../values/union.js";
-import type { Fault } from "@types/domains/operators";
+import { Syntax, type Expression, Reference } from "../../tree/expression.js";
+import {
+    type ExpressionKind,
+    Call,
+    Read,
+    Projection,
+    Conditional,
+    Construct,
+    Fill,
+    Literal,
+    FunctionValue,
+} from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
-import { Read, Call, Projection, Conditional, type ExpressionKind } from "@core/bodies/expressions";
-import { Path, type Suspension, type Event } from "@program/targets/control/events";
-import { BoundFailure } from "../../tree/expression.js";
-import { mark, discard } from "../frame/frame.js";
-import type { MeasuredLength } from "@program/targets/control/events";
-import { extentOf } from "../values/array.js";
-import { BindingRef, type Point } from "@core/bodies/structure";
-import { rowAt, rowCount } from "@platform/list";
-import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@program/targets/control/events";
 import { Variable } from "../../tree/routine.js";
-import { Declare, Evaluate, If, Raise } from "../../tree/statement.js";
-import { Reference, Syntax, type Expression } from "../../tree/expression.js";
-import { projection, armOf } from "../values/place.js";
-import type { Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
-import { type Location, type Use, BoundCheck } from "@program/targets/control/events";
+import { unionRead, deliverValue } from "../values/union.js";
+import { Declare } from "../../tree/statement.js";
+import { retainedLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -159,41 +165,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     return frame.add(new Reference(index));
 }
 
-export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
-    nativeAt(frame, source, event, signalFailed);
-    const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (!event.reachable) {
-        return;
-    }
-    if (is<BoundCheck>(check)) {
-        if (is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
-            return;
-        }
-    } else {
-        const groups = source.cleanup.nativeGroups(event);
-        let fails = false;
-        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
-            if (is<Path>(event.at(rowAt(groups, i).representative).failed)) {
-                fails = true;
-            }
-        }
-        if (!fails) {
-            return;
-        }
-    }
-    const op = !is<BoundCheck>(check) || check.inclusive ? " > (uint)" : " >= (uint)";
-    const condition = frame.add(new Syntax(["(uint)", op, ""], [index, length]));
-    const fault = frame.routine.child();
-    frame.routine.enter(fault);
-    frame.requests.runtime.faults = true;
-    const at = mark(source.program, source.layout.sourceRoot, event.site);
-    const error = frame.value(new BoundFailure(), at);
-    failAt(frame, source, event);
-    frame.emit(new Raise(error));
-    frame.routine.leave();
-    frame.emit(new If(condition, fault, null));
-}
-
 export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
     const root = place.root;
     if (is<BindingRef>(root)) {
@@ -211,14 +182,6 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
     return selectPlace(frame, source, place, index);
 }
 
-export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
-    const home = frame.homes.local(length.binding);
-    const value = extentOf(frame, receiver);
-    frame.emit(new Declare(home, value, false));
-    completeAt(frame, source, length.at);
-    return frame.add(new Reference(home));
-}
-
 export function addressable(source: Source, use: Use): boolean {
     if (!is<Lend | SelectOnly>(use.access)) {
         return false;
@@ -231,44 +194,82 @@ export function addressable(source: Source, use: Use): boolean {
     return is<Read | Projection<Use> | Conditional<Use>>(node);
 }
 
-export function finishValue(
-    frame: mut<Frame>,
-    source: Source,
-    at: Point | null,
-    value: uint32,
-    reference: string,
-): uint32 {
-    if (at === null) {
+export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const native = frame.routine.expressionTypes[value];
+    if (native.address) {
         return value;
     }
-    const completes = completedAt(source, at);
-    if (!completes) {
-        return value;
+    const outer = frame.type;
+    frame.type = native;
+    frame.type.address = true;
+    frame.requests.runtime.addresses = true;
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    const named = is<Reference>(row);
+    const whole: borrow<Location | null> = use.wholeBacking;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
+    if (is<Call<Use, Invocation>>(kind)) {
+        const signature = kind.target.signature;
+        temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
     }
-    const block = frame.routine.child();
-    frame.routine.enter(block);
-    completeAt(frame, source, at);
-    frame.routine.leave();
-    if (frame.routine.blocks[block].nodes.len() === 0) {
-        return value;
+    let independent = false;
+    if (is<Reference>(row) && !row.constant && native.scalar && use.mode.read()) {
+        const input = frame.routine.variables[row.slot];
+        independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
     }
-    const type = frame.routine.expressionTypes[value];
-    let held = value;
-    if (type.keyword === "void") {
-        if (frame.performed === null || frame.performed !== value) {
-            frame.emit(new Evaluate(value));
+    if (independent || is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
+        const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
+        frame.type = outer;
+        return initial;
+    }
+    let selected = value;
+    if (
+        is<Call<Use, Invocation>>(kind) &&
+        !named &&
+        (whole !== null || (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow))
+    ) {
+        discard(frame, value);
+    }
+    if (whole !== null) {
+        selected = location(frame, source, whole);
+    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        selected = location(frame, source, rowAt(use.support, 0).backing);
+    } else if (use.place === null && !named) {
+        frame.type = native;
+        selected = frame.keep(value);
+    }
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, home);
+    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, home);
         }
-        frame.performed = value;
-    } else if (frame.resultHome !== null && reference.isEmpty()) {
-        const local = frame.resultHome;
-        frame.emit(new Declare(local, value, false));
-        const previous = frame.type;
-        frame.type = frame.routine.variables[local].type;
-        held = frame.add(new Reference(local));
-        frame.type = previous;
-    } else {
-        held = frame.hold(value, reference);
+    } else if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, home);
     }
-    frame.routine.appendPrefix(block);
-    return held;
+    frame.type = native;
+    frame.type.address = true;
+    if (frame.routine.expressionTypes[selected].address) {
+        frame.type = outer;
+        return selected;
+    }
+    const item: borrow<Expression> = frame.routine.expressions[selected];
+    if (is<Reference>(item) && !item.constant) {
+        const slot: uint32 = item.slot;
+        stableHome(frame, slot);
+        const backing = frame.routine.variables[slot].backing;
+        if (!backing.isEmpty()) {
+            const loan = frame.add(new Syntax([backing], []));
+            frame.type = outer;
+            return loan;
+        }
+    }
+    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
+    frame.type = outer;
+    return result;
 }

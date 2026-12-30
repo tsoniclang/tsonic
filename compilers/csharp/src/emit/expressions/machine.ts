@@ -1,21 +1,26 @@
-import { spanType } from "../values/array.js";
-import { armTag, tagged } from "../../layout/union.js";
-import { OptionalElement } from "../../tree/expression.js";
-import type { Target } from "@program/targets/control/bodies";
-import type { Expression } from "../../tree/expression.js";
-import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
-import { rolePointer } from "@source/facts";
-import { kindBoolean } from "@types/domains/domains";
-import { machineMethod, indexedMethod } from "../../selection/machine.js";
-import { carrierValue, storage } from "../../layout/shape.js";
-import { Declare } from "../../tree/statement.js";
-import { CollectionCall, MachineUnit, Child, Syntax, Reference } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Invocation } from "@program/targets/control/bodies";
 import type { Call } from "@core/bodies/expressions";
-import { rowAt } from "@platform/list";
 import type { Use, Event } from "@program/targets/control/events";
+import type { Invocation, Target } from "@program/targets/control/bodies";
+import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
+import {
+    type Expression,
+    Reference,
+    OptionalElement,
+    CollectionCall,
+    Child,
+    Syntax,
+    MachineUnit,
+} from "../../tree/expression.js";
+import { rowAt } from "@platform/list";
+import { Declare } from "../../tree/statement.js";
+import { indexedMethod, machineMethod } from "../../selection/machine.js";
+import { armTag, tagged } from "../../layout/union.js";
+import { spanType } from "../frame/bindings.js";
+import { carrierValue, storage } from "../../layout/shape.js";
+import { kindBoolean } from "@types/domains/domains";
+import { rolePointer } from "@source/facts";
 
 export function emitMachine(
     frame: mut<Frame>,

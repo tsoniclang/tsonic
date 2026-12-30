@@ -1,29 +1,32 @@
-import { retainedLoan } from "../../layout/loan.js";
-import { Type } from "../../tree/type.js";
-import { Arrive } from "@program/targets/control/cleanup";
-import { protectedValue } from "../expressions/calls.js";
-import { finishValue } from "../expressions/places.js";
-import { signalExhausted, signalLeft } from "@program/targets/control/bodies";
-import { rowAt, rowCount } from "@platform/list";
-import type { Storage } from "@program/targets/control/bodies";
-import { Variable } from "../../tree/routine.js";
-import { completeAt } from "../cleanup/entries.js";
-import type { Protocol } from "@core/bodies/statements";
-import type { Outcome, Event } from "@program/targets/control/events";
-import { Cursor, Producer } from "@core/bodies/statements";
-import { armOf } from "../values/place.js";
-import { enumerate, extentOf, elementOf } from "../values/array.js";
-import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
-import { writeUse } from "../expressions/expression.js";
-import { suspend } from "../suspension/resume.js";
-import { eventAt, emitGroup, handled } from "../frame/events.js";
-import { depart } from "./exits.js";
-import { Reference, Syntax } from "../../tree/expression.js";
-import { Declare, Evaluate, For, If, Break } from "../../tree/statement.js";
-import type { Frame } from "../frame/frame.js";
+import { type Frame, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Traversal } from "@core/bodies/statements";
-import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+import { type Traversal, type Protocol, Cursor, Producer } from "@core/bodies/statements";
+import {
+    type Use,
+    type Suspension,
+    type ItemDelivery,
+    type Outcome,
+    Path,
+    MoveValue,
+    type Event,
+    CopyValue,
+} from "@program/targets/control/events";
+import { eventAt, handled, emitGroup } from "../frame/events.js";
+import { writeUse } from "../expressions/expression.js";
+import { protectedValue, finishValue } from "../expressions/calls.js";
+import { suspend } from "../suspension/resume.js";
+import { Type } from "../../tree/type.js";
+import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { Syntax, Reference } from "../../tree/expression.js";
+import { completeAt } from "../cleanup/entries.js";
+import { rowCount, rowAt } from "@platform/list";
+import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
+import { depart } from "./exits.js";
+import { retainedLoan } from "../../layout/loan.js";
+import { elementOf, extentOf, enumerate } from "../values/array.js";
+import { Variable } from "../../tree/routine.js";
+import { Arrive } from "@program/targets/control/cleanup";
+import { armOf } from "../values/place.js";
 
 export function request(
     frame: mut<Frame>,
@@ -113,13 +116,6 @@ export function close(
         frame.emit(new Evaluate(finish));
     }
     completeAt(frame, source, loop.onBreak);
-}
-
-export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
-    const name = frame.routine.variables[home].name;
-    frame.routine.variables[home].backing = name;
-    frame.requests.runtime.addresses = true;
-    frame.emit(new Declare(home, descriptor, false));
 }
 
 export function traversalElement(
