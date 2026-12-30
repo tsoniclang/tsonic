@@ -9,6 +9,7 @@ import {
     invoke2,
     member,
     method0,
+    negated,
     truth,
     typeValue,
     type ExpressionId,
@@ -38,7 +39,7 @@ import {
 } from "../../runtime/catalog.js";
 import { Evaluate, Variable } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { operatorEqual, operatorIs, operatorIsNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
@@ -97,8 +98,8 @@ export function test(
     }
     const variant = nativeChoice(frame.link, type) || (!borrowed && recordChoice(frame.link, type));
     let tag = variant ? value : member(frame.link.tree, value, "tag");
-    if (count > 1) {
-        tag = frame.temporary(tag, false);
+    if (count > 1 && !(variant && followed(frame.link.tree, tag))) {
+        tag = frame.temporary(tag, variant);
     }
     let answer = testArm(frame.link, variant ? type : null, tag, first);
     for (let i: uint32 = 1; i < count; i += 1) {
@@ -126,6 +127,27 @@ export function widen(
     const form = valueType(frame.link, result);
     const make = typeValue(frame.link.tree, form);
     return invoke1(frame.link.tree, make, value);
+}
+
+// Whether a union with `null` has a value. `read` tells the read of an owned union from its owner.
+export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, read: boolean): ExpressionId {
+    if (onlyArm(link.program, type) !== null) {
+        const none = link.tree.addExpression(absent);
+        return binary(link.tree, operatorIsNot, value, none);
+    }
+    if (nativeChoice(link, type) || (!read && recordChoice(link, type))) {
+        for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+            const arm = link.program.types.member(type, i);
+            if (absence(link.program, arm)) {
+                const empty = testChoice(link, type, value, arm);
+                return negated(link.tree, empty);
+            }
+        }
+        throw new Error("Expected a union with an absent arm");
+    }
+    const tag = member(link.tree, value, "tag");
+    const zero = integer(link.tree, 0);
+    return binary(link.tree, operatorNotEqual, tag, zero);
 }
 
 function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, arm: TypeId): ExpressionId {

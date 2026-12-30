@@ -123,7 +123,9 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
         return value;
     }
     const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use);
-    if (node.place === null && !(lent && is<CopyValue>(access))) {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    const named = is<Read>(kind) && is<BindingRef>(kind.root);
+    if (node.place === null && !named && !(lent && is<CopyValue>(access))) {
         return onward(frame.link, type, value);
     }
     if (is<MoveValue>(access)) {
@@ -341,6 +343,23 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
     );
 }
 
+// A module constant lies in static memory. A call that only reads it needs no copy.
+function fixedOperand(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
+    const row = reading.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    const home = rowAt(frame.storage, id.position);
+    return (
+        is<Read>(kind) &&
+        !is<BindingRef>(kind.root) &&
+        (is<Lend>(use.access) || is<SelectOnly>(use.access)) &&
+        reading.body.binding(id).mode.owned() &&
+        !use.mode.mutable() &&
+        home.field === null &&
+        !home.guarded &&
+        !frame.link.layout.releasing.requiresPlan(row.type)
+    );
+}
+
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -349,6 +368,10 @@ export function savedOperand(
     value: ExpressionId,
 ): ExpressionId {
     if (stableScalar(reading, frame, use, id, value)) {
+        frame.bind(id, value);
+        return value;
+    }
+    if (fixedOperand(reading, frame, use, id)) {
         frame.bind(id, value);
         return value;
     }
@@ -437,15 +460,18 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     const node = reading.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const place: borrow<Location | null> = node.place;
+    const armed = place !== null && rowCount(place.path) === 1 && is<ArmPath>(rowAt(place.path, 0));
     let root: BindingRef | null = null;
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
         root = kind.root;
-    } else if (place !== null && rowCount(place.path) === 0 && is<BindingRef>(place.root)) {
+    } else if (place !== null && (armed || rowCount(place.path) === 0) && is<BindingRef>(place.root)) {
         root = place.root;
     }
     if (root !== null && frame.kept(root)) {
         const home = frame.home(root);
-        return method0(frame.link.tree, home, "take");
+        const whole = method0(frame.link.tree, home, "take");
+        // The home holds the type of its declaration, also where a test has excluded arms of it.
+        return typedInput(frame, reading.body.binding(root).type, node.type, true, whole);
     }
     if (
         place !== null &&

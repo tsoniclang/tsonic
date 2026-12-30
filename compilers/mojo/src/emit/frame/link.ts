@@ -8,9 +8,10 @@ import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type ConstantId, TextConstant } from "@core/storage/constant";
-import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
+import type { ClosureId, InstanceId, InstanceKey, ModuleConstantId } from "@core/storage/key";
 import type { SourceSite, Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
+import type { Facts } from "@program/targets/selection/facts";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { ModuleId, ModuleKey } from "@source/project";
@@ -219,6 +220,12 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const body = this.layout.selected.body(index, new Host());
+        const facts: borrow<Facts> = this.layout.selected.facts;
+        if (index < facts.bodies.count) {
+            // The first host use of a body is that body under its own name.
+            const id = body.id;
+            return is<Id<InstanceKey>>(id) ? this.instance(id) : this.closure(id);
+        }
         const module = homeOf(this.program, body);
         const instance = this.layout.selected.facts.kernels.hostInstance(index);
         if (instance === null) {

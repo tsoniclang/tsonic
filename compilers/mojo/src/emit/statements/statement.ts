@@ -110,7 +110,7 @@ import {
     writeContinueLoop,
     writeCloseBody,
 } from "./leaving.js";
-import { constantChoice, discard, labelTest, lastDecision, settled } from "./choices.js";
+import { constantChoice, discard, LabelSubject, labelTest, lastDecision, namesNull, settled } from "./choices.js";
 import { IdList } from "@base/identity/list";
 import { movedOut } from "../slots/moved.js";
 import { splitRecords } from "../slots/split.js";
@@ -350,6 +350,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     const constants = constantChoice(node);
+    const type = deliveredType(reading, node.subject);
     if (constants && is<Read>(reading.body.expression(node.subject.expression).kind)) {
         const name = writeExpression(reading, frame, node.subject.expression, node.subject);
         if (name === null) {
@@ -361,13 +362,15 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         }
         complete(reading, frame, node.subject.observe);
         complete(reading, frame, node.subject.handoff);
-        labelChain(reading, frame, id, name, 0);
+        const subject = new LabelSubject(type, name, false);
+        labelChain(reading, frame, id, subject, 0);
         return;
     }
     const value = required(reading, frame, node.subject);
     complete(reading, frame, node.subject.handoff);
     if (constants) {
-        labelChain(reading, frame, id, value, 0);
+        const subject = new LabelSubject(type, value, false);
+        labelChain(reading, frame, id, subject, 0);
         return;
     }
     runtimeChain(reading, frame, node, 0);
@@ -680,8 +683,10 @@ function catchBoundary(
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
     const value = required(reading, frame, node.value);
     const target = reading.program.types.argument(reading.body.signature.result.type, 0);
-    const item = typedInput(frame, deliveredType(reading, node.value), target, true, value);
+    const start = frame.written();
+    const given = typedInput(frame, deliveredType(reading, node.value), target, true, value);
     complete(reading, frame, node.transfer);
+    const item = frame.answered(start, given);
     offer(reading, frame, node.waiting, item);
 }
 
@@ -691,7 +696,7 @@ function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     return frame.end();
 }
 
-function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
+function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: LabelSubject, at: uint32): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Choose<Use>>(node)) {
         throw new Error("Expected the selected constant switch");
@@ -719,8 +724,9 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
     }
     const test = labelTest(reading, frame, subject, labels);
     const yes = inside(reading, frame, arm.body);
+    const present = subject.present || namesNull(reading, labels);
     frame.begin();
-    labelChain(reading, frame, id, subject, at + 1);
+    labelChain(reading, frame, id, new LabelSubject(subject.type, subject.value, present), at + 1);
     const no = frame.end();
     frame.statement(new If(test, yes, no.count === 0 ? null : no));
 }

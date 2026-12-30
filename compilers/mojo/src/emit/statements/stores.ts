@@ -53,11 +53,14 @@ export class Installation implements ImplicitlyCopyable {
     readonly pointer: uint32 | null;
     // Nothing is in the place, and Mojo does not see that. An assignment would end a value.
     readonly empty: boolean;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
+    // The type of an old value that no step of the plan has ended.
+    readonly old: TypeId | null;
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, old: TypeId | null) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
         this.empty = empty;
+        this.old = old;
     }
 }
 
@@ -194,8 +197,12 @@ function replaceAt(
                 }
             }
         }
-        const vacant = work !== null && unseenVacancy(reading, frame, node, place);
-        const installation = new Installation(place, given, pointer, vacant);
+        const first = work !== null && immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position));
+        const ends = first && keepsOld(reading, frame, node, place);
+        const vacant = !ends && work !== null && unseenVacancy(reading, frame, node, place);
+        const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+        const old = ends ? reading.body.expression(written).type : null;
+        const installation = new Installation(place, given, pointer, vacant, old);
         entryBlock(reading, frame, entry, installation, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
@@ -243,6 +250,7 @@ export function install(
     }
     const target = installation.place;
     const given = installation.value;
+    const outgoing = installation.old;
     const root = work.destination.root;
     if (
         is<BindingRef>(root) &&
@@ -253,6 +261,10 @@ export function install(
         const home = frame.home(root);
         const fill = method1(frame.link.tree, home, "fill", given);
         frame.statement(new Evaluate(fill, true));
+    } else if (outgoing !== null) {
+        const old = runtimeCall2(frame.link, runtimeExchangeplace, target, given);
+        const end = ending(frame.link, outgoing, old, frame.loop);
+        frame.statement(end);
     } else if (installation.empty) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
         frame.statement(new Evaluate(fill, true));

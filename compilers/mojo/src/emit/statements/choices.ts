@@ -1,14 +1,17 @@
 import type { Point } from "@core/bodies/structure";
 import type { Arm, Choose } from "@core/bodies/statements";
-import type { ConstantId } from "@core/storage/constant";
+import { AbsentConstant, type ConstantId } from "@core/storage/constant";
+import type { TypeId } from "@types/rows/type-rows";
+import { loanForm } from "../../layout/loan.js";
+import { onlyArm } from "../../layout/union.js";
 import { Impossible, type Outcome, type Use } from "@program/targets/control/events";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { TruthLiteral } from "../../tree/literal.js";
-import { operatorEqual, operatorOr } from "../../tree/operator.js";
+import { absent, TruthLiteral } from "../../tree/literal.js";
+import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId } from "../frame/expression.js";
+import { binary, type ExpressionId, load, method0 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { constantOperand } from "../values/constant.js";
@@ -47,25 +50,58 @@ export function lastDecision(arm: Arm<Use>): Point | null {
 }
 
 // subject == 1 or subject == 2
+// The value that the labels are compared with, and whether an earlier label has excluded `null`.
+export class LabelSubject implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly value: ExpressionId;
+    readonly present: boolean;
+
+    constructor(type: TypeId, value: ExpressionId, present: boolean) {
+        this.type = type;
+        this.value = value;
+        this.present = present;
+    }
+}
+
+export function namesNull(reading: Reading, labels: List<ConstantId>): boolean {
+    for (let i: uint32 = 0; i < rowCount(labels); i += 1) {
+        if (is<AbsentConstant>(reading.program.value(rowAt(labels, i)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// `x is None`, `x == 1`, or `x is not None and x.value()[] == "one"` where `null` is still possible.
+function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, label: ConstantId): ExpressionId {
+    const key = constantOperand(frame.link, reading.program, label);
+    const arm = onlyArm(reading.program, subject.type);
+    if (arm === null || is<AbsentConstant>(reading.program.value(label))) {
+        return binary(frame.link.tree, operatorEqual, subject.value, key);
+    }
+    let inside = method0(frame.link.tree, subject.value, "value");
+    if (!loanForm(reading.program, arm, false).whole) {
+        inside = load(frame.link.tree, inside, false);
+    }
+    const same = binary(frame.link.tree, operatorEqual, inside, key);
+    if (subject.present) {
+        return same;
+    }
+    const none = frame.link.tree.addExpression(absent);
+    const there = binary(frame.link.tree, operatorIsNot, subject.value, none);
+    return binary(frame.link.tree, operatorAnd, there, same);
+}
+
 export function labelTest(
     reading: Reading,
     frame: mut<Frame>,
-    subject: ExpressionId,
+    subject: LabelSubject,
     labels: List<ConstantId>,
 ): ExpressionId {
-    const first = constantOperand(frame.link, reading.program, rowAt(labels, 0));
-    let test = binary(frame.link.tree, operatorEqual, subject, first);
+    let test = oneLabel(reading, frame, subject, rowAt(labels, 0));
     for (let i: uint32 = 1; i < rowCount(labels); i += 1) {
-        const key = constantOperand(frame.link, reading.program, rowAt(labels, i));
-        const same = binary(frame.link.tree, operatorEqual, subject, key);
+        const same = oneLabel(reading, frame, subject, rowAt(labels, i));
         test = binary(frame.link.tree, operatorOr, test, same);
     }
     return test;
-}
-
-// A test that decides nothing. Its effects stay, and a name counts as used.
-export function discard(frame: mut<Frame>, test: ExpressionId): void {
-    if (!is<TruthLiteral>(frame.link.tree.expressions.at(test))) {
-        frame.statement(new Evaluate(test, false));
-    }
 }

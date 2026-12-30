@@ -19,11 +19,16 @@ import { codeName, countName } from "../types/dispatch.js";
 import { objectName } from "../types/environment.js";
 import type { DeliveryId } from "@core/storage/key";
 
-export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId): ExpressionId {
+// An owned class moves into an object of the heap. A read one stays where it is, and the view holds its address.
+export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId, owned: boolean): ExpressionId {
     const row = frame.link.program.delivery(delivery);
     const slice = frame.link.program.types.kind(row.concrete).same(kindSlice);
     const kept = slice && frame.link.names.callables.receivers(row.seen) === 0 ? frame.temporary(value, false) : value;
-    return viewAs(frame, delivery, row.seen, kept, slice);
+    if (slice || frame.link.names.callables.receivers(row.seen) !== 0) {
+        return viewAs(frame, delivery, row.seen, kept, slice);
+    }
+    const own = owned && frame.link.names.callables.owns(delivery);
+    return objectView(frame, delivery, row.seen, kept, own);
 }
 
 function viewAs(
@@ -45,7 +50,17 @@ function viewAs(
         const count = counted(frame.link, value);
         return valueOf(frame.link, target, number, object, count);
     }
-    const own = frame.link.names.callables.owns(delivery);
+    return objectView(frame, delivery, target, value, false);
+}
+
+function objectView(
+    frame: mut<Frame>,
+    delivery: DeliveryId,
+    target: TypeId,
+    value: ExpressionId,
+    own: boolean,
+): ExpressionId {
+    const number = frame.link.names.callables.delivery(delivery);
     const object = runtimeCall(frame.link, own ? runtimeNewobject : runtimeObjectof, value);
     return valueOf(frame.link, target, number, object, null);
 }

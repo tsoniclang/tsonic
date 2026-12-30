@@ -118,7 +118,7 @@ function writeAction(
         const empty = writeEnd(reading, frame, work, step.site, installation);
         const old = is<EndValue>(work) && work.hook === null;
         if (installation !== null && (empty || old)) {
-            remaining = new Installation(installation.place, installation.value, installation.pointer, empty);
+            remaining = new Installation(installation.place, installation.value, installation.pointer, empty, null);
         }
     }
     if (failure !== null && !passThrough(reading, frame, failure)) {

@@ -8,7 +8,13 @@ import { runtimeFailure, runtimeLend, runtimeTakeOption } from "../../runtime/ca
 import { absence, armTag } from "../../layout/union.js";
 import type { Binding } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
-import { intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import {
+    intrinsicNoneType,
+    intrinsicOptional,
+    intrinsicPointer,
+    intrinsicRead,
+    intrinsicUInt32,
+} from "../../tree/intrinsic.js";
 import { copyNever, copySilent, copyWritten, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
@@ -153,10 +159,11 @@ function leaveFields(link: mut<Link>, type: TypeId): Method {
 // Copying a loan is legal only on the copyable alternatives of the checked view.
 // The loan of one arm with a proven origin, for a union whose arms have different origins.
 function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
-    if (!loanForm(link.program, arm, false).whole) {
-        return runtimeCall(link, runtimeLend, place);
-    }
     const type = loanType(link, arm, false);
+    if (!loanForm(link.program, arm, false).whole) {
+        const pointer = runtimeCall(link, runtimeLend, place);
+        return readsLoans(link, arm) || changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
+    }
     return concreteField(link, type, place);
 }
 
@@ -172,6 +179,12 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
             child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
         }
         const value = form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
+        if (form.wide && !loanForm(link.program, arm, false).whole) {
+            const type = loanType(link, arm, false);
+            const typed = link.typeOf1(intrinsicOptional, type);
+            const make = typeValue(link.tree, typed);
+            return invoke1(link.tree, make, value);
+        }
         const optional = link.tree.addExpression(intrinsicOptional);
         return invoke1(link.tree, optional, value);
     }
@@ -292,7 +305,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         methods.append(link.tree.methods.add(leave));
     }
     if (!read && count === 0) {
-        const from = link.plain(readOrigin(0));
+        // A union without a loan has no origin of its own to name.
+        const own = readsLoans(link, type) || changes;
+        const from = own ? link.plain(readOrigin(0)) : link.plain(intrinsicRead);
         origins.append(from);
         if (changes) {
             origins.append(link.plain(originChange));

@@ -1,7 +1,7 @@
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
-import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { absence, armTag, dispatched, onlyArm, tagged } from "../../layout/union.js";
 import {
     runtimeLendmaybe,
     runtimeLendmaybebox,
@@ -123,7 +123,8 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
     }
     if (narrow !== null) {
         // Mojo makes one conversion from a literal and not two.
-        if (!link.tree.form(inside).contextual) {
+        const seen = dispatched(link.program.types.kind(from));
+        if (!link.tree.form(inside).contextual && !seen) {
             return inside;
         }
         const union = valueType(link, to);

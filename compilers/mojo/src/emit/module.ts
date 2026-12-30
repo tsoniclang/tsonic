@@ -1,4 +1,5 @@
 import { Host } from "@program/targets/control/bodies";
+import type { Facts } from "@program/targets/selection/facts";
 import { siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -13,6 +14,7 @@ import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
 import type { OutputModule } from "../selection/modules.js";
+import { homeOf } from "../selection/kernels.js";
 import { typesModule } from "../selection/structs.js";
 import type { OutputNames } from "../selection/names.js";
 import { intrinsicStaticString } from "../tree/intrinsic.js";
@@ -136,6 +138,25 @@ function finished(link: owned<Link>): Tree {
 }
 
 // Writes one output module.
+// The further host uses of a body, each with the kernels of its own call.
+function writeHosts(link: mut<Link>, program: Program, layout: Layout, module: ModuleId): void {
+    const facts: borrow<Facts> = layout.selected.facts;
+    for (let i: uint32 = 0; i < facts.kernels.hosts.count(); i += 1) {
+        const index = facts.kernels.hosts.at(i).position;
+        const number = facts.kernels.hostNumber(index);
+        if (number < facts.bodies.count) {
+            continue;
+        }
+        const body = layout.selected.body(number, new Host());
+        if (!homeOf(program, body).same(module)) {
+            continue;
+        }
+        const routine = writeBody(link, program, layout.selected, number, new Host());
+        const name = link.host(number);
+        link.item(new FunctionItem(name, routine));
+    }
+}
+
 export function emitModule(
     program: Program,
     layout: Layout,
@@ -161,6 +182,7 @@ export function emitModule(
             writeFunction(link, program, layout, id);
         }
     }
+    writeHosts(link, program, layout, module.module);
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
         const id = module.closures.at(position);
         const index = layout.bodies.closure(id);

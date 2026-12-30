@@ -21,11 +21,10 @@ import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } fr
 import { required, writeUse } from "../expressions/expression.js";
 import { type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorIsNot } from "../../tree/operator.js";
 import type { Reading } from "../frame/source.js";
 import { deviceSplit } from "../adapters/slice.js";
-import { absent } from "../../tree/literal.js";
 import { arithmetic } from "../values/number.js";
+import { presentTest } from "../values/union.js";
 import { Take } from "../../tree/expression.js";
 
 export function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
@@ -135,8 +134,8 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     complete(reading, frame, condition.old);
     let test = old;
     if (condition.presence) {
-        const none = frame.link.tree.addExpression(absent);
-        test = binary(frame.link.tree, operatorIsNot, old, none);
+        const type = reading.body.expression(node.place.expression).type;
+        test = presentTest(frame.link, type, old, false);
     }
     if (!condition.when) {
         test = negated(frame.link.tree, test);

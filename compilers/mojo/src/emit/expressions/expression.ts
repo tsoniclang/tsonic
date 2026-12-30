@@ -430,7 +430,7 @@ function writeCast(
         const delivery = node.delivery;
         if (delivery !== null) {
             const seen = reading.program.delivery(delivery).seen;
-            const shown = view(frame, delivery, value);
+            const shown = view(frame, delivery, value, node.value.mode.owned());
             result = typedInput(frame, seen, expression.type, node.value.mode.owned(), shown);
         } else {
             const from = deliveredType(reading, node.value);
@@ -620,7 +620,10 @@ function writeCoalesce(
     const target = reading.body.expression(id).type;
     const payload = onlyArm(reading.program, type);
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
-    const ownedLeft = node.left.mode.owned();
+    // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
+    const computed = is<Call<Use, Invocation>>(reading.body.expression(node.left.expression).kind);
+    const given = computed && !kept && payload !== null && loanForm(reading.program, payload, false).whole;
+    const ownedLeft = node.left.mode.owned() || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
     const transfer = ownedLeft && !deliveredRead(reading, node.left) && (!hasFallback || node.fallback.mode.owned());

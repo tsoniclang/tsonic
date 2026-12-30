@@ -229,6 +229,13 @@ export class Frame {
         this.aliases.replace(id.position, value.position + 1);
         this.aliasesUsed.replace(id.position, 0);
     }
+    // An exit gives its payload a name in its own block. The other exits do not see that name.
+    alias(id: BindingRef): uint32 {
+        return this.aliases.at(id.position);
+    }
+    restore(this: mut<Frame>, id: BindingRef, alias: uint32): void {
+        this.aliases.replace(id.position, alias);
+    }
     home(this: mut<Frame>, id: BindingRef): ExpressionId {
         this.body.binding(id);
         const alias = this.aliases.at(id.position);

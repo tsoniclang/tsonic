@@ -27,6 +27,7 @@ import { heldAs, exposed, type Frame } from "../frame/frame.js";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import {
     runtimeTakeitem,
+    runtimeTakeOption,
     runtimeAddress,
     runtimeKeep,
     runtimeUnreached,
@@ -44,6 +45,7 @@ import {
     binary,
     integer,
     method0,
+    take,
     type ExpressionId,
 } from "../frame/expression.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
@@ -150,7 +152,12 @@ export function request(
                 decide(reading, frame, protocol.advance.decision);
             }
             stop(reading, frame, loop, finished);
-            const value = method0(frame.link.tree, result, "take");
+            const item = reading.body.binding(loop.item).type;
+            const planned = frame.link.layout.releasing.requiresPlan(item);
+            const moved = planned ? take(frame.link.tree, result) : result;
+            const value = planned
+                ? runtimeCall(frame.link, runtimeTakeOption, moved)
+                : method0(frame.link.tree, result, "take");
             deliver(reading, frame, loop, value);
         }
         if (held && rowAt(frame.storage, loop.item.position).field !== null) {

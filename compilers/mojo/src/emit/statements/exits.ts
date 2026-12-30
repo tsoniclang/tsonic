@@ -327,6 +327,7 @@ export function leaving(
     }
     if (transfer !== null && is<Path>(transfer)) {
         const payload = transfer.transfer.pending.payload;
+        const alias: uint32 = payload === null ? 0 : frame.alias(payload);
         if (payload !== null && value !== null) {
             const defers = !many && outside(reading, frame, transfer.transfer) !== null;
             if (defers) {
@@ -361,6 +362,9 @@ export function leaving(
             groupTransfer(reading, frame, event, new GroupedOutcome(signal, null, resumes));
         } else {
             depart(reading, frame, transfer.transfer, null, null);
+        }
+        if (payload !== null) {
+            frame.restore(payload, alias);
         }
         return true;
     }

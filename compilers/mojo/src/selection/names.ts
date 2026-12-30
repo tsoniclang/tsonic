@@ -92,7 +92,11 @@ export class OutputNames {
         const selected: borrow<SelectedKernels> = order.selection.facts.kernels;
         for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
             const index = selected.hosts.at(i).position;
-            const body = order.selection.body(selected.hostNumber(index), new Host());
+            const number = selected.hostNumber(index);
+            if (number < order.selection.facts.bodies.count) {
+                continue;
+            }
+            const body = order.selection.body(number, new Host());
             const name = names.free(homeOf(program, body).position, "launch");
             exchangeRow(this.hosts, index, name);
         }
