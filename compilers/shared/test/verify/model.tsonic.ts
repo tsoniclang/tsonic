@@ -330,6 +330,9 @@ export class Answers implements Evidence, SourceIndex {
     constantType(id: ConstantId): TypeId {
         return typeAt(0);
     }
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
+        return false;
+    }
     delayed(type: TypeId): boolean {
         return this.shape(type).trait === "delayed";
     }

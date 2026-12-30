@@ -11,12 +11,20 @@ export class NativeSlots implements ImplicitlyCopyable {
     readonly slice: boolean;
     readonly interior: boolean;
     readonly valueReceiver: boolean;
+    readonly waitsForAsyncEnd: boolean;
 
-    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+    constructor(
+        mutable: boolean,
+        slice: boolean,
+        interior: boolean,
+        valueReceiver: boolean,
+        waitsForAsyncEnd: boolean,
+    ) {
         this.mutable = mutable;
         this.slice = slice;
         this.interior = interior;
         this.valueReceiver = valueReceiver;
+        this.waitsForAsyncEnd = waitsForAsyncEnd;
     }
 
     explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {
