@@ -6,6 +6,7 @@
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
+import type { SlotId } from "../../core/storage/slot.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -18,6 +19,11 @@ export class EndReasons {
     count: uint32;
 
     constructor(tracing: boolean) {
+        design();
+    }
+
+    /** [lld] Intern each whole local separately from end reasons shared by type. */
+    local(this: mut<EndReasons>, slot: SlotId): uint32 {
         design();
     }
 

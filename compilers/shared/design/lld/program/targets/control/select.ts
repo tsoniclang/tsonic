@@ -73,7 +73,7 @@ export class Selection {
 
 /** [lld]
  * Resolve entries against assembly.program and check publication before
- * returning success. Close Facts, then compute storage(program, facts) once.
+ * returning success. Close Facts, including the storage index, once.
  * Lend the index to publishBody for the duration of selection only. Publish
  * each reached host binding and each selected device instance once. Separate
  * instances sharing proof code preserve their own binding and supplier decisions. Allocate from assembly.stamps before

@@ -19,9 +19,24 @@
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
-import type { Facts } from "./facts.js";
+import type { LoanFlow, LoanScope } from "../../loans/flow.js";
+import type { Dispatch } from "./dispatch.js";
+
+/** [lld]
+ * The closed call and loan graphs suffice to determine storage. In
+ * particular whole replacements are known before end and failure selection.
+ */
+export class StorageScope {
+    readonly scope: borrow<LoanScope, scope>;
+    readonly loans: borrow<LoanFlow, loans>;
+    readonly dispatch: borrow<Dispatch, dispatch>;
+
+    constructor(scope: LoanScope, loans: LoanFlow, dispatch: Dispatch) {
+        design();
+    }
+}
 
 const lengthChange: uint32 = 4;
 const capacity: uint32 = 8;
@@ -183,6 +198,6 @@ export class StorageUses {
  * A read confined to the call alone does not require it. No target
  * representation enters this pass.
  */
-export function storage(program: Program, selected: Facts): StorageUses {
+export function storage(program: Program, selected: StorageScope): StorageUses {
     design();
 }

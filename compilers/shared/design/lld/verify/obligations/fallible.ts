@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Which releases of a body can end with an error, and at which scope and operation one does
+ * Record the whole local for an owner release of the entire binding. A loan,
+ * a field and an owner outside the body still use the release of their type.
  * Excludes: Where the error goes
  */
 

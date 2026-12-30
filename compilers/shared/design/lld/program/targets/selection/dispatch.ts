@@ -7,6 +7,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { ValueTarget } from "../../../core/operations/call.js";
@@ -67,6 +68,13 @@ export class CallableLink implements ImplicitlyCopyable {
 }
 
 export class Dispatch {
+    /** [lld]
+     * One closure identity per selected (body, local slot) with exactly one
+     * reached whole construction. Index direct builds and whole writes of
+     * a single build. A second write disqualifies the slot. A loan by
+     * itself rules out direct calling but does not establish replacement.
+     */
+    readonly locals: PairIndex;
     readonly nodes: Nodes;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {

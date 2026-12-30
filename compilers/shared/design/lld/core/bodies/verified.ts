@@ -250,12 +250,16 @@ export class FunctionEnds {
     }
 }
 
+/** [lld] A slot premise denotes the end of that whole local in this body.
+ * A type premise denotes an end without a unique whole local, including
+ * a component. Selection may discharge a slot premise only for this slot.
+ */
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
-    readonly also: uint32 | OperationId | TypeId | null;
+    readonly also: uint32 | OperationId | TypeId | SlotId | null;
     readonly to: uint32;
 
-    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | SlotId | null, to: uint32) {
         design();
     }
 }

@@ -20,7 +20,8 @@ export class Failures {
     /** [lld]
      * Use the same program, body numbering and contents as discovery.
      * Combine the final demand, dispatch, outside calls and selected ends
-     * in one implication graph for calls and releases.
+     * in one implication graph for calls and releases. Discharge an empty
+     * local end here. Every other slot premise follows its release type.
      */
     constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
         design();
