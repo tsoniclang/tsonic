@@ -147,7 +147,7 @@ import {
     growText,
     growsText,
     textPart,
-    shownNumber,
+    shownPart,
 } from "./growth.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
@@ -765,14 +765,9 @@ function writeInterpolate(
             continue;
         }
         let value = operand(frame, page, child);
-        const copied = frame.tree.expressionAt(value);
-        if (child.save === null && is<Cloned>(copied)) {
-            // The join only reads its parts.
-            value = copied.value;
-        }
         const type = page.body.expression(child.expression).type;
         const kind = page.program.types.kind(type);
-        value = shownNumber(frame, kind, value);
+        value = shownPart(frame, kind, value, grows === growsNot && child.save === null);
         if (grows !== growsNot) {
             added.append(textPart(frame, value, kind.same(kindString), i + 1 === rowCount(node.parts)));
             continue;

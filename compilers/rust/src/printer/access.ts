@@ -13,6 +13,7 @@ import {
     Address,
     Element,
     type Expression,
+    type Part,
     Field,
     Load,
     Variable,
@@ -523,4 +524,34 @@ export function fieldPattern(structure: string, name: string, inner: string): st
 function tagPattern(tag: VariantPath, inner: string): string {
     const arm = concat(tag.path, concat("(", concat(inner, ")")));
     return tag.optional ? concat("Some(", concat(arm, ")")) : arm;
+}
+
+// The value of a storage slot which is filled here. The slot itself is not lent.
+export function presentSlot(out: mut<Writer>, name: string, write: boolean): void {
+    out.text(concat("(*match ", name));
+    out.text(write ? " { Some(ref mut value) => value" : " { Some(ref value) => value");
+    out.text(", None => unreachable!() })");
+}
+
+// A field of a value that some ways have assembled and others not. A caller that writes the parentheses itself starts here.
+export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
+    if (row.taken) {
+        out.text(binding(tree, row.local));
+        return out.text(".take().unwrap()");
+    }
+    out.text("*(match ");
+    out.text(binding(tree, row.owner));
+    const form = row.write ? "ref mut " : "ref ";
+    const structure = row.structure;
+    if (structure === null) {
+        out.text(concat(" { Some(", concat(form, "whole) => &")));
+        out.text(row.write ? "mut whole." : "whole.");
+        out.text(row.name);
+    } else {
+        out.text(concat(" { Some(", concat(fieldPattern(structure, row.name, concat(form, "part")), ") => part")));
+    }
+    out.text(", None => &");
+    out.text(row.write ? "mut " : "");
+    presentSlot(out, binding(tree, row.local), row.write);
+    out.text(" })");
 }

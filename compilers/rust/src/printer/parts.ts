@@ -37,7 +37,8 @@ import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
-import { expression, assembledPart } from "./code.js";
+import { assembledPart } from "./access.js";
+import { expression } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 

@@ -63,7 +63,7 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { ArmPrinter, fieldPattern, groupElements, groupedElement } from "./access.js";
+import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
@@ -174,7 +174,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         const mixed = tree.mixed(row.name);
         if (mixed && !row.take) {
-            return present(out, binding(tree, row.name), row.write);
+            return presentSlot(out, binding(tree, row.name), row.write);
         }
         out.text(binding(tree, row.name));
         if (mixed) {
@@ -1008,13 +1008,6 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     expression(out, tree, row.result);
     out.text(") } }");
 }
-// The value of a storage slot which is filled here. The slot itself is not lent.
-function present(out: mut<Writer>, name: string, write: boolean): void {
-    out.text(concat("(*match ", name));
-    out.text(write ? " { Some(ref mut value) => value" : " { Some(ref value) => value");
-    out.text(", None => unreachable!() })");
-}
-
 function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     if (!tree.mixed(row.owner)) {
         if (row.whole) {
@@ -1032,27 +1025,4 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     out.text("(");
     assembledPart(out, tree, row);
     out.text(")");
-}
-
-// A field of a value that some ways have assembled and others not. A caller that writes the parentheses itself starts here.
-export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
-    if (row.taken) {
-        out.text(binding(tree, row.local));
-        return out.text(".take().unwrap()");
-    }
-    out.text("*(match ");
-    out.text(binding(tree, row.owner));
-    const form = row.write ? "ref mut " : "ref ";
-    const structure = row.structure;
-    if (structure === null) {
-        out.text(concat(" { Some(", concat(form, "whole) => &")));
-        out.text(row.write ? "mut whole." : "whole.");
-        out.text(row.name);
-    } else {
-        out.text(concat(" { Some(", concat(fieldPattern(structure, row.name, concat(form, "part")), ") => part")));
-    }
-    out.text(", None => &");
-    out.text(row.write ? "mut " : "");
-    present(out, binding(tree, row.local), row.write);
-    out.text(" })");
 }

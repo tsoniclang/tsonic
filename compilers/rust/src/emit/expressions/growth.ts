@@ -256,8 +256,13 @@ export function rangeCall(page: Source, range: AppendRange<Use>): string {
     return kind.same(kindArray) ? "tsonic_runtime::list::spread_array" : spreadList;
 }
 
-// The text of a floating number follows the language. Every other part prints itself.
-export function shownNumber(frame: mut<Frame>, kind: Kind, value: ExpressionId): ExpressionId {
+// The text of a floating number follows the language. Every other part prints itself. A join only reads
+// its parts, so a part that is lent needs no copy.
+export function shownPart(frame: mut<Frame>, kind: Kind, value: ExpressionId, lent: boolean): ExpressionId {
+    const copied = frame.tree.expressionAt(value);
+    if (lent && is<Cloned>(copied)) {
+        return frame.expression(new Address(copied.value, false, false));
+    }
     const domain = numeric(kind);
     if (domain === null || !floating(domain)) {
         return value;
