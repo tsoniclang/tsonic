@@ -660,7 +660,7 @@ export function traversals(program: Program, running: boolean): List<boolean> {
         if (!is<Call>(op)) {
             continue;
         }
-        const callee = frameBody(program, bodies, op);
+        const callee = frameBody(program, bodies, op.target);
         const external =
             is<Id<ExternalKey>>(op.target) &&
             op.result !== null &&

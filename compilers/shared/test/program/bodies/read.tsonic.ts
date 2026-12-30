@@ -4,7 +4,9 @@ import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../.
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
-import type { Assembly } from "../../../src/program/rows/program.js";
+import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import {
     type Binding,
     type Emission,
@@ -92,6 +94,35 @@ function readSelection(assembly: mut<Assembly>, root: string | null, explicit: b
 
 export function selectedCircle(selection: Selection, body: uint32): uint32 | null {
     return selection.frameCircle(body);
+}
+
+// Follow a selected support edge without consulting source syntax or a target layout.
+export function mutablePart(assembly: Assembly, selection: Selection, owner: string, position: uint32): string | null {
+    const contents: borrow<TypeContents> = selection.facts.contents;
+    const program: borrow<Program> = assembly.program;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const layout = program.classLayout(type);
+        if (layout === null || layout.name !== owner) {
+            continue;
+        }
+        for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
+            const edge = contents.edge(cursor);
+            const path = edge.path;
+            const access = edge.access;
+            if (
+                is<FieldPart>(path) &&
+                path.position === position &&
+                edge.support &&
+                access !== null &&
+                access.mutable()
+            ) {
+                const inner = program.classLayout(edge.type);
+                return inner === null ? null : inner.name;
+            }
+        }
+    }
+    return null;
 }
 
 export function constantLoanEscapes(selection: Selection, id: ModuleConstantId): boolean {

@@ -132,7 +132,7 @@ export function tickFrame(): boolean {
         return false;
     }
     const slot = tick.result;
-    if (slot === null || frameBody(program, bodies, tick) !== null) {
+    if (slot === null || frameBody(program, bodies, tick.target) !== null) {
         return false;
     }
     const source = makerOf(code.body, new Fillers(code.body), slot);

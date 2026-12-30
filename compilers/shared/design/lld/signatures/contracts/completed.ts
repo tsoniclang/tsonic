@@ -1,6 +1,8 @@
 import type { ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
+ *   The optional index of native lenders is available only after all external sources are known.
+ *   Before publication and on an unresolved source every native owner remains a possible lender.
  * Excludes: Building declaration records
  * Expose raw declared contract groups and operator candidates to the proof owner. Header lookup
  * itself makes no claim about satisfaction. Preserve active scopes when preparing structural thread
@@ -42,6 +44,7 @@ import type { Application } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
 export class Members {
+    nativeLenders: PairIndex | null;
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
@@ -68,6 +71,14 @@ export class Headers {
         members: mut<Members>,
         claims: mut<List<ThreadClaim>>,
     ) {
+        design();
+    }
+
+    publishLenders(this: mut<Headers>, lenders: owned<PairIndex | null>): void {
+        design();
+    }
+
+    nativeLender(owner: DeclarationId): boolean {
         design();
     }
 
