@@ -204,7 +204,7 @@ function shortcut(
     design();
 }
 
-/** [lld] Evaluate and observe a child with the chosen ABI. The selected direct formal or a lexical capture can take the value without a pair. */
+/** [lld] Evaluate and observe a child with the chosen ABI. Only a value result in the call signature can introduce a fresh bare task. Preserve the returned location of a task loan. The selected direct formal or a lexical capture can take the value without a pair. */
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
