@@ -378,60 +378,60 @@ A release that reads a loan is also a use. A whole assignment ends the old
 value after the new value is ready and the old release has run. Calls follow
 the origins in their signatures.
 
-**Exchange.** Suppose a \`View\` holds a loan of its box. The place, input and
-result of \`replace<T>\` share one type \`T\`. Each output can hold the loans of
-either input. Discarding the result alone does not free \`one\`.
+**Exchange.** Suppose a `View` holds a loan of its box. The place, input and
+result of `replace<T>` share one type `T`. Each output can hold the loans of
+either input. Discarding the result alone does not free `one`.
 
-\`\`\`ts
+```ts
 let v = new View(one);
 { const old = replace(v, new View(two)); }
 one.n = 5;                       // refused while v is used below
 return v.box.n;
-\`\`\`
+```
 
-Use \`v = new View(two)\` to end the old loan when the old value is unwanted.
+Use `v = new View(two)` to end the old loan when the old value is unwanted.
 
 **Emptying a collection.** A method can release every element while the
-variable still has the same origins. Here \`D\` stores a changing loan.
+variable still has the same origins. Here `D` stores a changing loan.
 
-\`\`\`ts
+```ts
 let m: D[] = [];
 m.push(new D(x));
 m.clear();
 x = 2;                          // refused while m is used below
 return m.len();
-\`\`\`
+```
 
-Use \`m = []\` to give the variable a new value with no loans.
+Use `m = []` to give the variable a new value with no loans.
 
 **Storing a loan in a borrowed value.** A caller can take its value back
 and move it. Do not make one part depend on a loan taken from another part
 of that same borrowed value. The relevant owner is the nearest borrowed
 container reached on each path.
 
-\`\`\`ts
+```ts
 // xs is a changing loan of a list of pairs.
 xs[0].b = new Many(xs[0].a.n);   // refused
-\`\`\`
+```
 
-Use a value from outside, for example \`xs[0].b = new Many(other)\`, with an
+Use a value from outside, for example `xs[0].b = new Many(other)`, with an
 origin the caller permits for that field.
 
 **Projecting through a shared loan.** Taking a field through a shared loan
 keeps the original loan live. A test can remove the null alternative while
-the remaining choice still borrows all of \`k\`.
+the remaining choice still borrows all of `k`.
 
-\`\`\`ts
+```ts
 const c: borrow<P | null> = flag ? x : k;
 if (c === null) return 0;
 const a: borrow<A> = c.a;
 k.n = 3;                        // refused while a uses the loan of k
 return a.n;
-\`\`\`
+```
 
-Take the fields directly. Where \`x\` may be null, first handle
-\`flag && x === null\` by returning zero. With a present \`x\`,
-\`const a: borrow<A> = flag ? x.a : k.a\` leaves the disjoint field \`k.n\`
+Take the fields directly. Where `x` may be null, first handle
+`flag && x === null` by returning zero. With a present `x`,
+`const a: borrow<A> = flag ? x.a : k.a` leaves the disjoint field `k.n`
 available. A holder with independent loans likewise keeps only the needed
 loan when the remaining uses touch a disjoint field and no release needs
 the other loan.
