@@ -269,12 +269,13 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     if (child === null) {
         return false;
     }
+    const future = frame.crossValue(wait.waiting.point, child, false);
     frame.begin();
     const returned = operand(frame, page, result);
     const prefix = frame.end();
     const value = prefix.count === 0 ? returned : frame.expression(new TailValue(prefix, returned));
     const owner = location(frame, page, end.value);
-    frame.statement(new AwaitResult(child, name, value, owner, page.layout.releaseExecutor(end.type) !== null));
+    frame.statement(new AwaitResult(future, name, value, owner, page.layout.releaseExecutor(end.type) !== null));
     const waiting = eventAt(page.body, wait.waiting.point);
     const pending = eventAt(page.body, closePoint(page, wait.waiting, rowAt(wait.waiting.cases, 0)));
     const answers = outcomesAt(page.body, waiting, frame.context);

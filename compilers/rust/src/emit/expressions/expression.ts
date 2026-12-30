@@ -120,7 +120,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
+import { type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
@@ -506,8 +506,9 @@ function writeConditional(
     id: ExpressionRef,
     node: Conditional<Use>,
 ): ExpressionId | null {
-    const test = operand(frame, page, node.test);
+    const condition = operand(frame, page, node.test);
     const at = node.test.decision;
+    const test = frame.crossValue(at, condition, false);
     testEdges(frame, page, at);
     frame.openChoice();
     const yes = arm(frame, page, node.yes, node.installs.yes, id);
@@ -523,8 +524,9 @@ function writeShortCircuit(
     id: ExpressionRef,
     node: ShortCircuit<Use>,
 ): ExpressionId | null {
-    const test = operand(frame, page, node.left);
+    const condition = operand(frame, page, node.left);
     const at = node.left.decision;
+    const test = frame.crossValue(at, condition, false);
     testEdges(frame, page, at);
     frame.openChoice();
     const yes = node.decisive
@@ -564,6 +566,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         test = frame.expression(new Method(left, "take"));
     }
     const at = node.left.decision;
+    test = frame.crossValue(at, test, false);
     testEdges(frame, page, at);
     if (!absence(page.program, source) && !nullable(page.program, source)) {
         const acquired = afterValue(frame, page, left, acquire);
@@ -757,6 +760,26 @@ function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: St
     return node.background ? frame.expression(new Launch(task, 0, "detach", null, false)) : task;
 }
 
+// Keep a direct call that borrows its parent's own storage inside the
+// pinned continuation. Its arguments have already been evaluated here.
+function inPlaceChild(page: Source, call: Call<Use, Invocation>): boolean {
+    if (call.callee !== null) {
+        return true;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    if (receiver !== null && !receiver.mode.owned()) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        const input = rowAt(call.inputs, i);
+        const type = page.body.expression(input.expression).type;
+        if (!input.mode.owned() && pointer(page.program, type, input.mode, page.layout)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const selected = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;
@@ -767,6 +790,10 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
         taskBody(frame, page, kind) !== null
     ) {
         const future = writeCall(frame, page, use, kind, true);
+        const cut = frame.boundary;
+        if (future !== null && is<Point>(cut) && sameNode(cut.node, use.handoff.node) && inPlaceChild(page, kind)) {
+            frame.crossValue(cut, future, true);
+        }
         const task = finishUse(frame, page, use, future, null);
         if (task === null) {
             throw new Error("Missing direct task producer");
@@ -784,7 +811,8 @@ function writeWait(
 ): ExpressionId | null {
     const future = directFuture(frame, page, node.task);
     const task = future === null ? operand(frame, page, node.task) : future;
-    const value = awaitValue(frame, page, node.waiting, task, future !== null);
+    const supplied = frame.crossValue(node.waiting.point, task, false);
+    const value = awaitValue(frame, page, node.waiting, supplied, future !== null);
     return page.program.types.kind(page.body.expression(id).type).same(kindNever)
         ? frame.expression(new Absurd(value))
         : value;

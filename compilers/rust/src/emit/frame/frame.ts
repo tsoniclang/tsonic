@@ -14,18 +14,25 @@ import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
-import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
+import {
+    type BindingRef,
+    type ExpressionRef,
+    Point,
+    type ScopeRef,
+    StatementRef,
+    samePoint,
+} from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 
 import type { Block } from "../../tree/block.js";
-import { Assign, Declare, Hold, type Resume, type Statement } from "../../tree/statement.js";
+import { Assign, Declare, Finish, Hold, type Resume, type Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Variable } from "../../tree/expression.js";
 
 export type ExpressionId = Id<Expression>;
 
@@ -50,6 +57,9 @@ export class Frame {
     context: FinalizeAt | null;
     usesPending: boolean;
     insideFinalizer: boolean;
+    boundary: StatementRef | Point | null;
+    prefix: Block | null;
+    prefixExits: boolean;
     assembled: boolean;
     private boundScopes: Uint32Vector;
     private blocks: Uint32Vector;
@@ -132,6 +142,9 @@ export class Frame {
         this.context = null;
         this.usesPending = false;
         this.insideFinalizer = false;
+        this.boundary = null;
+        this.prefix = null;
+        this.prefixExits = false;
         this.assembled = false;
         this.boundScopes = new Uint32Vector(0xffff_ffff);
         this.blocks = new Uint32Vector(0xffff_ffff);
@@ -172,7 +185,49 @@ export class Frame {
         }
         return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
     }
+    cross(this: mut<Frame>, at: StatementRef | Point): void {
+        const cut = this.boundary;
+        if (cut === null) {
+            return;
+        }
+        if (is<StatementRef>(cut)) {
+            if (!is<StatementRef>(at) || at.owner.serial !== cut.owner.serial || at.position !== cut.position) {
+                return;
+            }
+        } else if (!is<Point>(at) || !samePoint(cut, at)) {
+            return;
+        }
+        // The supplied cut lies on the straight path. Enclosing lexical
+        // scopes close in the continuation at their original departures.
+        const prefix = this.tree.block(this.pending);
+        this.prefix = prefix;
+        this.pending.truncate(0);
+        for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
+            this.blocks.replace(i, 0);
+        }
+        this.boundary = null;
+    }
+
+    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        const cut = this.boundary;
+        if (at === null || !is<Point>(cut) || !samePoint(cut, at)) {
+            return value;
+        }
+        const expression = this.tree.expressions.at(value);
+        let staged = value;
+        if (!inPlace && (!is<Variable>(expression) || this.tree.bindings.at(expression.name).capture !== null)) {
+            const name = this.fresh();
+            this.statement(new Hold(name, value));
+            staged = this.tree.read(name);
+        }
+        this.cross(at);
+        return staged;
+    }
+
     statement(this: mut<Frame>, value: owned<Statement>): void {
+        if (this.boundary !== null && is<Finish>(value)) {
+            this.prefixExits = true;
+        }
         const depth = this.loops.count();
         if (is<Jump>(value) && (value.target === "break 'outer" || value.target === "break 'step")) {
             const label = value.label;

@@ -124,6 +124,7 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     if (!page.body.statement(id).reachable) {
         return;
     }
+    frame.cross(id);
     dispatch(frame, page, id);
 }
 
@@ -429,8 +430,9 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
 }
 
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
-    const test = operand(frame, page, node.test);
+    const condition = operand(frame, page, node.test);
     const at = node.test.decision;
+    const test = frame.crossValue(at, condition, false);
     testEdges(frame, page, at);
     const incoming = frame.assembled;
     const yes = block(frame, page, node.yes);

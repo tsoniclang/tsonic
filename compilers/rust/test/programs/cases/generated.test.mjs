@@ -296,3 +296,33 @@ export function run(): int32 {
         { runAll },
     );
 });
+
+test("a caller can mutate a prefix input before awaiting a successful or failed task", async () => {
+    await runSet(
+        engine(),
+        [
+            {
+                name: "prefix index check",
+                turn: true,
+                source: `import { later } from "./turn";
+async function read(xs: int32[], index: uint32): Task<int32> {
+    const saved = xs[index];
+    await later();
+    return saved;
+}
+export async function run(index: uint32): Task<int32> {
+    let xs: int32[] = [7];
+    const pending = read(xs, index);
+    xs[0] = 9;
+    try { return (await move(pending)) * 10 + xs[0]; }
+    catch { return xs[0]; }
+}`,
+                calls: [
+                    { call: "run", with: [0], gives: 79 },
+                    { call: "run", with: [1], gives: 9 },
+                ],
+            },
+        ],
+        { runAll },
+    );
+});

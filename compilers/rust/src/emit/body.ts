@@ -1,3 +1,6 @@
+import { Cloned } from "../tree/expression.js";
+import type { BindingRef } from "@core/bodies/structure";
+import { pointer } from "../layout/loan.js";
 import { Hold, Storage } from "../tree/statement.js";
 import { Parameter } from "../tree/type.js";
 import type { borrow } from "@platform/core";
@@ -28,6 +31,40 @@ import type { Selection } from "@program/targets/control/select";
 import { Refusal } from "@program/targets/refusal";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
+
+function borrowedInput(page: Source, id: BindingRef): boolean {
+    const input = page.body.binding(id);
+    return (
+        !input.mode.owned() &&
+        (pointer(page.program, input.type, input.mode, page.layout) || page.layout.lifetime(input.type))
+    );
+}
+
+function callerLoan(page: Source): boolean {
+    const signature: borrow<Signature> = page.body.signature;
+    const receiver = signature.receiver;
+    if (receiver !== null && borrowedInput(page, receiver)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        if (borrowedInput(page, rowAt(signature.parameters, i))) {
+            return true;
+        }
+    }
+    const id = page.body.id;
+    if (rowCount(signature.captures) === 0 || is<Id<InstanceKey>>(id)) {
+        return false;
+    }
+    if (!page.program.callableOnce(page.program.closure(id).type)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+        if (borrowedInput(page, rowAt(signature.captures, i))) {
+            return true;
+        }
+    }
+    return false;
+}
 
 export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
     const body = selectedBody(link.layout.selection, number, domain);
@@ -65,6 +102,10 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const page = new Source(link.program, link.layout, body, move(cleanup));
     let frame = new Frame(link.tree, body, page.cleanup, move(storage));
     frame.environment = environment;
+    const form = body.form;
+    if (is<Task>(form) && form.prefix !== null && callerLoan(page)) {
+        frame.boundary = form.prefix;
+    }
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const input = rowAt(signature.parameters, i);
         const name = frame.name(input);
@@ -82,10 +123,16 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const home = rowAt(signature.homes, i);
         const owner = frame.name(home.home);
-        const value = frame.local(home.input);
+        let value = frame.local(home.input);
+        const destination = page.body.binding(home.home);
+        if (destination.mode.owned() && frame.tree.isReference(value)) {
+            value = frame.tree.dereference(value);
+            if (!page.layout.bitwise(destination.type)) {
+                value = frame.expression(new Cloned(value));
+            }
+        }
         frame.statement(new Hold(owner, value));
     }
-    const form = body.form;
     if (is<ConstructorBody>(form)) {
         declareReceiver(frame, page, form.receiver);
     }

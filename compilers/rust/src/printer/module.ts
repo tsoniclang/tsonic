@@ -34,7 +34,8 @@ import { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, parameter, renderType, printType, taskResult } from "./types.js";
-import { block } from "./statement.js";
+import { block, sequence } from "./statement.js";
+import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
@@ -57,7 +58,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.line();
     }
     out.text(owner === null ? "pub " : "pub(crate) ");
-    if (row.effects.waits && !row.effects.yields) {
+    if (row.effects.waits && !row.effects.yields && row.prefix === null) {
         out.text("async ");
     }
     out.text("fn ");
@@ -97,6 +98,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(") -> ");
     const task = row.effects.waits && !row.effects.yields;
+    const prefix = row.prefix;
+    if (prefix !== null) {
+        out.text("impl core::future::Future<Output = ");
+    }
     if (task) {
         out.text("tsonic_runtime::task::Delivery<");
     } else if (row.effects.fails) {
@@ -108,12 +113,19 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     } else if (row.effects.fails) {
         out.text(", tsonic_runtime::Failure>");
     }
+    if (prefix !== null) {
+        out.text("> + 'static + use<>");
+    }
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {
         out.text(" ");
         out.ownsExecutor = row.hasExecutor && row.effects.waits;
-        block(out, tree, row.body);
+        if (prefix === null) {
+            block(out, tree, row.body);
+        } else {
+            splitTask(out, tree, row, prefix);
+        }
         out.ownsExecutor = false;
         endImplementation(out, row);
     }
@@ -123,6 +135,44 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (symbol !== null) {
         fixedExport(out, tree, row, symbol);
     }
+}
+
+function splitTask(out: mut<Writer>, tree: Tree, row: Routine, prefix: Block): void {
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    if (row.prefixExits) {
+        out.text("let ts0_next = 'prefix: {");
+        out.depth += 1;
+        out.line();
+    }
+    out.inPrefix = true;
+    sequence(out, tree, prefix);
+    out.inPrefix = false;
+    if (row.prefixExits) {
+        out.text("core::ops::ControlFlow::Continue(");
+    }
+    out.text("async move ");
+    block(out, tree, row.body);
+    if (row.prefixExits) {
+        out.text(")");
+        out.depth -= 1;
+        out.line();
+        out.text("};");
+        out.line();
+        out.text("async move { match ts0_next {");
+        out.depth += 1;
+        out.line();
+        out.text("core::ops::ControlFlow::Break(ready) => ready,");
+        out.line();
+        out.text("core::ops::ControlFlow::Continue(next) => next.await,");
+        out.depth -= 1;
+        out.line();
+        out.text("} }");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 function endImplementation(out: mut<Writer>, row: Routine): void {

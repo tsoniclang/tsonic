@@ -61,6 +61,8 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    prefix: Block | null;
+    prefixExits: boolean;
     scoped: boolean;
     hasExecutor: boolean;
 
@@ -73,6 +75,8 @@ export class Routine implements ImplicitlyCopyable {
 
     constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
         this.scoped = false;
+        this.prefix = null;
+        this.prefixExits = false;
         this.hasExecutor = false;
         this.ownerBorrowed = false;
         this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;

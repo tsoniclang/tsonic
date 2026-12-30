@@ -181,7 +181,7 @@ export class Tree {
     }
 
     private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
-        if (id !== null && (this.bindings.at(id).local !== null || this.liveFlag(id))) {
+        if (id !== null && this.bindings.at(id).local !== null) {
             this.writeBinding(id, repeated);
         }
     }

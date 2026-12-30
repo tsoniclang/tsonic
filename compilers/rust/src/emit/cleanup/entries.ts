@@ -61,6 +61,9 @@ export function enterRegion(frame: mut<Frame>, region: Region | null): void {
     for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
         const initial = rowAt(region.initial, i);
         const home = frame.flag(initial.guard);
+        if (initial.rewritten) {
+            frame.tree.markWrite(home);
+        }
         frame.statement(new Declare(new Parameter(home, new Type("bool", null, null, null))));
         if (initial.initialRead) {
             const value = frame.expression(new Truth(initial.value));

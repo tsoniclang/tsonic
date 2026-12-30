@@ -14,6 +14,7 @@ export class Writer {
     surface: boolean;
     direct: boolean;
     ownsExecutor: boolean;
+    inPrefix: boolean;
     forwarding: uint32 | null;
 
     constructor() {
@@ -25,6 +26,7 @@ export class Writer {
         this.surface = false;
         this.direct = false;
         this.ownsExecutor = false;
+        this.inPrefix = false;
         this.forwarding = null;
         this.depth = 0;
     }

@@ -101,6 +101,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    item.prefix = frame.prefix;
+    item.prefixExits = frame.prefixExits;
     const associated = item.item.owner;
     if (is<Id<InstanceKey>>(id) && associated !== null) {
         frame.tree.usage.name(concat("crate::", associated));

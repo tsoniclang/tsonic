@@ -583,11 +583,13 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
 }
 
 function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
-    out.text("return tsonic_runtime::task::Delivery::");
+    const prefix = out.inPrefix;
+    out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : "return ");
+    out.text("tsonic_runtime::task::Delivery::");
     if (row.closed) {
-        out.text(row.failed ? "Closed(Err(ts0_error));" : "Closed(Ok(()));");
+        out.text(row.failed ? "Closed(Err(ts0_error))" : "Closed(Ok(()))");
     } else if (row.failed) {
-        out.text("Failed(ts0_error);");
+        out.text("Failed(ts0_error)");
     } else {
         out.text("Delivered(");
         const value = row.value;
@@ -596,8 +598,9 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
         } else {
             expression(out, tree, value);
         }
-        out.text(");");
+        out.text(")");
     }
+    out.text(prefix ? ");" : ";");
 }
 
 function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
