@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, needsUnits } from "../../layout/class.js";
+import { fieldAt, fieldName, needsUnits } from "../../layout/class.js";
 import {
     runtimePacked,
     runtimePackedat,
@@ -14,7 +14,7 @@ import {
 import { Member, Specialize } from "../../tree/expression.js";
 import { CountName, Type } from "../../tree/type.js";
 import { applied2 } from "../adapters/apply.js";
-import { type ExpressionId, integer, invoke1, invoke2, typeValue } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke1, invoke2, named, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
@@ -49,6 +49,13 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
     }
     const make = typeValue(link.tree, type);
     return invoke1(link.tree, make, value);
+}
+
+// x=a, one input of newObject. The constructor that takes every field packs it by itself.
+export function fieldInput(link: mut<Link>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
+    const written = link.names.constructors.whole(type) !== null;
+    const given = written ? value : packedInput(link, type, position, value);
+    return named(link.tree, fieldName(link.program, type, fieldAt(link.program, type, position).name), given);
 }
 
 export class PackedValue implements ImplicitlyCopyable {

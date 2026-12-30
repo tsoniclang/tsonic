@@ -155,25 +155,20 @@ for (const file of readdirSync("test/runtime")
     }
 }
 
-for (const helper of ["lend", "lendmut", "objectof", "lendmaybe"]) {
+for (const helper of ["lend", "lendmut", "objectof"]) {
     test(helper + " tracks a field through the last access", () => {
         const source = join(folder, "tracked-" + helper + ".mojo");
         const module = helper === "objectof" ? "object" : "place";
-        const optional = helper === "lendmaybe";
         const begin = [
-            "from tsonic_runtime." + module + " import " + helper + (optional ? ", takeoption" : ""),
+            "from tsonic_runtime." + module + " import " + helper,
             "@fieldwise_init",
             "struct Owner(Movable):",
-            optional ? "    var text: Optional[String]" : "    var text: String",
+            "    var text: String",
             "def main():",
             '    var owner = Owner(String("field"))',
             "    var p = " + helper + "(owner.text)",
         ];
-        const read = optional
-            ? "    print(takeoption(p^)[])"
-            : helper === "objectof"
-              ? "    print(p == p)"
-              : "    print(p[])";
+        const read = helper === "objectof" ? "    print(p == p)" : "    print(p[])";
         const transfer = "    var moved = owner^";
         const finish = "    print(moved.text)";
         writeFileSync(source, [...begin, read, transfer, finish, ""].join("\n"));

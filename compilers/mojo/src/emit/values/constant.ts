@@ -36,8 +36,8 @@ import {
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
-import { packedInput } from "./packed.js";
-import { fieldAt, fieldName } from "../../layout/class.js";
+import { fieldInput } from "./packed.js";
+import { fieldAt } from "../../layout/class.js";
 import { numberKind } from "../../layout/shape.js";
 import { decimal } from "../../platform/format.js";
 import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
@@ -62,7 +62,7 @@ import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/ope
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
-import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
+import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/receiver.js";
 import {
@@ -74,7 +74,6 @@ import {
     list,
     load,
     method0,
-    named,
     reference,
     text,
     truth,
@@ -378,18 +377,12 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
 // Fieldwise construction bypasses every source initializer, including on device.
 export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
-    const whole = link.names.constructors.whole(type);
-    if (whole !== null) {
-        fields.append(whichConstructor(link, whole));
-    }
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const field = fieldAt(link.program, type, position);
         if (!field.content.owned()) {
             throw new Error("Expected a fieldwise value without a loan");
         }
-        const given = parts.at(position);
-        const value = whole === null ? packedInput(link, type, position, given) : given;
-        fields.append(whole === null ? named(link.tree, fieldName(link.program, type, field.name), value) : value);
+        fields.append(fieldInput(link, type, position, parts.at(position)));
     }
     return newObject(link, type, move(fields));
 }

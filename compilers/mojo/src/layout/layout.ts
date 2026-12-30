@@ -67,8 +67,12 @@ function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
     return program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
 }
 
-// The function types that a foreign function invokes on a thread of its own.
-function launchedTypes(program: Program, selection: Selection): Uint32Vector {
+// Bits for a function type in the inputs of a foreign function.
+const launchedInput: uint32 = 1;
+const ownedInput: uint32 = 2;
+
+// The function types that a foreign function invokes on a thread of its own or takes over.
+function foreignInputs(program: Program, selection: Selection): Uint32Vector {
     let result = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
@@ -81,9 +85,16 @@ function launchedTypes(program: Program, selection: Selection): Uint32Vector {
             const executor = rule.executor;
             const grant = rule.bound;
             const scoped = grant !== null && grant.same(boundReceiver);
+            const input = program.input(program.at(row.signature.inputs, j));
+            const type = input.type.position;
+            let uses = result.at(type);
             if (executor !== null ? executor.fresh : scoped) {
-                result.replace(program.input(program.at(row.signature.inputs, j)).type.position, 1);
+                uses = uses | launchedInput;
             }
+            if (input.content.owned()) {
+                uses = uses | ownedInput;
+            }
+            result.replace(type, uses);
         }
     }
     return move(result);
@@ -107,7 +118,7 @@ export class Layout {
     readonly views: Views;
 
     readonly native: NativeCalls;
-    private readonly launches: Uint32Vector;
+    private readonly foreign: Uint32Vector;
 
     constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
         this.selected = selection;
@@ -139,13 +150,18 @@ export class Layout {
         this.releasing = move(releasing);
         this.environments = move(environments);
         this.bodies = selection.facts.bodies;
-        this.launches = launchedTypes(program, selection);
+        this.foreign = foreignInputs(program, selection);
     }
 
     // Whether a thread of its own invokes values of the function type. Its
     // jobs have no caller, but another value of the type can need one.
     launched(type: TypeId): boolean {
-        return this.launches.at(type.position) !== 0 && this.valueLooped(type);
+        return (this.foreign.at(type.position) & launchedInput) !== 0 && this.valueLooped(type);
+    }
+
+    // Whether a foreign function takes over a value of the function type. Its adapter ends the value.
+    handed(type: TypeId): boolean {
+        return (this.foreign.at(type.position) & ownedInput) !== 0;
     }
 
     functionObject(type: TypeId): boolean {
