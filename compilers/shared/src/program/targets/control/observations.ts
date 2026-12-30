@@ -105,6 +105,7 @@ import {
     Simultaneous,
     Support,
     Use as ChildUse,
+    StableInput,
     UsePoints,
     ValueDelivery,
 } from "./events.js";
@@ -726,7 +727,7 @@ export class Observations {
         return null;
     }
 
-    private saved(ref: ExpressionRef, use: Use, home: BindingRef | null): BindingRef | null {
+    private saved(ref: ExpressionRef, use: Use, home: BindingRef | null): BindingRef | StableInput | null {
         const site = use.site;
         const slot = use.subject;
         if (!is<Id<OperationRow>>(site) || !is<Id<Slot>>(slot)) {
@@ -754,7 +755,9 @@ export class Observations {
             const source = borrowedCopy(this.code, this.makers, this.homes.consumers, maker);
             if (source !== null) {
                 if (use.until.count === 0 && stableRead(this.code, this.homes.outline, source, site)) {
-                    return null;
+                    return this.homes.localInput(this.program, this.selected, this.code, source, site)
+                        ? new StableInput()
+                        : null;
                 }
                 return home ?? this.binding(slot);
             }
@@ -861,13 +864,13 @@ export class Observations {
         return keys.count() === 0;
     }
 
-    private timing(child: Child, saved: BindingRef | null, discarded: boolean): UsePoints {
+    private timing(child: Child, saved: BindingRef | null, discarded: boolean, stable: StableInput | null): UsePoints {
         const ref = child.expression;
         const observed = this.point(this.observation(ref, saved, discarded));
         const test = child.decision;
         return new UsePoints(
             observed,
-            saved,
+            saved ?? stable,
             this.point(child.take),
             test === null ? null : this.point(test),
             child.convert === null ? null : this.point(child.convert),
@@ -880,6 +883,7 @@ export class Observations {
         const place = this.points.place(ref);
         let support = createList<Support>();
         let save: BindingRef | null = null;
+        let stable: StableInput | null = null;
         let backing: PlaceId | null = null;
         let last = keys.count() !== 0;
         const action = rowAt(this.modes, ref.position);
@@ -903,7 +907,9 @@ export class Observations {
                     is<Lend>(action) && backing !== null
                         ? this.producedHome(ref, wholeSlot(this.code.body, backing))
                         : null;
-                save = this.saved(ref, use, home);
+                const storage = this.saved(ref, use, home);
+                stable = is<StableInput>(storage) && is<CopyValue>(action) ? storage : null;
+                save = is<StableInput>(storage) ? null : storage;
                 if (is<Lend>(action)) {
                     activation = this.activation(child, use);
                 }
@@ -976,7 +982,7 @@ export class Observations {
             last = last && rowCount(support) === 0;
         }
         const discarded = this.discarded(ref);
-        const times = this.timing(child, saved, discarded);
+        const times = this.timing(child, saved, discarded, stable);
         if (is<Lend>(action) && mode.owned()) {
             mode = readPassing;
         }
