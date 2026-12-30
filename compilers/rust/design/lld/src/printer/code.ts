@@ -19,7 +19,3 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     design();
 }
-/** [lld] A field of a value that only some ways have assembled, without the outer parentheses. An argument has its own. */
-export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
-    design();
-}

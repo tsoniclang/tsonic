@@ -8,7 +8,7 @@ import { type mut, type owned, type uint32 } from "@platform/core";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Run } from "../tree/run.js";
 import type { Writer } from "./writer.js";
-import { type Expression } from "../tree/expression.js";
+import { type Expression, type Part } from "../tree/expression.js";
 import type { Id } from "@base/identity/id";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -60,5 +60,15 @@ export function groupedElement(
     groups: Uint32Vector,
     i: uint32,
 ): void {
+    design();
+}
+
+/** [lld] The value of a storage slot which is filled here. The slot itself is not lent. */
+export function presentSlot(out: mut<Writer>, name: string, write: boolean): void {
+    design();
+}
+
+/** [lld] A field of a value that only some ways have assembled, without the outer parentheses. An argument has its own. */
+export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
     design();
 }

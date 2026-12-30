@@ -76,7 +76,8 @@ export function rangeCall(page: Source, range: AppendRange<Use>): string {
     design();
 }
 
-/** [lld] The text of a floating number follows the language. Every other part prints itself. */
-export function shownNumber(frame: mut<Frame>, kind: Kind, value: ExpressionId): ExpressionId {
+/** [lld] The text of a floating number follows the language. Every other part prints itself. `lent` says that a join reads
+ * the part, so a copy of it becomes its place. */
+export function shownPart(frame: mut<Frame>, kind: Kind, value: ExpressionId, lent: boolean): ExpressionId {
     design();
 }
