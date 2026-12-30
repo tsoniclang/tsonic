@@ -494,13 +494,8 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
-        assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(text.match(/get_unchecked\(at\)/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(
-            text.match(/SAFETY: source guarantees at < xs\.len\(\) at "main\.ts:3:/g)?.length ?? 0,
-            testBuild ? 0 : 1,
-        );
-        assert.equal(text.match(/ as usize\]/g)?.length, testBuild ? 2 : 1);
+        assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
+        assert.equal(text.match(/ as usize\]/g)?.length, 2);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
         checkClient(
             project,

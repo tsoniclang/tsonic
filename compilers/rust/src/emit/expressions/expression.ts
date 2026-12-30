@@ -59,7 +59,6 @@ import {
     Field,
     Global,
     Address,
-    Element,
     Load,
     Matches,
     type Expression,
@@ -99,6 +98,7 @@ import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, receiverField, completeReceiver } from "./construction.js";
 import {
     save,
+    indexedPlace,
     readAddress,
     observe,
     ownerValue,
@@ -428,7 +428,7 @@ function writeProjection(
     const event = eventAt(page.body, part.bounds);
     checkBound(frame, page, event, value);
     proceed(frame, page, part.bounds);
-    return frame.expression(new Element(value, index, node.base.mode.mutable(), null, fixed));
+    return indexedPlace(frame, value, index, fixed);
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {

@@ -346,8 +346,8 @@ export function set(a: mut<${type}>, i: uint32): void {
             assert.equal(diagnostic, null);
             const text = project.files.map(file => file.text).join("\n");
             assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
-            assert.equal(text.match(/get_unchecked_mut\(at\)/g)?.length ?? 0, mode ? 0 : 1);
-            assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, mode ? 0 : 1);
+            assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
+            assert.match(text, /\[\w+ as usize\] = 3i32/);
             const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
             checkClient(
                 project,

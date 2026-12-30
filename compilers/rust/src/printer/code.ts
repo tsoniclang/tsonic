@@ -60,7 +60,7 @@ import {
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, payloadVariant, globalName, pattern, routinePath } from "./names.js";
-import { byteStep, character, quote, textValue } from "./words.js";
+import { byteStep, character, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
@@ -305,20 +305,10 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text("*");
         operand(out, tree, row.pointer);
     } else if (is<Element>(row)) {
-        const premise = row.premise;
-        if (premise !== null) {
-            out.text(row.mutable ? "(*{ let xs = &mut " : "(*{ let xs = &");
-        }
         postfix(out, tree, row.list);
-        out.text(premise !== null ? "; let at = " : "[");
+        out.text("[");
         expression(out, tree, row.index);
-        if (premise === null) {
-            return out.text(" as usize]");
-        }
-        out.text(" as usize; // SAFETY: source guarantees at < xs.len() at ");
-        quote(out, premise);
-        out.line();
-        out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");
+        out.text(" as usize]");
     } else {
         if (row.fixed && row.elements.count === 0) {
             return out.text("tsonic_runtime::Empty::new()");

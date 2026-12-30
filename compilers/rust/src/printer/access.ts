@@ -17,7 +17,7 @@ function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | nu
         return null;
     }
     const item = tree.expressions.at(input.place);
-    if (!is<Element>(item) || item.premise !== null || !is<Literal>(tree.expressions.at(item.index))) {
+    if (!is<Element>(item) || !is<Literal>(tree.expressions.at(item.index))) {
         return null;
     }
     if (tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
@@ -33,7 +33,7 @@ function fixedRoot(tree: Tree, run: Run<Expression>, i: uint32): Id<Binding> | n
     }
     let owner = tree.expressions.at(item.list);
     while (is<Element>(owner)) {
-        if (!owner.fixed || owner.packed || owner.premise !== null || !is<Literal>(tree.expressions.at(owner.index))) {
+        if (!owner.fixed || owner.packed || !is<Literal>(tree.expressions.at(owner.index))) {
             return null;
         }
         owner = tree.expressions.at(owner.list);
