@@ -6,12 +6,10 @@ import { root } from "./packages.mjs";
 
 const pixiMojo = ".pixi/envs/default/bin/mojo";
 
-// The line for the platform that the command printed after `build`.
+// The words of the line for the platform that the command printed after `build`. It quotes them for a shell.
 function printed(output, start) {
-    return output
-        .split("\n")
-        .find(line => line.startsWith(start))
-        ?.split(" ");
+    const line = output.split("\n").find(line => line.startsWith(start));
+    return line?.match(/(?:'[^']*'|[^\s'])+/g).map(word => word.replaceAll("'", ""));
 }
 
 async function dotnetProject(folder) {

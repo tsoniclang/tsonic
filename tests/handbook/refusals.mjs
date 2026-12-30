@@ -7,27 +7,23 @@ import { pathToFileURL } from "node:url";
 
 const [command, cases, results] = process.argv.slice(2);
 
-class Ended extends Error {
-    constructor(code) {
-        super("The command ended");
-        this.code = code;
-    }
-}
-
 let text = "";
+let ended = null;
 const { exit } = process;
 const written = { out: process.stdout.write, errors: process.stderr.write };
 
 // The command reads its words and its folder from the process, prints to it and ends it.
 function take(number) {
     text = "";
+    ended = null;
     process.argv.splice(1, Infinity, command, "check", "--diagnostics", "1000");
     process.stdout.write = process.stderr.write = part => {
         text += part;
         return true;
     };
     process.exit = code => {
-        throw new Ended(code);
+        ended ??= code;
+        throw new Error("The command ended");
     };
     syncBuiltinESMExports();
     return pathToFileURL(command) + "?example=" + number;
@@ -42,16 +38,15 @@ function giveBack() {
 
 for (const { number, settings } of JSON.parse(readFileSync(cases, "utf8"))) {
     writeFileSync("tsonic.json", JSON.stringify(settings));
-    let status = 0;
     try {
         await import(take(number));
     } catch (error) {
-        if (!(error instanceof Ended)) {
+        // The library of the command puts the error of `exit` into one of its own.
+        if (ended === null) {
             throw error;
         }
-        status = error.code;
     } finally {
         giveBack();
     }
-    appendFileSync(results, JSON.stringify({ number, status, text }) + "\n");
+    appendFileSync(results, JSON.stringify({ number, status: ended ?? 0, text }) + "\n");
 }

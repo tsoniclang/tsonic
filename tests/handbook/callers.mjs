@@ -7,12 +7,13 @@ function different(value, { text, number }) {
     if (text === "null") {
         return `${value} !== null`;
     }
+    const absent = `${value} === null || `;
     if (Number.isNaN(number)) {
-        return `${value} === ${value}`;
+        return absent + `${value} === ${value}`;
     }
     // Equality alone cannot distinguish the two floating zeros.
     const zero = number === 0 ? ` || \`\${${value}}\` !== "${Object.is(number, -0) ? "-0" : "0"}"` : "";
-    return `${value} !== ${text}${zero}`;
+    return `${absent}${value} !== ${text}${zero}`;
 }
 
 function callLines(call, i, name) {
@@ -25,7 +26,7 @@ function callLines(call, i, name) {
             "} catch (error) {",
             `    message${i} = error.message;`,
             "}",
-            `if (message${i} !== ${JSON.stringify(call.throws)}) {`,
+            `if (message${i} === null || message${i} !== ${JSON.stringify(call.throws)}) {`,
             `    ${wrong(call, i)}`,
             "}",
         ];

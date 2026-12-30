@@ -275,7 +275,7 @@ An example without a project name has the name of its file. A second one with th
 
 **Projects.** Run them last, at most four at once. Each has its own installation. Run the commands of the page in their order. `npx tsonic` starts the command under test. After `build`, a target with a platform build also runs that build and the program.
 
-The command under test is a `start.mjs` compiled for Node: `TSONIC_JS`, `TSONIC_MOJO_COMMAND`, `TSONIC_CSHARP_COMMAND` or `TSONIC_RUST_COMMAND`. A target supplies four things in `targets.mjs`: the platform files of a project, the build after the command, the start of the program and the environment variable. Everything else is common.
+The command under test is a `start.mjs` compiled for Node: `TSONIC_JS`, `TSONIC_MOJO_COMMAND`, `TSONIC_CSHARP_COMMAND` or `TSONIC_RUST_COMMAND`. Mojo also needs `TSONIC_SERVICE`, the folder of the built `@tsonic/service` package, and `mojo` on `PATH` or in `TSONIC_MOJO`. C# finds its runtime through `TSONIC_CSHARP_RUNTIME`, if it is not beside the command. A target supplies four things in `targets.mjs`: the platform files of a project, the build after the command, the start of the program and the environment variable. Everything else is common.
 
 | File in `tests/handbook` | Owns |
 | --- | --- |
@@ -292,6 +292,7 @@ The command under test is a `start.mjs` compiled for Node: `TSONIC_JS`, `TSONIC_
 | `process.mjs` | child processes with a limit of time and output |
 | `coverage.json` | the page of each form, name and diagnostic |
 | `sample.md` | one example for each kind of block, to check the tool itself |
+| `gaps.md` | what is not checked yet, and why |
 
 The tests beside these files check the width and braces of the examples, the editor declarations, the attributes, the generated callers and the way back to a page. They start no compiler.
 

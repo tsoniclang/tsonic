@@ -15,7 +15,9 @@ export function share(total: int32, count: int32): int32 {
 ```
 
 ```ts {file="steps.ts" call="[...steps()]" gives="[1, 2, 3]"}
-export function* steps(): Generator<int32> {
+import { Sequence } from "lang:sequences";
+
+export function* steps(): Sequence<int32> {
     yield 1;
     yield 2;
     yield 3;
@@ -42,11 +44,16 @@ export function twice(value: int32): int32 {
 }
 ```
 
-```ts {file="count.ts" refused="NUM01"}
+```ts {file="count.ts" refused="BODY02"}
 export function count(): int32 {
     const size: uint32 = 3;
     return size;
 }
+```
+
+```errors
+return size;
+       ^ BODY02 expected int32 found uint32 The value does not have the type that this place asks for.
 ```
 
 ```ts {file="scale/unit.ts" project="scale"}
@@ -90,8 +97,7 @@ export function label(size: int32): string {
 ```
 
 ```ts {file="main.ts" project="shop"}
-export function main(): void {
-}
+export function main(): void {}
 ```
 
 ```sh {project="shop"}
