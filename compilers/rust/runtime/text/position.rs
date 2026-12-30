@@ -95,11 +95,6 @@ pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) ->
 }
 
 #[inline]
-pub fn slice_byte_count(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<u32, Failure> {
-    bounds(text, from, to, site).map(|bytes| list::count(bytes.len()))
-}
-
-#[inline]
 fn bounds(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<std::ops::Range<usize>, Failure> {
     let first = checked(text, from, site)?;
     let last = checked(text, to, site)?;
@@ -175,7 +170,7 @@ fn positions_require_equal_text_even_for_inequality() {
 fn measured_slice_validates_both_positions() {
     let a = Text::from("λ😀");
     let b = Text::from("x");
-    let bytes = |x: Position, y: Position| slice_byte_count(&a, &x, &y, "site");
+    let bytes = |x: Position, y: Position| slice(&a, &x, &y, "site").map(|part| part.len());
     assert_eq!(bytes(next(&start(&a)).unwrap(), end(&a)).unwrap(), 4);
     assert_eq!(bytes(end(&a), end(&a)).unwrap(), 0);
     assert!(bytes(end(&a), start(&a)).is_err());
@@ -188,7 +183,6 @@ fn common_origin_does_not_guarantee_order() {
     let text = Text::literal("}π{");
     let left = find(&text, &Text::literal("{")).unwrap();
     let right = find(&text, &Text::literal("}")).unwrap();
-    assert!(slice_byte_count(&text, &left, &right, "slice").is_err());
     assert!(slice(&text, &left, &right, "slice").is_err());
-    assert_eq!(slice_byte_count(&text, &right, &left, "slice").unwrap(), 3);
+    assert_eq!(slice(&text, &right, &left, "slice").unwrap().len(), 3);
 }
