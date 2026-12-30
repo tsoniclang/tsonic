@@ -879,7 +879,7 @@ test("a failed thread proof points to the type of the matching overload", () => 
             );
             const { site, related } = result.diagnostics[0];
             assert.equal((prefix + call).slice(site.start, site.end), at);
-            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Send & Sync");
+            assert.deepEqual([related[0].start, related[0].end], [prefix.indexOf("Send"), prefix.indexOf("Send") + 4]);
         }
         check(probe("slot<Local>(new Thread(),()=>new Local());"));
         check(probe("slot<Free>(new Process(),()=>new Free());"));

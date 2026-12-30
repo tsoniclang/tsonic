@@ -36,7 +36,33 @@ const found = (result, text) =>
 
 // The answers of the tests of `f` with this type: for each number `yes`, `no`, `open`, or `dead` if nothing gets there.
 function generic(body, type, use) {
-    const text = `${shapes}${body.replace(/\bY(\d+);/g, "yes<$1>();").replace(/\bN(\d+);/g, "no<$1>();")}\n${use(type)}`;
+    const calls = value =>
+        shapes + value.replace(/\bY(\d+);/g, "yes<$1>();").replace(/\bN(\d+);/g, "no<$1>();") + "\n" + use(type);
+    // An answer already proved by the definition is an error even in a template.
+    // Check its exact site and answer. Then write the proved arm directly so
+    // the remaining tests still have to specialize and survive verification.
+    const original = calls(body);
+    const known = [...original.matchAll(/\/\*known\*\/ if \(has<(\w+)>/g)];
+    let text = original;
+    if (known.length !== 0) {
+        const rejected = check(original);
+        assert.equal(rejected.assembly, null);
+        assert.equal(rejected.limit, null);
+        assert.equal(rejected.issue, null);
+        assert.deepEqual(
+            rejected.diagnostics.map(d => [d.code, d.spelling ?? d.actual, d.site.start, d.site.end]),
+            known.map(m => {
+                const end = m.index + m[0].length - 1;
+                return ["SHAPE01", "Always", end - m[1].length, end];
+            }),
+        );
+        const simpler = body.replace(
+            /\/\*known\*\/ if \(has<\w+>\([\w.\[\]]+\)\) \{ Y(\d+); \} else \{ N\1; \}/g,
+            "Y$1;",
+        );
+        assert.ok(!simpler.includes("/*known*/"));
+        text = calls(simpler);
+    }
     const result = check(text);
     assert.deepEqual(found(result, text), []);
     assert.ok(result.assembly);
@@ -92,7 +118,7 @@ const three = "A | B | C",
 
 same(
     "the same test again",
-    `${head} if (has<A>(x)) { Y0; if (has<A>(x)) { Y1; } else { N1; } if (has<B>(x)) { Y2; } else { N2; } } else { N0; if (has<A>(x)) { Y3; } else { N3; } } }`,
+    `${head} if (has<A>(x)) { Y0; /*known*/ if (has<A>(x)) { Y1; } else { N1; } if (has<B>(x)) { Y2; } else { N2; } } else { N0; if (has<A>(x)) { Y3; } else { N3; } } }`,
     {
         [three]: "open yes no no",
         "A | C": "open yes no no",
@@ -108,7 +134,7 @@ same(
 );
 same(
     "both sides of && and a negation",
-    `${head} if (!(has<A>(x) && has<C>(x))) { if (has<A>(x)) { Y0; if (has<C>(x)) { Y1; } else { N1; } } else { N0; } } else { if (has<D>(x)) { Y2; } else { N2; } } }`,
+    `${head} if (!(has<A>(x) && has<C>(x))) { if (has<A>(x)) { Y0; if (has<C>(x)) { Y1; } else { N1; } } else { N0; } } else { /*known*/ if (has<D>(x)) { Y2; } else { N2; } } }`,
     { [three]: "open no dead", [four]: "open no yes" },
 );
 same(
@@ -164,17 +190,17 @@ same(
 );
 same(
     "a loop without a change",
-    `${head} if (!has<A>(x)) { return; } for (let i: int32 = 0; i < n; i += 1) { if (has<A>(x)) { Y0; } else { N0; } if (n > 5) { continue; } if (has<B>(x)) { Y1; } else { N1; } } }`,
+    `${head} if (!has<A>(x)) { return; } for (let i: int32 = 0; i < n; i += 1) { /*known*/ if (has<A>(x)) { Y0; } else { N0; } if (n > 5) { continue; } if (has<B>(x)) { Y1; } else { N1; } } }`,
     { [three]: "yes no" },
 );
 same(
     "a loop back edge may strengthen the original fact on either branch",
-    `${head} if (!has<A>(x)) { return; } while (n > 0) { if (n > 1) { if (has<B>(x)) { continue; } } else if (has<C>(x)) { continue; } if (has<A>(x)) { Y0; } else { N0; } } if (has<B>(x)) { Y1; } else { N1; } }`,
+    `${head} if (!has<A>(x)) { return; } while (n > 0) { if (n > 1) { if (has<B>(x)) { continue; } } else if (has<C>(x)) { continue; } /*known*/ if (has<A>(x)) { Y0; } else { N0; } } if (has<B>(x)) { Y1; } else { N1; } }`,
     { [three]: "yes no", [four]: "yes no" },
 );
 same(
     "the way out of a loop",
-    `${head} while (true) { if (has<A>(x)) { break; } if (n > 1) { return; } } if (has<A>(x)) { Y0; } else { N0; } }`,
+    `${head} while (true) { if (has<A>(x)) { break; } if (n > 1) { return; } } /*known*/ if (has<A>(x)) { Y0; } else { N0; } }`,
     { [three]: "yes", A: "yes" },
 );
 same(
@@ -185,26 +211,26 @@ same(
 same(
     "an error and its handler",
     `function risk(n: int32): void { if (n > 3) { throw new Error("n"); } }
-${changing} if (!has<A>(x)) { return; } try { risk(n); x = y; if (!has<B>(x)) { return; } risk(n); } catch (e) { if (has<A>(x)) { Y0; } else { N0; } if (has<C>(x)) { Y1; } else { N1; } return; } if (has<B>(x)) { Y2; } else { N2; } }`,
+${changing} if (!has<A>(x)) { return; } try { risk(n); x = y; if (!has<B>(x)) { return; } risk(n); } catch (e) { if (has<A>(x)) { Y0; } else { N0; } if (has<C>(x)) { Y1; } else { N1; } return; } /*known*/ if (has<B>(x)) { Y2; } else { N2; } }`,
     { [three]: "open no yes", [four]: "open open yes" },
     byChange,
 );
 same(
     "a finalizer that changes the place",
     `function risk(n: int32): void { if (n > 3) { throw new Error("n"); } }
-${changing} if (!has<A>(x)) { return; } try { risk(n); if (has<A>(x)) { Y0; } else { N0; } } finally { if (n > 1) { x = y; } } if (has<A>(x)) { Y1; } else { N1; } }`,
+${changing} if (!has<A>(x)) { return; } try { risk(n); /*known*/ if (has<A>(x)) { Y0; } else { N0; } } finally { if (n > 1) { x = y; } } if (has<A>(x)) { Y1; } else { N1; } }`,
     { [three]: "yes open" },
     byChange,
 );
 same(
     "a finalizer that tests the place",
     `function risk(n: int32): void { if (n > 3) { throw new Error("n"); } }
-${head} try { risk(n); if (!has<A>(x)) { return; } } finally { if (has<A>(x)) { Y0; } else { N0; } } if (has<A>(x)) { Y1; } else { N1; } }`,
+${head} try { risk(n); if (!has<A>(x)) { return; } } finally { if (has<A>(x)) { Y0; } else { N0; } } /*known*/ if (has<A>(x)) { Y1; } else { N1; } }`,
     { [three]: "open yes" },
 );
 same(
     "a wait",
-    `async function f<T extends Copy & Send>(x: owned<T>, y: owned<T>, n: owned<int32>, w: owned<Task<void>>): Task<void> { const z = x; if (has<A>(z)) { await move(w); if (has<A>(z)) { Y0; } else { N0; } } }`,
+    `async function f<T extends Copy & Send>(x: owned<T>, y: owned<T>, n: owned<int32>, w: owned<Task<void>>): Task<void> { const z = x; if (has<A>(z)) { await move(w); /*known*/ if (has<A>(z)) { Y0; } else { N0; } } }`,
     { [three]: "yes" },
     type =>
         `export async function run(x: owned<${type}>, y: owned<${type}>, n: owned<int32>, w: owned<Task<void>>): Task<void> { await f<${type}>(x, y, n, move(w)); }`,
@@ -212,12 +238,12 @@ same(
 same(
     "a value that a sequence gives and one that it takes",
     `function* all<T extends Copy>(x: owned<T>, y: owned<T>): Sequence<T> { yield x; yield y; }
-${head} for (const z of all<T>(x, y)) { if (has<A>(z)) { Y0; if (has<B>(z)) { Y1; } else { N1; } } else { N0; } if (has<A>(x)) { Y2; if (has<A>(x)) { Y3; } else { N3; } } else { N2; } } }`,
+${head} for (const z of all<T>(x, y)) { if (has<A>(z)) { Y0; if (has<B>(z)) { Y1; } else { N1; } } else { N0; } if (has<A>(x)) { Y2; /*known*/ if (has<A>(x)) { Y3; } else { N3; } } else { N2; } } }`,
     { [three]: "open no open yes" },
 );
 same(
     "a wait of a generator",
-    `function* f<T extends Copy>(x: owned<T>, y: owned<T>, n: owned<int32>): Sequence<int32> { const z = x; if (has<A>(z)) { yield 1; if (has<A>(z)) { Y0; } else { N0; } } }`,
+    `function* f<T extends Copy>(x: owned<T>, y: owned<T>, n: owned<int32>): Sequence<int32> { const z = x; if (has<A>(z)) { yield 1; /*known*/ if (has<A>(z)) { Y0; } else { N0; } } }`,
     { [three]: "yes" },
     type => `export function run(x: ${type}, y: ${type}, n: int32): void { for (const i of f<${type}>(x, y, n)) {} }`,
 );
@@ -227,7 +253,7 @@ same("a name for the answer", `${head} const p = has<A>(x); if (p) { if (has<A>(
 same(
     "a field and its record",
     `function f<T extends Copy>(x: mut<{ v: T, w: T }>, y: T, n: int32): void {
-if (has<A>(x.v)) { if (has<A>(x.w)) { Y0; } else { N0; } x.w = y; if (has<A>(x.v)) { Y1; } else { N1; } x = { v: y, w: y }; if (has<A>(x.v)) { Y2; } else { N2; } } }`,
+if (has<A>(x.v)) { if (has<A>(x.w)) { Y0; } else { N0; } x.w = y; /*known*/ if (has<A>(x.v)) { Y1; } else { N1; } x = { v: y, w: y }; if (has<A>(x.v)) { Y2; } else { N2; } } }`,
     { [three]: "open yes open" },
     type =>
         `export function run(x: mut<{ v: ${type}, w: ${type} }>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`,
@@ -235,7 +261,7 @@ if (has<A>(x.v)) { if (has<A>(x.w)) { Y0; } else { N0; } x.w = y; if (has<A>(x.v
 same(
     "elements with a known and an unknown index",
     `function f<T extends Copy>(x: mut<T[3]>, y: T, i: uint32): void {
-if (has<A>(x[0]) && has<A>(x[1])) { x[1] = y; if (has<A>(x[0])) { Y0; } else { N0; } if (has<A>(x[1])) { Y1; } else { N1; } x[i] = y; if (has<A>(x[0])) { Y2; } else { N2; } }
+if (has<A>(x[0]) && has<A>(x[1])) { x[1] = y; /*known*/ if (has<A>(x[0])) { Y0; } else { N0; } if (has<A>(x[1])) { Y1; } else { N1; } x[i] = y; if (has<A>(x[0])) { Y2; } else { N2; } }
 if (has<A>(x[i])) { if (has<A>(x[i])) { Y3; } else { N3; } } }`,
     { [three]: "yes open open open" },
     type =>
@@ -243,7 +269,7 @@ if (has<A>(x[i])) { if (has<A>(x[i])) { Y3; } else { N3; } } }`,
 );
 same(
     "a loan with a name of its own",
-    `${changing} if (has<A>(x)) { const p: borrow<T> = x; if (has<A>(p)) { Y0; if (has<A>(p)) { Y1; } else { N1; } if (has<A>(x)) { Y2; } else { N2; } } else { N0; } } }`,
+    `${changing} if (has<A>(x)) { const p: borrow<T> = x; if (has<A>(p)) { Y0; /*known*/ if (has<A>(p)) { Y1; } else { N1; } /*known*/ if (has<A>(x)) { Y2; } else { N2; } } else { N0; } } }`,
     { [three]: "open yes yes" },
     byChange,
 );
@@ -268,7 +294,7 @@ same(
 same(
     "a change through another name of an object",
     `/** @reference */ class Cell<U extends Copy> { v: U; constructor(v: U) { this.v = v; } set(this: mut<this>, v: U): void { this.v = v; } }
-function f<T extends Copy>(x: mut<Cell<T>>, y: T, n: int32): void { if (has<A>(x.v)) { if (has<A>(x.v)) { Y0; } else { N0; } x.set(y); if (has<A>(x.v)) { Y1; } else { N1; } } }`,
+function f<T extends Copy>(x: mut<Cell<T>>, y: T, n: int32): void { if (has<A>(x.v)) { /*known*/ if (has<A>(x.v)) { Y0; } else { N0; } x.set(y); if (has<A>(x.v)) { Y1; } else { N1; } } }`,
     { [three]: "yes open" },
     type => `export function run(x: mut<Cell<${type}>>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`,
 );

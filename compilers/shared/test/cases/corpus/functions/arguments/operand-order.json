@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "An earlier operand has its value at the read even when a later operand changes its place.",
+      "cases": [
+        { "name": "local-addition", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "local-comparison", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
+        { "name": "local-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "local-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "local-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1 1" }] },
+        { "name": "local-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "field-addition", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "field-comparison", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
+        { "name": "field-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "field-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "field-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1 1" }] },
+        { "name": "field-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "element-addition", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "element-comparison", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
+        { "name": "element-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "element-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "element-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1 1" }] },
+        { "name": "element-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "loan-addition", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "loan-comparison", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
+        { "name": "loan-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "loan-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
+        { "name": "loan-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1 1" }] },
+        { "name": "loan-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] }
+      ]
+    }
+  ]
+}
