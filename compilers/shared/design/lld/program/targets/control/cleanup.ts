@@ -183,7 +183,20 @@ export class EndValue {
      */
     readonly storageOnly: boolean;
 
-    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null, storageOnly: boolean) {
+    /** [lld]
+     * Permission to wait for this AsyncSequence end on this path.
+     * An immediate protocol ignores it. Keep the permission when
+     * projecting work and distinguish it when sharing ends.
+     */
+    readonly mayWait: boolean;
+
+    constructor(
+        value: owned<Location>,
+        type: TypeId,
+        hook: InstanceId | ExternalId | null,
+        storageOnly: boolean,
+        mayWait: boolean,
+    ) {
         design();
     }
 }

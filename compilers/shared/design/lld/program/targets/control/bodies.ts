@@ -46,11 +46,13 @@ export class Task implements ImplicitlyCopyable {
      * Stop the eager prefix immediately before this statement or event.
      * Everything earlier in evaluation order has run, including prior
      * operands of the same expression and the task supplied to a wait.
+     * Include complete statements and choices without a possible wait.
      * A statement boundary precedes even its test. A point is the first
-     * possible suspension or an expression decision on the straight path.
+     * possible suspension or a decision guarding a possible suspension.
      * Null if there is no suspension or no single such boundary after
      * all uses of caller loans and borrowed captures. Entry copies keep
-     * their own storage. Failure in the prefix still fails the task.
+     * their own storage. An early return completes the task and a
+     * failure in the prefix fails it.
      */
     readonly prefix: StatementRef | Point | null;
 

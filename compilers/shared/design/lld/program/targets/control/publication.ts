@@ -70,8 +70,12 @@ import type { Observations } from "./observations.js";
  * projection uses its source layout position in this same list.
  * For a suspending Task publish the last straight boundary that every
  * continuing activation reaches before it can suspend. Follow evaluation
- * order through scopes and operands. Stop before the first possible wait,
- * statement control split, loop, protected region or expression decision.
+ * order through scopes and operands. Pass a complete control statement
+ * or decision when no reached operation inside can suspend. Include all
+ * its reached branches, loop rounds, handlers and finalizers in the
+ * input-use proof. Stop before the first possible wait on the straight
+ * path or the first control region or decision enclosing a possible
+ * suspension. Do not split a loop at a particular iteration.
  * In f(g(p), await h(), k()) run g(p) and h() before the boundary. In
  * const n = p.x followed by if (flag) await h(), stop after n, before
  * the branch. Never take a boundary from one arm alone. Check remaining
