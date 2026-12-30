@@ -1,6 +1,9 @@
 /** [lld]
  * Keep the constructor itself as the supplying subject of a static call.
  * Owns: Select a required member or an interface conversion
+ * Select a nominal claim for a class. For a type parameter prove the exact applied
+ * interface under the evidence at the operand. Only one destination arm can fit.
+ * Defer implementation selection until substitution gives a concrete class.
  * Excludes: Building a delivery table
  * Use the same proof projection for a claim, including a computed slot. Require all non-output
  * arguments first. out changes determination only. Never admit an argument by variance or infer a
@@ -14,7 +17,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { Span } from "../../source/span.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -72,7 +75,13 @@ export function requiredHeader(context: Context, requirement: Requirement, heade
     design();
 }
 
-export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+export function converts(
+    context: mut<Context>,
+    to: TypeId,
+    from: Subject,
+    site: NodeId,
+    reports: mut<Reports>,
+): boolean {
     design();
 }
 
@@ -96,6 +105,6 @@ export function held(
     design();
 }
 
-export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+export function silent(context: mut<Context>, to: TypeId, from: Subject, site: NodeId, reports: mut<Reports>): boolean {
     design();
 }

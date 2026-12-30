@@ -301,11 +301,13 @@ export class Undecided implements ImplicitlyCopyable {
     }
 }
 
+// [lld] Only a concrete claim names a supplying declaration. Null preserves
+// [lld] a proved conversion from an abstract receiver until instance closure.
 export class Shown implements ImplicitlyCopyable {
     readonly source: ExpressionId;
-    readonly head: NodeId;
+    readonly head: NodeId | null;
 
-    constructor(source: ExpressionId, head: NodeId) {
+    constructor(source: ExpressionId, head: NodeId | null) {
         design();
     }
 }
