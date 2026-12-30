@@ -48,7 +48,7 @@ export const modules = {
     "source/span.ts": "Span",
     "syntax/tokens/terminals.ts": "Terminal tokenName",
     "types/domains/domains.ts":
-        "Kind kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
+        "Kind kindAbsence kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
     "names/declarations/standard.ts":
         "TransferCapability NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/rows/type-names.ts": "typeName",

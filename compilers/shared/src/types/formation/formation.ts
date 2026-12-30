@@ -844,6 +844,27 @@ export class Types {
         return this.kind(id).same(kindUnion) ? this.alternative(id, position) : id;
     }
 
+    /**
+     * The same union without `null`. The union itself if it has no `null`, if only one other member remains, or if the
+     * program has no such type. Adds no type.
+     */
+    withoutAbsence(id: TypeId): TypeId {
+        let rest: uint32 = 0;
+        let sequence: uint32 | null = 0;
+        for (let position: uint32 = 0; position < this.memberCount(id); position += 1) {
+            const member = this.member(id, position);
+            if (!this.kind(member).same(kindAbsence)) {
+                sequence = sequence === null ? null : this.sequences.known(sequence, member);
+                rest += 1;
+            }
+        }
+        if (rest < 2 || rest === this.memberCount(id) || sequence === null) {
+            return id;
+        }
+        const found = this.unions.lookup(sequence, rest);
+        return found === null ? id : new Id<TypeRow>(found);
+    }
+
     // What a value of the type is made of directly: one member of a union, or all fields of a record. Zero for other types.
     partCount(id: TypeId): uint32 {
         const shape: borrow<Type> = this.at(id).shape;
