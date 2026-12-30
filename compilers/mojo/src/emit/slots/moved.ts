@@ -16,6 +16,12 @@ export function followed(tree: Tree, value: ExpressionId): boolean {
     return tree.form(value).followed;
 }
 
+// Whether Mojo can move the content out of the place with `^`. It moves nothing out of a place behind a `ref`.
+export function movable(tree: Tree, value: ExpressionId): boolean {
+    const form = tree.form(value);
+    return form.followed && !form.lent;
+}
+
 // A type whose values Mojo copies like numbers, so that it knows no move of them.
 export function still(program: Program, type: TypeId): boolean {
     return plainType(program, type);
@@ -34,7 +40,7 @@ export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): Ex
     if (is<Take>(row) || is<AbsentLiteral>(row)) {
         return place;
     }
-    return followed(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);
+    return movable(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);
 }
 
 // All fields have already gone to their new owners, including register values.

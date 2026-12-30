@@ -20,18 +20,22 @@ export class NativeForm implements ImplicitlyCopyable {
     readonly contextual: boolean;
     readonly staticText: boolean;
     readonly followed: boolean;
+    // A name bound with `ref`, or a field behind one. Mojo moves nothing out of it.
+    readonly lent: boolean;
     readonly projection: Load | null;
     constructor(
         literal: boolean,
         contextual: boolean,
         staticText: boolean,
         followed: boolean,
+        lent: boolean,
         projection: Load | null,
     ) {
         this.literal = literal;
         this.contextual = contextual;
         this.staticText = staticText;
         this.followed = followed;
+        this.lent = lent;
         this.projection = projection;
     }
 }
@@ -42,6 +46,7 @@ export class Tree {
     expressions: Rows<Expression>;
     private forms: Arena<NativeForm>;
     private texts: PairIndex;
+    private lent: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
     // The names that an expression uses.
@@ -66,6 +71,7 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.forms = new Arena<NativeForm>();
         this.texts = new PairIndex();
+        this.lent = new PairIndex();
         this.keeps = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
@@ -84,6 +90,9 @@ export class Tree {
     markText(this: mut<Tree>, binding: Id<Binding>): void {
         this.texts.insert(binding.position, 0, 1);
     }
+    markLent(this: mut<Tree>, binding: Id<Binding>): void {
+        this.lent.insert(binding.position, 0, 1);
+    }
     markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
         this.keeps.insert(content.position, 0, home.position);
     }
@@ -99,19 +108,22 @@ export class Tree {
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
         let followed = is<Reference>(row) || is<Receiver>(row);
+        let lent = false;
         let projection: Load | null = null;
         if (is<Reference>(row)) {
             text = this.texts.lookup(row.binding.position, 0) !== null;
             this.uses.insert(row.binding.position, 0, 1);
+            lent = this.lent.lookup(row.binding.position, 0) !== null;
         } else if (is<Choice>(row)) {
             text = this.form(row.yes).staticText && this.form(row.no).staticText;
         } else if (is<Member>(row)) {
             followed = this.form(row.value).followed;
+            lent = this.form(row.value).lent;
         } else if (is<Load>(row)) {
             projection = row;
         }
         const contextual = literal || is<ListLiteral>(row) || text;
-        this.forms.add(new NativeForm(literal, contextual, text, followed, projection));
+        this.forms.add(new NativeForm(literal, contextual, text, followed, lent, projection));
         return this.expressions.add(row);
     }
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {

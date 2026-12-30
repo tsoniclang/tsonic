@@ -11,7 +11,7 @@ import { dispatched } from "../../layout/union.js";
 import { runtimeUnreached, runtimeTakefrom } from "../../runtime/catalog.js";
 import { Handler, Protect, Assign, If, Evaluate } from "../../tree/statement.js";
 import { reference, invoke0, member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
-import { followed, still, movedOut } from "../slots/moved.js";
+import { movable, still, movedOut } from "../slots/moved.js";
 import type { Installation } from "../statements/stores.js";
 import { receiver, type Expression } from "../../tree/expression.js";
 import { Deref, type Guard, Location, type Change } from "@program/targets/control/events";
@@ -167,7 +167,7 @@ export function writeEnd(
     }
     const action = ending(frame.link, end.type, item, frame.loop);
     frame.statement(move(action));
-    return replacing || (!followed(frame.link.tree, place) && !still(reading.program, end.type));
+    return replacing || (!movable(frame.link.tree, place) && !still(reading.program, end.type));
 }
 
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {

@@ -211,6 +211,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             // Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. A reference does not do
             // that.
             frame.references.replace(id.position, 1);
+            frame.link.tree.markLent(name);
             frame.statement(new Inferred(name, value, true));
         } else if (!held.same(heldValue)) {
             frame.statement(new Inferred(name, given, false));
