@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: reading the operations, function types, interfaces and releases of a program for the edges and uses.
+ * Visit the constants of a selection through the demand index, once per
+ * distinct identity, without scanning constants outside the selection.
  * Unpack transfers each borrowed field's loan unchanged to its own result slot in layout order.
  * Include the slots for fields that the pattern leaves unnamed.
  * At a callable widening, each input of the seen type flows to the corresponding

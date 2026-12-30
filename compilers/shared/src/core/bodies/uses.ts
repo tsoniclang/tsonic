@@ -947,9 +947,8 @@ export class PointUses {
     private readonly table: PhaseIndex;
     private readonly dependencies: List<IdList<Slot>>;
 
-    constructor(code: Verified) {
+    constructor(code: Verified, makers: Fillers) {
         let table = new PhaseIndex(code.body.structure(), code.body.placeCount());
-        const makers = new Fillers(code.body);
         let valid = table.link(code, makers);
         if (valid) {
             const sources = new OperandSources(code, makers);

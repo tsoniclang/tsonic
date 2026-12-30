@@ -560,11 +560,9 @@ class LoanProgram {
                 this.share(table, type, null);
             }
         }
-        for (let position: uint32 = 0; position < this.program.rows.constants.count(); position += 1) {
-            const id = new Id<Constant>(position);
-            if (selected !== null && !selected.constant(id)) {
-                continue;
-            }
+        const values = selected === null ? this.program.values() : selected.constantCount();
+        for (let position: uint32 = 0; position < values; position += 1) {
+            const id = selected === null ? new Id<Constant>(position) : selected.constantAt(position);
             const constant = this.program.value(id);
             if (!is<CallableConstant>(constant)) {
                 continue;

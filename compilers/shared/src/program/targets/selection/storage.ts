@@ -10,7 +10,7 @@ import { Call, externalOfTarget, SlotTarget, ValueTarget } from "../../../core/o
 import { Advance, Element } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
-import { CallableConstant, type Constant, storedType } from "../../../core/storage/constant.js";
+import { CallableConstant, storedType } from "../../../core/storage/constant.js";
 import { type ExternalId, ExternalKey, type InstanceKey } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
@@ -329,11 +329,8 @@ function boundaryEffects(program: Program, selected: Facts, stored: mut<Uint32Ve
             }
         }
     }
-    for (let i: uint32 = 0; i < program.values(); i += 1) {
-        const id = new Id<Constant>(i);
-        if (!selected.index.constant(id)) {
-            continue;
-        }
+    for (let i: uint32 = 0; i < selected.index.constantCount(); i += 1) {
+        const id = selected.index.constantAt(i);
         const value = program.value(id);
         if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) {
             storedOrigins(program, value.type, nodes, stored);

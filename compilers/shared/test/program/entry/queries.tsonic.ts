@@ -1,3 +1,4 @@
+import type { Facts as SelectedFacts } from "../../../src/program/targets/selection/facts.js";
 import { BindingRef, StatementRef, ExpressionRef } from "../../../src/core/bodies/structure.js";
 import { Offer, Traversal } from "../../../src/core/bodies/statements.js";
 import { Host } from "../../../src/program/targets/control/bodies.js";
@@ -806,4 +807,30 @@ export function separateInstalls(assembly: mut<Assembly>): uint32 {
         }
     }
     return count;
+}
+
+export function constantUsers(assembly: mut<Assembly>, entry: uint32): List<uint32> {
+    const selection = reachOf(assembly, entry);
+    const program: borrow<Program> = assembly.program;
+    const facts: borrow<SelectedFacts> = selection.facts;
+    const callers = new Callers(program, facts);
+    const number = facts.bodies.instance(program.entry(entry).instance);
+    let constants = zeros(program.values());
+    const externals = zeros(program.externals());
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < facts.index.constantCount(); i += 1) {
+        const id = facts.index.constantAt(i);
+        if (!facts.index.constant(id) || facts.index.constantPosition(id) !== i) {
+            throw new Error("Inconsistent selected constant");
+        }
+    }
+    for (let i: uint32 = 0; i < program.values(); i += 1) {
+        constants.replace(i, 1);
+        const users = callers.uses(constants, externals);
+        if (users.body(number)) {
+            appendRow(result, i);
+        }
+        constants.replace(i, 0);
+    }
+    return move(result);
 }

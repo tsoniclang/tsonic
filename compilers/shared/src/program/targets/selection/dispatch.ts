@@ -30,11 +30,10 @@ import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 
 // The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
-// constants, the external functions and the requirements of the interfaces.
+// external functions and the requirements of the interfaces.
 export class Nodes implements ImplicitlyCopyable {
     private readonly bodies: uint32;
     private readonly types: uint32;
-    private readonly constants: uint32;
     private readonly externals: uint32;
     private readonly perType: uint32;
     readonly native: uint32;
@@ -45,8 +44,7 @@ export class Nodes implements ImplicitlyCopyable {
         this.bodies = bodies.count;
         this.perType = types;
         this.types = bodies.count + types * 2;
-        this.constants = this.types + program.values();
-        this.externals = this.constants + program.externals();
+        this.externals = this.types + program.externals();
         this.native = this.externals + program.rows.requirements.count();
         this.count = this.native + 1;
     }
@@ -57,11 +55,8 @@ export class Nodes implements ImplicitlyCopyable {
     value(type: TypeId): uint32 {
         return this.bodies + this.perType + type.position;
     }
-    constant(id: Id<Constant>): uint32 {
-        return this.types + id.position;
-    }
     external(id: ExternalId): uint32 {
-        return this.constants + id.position;
+        return this.types + id.position;
     }
     requirement(id: Id<Requirement>): uint32 {
         return this.externals + id.position;
@@ -76,10 +71,10 @@ export class Nodes implements ImplicitlyCopyable {
         if (source < this.bodies) {
             return new CallableLink(type, source);
         }
-        if (source < this.constants || source >= this.externals) {
+        if (source < this.types || source >= this.externals) {
             throw new Error("Invalid callable supplier");
         }
-        return new CallableLink(type, new Id<ExternalKey>(source - this.constants));
+        return new CallableLink(type, new Id<ExternalKey>(source - this.types));
     }
 }
 
@@ -113,11 +108,9 @@ export class Dispatch {
         let direct = new PairIndex();
         let links = new PairIndex();
         let callables = new PairIndex();
-        for (let i: uint32 = 0; i < program.values(); i += 1) {
-            const id = new Id<Constant>(i);
-            if (selected !== null && !selected.constant(id)) {
-                continue;
-            }
+        const values = selected === null ? program.values() : selected.constantCount();
+        for (let i: uint32 = 0; i < values; i += 1) {
+            const id = selected === null ? new Id<Constant>(i) : selected.constantAt(i);
             const row = program.value(id);
             if (!is<CallableConstant>(row)) {
                 continue;
