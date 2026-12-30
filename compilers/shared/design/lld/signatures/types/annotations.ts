@@ -158,8 +158,10 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] Resolve a known declaration's unapplied constructor through the same
-    // abstraction as a written type. Never infer a constructor by inverting its result.
+    /** [lld]
+     * Resolve a known declaration's unapplied constructor through the same
+     * abstraction as a written type. Never infer a constructor by inverting its result.
+     */
     constructorType(
         this: mut<SignatureFormation>,
         bindings: Bindings,
@@ -171,8 +173,10 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] Reserve the head of a conditional alias here, even for an empty binder list,
-    // before preparing any alias results. The header scheduler never interprets a range.
+    /** [lld]
+     * Reserve the head of a conditional alias here, even for an empty binder list,
+     * before preparing any alias results. The header scheduler never interprets a range.
+     */
     binders(
         this: mut<SignatureFormation>,
         bindings: Bindings,
