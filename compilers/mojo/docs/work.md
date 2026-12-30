@@ -80,7 +80,7 @@ two hosts over two generations.
 | `T.MAX`, `StringSpan(text)` as a result with `origin_of(text)` | `T.max`; take `StringSpan[o]` and give it | the bytes of a text have an origin of their own |
 | a `with` block that returns inside | a `return` after it as well | Mojo does not see that the block always leaves |
 | `Optional` from a `StaticString` constant | `Optional[String](x)` | the type is not found otherwise |
-| one C function with two signatures of `external_call` | one signature for the whole program ([part 6](../design/lld/06-libraries.md)) | the second one is refused |
+| one C function with two signatures of `external_call` | one signature for the whole program ([part 6](../design/hld/06-libraries.md)) | the second one is refused |
 | the address of a buffer given to C as an `Int` | `_ = buffer^` behind the last read | a value ends after its last use, and an `Int` is none |
 | `list[i]` in a function that is written out in many places | `unsafe_ptr()[unsafe_offset=i]` after a check | the subscript is about 1,350 lines of LLVM at `-O0`, and this one about 10 |
 | `x.at().a = b` after `takefrom(x.at().a)` | `fillplace(x.at().a, b)` | the assignment releases what was moved out |
@@ -100,7 +100,7 @@ two hosts over two generations.
 | Mojo's own compiler fails on unusual output, as `mojo doc` did once | output stays plain: no parameters except origins, no nested functions except closures for libraries |
 | Compile time: 41,000 lines need 28 to 33 s, and 12 s after a change of one function (P13). The compiler itself, 14 MB of Mojo, needs 232 to 274 s and 8.1 to 9.1 GB with `-O3`. | tests join many cases into one program; `-O3` needs less time and memory than `-O0`, and `--num-threads` limits the memory |
 | A finished program needs four shared libraries of Mojo | Whether they can be linked into the program, and what their license allows, has to be read before a release. It does not change the design. |
-| `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](../design/lld/05-tasks-and-threads.md) at compile time and exercise both hosts |
+| `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](../design/hld/05-tasks-and-threads.md) at compile time and exercise both hosts |
 
 ## Points for every target
 

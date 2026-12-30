@@ -74,7 +74,7 @@ export function main(): void {
 ## Reference
 
 - [Design](design/HLD.md)
-- [Command, settings and installation](design/lld/07-command.md)
+- [Command, settings and installation](design/hld/07-command.md)
 - [Shared specification coverage](design/coverage.md)
 - [Decisions](docs/decisions.md)
 - [Work](docs/work.md)

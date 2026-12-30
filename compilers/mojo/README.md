@@ -11,7 +11,7 @@ On Mojo, `spawn` from `common:threads` starts a dedicated thread.
 Its handle transfers the result or failure to one caller of `join`.
 Use `pooled` to return a Task from a job on the executor pool.
 See the [thread example](https://github.com/tsoniclang/tsonic/blob/main/libs/common/README.md#running-work-on-another-thread)
-and [Mojo's execution rules](design/lld/05-tasks-and-threads.md#13-thread-jobs-and-background-owners).
+and [Mojo's execution rules](design/hld/05-tasks-and-threads.md#13-thread-jobs-and-background-owners).
 
 ## Install and run a program
 
@@ -65,5 +65,5 @@ npm run build
 npm test
 ```
 
-See the [command design](design/lld/07-command.md#release-archives)
+See the [command design](design/hld/07-command.md#release-archives)
 for the native build and npm archive checks.
