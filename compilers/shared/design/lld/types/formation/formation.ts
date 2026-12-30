@@ -175,6 +175,11 @@ export class Types {
         design();
     }
 
+    // [lld] Reserve a fresh equation head before reading any recursive use.
+    equation(this: mut<Types>, owner: DeclarationId, inputs: TypeRange): TypeId {
+        design();
+    }
+
     application(this: mut<Types>, head: TypeId, argumentsList: TypeList): TypeId {
         design();
     }

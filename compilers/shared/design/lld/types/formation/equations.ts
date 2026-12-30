@@ -4,11 +4,13 @@
  * Register the false spine in order, with one final fallback. Lift a nested choice
  * with its free variables in lexical order. Type both branches under their own
  * evidence. Hold applications without expanding either result until demanded.
+ * The reserved head, not the enclosing declaration, keys the rows. Ordinary
+ * and partially applied constructors instantiate their template first. Only
+ * an application of the reserved head consults these equations.
  * Excludes: proving the test, selecting a supplier or executing a static request
  */
 
 import { design } from "../../design.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange } from "../rows/type-rows.js";
@@ -30,19 +32,19 @@ export class Equations {
         design();
     }
 
-    append(this: mut<Equations>, head: DeclarationId, row: Equation): void {
+    append(this: mut<Equations>, head: TypeId, row: Equation): void {
         design();
     }
 
-    finish(this: mut<Equations>, head: DeclarationId, fallback: TypeId): void {
+    finish(this: mut<Equations>, head: TypeId, fallback: TypeId): void {
         design();
     }
 
-    at(head: DeclarationId, position: uint32): Equation | null {
+    at(head: TypeId, position: uint32): Equation | null {
         design();
     }
 
-    fallback(head: DeclarationId): TypeId {
+    fallback(head: TypeId): TypeId {
         design();
     }
 }

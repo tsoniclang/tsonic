@@ -249,6 +249,18 @@ export class ConstructorType implements ImplicitlyCopyable {
     }
 }
 
+// [lld] Reserve one identity per ordered set of equations, even when its
+// [lld] declaration encloses another conditional. The inputs are the formal
+// [lld] variables in lexical order. This head is internal to Application.
+export class EquationHead implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly inputs: TypeRange;
+
+    constructor(declaration: DeclarationId, inputs: TypeRange) {
+        design();
+    }
+}
+
 export class Application implements ImplicitlyCopyable {
     readonly head: TypeId;
     readonly actuals: TypeRange;
@@ -352,6 +364,7 @@ export type Type =
     | InterfaceType
     | LibraryType
     | Application
+    | EquationHead
     | Signature
     | UnionType
     | RecordType;
