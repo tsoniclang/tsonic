@@ -9,7 +9,7 @@ import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
-export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetime: boolean, cleanup: Cleanup): void {
+export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetimes: uint32, cleanup: Cleanup): void {
     design();
 }
 

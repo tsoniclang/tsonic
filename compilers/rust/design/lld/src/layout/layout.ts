@@ -70,6 +70,10 @@ export class Layout {
     lifetime(type: TypeId): boolean {
         design();
     }
+    /** [lld] How many lifetimes the type names, from countLifetimes. 0 without a loan. */
+    lifetimeCount(type: TypeId): uint32 {
+        design();
+    }
     independent(type: TypeId): boolean {
         design();
     }

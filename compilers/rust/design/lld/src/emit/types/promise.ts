@@ -10,6 +10,6 @@ import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
 
 /** [lld] Queue one implementation for each promised capability, with a bound for every field type that must hold it. Return false while the layout of a needed type is still open. */
-export function threadPromises(tree: mut<Tree>, forms: Forms, type: TypeId, lifetime: boolean): boolean {
+export function threadPromises(tree: mut<Tree>, forms: Forms, type: TypeId, lifetimes: uint32): boolean {
     design();
 }

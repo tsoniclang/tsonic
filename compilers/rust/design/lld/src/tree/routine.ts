@@ -61,8 +61,11 @@ export class Routine implements ImplicitlyCopyable {
     scoped: boolean;
     /** [lld] The last native input is the supplied executor. A task takes ownership and a synchronous routine borrows. */
     hasExecutor: boolean;
-    /** [lld] Attach the impl lifetime for a receiver with borrowed fields. */
-    ownerBorrowed: boolean;
+    /** [lld] How many lifetimes the owner of the implementation has. */
+    ownerLifetimes: uint32;
+    /** [lld] Their names in Tree.lifetimes, if the result comes out of the content of the receiver. The implementation declares them
+     * then, and the function does not. */
+    ownerNames: uint32 | null;
     readonly item: RoutineName;
     readonly inputs: Run<Parameter>;
     readonly result: Type;

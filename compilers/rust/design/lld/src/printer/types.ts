@@ -21,7 +21,22 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
 
-/** [lld] The names of the lifetimes that a function with this result declares, 'a or 'a and 'b. */
+/** [lld] The spelling of one name: 'a to 'd, then 'l5 and so on. */
+export function lifetimeName(number: uint32): string {
+    design();
+}
+
+/** [lld] The names from 'a on, one for each lifetime that a struct declares. */
+export function declaredLifetimes(count: uint32): string {
+    design();
+}
+
+/** [lld] The arguments of a named type: one spelling for each of its lifetimes, empty without a lifetime. */
+export function lifetimeArguments(count: uint32, spelling: string): string {
+    design();
+}
+
+/** [lld] The lifetimes that a function with this result declares. */
 export function lifetimes(result: Type): string {
     design();
 }

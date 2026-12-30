@@ -35,6 +35,8 @@ export class Tree {
     moduleBoundary: boolean;
     usesAlloc: boolean;
     usage: Usage;
+    /** [lld] The names of lifetimes that occurrences of types refer to, see Type.names. */
+    lifetimes: Uint32Vector;
     activeArm: Id<Expression> | null;
     joint: PairIndex;
     /** [lld] Only for heterogeneous pending returns. Map the finalizer label and native binding to its tuple variant. */

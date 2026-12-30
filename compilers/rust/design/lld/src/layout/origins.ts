@@ -1,52 +1,80 @@
 /** [lld]
- * Owns: Input indices and result loan origins shared by layout and emit.
- * Excludes: Inferring source obligations from uses or walking a body.
+ * Owns: The lifetimes of a signature, from the origins of its result.
+ * Excludes: Inferring source obligations from uses or walking a body. The lifetimes of a struct, see lifetimes.
  */
 
 import { design } from "../../design.js";
 import type { Layout } from "./layout.js";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { ResultBinding } from "@types/rows/origins";
+import type { IdList } from "@base/identity/list";
 import type { CallSignature } from "@core/storage/signature";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 
 export function originIndex(parameter: uint32 | null, receiver: boolean): uint32 {
     design();
 }
 
-/** [lld] Result lifetime participation of one native parameter. */
-export class InputLoan implements ImplicitlyCopyable {
-    readonly bound: boolean;
-    /** [lld] The result borrows the address used to access the input. */
-    readonly address: boolean;
-    /** [lld] The result borrows what the input refers to. It can outlive the address. */
+/** [lld] The names of one input or of the result. A name counts from 1, and 0 stands for a lifetime that nobody names. */
+export class LentNames implements ImplicitlyCopyable {
+    /** [lld] The name of the address used to access the value. */
+    readonly address: uint32;
+    /** [lld] The first name of the content in Lending.name, and how many there are. It can outlive the address. */
+    readonly first: uint32;
+    readonly count: uint32;
+    /** [lld] Whether one of the names of the content is not 0. */
     readonly content: boolean;
-    /** [lld] The content is named apart from the address, see separateContent. */
-    readonly separate: boolean;
 
-    constructor(address: boolean, content: boolean, separate: boolean) {
+    constructor(address: uint32, first: uint32, count: uint32, content: boolean) {
+        design();
+    }
+
+    /** [lld] The result borrows from this input, or the result has a loan. */
+    bound(): boolean {
         design();
     }
 }
 
-/** [lld] Use origin.parameter and origin.carried. A direct origin binds the outer reference even when there are also carried origins. */
-export function inputLoan(
-    layout: Layout,
-    result: TypeId,
-    binding: ResultBinding,
-    receiver: boolean,
-    index: uint32,
-): InputLoan {
-    design();
+/** [lld]
+ * The lifetimes of one signature. The parts are the address and the contents of the result and of each input. Each origin joins the part of
+ * the input with the part of the result that it lends to. What is joined with a part of the result has a name.
+ *
+ * The part of the result is found with ResultBinding.field and Field.step, the part of a carried origin with inputDepth or stored. A step
+ * that names no field of the struct joins all parts.
+ */
+export class Lending {
+    /** [lld] The inputs stand in the order of the native parameters, the receiver first. */
+    constructor(layout: Layout, result: TypeId, binding: ResultBinding, inputs: IdList<TypeRow>, receiver: boolean) {
+        design();
+    }
+
+    /** [lld] Give one name to everything. For a method of a trait whose result comes out of its receiver, and for a public wrapper that
+     * holds its result. */
+    merge(this: mut<Lending>): void {
+        design();
+    }
+
+    /** [lld] How many names the signature declares. */
+    count(): uint32 {
+        design();
+    }
+
+    input(index: uint32): LentNames {
+        design();
+    }
+
+    result(): LentNames {
+        design();
+    }
+
+    /** [lld] One name of a content. */
+    name(position: uint32): uint32 {
+        design();
+    }
 }
 
-/** [lld] The content of this result has a lifetime apart from its loan: an exclusive result with loans inside, whose origins all
- * lend their own address. Called for the result by routine, types/arrow and types/interface, and by inputLoan for each input. */
-export function separateContent(layout: Layout, result: TypeId, binding: ResultBinding): boolean {
-    design();
-}
-
-export function signatureLoan(program: Program, layout: Layout, signature: CallSignature, index: uint32): InputLoan {
+/** [lld] The lifetimes of a selected call signature. Used by the interfaces and by the native functions. */
+export function signatureLending(program: Program, layout: Layout, signature: CallSignature): Lending {
     design();
 }

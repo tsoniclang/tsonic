@@ -32,12 +32,35 @@ At an update observe before evaluating the right side and form the exclusive reb
 
 A later input can write or fail. A local can have been overwritten before the call. Delay an observation only when granted. A retained input keeps a real supporting reference through the result, closure, cleanup or frame. A native temporary must not end sooner. Use `split_at_mut` on the checked cut or `get_disjoint_mut` for separately proved element positions, in the original argument order. A simultaneous swap needs only `swap`.
 
-An exclusive reference fixes the lifetimes inside of what it refers to. A function that lends its argument back for change therefore names two lifetimes, the one of the loan and the one of the content:
+### The lifetimes of a struct and of a signature
 
+The struct of a class or a record names one lifetime for each loan that it holds. An exclusive reference fixes the lifetimes inside of what it refers to, so an exclusive field with loans inside names two, the one of its address and the one of its content:
+
+    struct Pair<'a, 'b> { left: &'a Text, right: &'b Text }
+    struct W<'a, 'b> { x: &'a mut H<'b> }
+
+With one name for both fields of `Pair`, a later change of what `right` refers to would wait for the last use of `left`. With one name in `W`, the owner of `x` would stay lent for as long as the loan inside of it lives, also after the end of the `W`.
+
+| Field | Names |
+|---|---|
+| a loan for reading | one, for the address and for what is inside. Rust shortens the inner one by itself |
+| a loan for change, no loan inside | one |
+| a loan for change, loans inside | two, first the address, then one for all of the content |
+| an owned value with loans inside | one for all of them |
+
+The names stand in the order of the fields. A struct with one loan keeps `<'a>`. So do these, which name one lifetime for everything: a class that contains itself, a packed class, a native type, an enum, the trait object of an interface and an environment. A type inside of a field takes the one name of that field for each of its own: `x: &'a mut Pair<'b, 'b>`.
+
+A signature names the lifetimes of its result and gives them to the inputs that lend to them. The result binding of shared says which input lends to which field. All that lends to one field has one name, and an input that lends to two fields joins the two names:
+
+    fn new<'a, 'b>(a: &'a Text, b: &'b Text) -> Pair<'a, 'b>
+    fn new<'a, 'b>(x: &'a mut H<'b>) -> W<'a, 'b>
     fn base<'a, 'b>(row: &'a mut Row<'b>, trace: &Trace) -> &'a mut Row<'b>
 
-With one name for both, `row` would stay lent for as long as the trace inside of it lives, and nothing could use it after the call. This holds for functions, methods, traits and function types where every origin of the result lends its own address. A result that an argument carries inside of itself keeps one name, because its address comes out of the content. The wrapper of a public entry names the same lifetimes as the function that it calls, in its inputs and in its result.
+An exclusive result names its content apart from its address where every origin lends its own address, as in `base`. A result that an argument carries inside of itself keeps one name, because its address comes out of the content. A result for reading keeps one name. Where the binding does not say the field, all names of the result are one.
 
+A name that no result needs is not written. Types say `'_` for it, once for each lifetime of the struct, and a reference says nothing. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
+
+This holds for functions, methods, traits and function types. A trait object has one lifetime for its content, so a method of a trait whose result comes out of its receiver has one name for everything. The wrapper of a public entry names the same lifetimes as the function that it calls where it lends a reference, and one name otherwise.
 
 For a direct call whose granted reference operands are distinct mutable elements of one fixed array, list or slice, group the checked constant ElementSteps on the same stable Rust place. The verifier already granted their exclusive use together. Do not derive disjointness for a saved subscript, a computed base, a raw address, a dynamic bound or a different storage root. An argument of this kind is not saved before the call, since selecting it has no effect. Introduce uninitialized argument bindings in a block around the call. Initialize the group with one get_disjoint_mut at the first reference argument, in argument order. Pass its elements at their original positions. A failed lookup contradicts the verified constant positions. Keep every other operand, error and release at its existing position. A direct read through a reference has no grouping as a complete expression. Keep parentheses where a field or other postfix operation needs the dereferenced place.
 
@@ -249,7 +272,7 @@ occurrence. A moved binding has no second duty.
 
 Give a direct synchronous result a lifetime tied to its actual contributing inputs, counting the receiver separately. Map Leaf to its result position, Common to the common path and Subtree to all affected descendants. Preserve carried paths and input depth. Elide lifetimes only where Rust infers the same relation. Use `Option<&'a T>` for a nullable read.
 
-Declare borrowed fields with lifetimes. Use `View<'a,'b>` for independently available fields with distinct supports, including inside containers. A public caller can reborrow the view for mutation, without consuming its owner. Keep the incoming lifetime through every call that returns a projection. Test independent returns, two changes through one public view and exactly one end of a planned owner.
+Declare borrowed fields with lifetimes. Fields with distinct supports have distinct names, see [the lifetimes of a struct](#the-lifetimes-of-a-struct-and-of-a-signature). Inside of a container all of them are one. A public caller can reborrow the view for mutation, without consuming its owner. Keep the incoming lifetime through every call that returns a projection. Test independent returns, two changes through one public view and exactly one end of a planned owner.
 
 For an owned input or result with planned release, the Rust boundary
 uses `tsonic_runtime::Owned<T>`. Store the value and its release function

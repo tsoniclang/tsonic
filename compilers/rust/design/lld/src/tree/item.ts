@@ -108,7 +108,8 @@ export class CopyForm implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
-    lifetime: boolean;
+    /** [lld] How many lifetimes the struct declares. The rows of its fields name them, see Type.letter. */
+    lifetimes: uint32;
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
@@ -213,10 +214,10 @@ export class ThreadCondition implements ImplicitlyCopyable {
 export class ThreadImplementation implements ImplicitlyCopyable {
     readonly name: string;
     readonly send: boolean;
-    readonly lifetime: boolean;
+    readonly lifetimes: uint32;
     readonly conditions: Run<ThreadCondition>;
     readonly place: string;
-    constructor(name: string, send: boolean, lifetime: boolean, conditions: Run<ThreadCondition>, place: string) {
+    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>, place: string) {
         design();
     }
 }

@@ -40,14 +40,20 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
-    lifetime: boolean;
+    /** [lld] How many lifetimes the named type has. 0 without a loan. */
+    lifetimes: uint32;
+    /** [lld] This occurrence names lifetimes. Interned rows never do. */
     bound: boolean;
     /** [lld] The relation ties the address of the reference. */
     address: boolean;
     /** [lld] The relation ties the content of the reference. */
     content: boolean;
-    /** [lld] The content has a lifetime of its own, apart from the one of the address. Printed as 'b. */
-    separate: boolean;
+    /** [lld] The name of the address, counted from 1. It also is the name of the content where names is null. */
+    letter: uint32;
+    /** [lld] The first name of the content in Tree.lifetimes, one for each lifetime of the named type. */
+    names: uint32 | null;
+    /** [lld] For a result: how many names its function declares. */
+    declared: uint32;
     readonly name: string;
 
     readonly inner: Id<Type> | null;

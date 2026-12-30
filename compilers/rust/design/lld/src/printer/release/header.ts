@@ -31,13 +31,13 @@ export function queueName(group: uint32 | null): string {
 
 /** [lld]
  * What implements the step of a group. In a tied group a value on the work stack holds a loan. Then the queue has one lifetime, and
- * the owner names the same: `impl<'a> Step<EndGroup0<'a>> for Left<'a>`.
+ * the owner names the same for each of its own: `impl<'a> Step<EndGroup0<'a>> for Left<'a, 'a>`.
  */
 export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
-    readonly lifetime: boolean;
+    readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetime: boolean, tied: boolean) {
+    constructor(name: string, lifetimes: uint32, tied: boolean) {
         design();
     }
 }

@@ -46,6 +46,17 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
     design();
 }
 
+/** [lld] Give an occurrence the names that a signature has for it. Called for the result and for each input by routine, types/arrow,
+ * types/interface, adapters/entry and adapters/foreign. */
+export function lentType(tree: mut<Tree>, type: Type, lending: Lending, names: LentNames): Type {
+    design();
+}
+
+/** [lld] The type of a field with the names that its struct gives it. Called for the declaration of a struct. */
+export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
+    design();
+}
+
 export function carriesAddress(forms: Forms, id: TypeId): boolean {
     design();
 }
