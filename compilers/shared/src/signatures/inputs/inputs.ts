@@ -525,19 +525,21 @@ export class HeaderInputs {
             return true;
         }
         const subject = new Subject(id, conditionPart);
-        const domain = this.lookup(id, domainPart);
-        if (domain !== null) {
-            this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
-        }
+        let domain = this.lookup(id, domainPart);
         const parent = bindings.parent(id);
-        const outer = parent === null ? null : this.lookup(parent, conditionPart);
-        if (outer !== null) {
-            this.add(subject, new NeedHeader(bindings.nameNode(id), outer));
-        }
+        let outer = parent === null ? null : this.lookup(parent, conditionPart);
         for (let i: uint32 = 0; i < syntax.childCount(list); i += 1) {
             const binder = syntax.child(list, i);
-            if (bindings.staticBound(binder) !== null) {
+            if (bindings.staticBound(binder) !== null || boundCount(syntax, binder) === 0) {
                 continue;
+            }
+            if (domain !== null) {
+                this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
+                domain = null;
+            }
+            if (outer !== null) {
+                this.add(subject, new NeedHeader(bindings.nameNode(id), outer));
+                outer = null;
             }
             for (let j: uint32 = 0; j < boundCount(syntax, binder); j += 1) {
                 const bound = boundAt(syntax, binder, j);

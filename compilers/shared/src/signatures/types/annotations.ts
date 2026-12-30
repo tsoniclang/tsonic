@@ -639,7 +639,6 @@ export class SignatureFormation {
         reports: mut<Reports>,
     ): TypeId | null {
         const syntax = bindings.syntax();
-        const before = reports.findingCount();
         this.editWork().kinds.expectCondition(syntax, bound);
         const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
         let reader = this.reader();
@@ -647,7 +646,7 @@ export class SignatureFormation {
             return null;
         }
         const term = this.annotations.get(bound);
-        if (term === null && !reports.stopped() && reports.findingCount() === before) {
+        if (term === null && !reports.stopped() && reports.findingCount() === 0) {
             reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
         }
         return term;

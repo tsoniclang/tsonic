@@ -4,8 +4,7 @@ import { issueKIND01, issueCALL06 } from "../../diagnostics/codes.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { defaultOf } from "../../names/bindings/arguments.js";
-import { headOf, typeParameters } from "../../names/bindings/inputs.js";
+import { headOf } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type borrow, type mut, type uint32, is, Error } from "../../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -40,7 +39,7 @@ import {
     type TypeRow,
 } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
-import { tuple, type Filled } from "../contracts/applications.js";
+import { tuple } from "../contracts/applications.js";
 import { ThreadClaim } from "../types/threads.js";
 import { fieldOn, meetsFields } from "./shape-bounds.js";
 import { slotsOnly } from "../contracts/interfaces.js";
@@ -846,57 +845,4 @@ export function supplier(
 export function prove(bindings: Bindings, headers: mut<Headers>, request: Question, reports: mut<Reports>): Answer {
     let proof = new Proof(bindings, headers, request, null, reports);
     return proof.run(request);
-}
-
-function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predicate: TypeId, site: NodeId): NodeId {
-    const formal = filled.parameter;
-    const syntax = bindings.syntax();
-    const list = typeParameters(syntax, bindings.definition(formal.declaration));
-    if (list === null || formal.position >= syntax.childCount(list)) {
-        return site;
-    }
-    const binder = syntax.child(list, formal.position);
-    if (defaultOf(syntax, binder) !== null || is<Claim>(headers.types().at(predicate).shape)) {
-        return site;
-    }
-    const type = headers.types().parameterAt(formal.declaration, formal.position);
-    return type !== null && rowCount(headers.types().bounds.conditions(type)) === 1 ? binder : site;
-}
-
-// Project the enclosing and local substitutions before asking for each
-// declared predicate. The same entry serves written applications and calls.
-// Return the first unproved declaration site. Invalid work already has a finding.
-export function missingBound(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    filled: Filled,
-    site: NodeId,
-    reports: mut<Reports>,
-): NodeId | null {
-    const formal = headers.types().parameterAt(filled.parameter.declaration, filled.parameter.position);
-    if (formal === null) {
-        return null;
-    }
-    const count = rowCount(headers.types().bounds.conditions(formal));
-    const at = bindings.syntax().span(site);
-    const enclosing = filled.enclosing;
-    const scope = filled.scope;
-    const mark = headers.claimMark();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const pred: TypeId = rowAt(headers.types().bounds.conditions(formal), i).predicate;
-        const related: NodeId = rowAt(headers.types().bounds.conditions(formal), i).site;
-        const outer = enclosing === null ? pred : headers.project(enclosing, pred, reports, at);
-        const test = outer === null || scope === null ? outer : headers.project(scope, outer, reports, at);
-        if (test === null) {
-            headers.rewindClaims(mark);
-            return boundOrigin(bindings, headers, filled, pred, related);
-        }
-        const request = new Question(filled.actual, test, noArguments, site);
-        const answer = prove(bindings, headers, request, reports);
-        if (!is<Proven>(answer)) {
-            headers.rewindClaims(mark);
-            return boundOrigin(bindings, headers, filled, pred, related);
-        }
-    }
-    return null;
 }

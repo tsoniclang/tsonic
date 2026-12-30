@@ -1,7 +1,9 @@
 import { reduce } from "./reduction.js";
 import { Premises } from "../types/annotations.js";
 import type { MethodPair } from "../contracts/interfaces.js";
-import { Invalid, missingBound, prove, Proven, Question, supplier } from "./conditions.js";
+import { defaultOf } from "../../names/bindings/arguments.js";
+import { typeParameters } from "../../names/bindings/inputs.js";
+import { Invalid, prove, Proven, Question, supplier } from "./conditions.js";
 import { issueIMPL02, issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { chargeRelation, chargeConformance } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -27,6 +29,7 @@ import type { Types } from "../../types/formation/formation.js";
 import type { Span } from "../../source/span.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import {
+    Claim,
     children,
     singleChild,
     noArguments,
@@ -39,6 +42,63 @@ import {
 import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
+
+function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predicate: TypeId, site: NodeId): NodeId {
+    const formal = filled.parameter;
+    const syntax = bindings.syntax();
+    const list = typeParameters(syntax, bindings.definition(formal.declaration));
+    if (list === null || formal.position >= syntax.childCount(list)) {
+        return site;
+    }
+    const binder = syntax.child(list, formal.position);
+    if (defaultOf(syntax, binder) !== null || is<Claim>(headers.types().at(predicate).shape)) {
+        return site;
+    }
+    const type = headers.types().parameterAt(formal.declaration, formal.position);
+    return type !== null && rowCount(headers.types().bounds.conditions(type)) === 1 ? binder : site;
+}
+
+// Project the enclosing and local substitutions before asking for each
+// declared predicate. The same entry serves written applications and calls.
+// Return the first unproved declaration site. Invalid work already has a finding.
+function missingBound(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    filled: Filled,
+    site: NodeId,
+    reports: mut<Reports>,
+): NodeId | null {
+    const formal = headers.types().parameterAt(filled.parameter.declaration, filled.parameter.position);
+    if (formal === null) {
+        return null;
+    }
+    const count = rowCount(headers.types().bounds.conditions(formal));
+    const at = bindings.syntax().span(site);
+    const enclosing = filled.enclosing;
+    const scope = filled.scope;
+    const mark = headers.claimMark();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const pred: TypeId = rowAt(headers.types().bounds.conditions(formal), i).predicate;
+        const related: NodeId = rowAt(headers.types().bounds.conditions(formal), i).site;
+        const outer = enclosing === null ? pred : headers.project(enclosing, pred, reports, at);
+        const projected = outer === null || scope === null ? outer : headers.project(scope, outer, reports, at);
+        const test =
+            projected === null
+                ? null
+                : reduce(bindings, headers, subjectOf(subjectScope(filled.actual), projected), at, reports);
+        if (test === null) {
+            headers.rewindClaims(mark);
+            return boundOrigin(bindings, headers, filled, pred, related);
+        }
+        const request = new Question(filled.actual, test, noArguments, site);
+        const answer = prove(bindings, headers, request, reports);
+        if (!is<Proven>(answer)) {
+            headers.rewindClaims(mark);
+            return boundOrigin(bindings, headers, filled, pred, related);
+        }
+    }
+    return null;
+}
 
 const incompatible = "It does not accept every argument allowed here or guarantee the required result.";
 const asksMore = "It does not take every type that can be given to it here. Its bound asks for more.";
