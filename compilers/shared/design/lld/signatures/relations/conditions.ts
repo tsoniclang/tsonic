@@ -44,6 +44,33 @@ import type { Subject } from "../../types/formation/bounds.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 
+import type { Filled } from "../contracts/applications.js";
+import type { MethodPair } from "../contracts/interfaces.js";
+
+// [lld] Project the enclosing and local substitutions before asking for each
+// declared predicate. The same entry serves written applications and calls.
+// Return the first unproved declaration site. Invalid work already has a finding.
+export function missingBound(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    filled: Filled,
+    site: NodeId,
+    reports: mut<Reports>,
+): NodeId | null {
+    design();
+}
+
+// [lld] Entail the implementation's domain from the interface's promises.
+// Keep the class substitution and the method renaming distinct.
+export function admitsMethod(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    pair: MethodPair,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
+
 export class Question implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly predicate: TypeId;

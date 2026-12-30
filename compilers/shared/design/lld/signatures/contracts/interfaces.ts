@@ -9,7 +9,7 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type mut, type owned } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32, type ImplicitlyCopyable } from "../../platform/core.js";
 import { type Declarations, MemberEvidence } from "../types/publication.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -26,6 +26,18 @@ import { type Contract, type Contracts } from "./contracts.js";
 // [lld] Check the full inherited requirement set. Empty is nominal.
 export function slotsOnly(bindings: Bindings, owner: DeclarationId): boolean {
     design();
+}
+
+// [lld] Once the signature uniquely selects a generic implementation, check
+// its domain in the relation pass under the claim's enclosing substitution.
+// Input equality determines the candidate independently of bounds.
+export class MethodPair implements ImplicitlyCopyable {
+    readonly head: NodeId;
+    readonly required: DeclarationId;
+    readonly candidate: DeclarationId;
+    constructor(head: NodeId, required: DeclarationId, candidate: DeclarationId) {
+        design();
+    }
 }
 
 export class Conformance {
@@ -63,24 +75,25 @@ export class Conformance {
         design();
     }
 
+    count(): uint32 {
+        design();
+    }
+
+    pair(index: uint32): MethodPair {
+        design();
+    }
+
     checkDomains(
         this: mut<Conformance>,
         syntax: Syntax,
         types: mut<Types>,
         values: ValueRequirements,
-        contracts: Contracts,
         reports: mut<Reports>,
     ): boolean {
         design();
     }
 
-    domains(
-        syntax: Syntax,
-        types: mut<Types>,
-        values: ValueRequirements,
-        contracts: Contracts,
-        reports: mut<Reports>,
-    ): boolean {
+    domains(syntax: Syntax, types: mut<Types>, values: ValueRequirements, reports: mut<Reports>): boolean {
         design();
     }
 }

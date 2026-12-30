@@ -144,17 +144,6 @@ export class ClaimSearch {
         design();
     }
 
-    find(
-        this: mut<ClaimSearch>,
-        receiver: TypeId,
-        actual: TypeId,
-        required: Contract,
-        enclosing: Environment | null,
-        context: Environment | null,
-    ): NodeId | null {
-        design();
-    }
-
     matching(
         this: mut<ClaimSearch>,
         receiver: TypeId,
@@ -167,16 +156,6 @@ export class ClaimSearch {
     }
 
     offered(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId): Offered {
-        design();
-    }
-
-    acceptsRestrictions(
-        this: mut<ClaimSearch>,
-        required: TypeId,
-        candidate: TypeId,
-        parent: Environment,
-        rename: Environment,
-    ): boolean {
         design();
     }
 }

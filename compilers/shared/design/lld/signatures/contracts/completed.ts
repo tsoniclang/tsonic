@@ -27,14 +27,7 @@ import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import { type SubstitutionMark, type ValuePosition } from "../../types/relations/requirements.js";
-import {
-    Input,
-    type ParameterList,
-    type PassingMode,
-    type TypeId,
-    type TypeList,
-    type Variable,
-} from "../../types/rows/type-rows.js";
+import { Input, type ParameterList, type PassingMode, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 
 import { AstTypes } from "../types/ast-types.js";
 import { CallableHeader, type Header, type Declarations, type Place } from "../types/publication.js";
@@ -43,7 +36,6 @@ import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
-import { type Filled, permitsThreads, type ThreadInput } from "./applications.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
@@ -107,14 +99,6 @@ export class Headers {
     }
 
     scalar(position: uint32): NumericBits | null {
-        design();
-    }
-
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        design();
-    }
-
-    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
         design();
     }
 
@@ -289,16 +273,6 @@ export class Headers {
     }
 
     requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
-        design();
-    }
-
-    permitsThreads(
-        this: mut<Headers>,
-        syntax: Syntax,
-        parameter: Variable,
-        input: ThreadInput,
-        reports: mut<Reports>,
-    ): boolean {
         design();
     }
 
