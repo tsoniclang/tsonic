@@ -25,7 +25,7 @@ import { Break, If, Variable } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
-import { writeUse } from "../expressions/expression.js";
+import { writeUse, writeWhole } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
 import {
     type ExpressionId,
@@ -41,6 +41,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
 import { declare } from "../frame/declarations.js";
+import type { Tree } from "../../tree/tree.js";
 
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 
@@ -49,7 +50,17 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
     const item = is<CopyValue>(loop.deliver.access)
         ? new Stored(copied(frame.link, source.layout, type, value.value), null)
         : value;
-    declare(frame, source, loop.item, item);
+    const tree: borrow<Tree> = frame.link.tree;
+    if (
+        item.key === null &&
+        frame.homes.unnamed(loop.item) &&
+        frame.homes.key(loop.item) === null &&
+        tree.repeatable(item.value)
+    ) {
+        frame.homes.alias(loop.item, item.value, null, item.value);
+    } else {
+        declare(frame, source, loop.item, item);
+    }
     complete(frame, source, loop.deliver.point);
 }
 
@@ -130,7 +141,7 @@ export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
 }
 
 export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
-    const next = writeUse(frame, source, cursor.advance);
+    const next = writeWhole(frame, source, cursor.advance);
     const item = frame.keep(next.value, "next");
     const key = next.key;
     const saved = new Stored(item, key === null ? null : frame.keep(key, "key"));

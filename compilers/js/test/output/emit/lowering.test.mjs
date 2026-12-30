@@ -544,12 +544,22 @@ test("the counted iterator persists across requests and closes before the first 
             for (const item of move(rows)) sum+=item;
             return sum;
         }
+        export function first(rows:owned<Sequence<int32>>):int32 {
+            for (const item of move(rows)) { if (item>0) return item; }
+            return -1;
+        }
         export function* products(n:owned<int32>):Sequence<int32> {
             for(let i:int32=0;i<n;i+=1) yield i*i;
         }
     `);
-    assert.match(text, /openItems\(/);
+    const body = name => text.slice(text.indexOf("function " + name + "(")).split("\n}\n")[0];
+    // Without a way out of the body the loop of JavaScript ends the sequence itself.
+    assert.match(body("consume"), /for \(const item of rows\)/);
+    assert.match(body("first"), /openItems\(/);
     assert.match(text, /function\* products/);
+    const early = api.numbers(4);
+    assert.equal(api.first(early), 1);
+    assert.deepEqual(early.next(), { value: undefined, done: true });
     const cold = api.numbers(4),
         a = api.numbers(4),
         b = api.numbers(2);

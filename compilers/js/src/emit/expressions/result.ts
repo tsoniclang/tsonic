@@ -62,6 +62,15 @@ function receives(source: Source, event: Event): boolean {
     );
 }
 
+export function enclosed(frame: Frame, source: Source, event: Event): boolean {
+    return (
+        event.reachable &&
+        (explicitWork(frame, source, event, replacement) ||
+            explicitWork(frame, source, event, failed) ||
+            receives(source, event))
+    );
+}
+
 export function protectedOperation(
     frame: mut<Frame>,
     source: Source,

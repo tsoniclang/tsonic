@@ -190,6 +190,11 @@ function nameParts(frame: mut<Frame>, source: Source, node: Sequence, position: 
     design();
 }
 
+/** [lld] After the declarations let the local in Frame.partNames stand for each of its parts in Homes. */
+function standForParts(frame: mut<Frame>, source: Source, node: Destructure<Use>): void {
+    design();
+}
+
 /** [lld] The home that a decomposition declares for this part: its local in Frame.partNames, or its own home. */
 function partHome(frame: Frame, source: Source, slot: BindingRef): BindingRef {
     design();

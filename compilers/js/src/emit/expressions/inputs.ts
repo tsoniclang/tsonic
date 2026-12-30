@@ -13,6 +13,10 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { MachineTarget } from "@core/operations/machine";
+import type { Types } from "@types/formation/formation";
+import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, is, type uint32 } from "@platform/core";
 import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, Host, type Invocation, Ordinary, type Target } from "@program/targets/control/bodies";
@@ -128,6 +132,21 @@ function changes(source: Source, other: Use, root: BindingRef, loaned: boolean):
     }
     const from = place.root;
     return is<BindingRef>(from) && from.position === root.position;
+}
+
+// Whether nothing reaches a lent value after the call, because the result holds no loan.
+// An operation of the machine names only the type of its result.
+export function passing(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
+    const use = inputAt(node, index);
+    const target: borrow<Target> = node.target.target;
+    if (!is<Lend>(use.access) || is<MachineTarget>(target)) {
+        return false;
+    }
+    const signature: borrow<CallSignature | TypeId> = node.target.signature;
+    const types: borrow<Types> = source.program.types;
+    const mode = is<CallSignature>(signature) ? signature.content.local() : types.resultBinding(signature).access;
+    const result = is<CallSignature>(signature) ? signature.result : types.resultType(signature);
+    return mode.value() && !source.layout.selection.facts.contents.containsLoan(result);
 }
 
 // Whether the call can read the original instead of a copy.

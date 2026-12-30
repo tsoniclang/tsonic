@@ -79,6 +79,8 @@ export function install(frame: mut<Frame>, source: Source, destination: Address,
     if (unset !== null) {
         frame.unset = null;
         declare(frame, source, unset, new Stored(result, null));
+        const local = frame.homes.name(unset);
+        frame.link.tree.declareOnce(local);
         complete(frame, source, at);
         const declaration = frame.leave();
         return frame.link.tree.block(declaration);
