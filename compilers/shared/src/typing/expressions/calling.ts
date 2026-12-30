@@ -71,7 +71,7 @@ import {
     Settle,
     Through,
 } from "./tasks.js";
-import { Receiver, requiredMembers } from "../inference/interfaces.js";
+import { type BoundFamily, Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { Projector, inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
 import { offered } from "../rows/offers.js";
@@ -321,21 +321,18 @@ export class Calls {
         if (is<BinderValue>(binding)) {
             const type = context.headers.typeAt(binding.site);
             if (type !== null && context.headers.types().staticDomain(type) === null) {
+                const place = syntax.span(name);
+                const origin = syntax.span(binding.site);
                 const subject = new Receiver(null, type, null);
                 const bound = requiredMembers(context, subject, name, rows, reports);
                 if (bound === null) {
                     if (!reports.stopped()) {
-                        reports.report(Finding.plain(issueBOUND01, syntax.span(name), syntax.span(binding.site)));
+                        reports.report(Finding.plain(issueBOUND01, place, origin));
                     }
                     this.stack.results.append(faulty(context, rows, invocation.node));
                     return;
                 }
-                const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
-                const only = choices.choice(context.bindings, rows, 0);
-                const target =
-                    bound.count() === 1
-                        ? invocation.declared(context, only.declaration, only.receiver, null, reports)
-                        : choices;
+                const target = this.requirement(context, rows, invocation, bound, reports);
                 this.arguments(context, rows, invocation, target, reports);
                 return;
             }
@@ -721,6 +718,21 @@ export class Calls {
         return solving.finish(context, rows, made, reports);
     }
 
+    private requirement(
+        context: mut<Context>,
+        rows: TypedRows,
+        invocation: Invocation,
+        bound: BoundFamily,
+        reports: mut<Reports>,
+    ): Selection | null {
+        const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
+        if (bound.count() > 1) {
+            return choices;
+        }
+        const only = choices.choice(context.bindings, rows, 0);
+        return invocation.declared(context, only.declaration, only.receiver, null, reports);
+    }
+
     private selected(
         this: mut<Calls>,
         context: mut<Context>,
@@ -800,13 +812,7 @@ export class Calls {
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows, reports);
         if (bound !== null) {
-            const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
-            if (bound.count() > 1) {
-                this.selected(context, rows, task, choices, reports);
-                return;
-            }
-            const only = choices.choice(context.bindings, rows, 0);
-            const call = task.invocation.declared(context, only.declaration, only.receiver, null, reports);
+            const call = this.requirement(context, rows, task.invocation, bound, reports);
             this.selected(context, rows, task, call, reports);
             return;
         }
