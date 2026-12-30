@@ -392,9 +392,26 @@ or `in` parameter. A link that would lend by value is refused, because
 the callee would hold a second owner. A lent optional struct owner has
 no CLR form and is refused too. ScopeBody accepts classes only.
 
-A declaration with `category: "owner"` whose native type does not name
-Tsonic.Native.Owner is refused with CSHARP_LINK, also when that type
-implements IDisposable.
+There are two sources of ownership, with one rule each for classes and
+structs.
+
+| Source | Evidence in the metadata |
+| --- | --- |
+| The reader infers an owner | The type names Tsonic.Native.Owner directly |
+| The author states `category: "owner"` and `release: "platform"` | The type or one of its base classes implements System.IDisposable |
+
+A stated owner can therefore wrap a type of .NET that nobody can change:
+FileStream, whose base class Stream implements the interface, is held by
+Foreign, and AsyncFlowControl or MemoryHandle stays inline. Dispose is the
+end in both cases. IDisposable alone never makes the reader infer an owner:
+such a type stays a copyable handle until an author states its end.
+
+The reader walks the base classes through the inspected assemblies and
+records the result with the type link, together with the form of the
+type. The writer refuses a stated owner without this evidence with
+CSHARP_LINK, "Grant has an end, and its native type does not implement
+IDisposable." A method of a disposable struct that is not readonly needs a
+`mut` receiver, for stated and for inferred owners alike.
 
 ## Bounded provider signatures
 

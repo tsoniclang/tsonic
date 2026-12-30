@@ -22,7 +22,8 @@ export class Library {
         design();
     }
 
-    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
+    /** [lld] ownership is the evidence of an end of the type at path. */
+    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string, ownership: string): void {
         design();
     }
 
