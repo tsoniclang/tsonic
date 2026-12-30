@@ -32,6 +32,7 @@ import {
 import { Assign, If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import type { PackedValue } from "../values/packed.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ConstantId } from "@core/storage/constant";
@@ -105,6 +106,8 @@ export class Frame {
     private destinations: PairIndex;
     private nodes: PairIndex;
     private constants: PairIndex;
+    private packedPaths: List<PackedValue>;
+    private packedByRead: PairIndex;
     flags: PairIndex;
     samples: List<Snapshot>;
     loops: List<LoopBoundary>;
@@ -183,6 +186,16 @@ export class Frame {
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);
     }
+    packedValue(this: mut<Frame>, path: PackedValue): ExpressionId {
+        const index = rowCount(this.packedPaths);
+        this.packedByRead.insert(path.value.position, 0, index);
+        appendRow(this.packedPaths, path);
+        return path.value;
+    }
+    packed(this: Frame, value: ExpressionId): PackedValue | null {
+        const index = this.packedByRead.lookup(value.position, 0);
+        return index === null ? null : rowAt(this.packedPaths, index);
+    }
     constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
         const known = this.constants.lookup(id.position, 0);
         if (known !== null) {
@@ -218,6 +231,8 @@ export class Frame {
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
         this.constants = new PairIndex();
+        this.packedPaths = createList<PackedValue>();
+        this.packedByRead = new PairIndex();
         this.flags = new PairIndex();
         this.samples = createList<Snapshot>();
         this.loops = createList<LoopBoundary>();

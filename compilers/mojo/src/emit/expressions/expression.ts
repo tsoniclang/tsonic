@@ -3,10 +3,10 @@ import {
     takeOwner,
     deliveredType,
     loanBacking,
-    savedUnion,
+    deliveredRead,
     savedOperand,
     reserveBackings,
-    readCarrier,
+    readInput,
     observe,
     save,
     projectField,
@@ -19,7 +19,6 @@ import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operato
 import {
     integer,
     list,
-    load,
     take,
     binary,
     unary,
@@ -34,7 +33,8 @@ import { Error, type borrow, is, move, type uint32, type mut } from "@platform/c
 import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
-import { fieldChoice, fieldValue } from "../values/fields.js";
+import { insideArray } from "../values/packed.js";
+import { UnionBase, armPlace, sharedPlace } from "./unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { unionInput, test, widen } from "../values/union.js";
@@ -269,7 +269,7 @@ function writeLiteral(
         (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
-        return constantLoan(frame, reading.program, node.constant, actual, false);
+        return constantLoan(frame, reading.program, node.constant, actual, !use.literalLoanEscapes);
     }
     const value = constantOperand(frame.link, reading.program, node.constant);
     if (!frame.link.tree.form(value).literal) {
@@ -325,28 +325,18 @@ function writeProjection(
         return exposed(frame.link, value, held);
     }
     if (is<SharedField>(part)) {
-        const name = fieldName(frame.link.program, type, part.name);
-        return member(frame.link.tree, base, name);
+        const carrier = new UnionBase(type, base, deliveredRead(reading, node.base));
+        const change = use !== null && !carrier.read && (use.mode.mutable() || is<SelectOnly>(use.access));
+        return sharedPlace(frame, carrier, part, change);
     }
     if (is<ArmValue>(part)) {
         if (absence(reading.program, part.type)) {
             frame.statement(new Evaluate(base, false));
             return frame.link.tree.addExpression(absent);
         }
-        const indirect = readCarrier(reading, node.base) && !loanForm(reading.program, part.type, false).whole;
-        if (use !== null && !is<MoveValue>(use.access) && fieldChoice(frame.link, type)) {
-            const place = fieldValue(frame.link, base, part.type);
-            if (indirect) {
-                return load(frame.link.tree, place, false);
-            }
-            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, place, "at") : place;
-        }
-        if (use !== null && !is<MoveValue>(use.access) && onlyArm(reading.program, type) !== null) {
-            const arm = method0(frame.link.tree, base, "value");
-            if (indirect) {
-                return load(frame.link.tree, arm, false);
-            }
-            return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, "at") : arm;
+        if (use !== null && !is<MoveValue>(use.access)) {
+            const carrier = new UnionBase(type, base, deliveredRead(reading, node.base));
+            return armPlace(frame.link, carrier, part.type);
         }
         const selected = is<SelectOnly>(node.base.access) || is<Lend>(node.base.access);
         const moving = use !== null && is<MoveValue>(use.access);
@@ -356,6 +346,12 @@ function writeProjection(
     if (is<Element<Use>>(part)) {
         const selector = required(reading, frame, part.selector);
         const checked = checkAt(reading, frame, part.bounds, base);
+        const path = frame.packed(base);
+        if (path !== null) {
+            const selected = followed(frame.link.tree, selector) ? selector : frame.temporary(selector, false);
+            const next = insideArray(frame.link, path, selected, reading.body.expression(id).type);
+            return frame.packedValue(next);
+        }
         const element = frame.link.tree.addExpression(new Subscript(base, selector));
         if (checked === null) {
             return element;
@@ -379,7 +375,7 @@ function writeTypeTest(
     const value = required(reading, frame, node.value);
     const saved = node.value.save;
     const subject = saved === null ? value : frame.local(saved);
-    const result = test(reading, frame, node, subject);
+    const result = test(reading, frame, node, subject, deliveredRead(reading, node.value));
     const point = node.value.handoff;
     const event = eventAt(reading.body, point);
     const completed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).completed;
@@ -401,7 +397,16 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
         result = checkedOperation(reading, frame, event, converted, expression.type);
     } else {
         const delivery = node.delivery;
-        result = delivery === null ? widen(reading, frame, node, value, expression.type) : view(frame, delivery, value);
+        if (delivery !== null) {
+            result = view(frame, delivery, value);
+        } else {
+            const from = deliveredType(reading, node.value);
+            const owned = node.value.mode.owned();
+            const loan =
+                !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
+            const given = loan ? readInput(reading, frame, node.value, value) : value;
+            result = widen(frame, from, expression.type, owned, given);
+        }
     }
     complete(reading, frame, point);
     return result;
@@ -820,12 +825,9 @@ function writeCall(
         if (is<CallSignature>(signature)) {
             const offset = signature.receiver && receiver !== null ? i + 1 : i;
             const formal = reading.program.input(reading.program.at(signature.inputs, offset));
-            const sum = savedUnion(reading, input);
-            const actual = sum === null ? reading.body.expression(input.expression).type : sum;
+            const actual = deliveredType(reading, input);
             const loan = !formal.content.owned() && !formal.content.mutable();
-            const owner = sum !== null || (input.place !== null && !readCarrier(reading, input));
-            const operand =
-                loan && owner && fieldChoice(frame.link, actual) ? method0(frame.link.tree, value, "lent") : value;
+            const operand = loan ? readInput(reading, frame, input, value) : value;
             const delivered = unionInput(frame, actual, formal.type, formal.content.owned(), operand);
             args.append(actual.same(formal.type) ? callInput(reading, frame, node, input, delivered) : delivered);
         } else {

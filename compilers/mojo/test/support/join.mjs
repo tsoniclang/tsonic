@@ -523,6 +523,12 @@ function together(rows) {
     if (saved) {
         result += "    try:\n        " + saved + "()\n    except failure:\n        abort(failure.text)\n";
     }
+    for (const row of rows) {
+        for (const setup of row.setup ?? []) {
+            result += "    " + setup.name + "()\n";
+        }
+    }
+    result += "    if first < 0:\n        finishFrames()\n        return\n";
     for (let at = 0; at < rows.length;) {
         const row = rows[at++];
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";
@@ -569,6 +575,10 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
             "main.mojo",
             start +
                 used.map(row => row.head).join("") +
+                used
+                    .flatMap(row => row.setup ?? [])
+                    .map(setup => setup.head)
+                    .join("") +
                 used.map(row => row.body).join("") +
                 "\n\ndef main() raises:\n    var first = Int(argv()[1])\n    var open = blocks()\n" +
                 lines +
@@ -613,11 +623,21 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
 }
 
 // Runs all calls. If one ends the program, the next case goes on in a new one.
+function baseline(program, env, check) {
+    const { code, out, errors } = limited(program, ["-1"], { env }, check);
+    const balance = errors.match(/^blocks (-?\d+)$/m)?.[1];
+    assert.equal(code, 0, "constant setup failed " + errors.slice(-600));
+    assert.equal(out, "", "constant setup must not execute a user call");
+    assert.ok(balance !== undefined && Number(balance) >= 0, "invalid constant setup count " + errors.slice(-600));
+    return Number(balance);
+}
+
 function runEach(program, rows, refused, lifetime, check) {
     const found = new Map(),
         used = rows.filter(row => !refused.has(row.i));
+    const env = { ...process.env, TSONIC_BLOCKS: "1" };
+    const setup = used.some(row => row.setup?.length) ? baseline(program, env, check) : 0;
     for (let first = 0; first < used.length;) {
-        const env = { ...process.env, TSONIC_BLOCKS: "1" };
         const { code, out, errors } = limited(program, [String(used[first].position)], { env }, check);
         const balance = errors.match(/^blocks (-?\d+)$/m)?.[1];
         let delta = null;
@@ -646,10 +666,18 @@ function runEach(program, rows, refused, lifetime, check) {
             if (delta === null && first !== used.length) {
                 throw new Error("the comparison stopped without a block measurement after " + position);
             }
-            if (balance !== "0" || (delta !== null && !(delta > 0))) {
-                refused.set(i, "blocks of the heap: call " + (delta ?? 0) + ", exit " + (balance ?? "unmeasured"));
-            } else if (delta !== null) {
-                lifetime.push({ i, position, build: check?.name ?? "normal", delta, exit: 0 });
+            const exit = balance === undefined ? null : Number(balance);
+            lifetime.push({ i, position, build: check?.name ?? "normal", delta: delta ?? 0, baseline: setup, exit });
+            if (exit !== setup || delta !== null) {
+                refused.set(
+                    i,
+                    "blocks of the heap: call " +
+                        (delta ?? 0) +
+                        ", exit " +
+                        (balance ?? "unmeasured") +
+                        ", baseline " +
+                        setup,
+                );
             }
             continue;
         }
@@ -665,8 +693,27 @@ function runEach(program, rows, refused, lifetime, check) {
     return found;
 }
 
+// Use the generated module's bindings, including its maker and program key.
+// The setup process and call process execute the very same accessors.
+function constantSetup(text, module, name) {
+    const accessors = new Set();
+    for (const match of text.matchAll(/\bconstantplace\[[^\n]*?, programkey \+ "\d+", [^\]\n]+\]\(\)/g)) {
+        accessors.add(match[0]);
+    }
+    if (accessors.size === 0) {
+        return null;
+    }
+    const body = [...accessors].map(accessor => "    _ = " + accessor + "\n").join("");
+    return {
+        name,
+        head: "from " + module + " import " + name + "\n",
+        definition: "\n\ndef " + name + "():\n" + body,
+    };
+}
+
 // The modules of an output under the name of its case.
 function placeOutput(folder, i, files) {
+    const setup = [];
     for (const file of files) {
         const own = file.path.startsWith("tsonic_program/")
             ? file.path.replace("tsonic_program", "case_" + i)
@@ -674,15 +721,22 @@ function placeOutput(folder, i, files) {
               ? file.path.replace("tsonic", "case_" + i)
               : null;
         if (own !== null) {
+            const module = own.replace(/\.mojo$/, "").replaceAll("/", ".");
+            const init = constantSetup(file.text, module, "prepare_constants_" + i + "_" + setup.length);
+            if (init) {
+                setup.push(init);
+            }
             write(
                 folder,
                 own,
                 file.text
                     .replaceAll(/^from tsonic_program\./gm, "from case_" + i + ".")
-                    .replaceAll(/^from tsonic_(types|frames|constants) import/gm, "from case_" + i + "_$1 import"),
+                    .replaceAll(/^from tsonic_(types|frames|constants) import/gm, "from case_" + i + "_$1 import") +
+                    (init?.definition ?? ""),
             );
         }
     }
+    return setup;
 }
 
 function joinedFolder(name) {
@@ -734,7 +788,7 @@ export async function joinedResults(outputs) {
         rows = [],
         refused = new Map();
     outputs.forEach((output, i) => {
-        placeOutput(folder, i, output.files);
+        const setup = placeOutput(folder, i, output.files);
         try {
             const shared =
                 output.calls.length > 1 && output.files.some(file => file.path === "tsonic_program/boundary.mojo");
@@ -742,6 +796,7 @@ export async function joinedResults(outputs) {
                 rows.push({
                     i,
                     shared,
+                    setup: call === output.calls[0] ? setup : [],
                     position: rows.length,
                     ...writeCall(output, "case_" + i, call, rows.length, shared),
                 });

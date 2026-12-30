@@ -255,7 +255,7 @@ export function constantLoan(
         requireLoanType(frame.link, row.type, type);
     }
     const home = frame.link.layout.bits.home(program, id);
-    if (home.same(homeKept)) {
+    if (home.same(homeKept) || (!confined && is<TextConstant>(row))) {
         if (confined) {
             const form = valueType(frame.link, type);
             const value = constantValue(frame.link, program, id);

@@ -55,6 +55,8 @@ import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorGreaterEqual, operatorAdd, operatorIs } from "../../tree/operator.js";
 import { writeUse, required } from "../expressions/expression.js";
+import { loanForm } from "../../layout/loan.js";
+import { lentValue } from "../values/arm.js";
 import { save } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { movedOut } from "../slots/moved.js";
@@ -93,11 +95,14 @@ export function request(
         frame.begin();
         complete(reading, frame, loop.request);
         const item = reference(frame.link.tree, name);
+        const mode = reading.body.binding(loop.item).mode;
+        const form = loanForm(reading.program, itemType, false);
+        const element = mode.owned() || mode.mutable() ? item : lentValue(frame.link, itemType, form, item);
         if (direct) {
-            frame.bind(loop.item, item);
+            frame.bind(loop.item, element);
             complete(reading, frame, loop.deliver.point);
         } else {
-            deliver(reading, frame, loop, item);
+            deliver(reading, frame, loop, element);
         }
         writeStatement(reading, frame, loop.body);
         complete(reading, frame, loop.onContinue);

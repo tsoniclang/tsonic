@@ -79,7 +79,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { deliveredType, reserveHome, save } from "../expressions/places.js";
+import { readInput, deliveredType, reserveHome, save } from "../expressions/places.js";
 import {
     Inferred,
     Assign,
@@ -296,7 +296,9 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         }
         const input = deliveredType(reading, initial);
         const target = reading.body.binding(node.binding);
-        const given = unionInput(frame, input, target.type, target.mode.owned(), value);
+        const loan = !target.mode.owned() && !target.mode.mutable();
+        const operand = loan ? readInput(reading, frame, initial, value) : value;
+        const given = unionInput(frame, input, target.type, target.mode.owned(), operand);
         save(reading, frame, node.binding, given);
         if (!samePoint(initial.handoff, node.complete)) {
             complete(reading, frame, initial.handoff);
@@ -346,8 +348,11 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     let place = required(reading, frame, node.place);
     const previous = node.previous;
+    const packed = frame.packed(place) !== null;
     if (previous !== null) {
-        place = frame.temporary(place, true);
+        if (!packed) {
+            place = frame.temporary(place, true);
+        }
         const row = reading.body.binding(previous.saved);
         const copy = row.mode.owned() && !plainType(reading.program, row.type);
         const old = copy ? method0(frame.link.tree, place, "copy") : place;
@@ -366,7 +371,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         }
         return;
     }
-    const old = frame.temporary(place, true);
+    const old = frame.temporary(place, !packed);
     complete(reading, frame, condition.old);
     let test = old;
     if (condition.presence) {
@@ -381,7 +386,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     const observed = writeUse(reading, frame, node.value);
     if (observed !== null) {
         const value = storeInput(reading, frame, node, observed);
-        if (!replace(reading, frame, node, old, value)) {
+        if (!replace(reading, frame, node, packed ? place : old, value)) {
             complete(reading, frame, node.install);
         }
     }
@@ -403,12 +408,13 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     const simple =
         is<Literal>(reading.body.expression(node.right.expression).kind) ||
         is<Read>(reading.body.expression(node.right.expression).kind);
-    const target = direct ? place : frame.temporary(place, true);
+    const packed = frame.packed(place) !== null;
+    const target = direct || packed ? place : frame.temporary(place, true);
     const saved = node.saved;
     let left = target;
     if (saved !== null) {
         left = save(reading, frame, saved, target);
-    } else if (!simple) {
+    } else if (packed || !simple) {
         left = frame.temporary(target, false);
     }
     complete(reading, frame, node.old);
@@ -744,8 +750,10 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
             }
             const output = reading.body.signature.result;
             const source = deliveredType(reading, result);
+            const loan = !output.mode.owned() && !output.mode.mutable();
+            const operand = loan ? readInput(reading, frame, result, observed) : observed;
             const given = is<Ordinary>(reading.body.form)
-                ? unionInput(frame, source, output.type, output.mode.owned(), observed)
+                ? unionInput(frame, source, output.type, output.mode.owned(), operand)
                 : observed;
             const held = heldAs(frame.link, output.type, output.mode);
             value = holding(frame.link, given, held);

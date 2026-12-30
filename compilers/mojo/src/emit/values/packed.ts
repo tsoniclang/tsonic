@@ -54,6 +54,7 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
 export class PackedValue implements ImplicitlyCopyable {
     readonly root: ExpressionId;
     readonly offset: ExpressionId;
+    readonly logical: Id<Type>;
     readonly value: ExpressionId;
     // Only a whole storage field can be initialized by assignment in a constructor.
     readonly whole: Id<Type> | null;
@@ -62,8 +63,8 @@ export class PackedValue implements ImplicitlyCopyable {
         this.root = root;
         this.offset = offset;
         this.whole = whole;
-        const logical = valueType(link, type);
-        this.value = applied2(link, runtimePackedload, logical, root, offset);
+        this.logical = valueType(link, type);
+        this.value = applied2(link, runtimePackedload, this.logical, root, offset);
     }
 }
 

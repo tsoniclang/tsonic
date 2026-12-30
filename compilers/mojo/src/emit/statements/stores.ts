@@ -6,10 +6,11 @@ import { Read } from "@core/bodies/expressions";
 import { required } from "../expressions/expression.js";
 import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
-import { deliveredType, projectField, save } from "../expressions/places.js";
+import { readInput, deliveredType, projectField, save } from "../expressions/places.js";
 import { unionInput } from "../values/union.js";
 import { kindList } from "@types/domains/domains";
-import { binary, integer, list, method1, type ExpressionId } from "../frame/expression.js";
+import { updatePart } from "../values/packed.js";
+import { binary, integer, list, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import {
     runtimeSkippedof,
@@ -155,7 +156,7 @@ function replaceAt(
             }
         }
     }
-    frame.statement(new Assign(place, value));
+    assignPlace(frame, place, value);
     return false;
 }
 
@@ -185,7 +186,7 @@ export function install(
         const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
         frame.statement(new Evaluate(fill, true));
     } else {
-        frame.statement(new Assign(target, given));
+        assignPlace(frame, target, given);
     }
     complete(reading, frame, work.at);
 }
@@ -258,7 +259,9 @@ function immediateInstall(reading: Reading, entry: Entry): boolean {
 export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {
     const target = reading.body.expression(node.place.expression).type;
     const source = deliveredType(reading, node.value);
-    const given = unionInput(frame, source, target, node.value.mode.owned(), value);
+    const loan = !node.value.mode.owned() && !node.value.mode.mutable();
+    const operand = loan ? readInput(reading, frame, node.value, value) : value;
+    const given = unionInput(frame, source, target, node.value.mode.owned(), operand);
     const held = heldAs(frame.link, target, node.value.mode);
     return holding(frame.link, given, held);
 }
@@ -294,5 +297,22 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
             save(reading, frame, binding, item);
         }
         complete(reading, frame, part.acquire);
+    }
+}
+
+function assignPlace(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
+    const path = frame.packed(place);
+    if (path === null) {
+        frame.statement(new Assign(place, value));
+        return;
+    }
+    const whole = path.whole;
+    if (whole !== null) {
+        const wrapper = typeValue(frame.link.tree, whole);
+        const packed = invoke1(frame.link.tree, wrapper, value);
+        frame.statement(new Assign(path.root, packed));
+    } else {
+        const put = updatePart(frame.link, path, path.logical, value);
+        frame.statement(new Evaluate(put, true));
     }
 }

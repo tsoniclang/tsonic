@@ -13,7 +13,7 @@ import {
 } from "../frame/expression.js";
 import { type borrow, is, type uint32, Error, type mut } from "@platform/core";
 import { BindingRef } from "@core/bodies/structure";
-import { Read, type ExpressionKind, type Cast, type TypeTest } from "@core/bodies/expressions";
+import { Read, type ExpressionKind, type TypeTest } from "@core/bodies/expressions";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import { heldRead, holding, type Frame } from "../frame/frame.js";
@@ -44,11 +44,16 @@ import { nativeChoice, recordChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
-export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
+export function test(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: TypeTest<Use>,
+    value: ExpressionId,
+    borrowed: boolean,
+): ExpressionId {
     const subject = reading.body.expression(node.value.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = subject.kind;
     let type = subject.type;
-    let borrowed = false;
     let root: BindingRef | null = node.value.save;
     if (root === null && is<Read>(kind) && is<BindingRef>(kind.root)) {
         root = kind.root;
@@ -56,7 +61,6 @@ export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, v
     if (root !== null) {
         const binding = reading.body.binding(root);
         type = binding.type;
-        borrowed = !binding.mode.owned() && !binding.mode.mutable();
     }
     const count = rowCount(node.types);
     if (!reading.program.types.kind(type).same(kindUnion) || count === 0) {
@@ -102,18 +106,17 @@ export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, v
 }
 
 export function widen(
-    reading: Reading,
     frame: mut<Frame>,
-    node: Cast<Use>,
-    value: ExpressionId,
+    from: TypeId,
     result: TypeId,
+    owned: boolean,
+    value: ExpressionId,
 ): ExpressionId {
-    const from = reading.body.expression(node.value.expression).type;
     if (from.same(result)) {
         return value;
     }
     if (frame.link.program.types.kind(result).same(kindUnion)) {
-        return unionInput(frame, from, result, node.value.mode.owned(), value);
+        return unionInput(frame, from, result, owned, value);
     }
     if (frame.link.program.types.kind(from).same(kindUnion)) {
         return armOut(frame.link, from, result, value);

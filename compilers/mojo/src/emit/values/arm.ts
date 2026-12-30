@@ -1,8 +1,10 @@
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { type LoanForm, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
+import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
 import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
 import {
+    runtimeLendmaybe,
+    runtimeLendmaybebox,
     runtimeArmof,
     runtimeCopymaybe,
     runtimeMaybearm,
@@ -170,4 +172,19 @@ export function maybeValue(
     const given = someValue(frame.link, from, to, value);
     const missing = missingValue(frame.link, to);
     return frame.link.tree.addExpression(new Choice(there, given, missing));
+}
+
+export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    if (form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, type);
+        if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
+            throw new Error("Expected an arm whose loan is a pointer");
+        }
+        const boxed = link.layout.boxes.has(arm);
+        return runtimeCall(link, boxed ? runtimeLendmaybebox : runtimeLendmaybe, value);
+    }
+    if (form.same(loanUnion) || form.same(loanWide)) {
+        return method0(link.tree, value, "lent");
+    }
+    return value;
 }

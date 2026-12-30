@@ -431,3 +431,84 @@ export async function main(): Task<int32> {
     const [results] = await runAll([{ name: "step", output, calls }]);
     assert.deepEqual(results, [{ gives: 1212 }]);
 });
+
+test("a narrowed read selects the original shared field in either arm", () => {
+    check(
+        "shared-field",
+        `
+class First { n: int32; constructor() { this.n = 5; } }
+class Second { other: boolean; n: int32; constructor() { this.other = true; this.n = 6; } }
+function get(value: First | Second): int32 { return value.n; }
+function inspect(value: First | Second | null): int32 {
+    if (value === null) return -1;
+    return get(value);
+}
+export function main(): void {
+    if (inspect(new First()) !== 5 || inspect(new Second()) !== 6 || inspect(null) !== -1)
+        throw new Error("shared field");
+}
+`,
+    );
+});
+
+test("a packed constructor, store and update preserve adjacent bytes", () => {
+    check(
+        "packed-header",
+        `
+import { attr, packed } from "lang:attributes";
+import { Plain } from "lang:capabilities";
+attr(packed(1));
+class Header implements Plain {
+    tag: uint8;
+    length: uint32;
+    constructor(tag: uint8, length: uint32) { this.tag = tag; this.length = length; }
+}
+export function main(): void {
+    let header = new Header(1, 512);
+    if (header.length !== 512) throw new Error("constructor");
+    header.length = 7;
+    header.length += 5;
+    if (header.length !== 12 || header.tag !== 1) throw new Error("store");
+}
+`,
+    );
+});
+
+test("a loan over a wait has the same exit balance as real constant setup alone", async () => {
+    const { found, requests } = await import(
+        new URL("../test/cases/comparison/judge.mjs", import.meta.resolve("@tsonic/host/build"))
+    );
+    const { joinedResults } = await import("../support/join.mjs");
+    const compiler = engine();
+    const source = `
+import { later } from "./turn";
+const fallback = "text";
+export async function run(): Task<string> {
+    const first: borrow<string> = fallback;
+    const second: borrow<string> = "literal";
+    await later();
+    return first + ":" + second;
+}
+`;
+    const content = {
+        name: "constant",
+        source,
+        ambient: { app: ["lang:all"] },
+        turn: true,
+        library: true,
+        accepted: ["run"],
+        calls: [{ call: "run", gives: "text:literal", evaluation: "CONST03" }],
+    };
+    const { project, program } = found(compiler, content);
+    const calls = requests(content.calls);
+    const output = await compiler.emit(project, calls, program);
+    assert.equal(output.failed, undefined);
+    const { answers, refused, lifetime } = await joinedResults([{ name: "constant", ...output, calls }]);
+    assert.deepEqual([...refused], []);
+    assert.deepEqual(answers, [[{ gives: "text:literal" }]]);
+    assert.equal(lifetime.length, 2);
+    for (const row of lifetime) {
+        assert.equal(row.delta, 0);
+        assert.equal(row.exit, row.baseline);
+    }
+});

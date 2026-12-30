@@ -1,8 +1,6 @@
-import { type LoanForm, loanForm, loanMaybe, loanPointer, loanUnion, loanView, loanWide } from "../../layout/loan.js";
-import { absence, armTag, onlyArm } from "../../layout/union.js";
+import { loanForm, loanView, loanWide } from "../../layout/loan.js";
+import { absence, armTag } from "../../layout/union.js";
 import {
-    runtimeLendmaybe,
-    runtimeLendmaybebox,
     runtimeLoanarm,
     runtimeLoanwide,
     runtimeReadview,
@@ -54,7 +52,7 @@ import {
 } from "../../tree/type.js";
 import { writeFieldChoice } from "./fields.js";
 import { choiceType, nativeChoice } from "../values/choice.js";
-import { noArm } from "../values/arm.js";
+import { lentValue, noArm } from "../values/arm.js";
 import { ending, structForm } from "../releases/ending.js";
 import {
     binary,
@@ -392,19 +390,4 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));
-}
-
-function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
-    if (form.same(loanMaybe)) {
-        const arm = onlyArm(link.program, type);
-        if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
-            throw new Error("Expected an arm whose loan is a pointer");
-        }
-        const boxed = link.layout.boxes.has(arm);
-        return runtimeCall(link, boxed ? runtimeLendmaybebox : runtimeLendmaybe, value);
-    }
-    if (form.same(loanUnion) || form.same(loanWide)) {
-        return method0(link.tree, value, "lent");
-    }
-    return value;
 }
