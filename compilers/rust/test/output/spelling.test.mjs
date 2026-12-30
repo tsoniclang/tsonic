@@ -123,7 +123,9 @@ function pairs(type, operations) {
             // An operation whose exact result does not fit is outside this table.
             const fits = (operator, n) => !integral || !(operator in arithmetic) || (n >= 0n && n <= 0xffffffffn);
             const add = (body, first, x, second, y) => {
-                if (fits(first, x) && fits(second, y)) rows.push({ args, body, value: domain(y) });
+                if (fits(first, x) && fits(second, y)) {
+                    rows.push({ args, body, value: domain(y) });
+                }
             };
             const left = inner(a, b);
             const right = inner(b, c);

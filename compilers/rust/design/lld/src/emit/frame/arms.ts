@@ -115,14 +115,7 @@ export class HeldArms {
     }
 
     /** [lld] Enter one use of the held arm with this number. The arm row is the one that selects the arm in the row of the use. */
-    enter(
-        this: mut<HeldArms>,
-        tree: Tree,
-        index: uint32,
-        place: Location,
-        arm: Id<Expression>,
-        at: ArmAccess,
-    ): void {
+    enter(this: mut<HeldArms>, tree: Tree, index: uint32, place: Location, arm: Id<Expression>, at: ArmAccess): void {
         design();
     }
 
