@@ -23,7 +23,9 @@
  * the obligation only for such calls and propagate through forwarding uses.
  * For both written and inferred arguments, project each predicate through
  * the enclosing and local substitutions, reduce its equations in the scope
- * of this use, then ask the ordinary proof. Return the first unproved site.
+ * of this use, then ask the ordinary proof. Retain the first unproved
+ * predicate with its declaration site. A directly required thread capability
+ * fails SEND01. Other unmet predicates fail BOUND01. A probe reports neither.
  * A failed projection or reduction already has a finding.
  * Excludes: syntax recognition, sampling a finite subset or guessing an inverse
  */

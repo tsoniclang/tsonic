@@ -30,6 +30,9 @@ export class Candidate implements ImplicitlyCopyable {
         design();
     }
 
+    // [lld] Only after both applications succeed, count the same requirement declaration
+    // [lld] on the same receiver with one projected signature once. The proving heads
+    // [lld] can differ. Keep distinct declarations and distinct signatures separate.
     equivalent(other: Candidate): boolean {
         design();
     }

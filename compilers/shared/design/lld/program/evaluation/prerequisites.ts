@@ -2,9 +2,11 @@
  * A header may depend on the selection of a static call before its inputs
  * close. Return an open term to that header. Evaluate closed uses on the same
  * work list as other mandatory questions, keeping each dependency site.
- * Track each pending header once on the active path. When a prerequisite
- * leads back to that header, first abandon a speculative step if possible.
- * Otherwise refuse the circular requirement at its pending input (KIND01).
+ * Track a pending header once per dependency walk. An intervening constant
+ * starts a new walk. Let a repeated constant report its full path (CONST02).
+ * Track a mandatory open question by expression across walks. On a repeated
+ * question or a cycle of headers within one walk, abandon a speculative step
+ * if possible. Otherwise report KIND01 at the circular requirement.
  * A prerequisite replaced by a question leaves the path before the question
  * enters, so the question always schedules its own dependencies.
  * Responsibility: Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate
