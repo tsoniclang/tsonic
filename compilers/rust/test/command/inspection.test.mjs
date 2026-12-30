@@ -9,7 +9,6 @@ import {
     readFileSync,
     rmSync,
     statSync,
-    symlinkSync,
     truncateSync,
     writeFileSync,
 } from "node:fs";

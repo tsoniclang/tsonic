@@ -13,7 +13,7 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
-import { type borrow, Error, is, type uint32 } from "@platform/core";
+import { type borrow, is, type uint32 } from "@platform/core";
 import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, Host, type Invocation, Ordinary, type Target } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";

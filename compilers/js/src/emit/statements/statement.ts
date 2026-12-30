@@ -59,7 +59,6 @@ import {
     ArrayPattern,
     Case,
     Caught,
-    Constant,
     Evaluate as Effect,
     Group,
     If,

@@ -6,10 +6,10 @@ import { require128 } from "./values/number.js";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
-import type { Suspension } from "@program/targets/control/events";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
-import type { BindingRef } from "@core/bodies/structure";
-import { continues } from "./statements/exits.js";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import { CloseBody, Protected, ReturnValue, Sequence, type StatementKind, ThrowValue } from "@core/bodies/statements";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import {
@@ -52,6 +52,27 @@ import type { Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
+
+// Whether control can go on after the statement. A return of a constructor also reaches the end of the body in the facts,
+// so the last statement decides.
+function continues(source: Source, id: StatementRef): boolean {
+    const row = source.body.statement(id);
+    if (!row.reachable) {
+        return true;
+    }
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = row.kind;
+    if (is<Sequence>(kind)) {
+        const count = rowCount(kind.children);
+        return count === 0 || continues(source, rowAt(kind.children, count - 1));
+    }
+    if (is<Protected>(kind)) {
+        const handler = kind.handler;
+        const last = kind.finalizer;
+        const passes = last === null || continues(source, last);
+        return passes && (continues(source, kind.body) || (handler !== null && continues(source, handler.body)));
+    }
+    return !is<ReturnValue<Use> | ThrowValue<Use> | CloseBody>(kind);
+}
 
 function parameter(
     frame: mut<Frame>,

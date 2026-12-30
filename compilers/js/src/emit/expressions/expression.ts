@@ -107,6 +107,7 @@ import { buildView } from "../values/view.js";
 import { handoff, holdInputs, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
+import { checkReads } from "./bounds.js";
 import { inputAt, original } from "./inputs.js";
 import { establish, observe, represented, save, takes, takesOriginal, takesValue, wholeBinding } from "./places.js";
 import { storedInput } from "./machine.js";
@@ -933,7 +934,10 @@ export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: Typ
 function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): Stored {
     const invocation: borrow<Invocation> = node.target;
     const use = inputAt(node, index);
-    frame.direct.insert(use.expression.position, 0, original(source, node, index) ? takesOriginal : takesValue);
+    const check = node.bounds;
+    if (check === null || !checkReads(source, eventAt(source.body, check), use)) {
+        frame.direct.insert(use.expression.position, 0, original(source, node, index) ? takesOriginal : takesValue);
+    }
     const target: borrow<Target> = invocation.target;
     if (is<MachineTarget>(target)) {
         const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
