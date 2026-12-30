@@ -210,7 +210,9 @@ export class CallbackSupplier implements ImplicitlyCopyable {
     readonly invocation: uint32;
     readonly callExecutor: boolean;
     readonly endExecutor: boolean;
-    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+    readonly ownerExecutor: boolean;
+    constructor(invocation: uint32, callExecutor: boolean, endExecutor: boolean, ownerExecutor: boolean) {
+        this.ownerExecutor = ownerExecutor;
         this.invocation = invocation;
         this.callExecutor = callExecutor;
         this.endExecutor = endExecutor;
@@ -249,6 +251,18 @@ export class Invocation {
 
     readonly retainsTask: boolean;
     readonly suppliers: List<List<CallbackSupplier> | null>;
+    ownerExecutor(input: uint32): boolean {
+        const set = rowAt(this.suppliers, input);
+        if (set !== null) {
+            for (let i: uint32 = 0; i < rowCount(set); i += 1) {
+                if (rowAt(set, i).ownerExecutor) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     constructor(
         effects: owned<CallEffects>,
         target: owned<Target>,

@@ -3,6 +3,7 @@
  * Resolve the selected call's input in the same graph. Read the invoked body from Supplier. Keep the source
  * and separate executor needs for that call and for ending its owned environment.
  * A named function has no environment. An unknown supplier invalidates the whole proof.
+ * Check failure of invoking a retained action and ending its owned captures against closed failure facts. Preserve invocation and capture executor demands separately.
  * Excludes: Launching
  */
 
@@ -23,7 +24,10 @@ export class InputSupplier implements ImplicitlyCopyable {
     readonly callExecutor: boolean;
     readonly endExecutor: boolean;
 
-    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+    /** [lld] Whether ending the owned captures without invoking this action can fail. */
+    readonly endFails: boolean;
+
+    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean, endFails: boolean) {
         design();
     }
 }

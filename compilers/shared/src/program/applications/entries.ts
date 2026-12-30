@@ -357,7 +357,7 @@ function executorType(bindings: Bindings, headers: Headers, owner: DeclarationId
         const rules = headers.rules(method.external);
         for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
             const executor = rules.parameter(slot).executor;
-            if (executor !== null && !executor.fresh) {
+            if (executor !== null && !executor.fresh && executor.owner === null) {
                 return header.type;
             }
         }

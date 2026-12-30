@@ -23,6 +23,8 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../../plat
 import { PassingMode, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import type { StorageUses } from "../selection/storage.js";
+import { siteOf } from "../../rows/program.js";
+import { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import {
     Callable,
@@ -41,7 +43,8 @@ function input(
     suppliers: Suppliers,
     id: OperationId,
     position: uint32,
-): List<CallbackSupplier> | null {
+    owner: boolean | null,
+): List<CallbackSupplier> | SelectionIssue | null {
     let result = createList<CallbackSupplier>();
     if (is<Device>(view.domain)) {
         const kernels: borrow<SelectedKernels> = view.selected.kernels;
@@ -49,21 +52,32 @@ function input(
         const device = rowAt(view.program.kernels.devices, instance.position);
         const chosen = device.calls.lookup(id.position, position + 1);
         if (chosen !== null) {
-            appendRow(result, new CallbackSupplier(kernels.deviceNumber(chosen), false, false));
+            appendRow(result, new CallbackSupplier(kernels.deviceNumber(chosen), false, false, false));
         } else if (device.functions.lookup(id.position, position + 1) !== null) {
             return null;
         }
         return move(result);
     }
     const found = suppliers.input(view.program, view.selected, view.number, id, position);
-    if (found === null) {
-        return null;
+    if (found === null || rowCount(found) === 0) {
+        if (owner !== null) {
+            const site = siteOf(view.program, view.code.body.row(id).origin);
+            return new SelectionIssue(null, "A kept local action has an unknown supplier", site, null);
+        }
+        return found === null ? null : move(result);
     }
     // Separate builds can resolve to the same invocation. Preserve distinct
     // obligations while collapsing identical public answers.
     let seen = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(found); i += 1) {
         const supplier = rowAt(found, i);
+        const needs = supplier.callExecutor || supplier.endExecutor;
+        if (owner !== null && !owner && (needs || supplier.endFails || view.selected.failures.body(supplier.invocation))) {
+            const reason = needs
+                ? "This action needs an executor. Use an executor scope for its retirement."
+                : "This action can fail. Use an executor scope for its retirement.";
+            return new SelectionIssue(null, reason, siteOf(view.program, view.code.body.row(id).origin), null);
+        }
         let flags: uint32 = 0;
         if (supplier.callExecutor) {
             flags += 1;
@@ -72,7 +86,10 @@ function input(
             flags += 2;
         }
         if (seen.insert(supplier.invocation, flags, 0) === null) {
-            appendRow(result, new CallbackSupplier(supplier.invocation, supplier.callExecutor, supplier.endExecutor));
+            appendRow(
+                result,
+                new CallbackSupplier(supplier.invocation, supplier.callExecutor, supplier.endExecutor, (owner ?? false) && needs),
+            );
         }
     }
     return move(result);
@@ -84,10 +101,16 @@ function callbacks(
     id: OperationId,
     count: uint32,
     offset: uint32,
-): List<List<CallbackSupplier> | null> {
+    native: ExternalId | null,
+): List<List<CallbackSupplier> | null> | SelectionIssue {
     let sets = createList<List<CallbackSupplier> | null>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        appendRow<List<CallbackSupplier> | null>(sets, input(view, suppliers, id, i + offset));
+        const context = native === null ? null : view.program.external(native).rules.input(i + offset).executor;
+        const set = input(view, suppliers, id, i + offset, context === null ? null : context.owner);
+        if (is<SelectionIssue>(set)) {
+            return set;
+        }
+        appendRow<List<CallbackSupplier> | null>(sets, move(set));
     }
     return move(sets);
 }
@@ -123,7 +146,7 @@ export function invocation(
     expression: ExpressionRef,
     suppliers: Suppliers,
     storage: StorageUses,
-): Invocation | null {
+): Invocation | SelectionIssue | null {
     const tree = view.code.body.structure();
     if (expression.owner.serial !== tree.owner.serial || expression.position >= rowCount(tree.expressions)) {
         return null;
@@ -211,12 +234,16 @@ export function invocation(
     if (target === null || contract === null) {
         return null;
     }
+    const supplied = callbacks(view, suppliers, id, count, offset, is<Id<ExternalKey>>(to) ? to : null);
+    if (is<SelectionIssue>(supplied)) {
+        return supplied;
+    }
     const effects = new CallEffects(
         view.selected.failures.operation(view.program, view.number, id),
         executor,
         proof.origin.role.same(roleAcknowledged),
         view.selected.index.retainsTask(view.number, id),
-        callbacks(view, suppliers, id, count, offset),
+        move(supplied),
     );
     return new Invocation(move(effects), move(target), view.domain, contract, device(view, id));
 }

@@ -563,8 +563,11 @@ export class CallerExecutor implements ImplicitlyCopyable {}
 // A callback whose caller supplies its execution context.
 export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
-    constructor(fresh: boolean) {
+    // Null for entry or worker. A retained local action can have an owner executor or none.
+    readonly owner: boolean | null;
+    constructor(fresh: boolean, owner: boolean | null) {
         this.fresh = fresh;
+        this.owner = owner;
     }
 }
 
@@ -801,7 +804,10 @@ export function factNamed(name: string, value: string): Fact | null {
             return new CallerExecutor();
         }
         if (value === "receiver" || value === "fresh") {
-            return new CallbackExecutor(value === "fresh");
+            return new CallbackExecutor(value === "fresh", null);
+        }
+        if (value === "owner" || value === "none") {
+            return new CallbackExecutor(false, value === "owner");
         }
         return null;
     }

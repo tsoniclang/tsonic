@@ -386,11 +386,13 @@ class Stated {
         if (accepts !== null && accepts.kernel) {
             return new CallRule(true, new CallTiming(false, false), null, true, false);
         }
+        // For executor-free retirement the selected suppliers must prove this promise.
+        const local = this.executor !== null && !(this.executor.owner ?? true);
         const errors = accepts !== null && accepts.errors;
         return new CallRule(
             true,
             new CallTiming(calls.later, calls.overlapping),
-            errors ? null : "a function that must not fail is not supported yet",
+            errors || local ? null : "a function that must not fail is not supported yet",
             false,
             false,
         );

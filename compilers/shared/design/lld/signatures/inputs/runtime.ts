@@ -44,6 +44,12 @@ export class RuntimeSignature implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Check owned once-only void actions. In addition to receiver and fresh,
+ * accept owner with native failure handling or none with no failure.
+ * Both local forms require keeps true and exactly later. Neither permits
+ * foreign execution, reentry through the input or a repeated call.
+ */
 export function callbackContexts(types: Types, head: ExternalHead, item: Item): boolean {
     design();
 }
