@@ -12,7 +12,7 @@ import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { NodeId, Node } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { GroupedType, TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { ConditionalType, GroupedType, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { boundCount, defaultOf, writtenCount } from "../bindings/arguments.js";
 import type { DeclarationId } from "../declarations/declaration.js";
 import { headOf, typeParameters } from "../bindings/inputs.js";
@@ -100,6 +100,7 @@ class Dependencies {
     private parameter: uint32;
     private position: uint32;
     private end: uint32;
+    private results: PairIndex | null;
 
     constructor(step: TypeStep, syntax: Syntax) {
         const definition = syntax.definition(step.declaration.position);
@@ -110,6 +111,7 @@ class Dependencies {
         this.parameter = 0;
         this.position = 0;
         this.end = 0;
+        this.results = null;
     }
 
     private annotation(this: mut<Dependencies>, bindings: Bindings): NodeId | null {
@@ -139,9 +141,21 @@ class Dependencies {
         const syntax = bindings.syntax();
         while (true) {
             while (this.position < this.end) {
+                const suspended = this.results === null ? null : this.results.lookup(this.position, 0);
+                if (suspended !== null) {
+                    this.position = suspended;
+                    continue;
+                }
                 const site = new Id<Node>(this.position);
                 this.position += 1;
                 const data = syntax.production(site);
+                if (is<ConditionalType>(data)) {
+                    // Result applications become dependencies only after selection.
+                    if (this.results === null) {
+                        this.results = new PairIndex();
+                    }
+                    this.results.insert(data.yes.of(site).position, 0, syntax.subtreeEnd(site));
+                }
                 if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
                     return site;
                 }

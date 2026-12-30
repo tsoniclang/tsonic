@@ -1,14 +1,4 @@
-import type { NodeId } from "../../syntax/nodes/node.js";
-import {
-    NumericOperator,
-    opAdd,
-    opSubtract,
-    opMultiply,
-    opNegate,
-    opPower,
-    opDivide,
-    opRemainder,
-} from "../../syntax/tokens/operators.js";
+import { NumericOperator, opAdd, opSubtract, opMultiply, opNegate, opPower } from "../../syntax/tokens/operators.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -146,6 +136,7 @@ const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
+const conditionKind = new Qualifier("condition");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
 const typeIdentity = new Operation("typeid");
@@ -178,21 +169,10 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
-    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
-
-export class OperatorRequirement implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly operator: NumericOperator;
-
-    constructor(site: NodeId, operator: NumericOperator) {
-        this.site = site;
-        this.operator = operator;
-    }
-}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
@@ -223,15 +203,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<WrappingOperator>(this.meaning) ? this.meaning : null;
     }
 
-    operatorRequirement(): NumericOperator | null {
-        return is<NumericOperator>(this.meaning) ? this.meaning : null;
-    }
-
     isCapability(): boolean {
         return (
             this.isPlain() ||
             this.isNonNull() ||
-            this.operatorRequirement() !== null ||
             is<TransferCapability>(this.meaning) ||
             is<ThreadCapability>(this.meaning)
         );
@@ -328,6 +303,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean {
         return this.qualifier(quotedAccess);
     }
+    isCondition(): boolean {
+        return this.qualifier(conditionKind);
+    }
     isConstructorBound(): boolean {
         return this.qualifier(constructorBound);
     }
@@ -395,9 +373,6 @@ export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | nu
 }
 
 function spelling(meaning: Meaning): string {
-    if (is<NumericOperator>(meaning)) {
-        return meaning.label;
-    }
     if (is<NumericDomain>(meaning)) {
         return meaning.name();
     }
@@ -444,17 +419,13 @@ export class CoreCatalog {
         this.declare(dropDecorator, "lang:classes");
         this.declare(finishDecorator, "lang:classes");
         this.declare(mutableAccess, "lang:ownership");
-        this.declare(opAdd, "lang:capabilities");
-        this.declare(opSubtract, "lang:capabilities");
-        this.declare(opMultiply, "lang:capabilities");
-        this.declare(opDivide, "lang:capabilities");
-        this.declare(opRemainder, "lang:capabilities");
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
         this.declare(cloneOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
+        this.declare(conditionKind, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");
         this.declare(wrappingAdd, "lang:arithmetic");
         this.declare(wrappingSubtract, "lang:arithmetic");

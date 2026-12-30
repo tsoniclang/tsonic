@@ -92,6 +92,12 @@ class LanguageModules {
 
     request(this: mut<LanguageModules>, text: string): void {
         this.asked.intern(text);
+        if (text === "lang:all") {
+            this.asked.intern("lang:capabilities");
+        }
+        if (text === "lang:all" || text === "lang:capabilities") {
+            this.asked.intern("lang:arithmetic");
+        }
     }
 
     prepare(this: mut<LanguageModules>, core: CoreCatalog, start: uint32): void {
@@ -123,9 +129,19 @@ class LanguageModules {
         for (let i: uint32 = 0; i < count / 2; i += 1) {
             swapRows(this.files, i, count - 1 - i);
         }
+        const start = rowCount(files);
         while (rowCount(this.files) !== 0) {
-            appendRow(files, popRow(this.files));
-            closure.add(createList<ModuleTarget>(), null);
+            let source = popRow(this.files);
+            let edges = createList<ModuleTarget>();
+            for (let i: uint32 = 0; i < source.pathCount(); i += 1) {
+                const slot = this.placed.lookup(source.pathText(i));
+                if (slot === null) {
+                    throw new Error("Missing language dependency");
+                }
+                appendRow<ModuleTarget>(edges, new Id<SyntaxFile>(start + slot));
+            }
+            appendRow(files, move(source));
+            closure.add(move(edges), null);
             closure.ambients.addFile(new TargetSet());
         }
     }

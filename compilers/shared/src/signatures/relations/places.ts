@@ -22,7 +22,7 @@ import {
     GroupedType,
     TypeApplication,
     TypeSequence,
-    QualifiedType,
+    IntersectionType,
     UnionType,
 } from "../../syntax/nodes/type-syntax.js";
 import type { Environment } from "../../types/rows/environments.js";
@@ -265,8 +265,8 @@ class Reader {
         }
         if (is<GroupedType>(form)) {
             this.push(form.inner.of(node), cursor.use);
-        } else if (is<QualifiedType>(form)) {
-            this.push(form.base.of(node), cursor.use);
+        } else if (is<IntersectionType>(form)) {
+            this.push(syntax.child(node, 0), cursor.use);
         } else if (is<ArrayType>(form)) {
             this.push(form.element.of(node), cursor.use);
         } else if (is<TypeSequence>(form) && form.role.same(sequenceRecord)) {

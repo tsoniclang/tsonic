@@ -1,12 +1,20 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { issueKIND01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { ConditionalType, Entry, Inferred, TypeApplication, TypeSequence } from "../../syntax/nodes/type-syntax.js";
+import { Identifier } from "../../syntax/nodes/production.js";
+import { sequenceEntries } from "../../syntax/tokens/declaration-roles.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
-import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { PartName } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type CoreCatalog, typeRole, valueRole } from "../declarations/core.js";
-import { type DeclarationId, exported } from "../declarations/declaration.js";
+import { type DeclarationId, exported, nameId } from "../declarations/declaration.js";
 import {
     ClassValue,
     ConstantValue,
@@ -15,6 +23,7 @@ import {
     Family,
     firstSource,
     Targets,
+    TypeBinder,
     type SourceValue,
 } from "../declarations/symbol.js";
 
@@ -142,5 +151,149 @@ export class Heads {
         }
         const first = firstSource(this.value(name, false));
         return first === null ? null : syntax.definition(first.position);
+    }
+}
+
+class Scope implements ImplicitlyCopyable {
+    readonly root: uint32;
+    readonly end: uint32;
+    readonly condition: uint32 | null;
+
+    constructor(root: uint32, end: uint32, condition: uint32 | null) {
+        this.root = root;
+        this.end = end;
+        this.condition = condition;
+    }
+}
+
+class LocalType implements ImplicitlyCopyable {
+    readonly declaration: NodeId;
+    readonly ordinal: uint32;
+    readonly start: uint32;
+
+    constructor(declaration: NodeId, ordinal: uint32, start: uint32) {
+        this.declaration = declaration;
+        this.ordinal = ordinal;
+        this.start = start;
+    }
+}
+
+// Preorder intervals let a nested domain hide an outer name without changing the outer table.
+// The same capture in two positions has one declaration and therefore one substitution key.
+export class TypeScopes {
+    private stack: List<Scope>;
+    private rows: List<LocalType>;
+    private names: PairIndex;
+    private declared: PairIndex;
+    private holes: PairIndex;
+
+    constructor() {
+        this.stack = createList<Scope>();
+        this.rows = createList<LocalType>();
+        this.names = new PairIndex();
+        this.declared = new PairIndex();
+        this.holes = new PairIndex();
+    }
+
+    private domain(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, list: NodeId, reports: mut<Reports>): boolean {
+        appendRow(this.stack, new Scope(site.position, syntax.subtreeEnd(site), null));
+        for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+            const term = syntax.child(list, slot);
+            const data = syntax.production(term);
+            if (!is<Entry>(data)) {
+                continue;
+            }
+            const domain = data.domain.of(term);
+            const head = syntax.production(domain);
+            if (is<Identifier>(head) && syntax.spelling(domain, head) === "_") {
+                this.holes.insert(domain.position, 0, 0);
+            }
+            const label = data.label;
+            if (label === null) {
+                continue;
+            }
+            const name = label.of(term);
+            const key = nameId(syntax, name);
+            this.declared.insert(key.position, 0, 0);
+            const previous = this.names.insert(site.position, key.position, rowCount(this.rows));
+            if (previous === null) {
+                appendRow(this.rows, new LocalType(term, slot, syntax.subtreeEnd(term)));
+            } else {
+                const earlier = rowAt(this.rows, previous).declaration;
+                if (
+                    !reports.report(
+                        Finding.plain(issueKIND01, syntax.span(name), syntax.span(syntax.child(earlier, 0))),
+                    )
+                ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private capture(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, name: NodeId): void {
+        for (let index = rowCount(this.stack); index > 0; index -= 1) {
+            const frame = rowAt(this.stack, index - 1);
+            if (frame.condition === null || site.position < frame.condition) {
+                continue;
+            }
+            const key = nameId(syntax, name);
+            this.declared.insert(key.position, 0, 0);
+            const next = rowCount(this.rows);
+            if (this.names.insert(frame.root, key.position, next) === null) {
+                appendRow(this.rows, new LocalType(site, next, site.position));
+            }
+            return;
+        }
+    }
+
+    enter(this: mut<TypeScopes>, syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
+        while (rowCount(this.stack) !== 0 && rowAt(this.stack, rowCount(this.stack) - 1).end <= site.position) {
+            popRow(this.stack);
+        }
+        const data = syntax.production(site);
+        if (is<ConditionalType>(data)) {
+            appendRow(
+                this.stack,
+                new Scope(site.position, data.no.of(site).position, data.condition.of(site).position),
+            );
+        } else if (is<Inferred>(data)) {
+            this.capture(syntax, site, data.name.of(site));
+        } else if (is<TypeApplication>(data) && data.inputs.count !== 0) {
+            for (let slot: uint32 = 0; slot < data.inputs.count; slot += 1) {
+                const term = syntax.child(site, data.inputs.first + slot);
+                const input = syntax.production(term);
+                if (slot === 0 && is<TypeSequence>(input) && input.role.same(sequenceEntries)) {
+                    return this.domain(syntax, site, term, reports);
+                }
+                if (is<Identifier>(input) && syntax.spelling(term, input) === "_") {
+                    this.holes.insert(term.position, 0, 0);
+                }
+            }
+        }
+        return true;
+    }
+
+    binding(owner: DeclarationId, name: NameId, site: NodeId): TypeBinder | null {
+        for (let index = rowCount(this.stack); index > 0; index -= 1) {
+            const frame = rowAt(this.stack, index - 1);
+            const slot = this.names.lookup(frame.root, name.position);
+            if (slot !== null) {
+                const local = rowAt(this.rows, slot);
+                if (local.start <= site.position) {
+                    return new TypeBinder(new DeclaredType(owner, local.declaration), local.ordinal);
+                }
+            }
+        }
+        return null;
+    }
+
+    known(name: NameId): boolean {
+        return this.declared.lookup(name.position, 0) !== null;
+    }
+
+    hole(site: NodeId): boolean {
+        return this.holes.lookup(site.position, 0) !== null;
     }
 }

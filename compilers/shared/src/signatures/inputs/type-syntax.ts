@@ -3,7 +3,8 @@ import {
     ArrayType,
     TypeApplication,
     GroupedType,
-    QualifiedType,
+    IntersectionType,
+    Entry,
     UnionType,
     FunctionType,
     TypeSequence,
@@ -22,7 +23,6 @@ import {
     routineMethod,
     routineRequirement,
     sequenceEntries,
-    sequenceEntry,
     sequenceRecord,
 } from "../../syntax/tokens/declaration-roles.js";
 import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
@@ -517,7 +517,7 @@ export class TypeReader {
         if (is<FunctionType>(kind)) {
             return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
         }
-        if (is<QualifiedType>(kind)) {
+        if (is<IntersectionType>(kind)) {
             return this.qualified(node, types, reports);
         }
         if (is<UnionType>(kind)) {
@@ -530,7 +530,7 @@ export class TypeReader {
             return this.record(node, types, reports);
         }
         // A declaration of the program can have the name `typefn`, and it takes no entries.
-        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntry)) {
+        if (is<Entry>(kind)) {
             return null;
         }
         if (is<TypeSequence>(kind) && kind.role.same(sequenceEntries)) {

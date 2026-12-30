@@ -36,14 +36,6 @@ export class FunctionType implements ImplicitlyCopyable {
     }
 }
 
-export class QualifiedType implements ImplicitlyCopyable {
-    readonly base: Child;
-
-    constructor(base: Child) {
-        this.base = base;
-    }
-}
-
 export class UnionType implements ImplicitlyCopyable {
     readonly members: Siblings;
 
@@ -70,16 +62,60 @@ export class TypeSequence implements ImplicitlyCopyable {
     }
 }
 
+export class Entry implements ImplicitlyCopyable {
+    readonly label: Child | null;
+    readonly domain: Child;
+
+    constructor(label: Child | null, domain: Child) {
+        this.label = label;
+        this.domain = domain;
+    }
+}
+
+export class ConditionalType implements ImplicitlyCopyable {
+    readonly subject: Child;
+    readonly condition: Child;
+    readonly yes: Child;
+    readonly no: Child;
+
+    constructor(subject: Child, condition: Child, yes: Child, no: Child) {
+        this.subject = subject;
+        this.condition = condition;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Inferred implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly restriction: Child | null;
+
+    constructor(name: Child, restriction: Child | null) {
+        this.name = name;
+        this.restriction = restriction;
+    }
+}
+
+export class IntersectionType implements ImplicitlyCopyable {
+    readonly members: Siblings;
+
+    constructor(members: Siblings) {
+        this.members = members;
+    }
+}
+
 export class TypeParameter implements ImplicitlyCopyable {
     readonly name: Child;
     readonly bounds: Siblings;
-    // Behind the bounds.
     readonly defaultType: Child | null;
 
-    constructor(name: Child, bounds: Siblings, defaultType: Child | null) {
+    readonly output: boolean;
+
+    constructor(name: Child, bounds: Siblings, defaultType: Child | null, output: boolean) {
         this.name = name;
         this.bounds = bounds;
         this.defaultType = defaultType;
+        this.output = output;
     }
 }
 
@@ -95,9 +131,12 @@ export type TypeSyntax =
     | TypeApplication
     | ArrayType
     | FunctionType
-    | QualifiedType
     | UnionType
     | GroupedType
     | TypeSequence
     | TypeParameter
+    | Entry
+    | ConditionalType
+    | Inferred
+    | IntersectionType
     | NegativeArgument;

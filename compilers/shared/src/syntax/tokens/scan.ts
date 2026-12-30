@@ -12,6 +12,9 @@ import {
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import {
     type Terminal,
+    tokenAmp,
+    tokenLBracket,
+    tokenQuestion,
     tokenArrow,
     tokenBooleanType,
     tokenColon,
@@ -328,6 +331,10 @@ export class Scanner {
             }
             typeStart =
                 kind.same(tokenLess) ||
+                kind.same(tokenLBracket) ||
+                kind.same(tokenAmp) ||
+                kind.same(tokenQuestion) ||
+                (kind.same(tokenWord) && this.wordIs("extends")) ||
                 kind.same(tokenComma) ||
                 kind.same(tokenColon) ||
                 kind.same(tokenLParen) ||

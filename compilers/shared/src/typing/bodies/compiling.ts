@@ -19,7 +19,7 @@ import {
     GroupedType,
     TypeApplication,
     TypeSequence,
-    QualifiedType,
+    IntersectionType,
     UnionType,
 } from "../../syntax/nodes/type-syntax.js";
 import type { Quotation } from "../../types/formation/quotations.js";
@@ -138,9 +138,15 @@ class Uses {
             const node = new Id<Node>(position);
             const data = context.bindings.syntax().production(node);
             const written =
-                is<TypeApplication | ArrayType | FunctionType | QualifiedType | UnionType | GroupedType | TypeSequence>(
-                    data,
-                ) ||
+                is<
+                    | TypeApplication
+                    | ArrayType
+                    | FunctionType
+                    | IntersectionType
+                    | UnionType
+                    | GroupedType
+                    | TypeSequence
+                >(data) ||
                 (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName)));
             const type = written ? context.headers.typeAt(node) : null;
             if (type === null) {

@@ -267,9 +267,13 @@ export class Inputs {
         return call === null ? null : new Id<Node>(call);
     }
 
+    application(this: mut<Inputs>, site: NodeId, binder: NodeId): void {
+        this.formals.insert(site.position, 0, binder.position);
+    }
+
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
         if (binder !== null) {
-            this.formals.insert(site.position, 0, binder.position);
+            this.application(site, binder);
         }
         if (is<LocalValue>(source)) {
             this.require(source.site, site);

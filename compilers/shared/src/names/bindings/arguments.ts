@@ -1,21 +1,24 @@
 import { is, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { sequenceEntries, sequenceEntry } from "../../syntax/tokens/declaration-roles.js";
-import { TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
+import { sequenceEntries } from "../../syntax/tokens/declaration-roles.js";
+import { Entry, TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { typeParameters } from "./inputs.js";
 
-// The bounds of a type parameter are the children behind its name. An entry of `typefn<[A, B]>` has only bounds.
+// The bounds of a type parameter are the children behind its name. A constructor entry has a domain after its optional label.
 export function boundCount(syntax: Syntax, binder: NodeId): uint32 {
     const data = syntax.production(binder);
-    if (is<TypeSequence>(data) && data.role.same(sequenceEntry)) {
-        return syntax.childCount(binder);
+    if (is<Entry>(data)) {
+        return 1;
     }
     return is<TypeParameter>(data) ? data.bounds.count : 0;
 }
 
 export function boundAt(syntax: Syntax, binder: NodeId, slot: uint32): NodeId {
     const data = syntax.production(binder);
+    if (is<Entry>(data)) {
+        return data.domain.of(binder);
+    }
     return syntax.child(binder, is<TypeParameter>(data) ? data.bounds.first + slot : slot);
 }
 
@@ -25,7 +28,7 @@ export function entriesOf(syntax: Syntax, binder: NodeId): NodeId | null {
         return null;
     }
     const bound = boundAt(syntax, binder, 0);
-    if (!is<TypeApplication>(syntax.production(bound)) || syntax.childCount(bound) !== 2) {
+    if (!is<TypeApplication>(syntax.production(bound)) || syntax.childCount(bound) < 2) {
         return null;
     }
     const list = syntax.child(bound, 1);

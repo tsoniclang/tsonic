@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueBIND01, issueSIG10 } from "../../diagnostics/codes.js";
+import { issueBIND01, issueBIND04, issueSIG10 } from "../../diagnostics/codes.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -34,6 +34,8 @@ import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/s
 import type { Syntax } from "../../syntax/tree/tree.js";
 import {
     ArrayType,
+    Inferred,
+    ConditionalType,
     NegativeArgument,
     GroupedType,
     TypeApplication,
@@ -48,6 +50,7 @@ import { distinctFields, namesFields } from "../declarations/fields.js";
 import { boundCount, requiredOf } from "../bindings/arguments.js";
 import { moduleReceiver, parameters, typeNames, typeParameters } from "../bindings/inputs.js";
 import type { Links } from "../modules/links.js";
+import { TypeScopes } from "../bindings/heads.js";
 import { Region } from "../bindings/locals.js";
 import type { Declarations } from "../bindings/members.js";
 import { ClassConstants } from "./class-constants.js";
@@ -73,6 +76,7 @@ export class Resolver {
         VisibleNames,
         { syntax: syntax; links: links; declared: declared; rows: rows; reports: reports }
     >;
+    private scopes: TypeScopes;
     private arrows: NodeList;
     private missing: NodeList;
     private next: uint32;
@@ -91,6 +95,7 @@ export class Resolver {
         reports: mut<Reports>,
     ) {
         this.names = new VisibleNames(syntax, declared, links, rows, reports);
+        this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
         this.missing = new IdList<Node>();
         this.next = 0;
@@ -156,6 +161,10 @@ export class Resolver {
     private candidate(this: mut<Resolver>, owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
         const syntax: borrow<Syntax> = this.names.syntax;
         const data = syntax.production(site);
+        if (is<TypeApplication>(data) && binder !== null) {
+            this.names.rows.inputs.application(site, binder);
+            return;
+        }
         if (is<Member>(data)) {
             this.names.rows.inputs.expression(syntax, site);
         }
@@ -254,6 +263,11 @@ export class Resolver {
     }
 
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
+        if (this.scopes.known(nameId(this.names.syntax, site))) {
+            return this.names.reports.report(
+                Finding.named(issueBIND04, this.names.syntax.span(site), spelling(this.names.syntax, site), null),
+            );
+        }
         const finding = unknownName(this.names.syntax, this.names.links, this.names.declared.heads, site, true);
         return finding === null || this.names.reports.report(move(finding));
     }
@@ -261,6 +275,41 @@ export class Resolver {
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
         const label = this.names.syntax.spelling(site, data);
+        if (label === "_" && site.position >= this.patternEnd && this.scopes.hole(site)) {
+            return true;
+        }
+        const bound = this.scopes.binding(owner, name, site);
+        if (bound !== null) {
+            this.names.rows.inputs.types.exchange(site, bound);
+            return true;
+        }
+        if (data.role.same(typeHeadName) && site.position > 0) {
+            const use = new Id<Node>(site.position - 1);
+            if (
+                (this.names.rows.inputs.extent(use) || this.names.rows.inputs.pending(use)) &&
+                is<TypeApplication>(this.names.syntax.production(use))
+            ) {
+                const value = this.names.moduleValue(site);
+                if (is<Family>(value)) {
+                    this.names.rows.values.exchange(site, value);
+                    const formals = typeParameters(
+                        this.names.syntax,
+                        this.names.syntax.definition(value.first.position),
+                    );
+                    this.argumentsOf(owner, use, formals, 1);
+                    if (
+                        this.names.rows.inputs.extent(use) ||
+                        this.names.rows.inputs.staticInput(this.names.syntax, use) !== null
+                    ) {
+                        return true;
+                    }
+                    if (this.names.typeMeaning(owner, site) === null) {
+                        this.missing.append(use);
+                        return true;
+                    }
+                }
+            }
+        }
         if (this.names.rows.inputs.computed(site)) {
             const base = this.names.rows.inputs.source(this.names.syntax, site);
             this.names.rows.behind(site, base);
@@ -466,7 +515,7 @@ export class Resolver {
             this.extent(owner, size);
             if (
                 !data.construction ||
-                is<StaticAtom | NegativeArgument>(form) ||
+                is<StaticAtom | NegativeArgument | TypeApplication>(form) ||
                 (is<Identifier>(form) && form.role.same(typeNameRole))
             ) {
                 continue;
@@ -650,6 +699,16 @@ export class Resolver {
             return true;
         }
         const data = this.names.syntax.production(site);
+        if (
+            is<TypeApplication | Inferred | Identifier | ConditionalType>(data) &&
+            !this.scopes.enter(this.names.syntax, site, this.names.reports)
+        ) {
+            return false;
+        }
+        if (is<Inferred>(data)) {
+            const key = nameId(this.names.syntax, data.name.of(site));
+            this.names.rows.inputs.types.exchange(site, this.scopes.binding(owner, key, site));
+        }
         if (is<SlashLiteral>(data)) {
             this.names.rows.required.insert(owner.position, 1, 0);
         }
@@ -724,8 +783,11 @@ export class Resolver {
     private unknowns(this: mut<Resolver>): boolean {
         for (let index: uint32 = 0; index < this.missing.count(); index += 1) {
             const site = this.missing.at(index);
-            if (this.names.rows.inputs.staticInput(this.names.syntax, site) === null && !this.unknown(site)) {
-                return false;
+            if (this.names.rows.inputs.staticInput(this.names.syntax, site) === null) {
+                const data = this.names.syntax.production(site);
+                if (!this.unknown(is<TypeApplication>(data) ? data.head.of(site) : site)) {
+                    return false;
+                }
             }
         }
         return true;
