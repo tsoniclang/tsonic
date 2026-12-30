@@ -264,15 +264,15 @@ function directWaits(program: Program, bodies: BodyList, body: uint32, graph: mu
         if (!is<ExpressionRef>(node)) {
             continue;
         }
-        const wait = rowAt(tree.expressions, node.position).kind;
-        if (!is<Wait<Child, Pause>>(wait)) {
+        const wait = rowAt(tree.expressions, node.position);
+        if (!is<Wait<Child, Pause>>(wait.kind)) {
             continue;
         }
-        const task = rowAt(tree.expressions, wait.task.expression.position).kind;
-        if (!is<InvocationNode<Child, Target>>(task)) {
+        const task = rowAt(tree.expressions, wait.kind.task.expression.position);
+        if (!is<InvocationNode<Child, Target>>(task.kind)) {
             continue;
         }
-        const callee = frameBody(program, bodies, task.target);
+        const callee = frameBody(program, bodies, task.kind.target);
         if (callee !== null && !bodies.form(program, callee).yields) {
             graph.connect(body, callee);
         }
