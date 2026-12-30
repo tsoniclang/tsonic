@@ -56,6 +56,12 @@ not infer a class from source locations. Skip native aliases and trait
 requirements. In `selection/members` resolve the home,
 private worker and callable path once per selected instance. `project/emission`
 passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
+The first input is `self` when its type is exactly the owner, `&self` or `&mut self` when it is a reference to it. A sequence
+producer and a receiver with a slot of its own keep a named first input.
+
+A constructor whose class has no field, no loan and no end needs no variable for the value under construction. It
+returns the name of the class.
+
 An inherent implementation needs a Rust-local owner. A method of an external type stays in the generating module with the receiver first. Keep generated identifiers distinct from authored members.
 Use `new` for a constructor, the source identifier for other members and the
 ordinary Rust escaping rules. A collision within a closed owner needs a
@@ -311,6 +317,21 @@ A slash expression enters as constant data. Write calls, choices and loops of th
         }
         return Ok(sum);
     }
+
+### Loans of arguments and callbacks
+
+A union has no pointer form. A place of a union that is only read stays that place in an argument, also when shared
+calls the use a copy: the read enum lends each arm out of it. An earlier argument that is kept across a later one holds
+the address of the place. No arm is cloned for a reading.
+
+A closure that captures only loans has no end, even when another closure of its function type has one. The storage of its
+own type ends without a call.
+
+A callback that a native owner keeps stands in `Held`. When its end needs the executor it stands in `OwnedWith`, with a
+clone of the executor of the call that hands it over. The adapter calls the function through that owner in both forms.
+
+A native parameter that takes a closure without a failure result refuses an action that can fail. The failure would have
+no receiver.
 
 ### Stored registration and delivery callbacks
 

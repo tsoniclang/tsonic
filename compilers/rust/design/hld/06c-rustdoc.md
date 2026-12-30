@@ -394,3 +394,11 @@ Select an inherent method or a uniquely resolved public trait method. Preserve t
 latter. A competing method cannot supply a binding merely by being listed first. Private uses expose no bindings.
 For example, `pub use tsonic_runtime::Unknown as Handle` exposes the same owner with the selected Clone method.
 A private use or a second struct spelling without that implementation cannot provide the same link.
+
+## Names in a compared signature
+
+The types of a bound function are compared by the name of the type at its definition. A public path can end in another
+name: `pub use tsonic_runtime::Unknown as Handle` gives the path `Handle` and the type `Unknown`. The link keeps both.
+
+The standard library is documented by the installed `rustdoc` too. A missing tool is therefore named by RUST_VERSION for
+every crate, the standard library included.

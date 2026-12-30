@@ -24,7 +24,7 @@ export class CallbackInput {
 
     constructor(
         source: Id<Expression>,
-        ownedValue: boolean,
+        accessor: string | null,
         conversions: List<string>,
         executor: CallbackExecutor | null,
         retained: boolean,
@@ -33,6 +33,7 @@ export class CallbackInput {
     }
 }
 
+/** [lld] Call a callback inside its native closure. accessor names the method of the owner that keeps the function, or null for a function that is only lent. */
 export function invokeCallback(
     tree: mut<Tree>,
     local: Id<Binding>,

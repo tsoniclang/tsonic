@@ -16,8 +16,9 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
     design();
 }
 
-/** [lld] Whether the saved copy of a number is its source itself: a literal, or a local which never changes and has no address. The
- * use then takes the source and writes no name. Called for each finished use by expressions/expression. */
-export function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+/** [lld] Whether a saved value needs no name of its own: a literal or an unchanging local, a grown value, or the loan of a complete list
+ * that would otherwise move into the future of an async body together with its owner. Called for each finished use by
+ * expressions/expression. */
+export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
     design();
 }

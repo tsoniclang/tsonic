@@ -20,6 +20,7 @@ export class Fact {
 
 export class Link {
     path: string;
+    home: string;
     fields: {
         source: string;
         native: string;

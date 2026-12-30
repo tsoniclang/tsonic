@@ -88,6 +88,11 @@ export function coercedItem(page: Source, type: TypeId): boolean {
     design();
 }
 
+/** [lld] Whether a use only reads a union at its place. Such a use stays that place, because the read enum lends each arm out of it. Called by the use itself and by calls that keep an earlier argument. */
+export function readsUnion(page: Source, use: Use): boolean {
+    design();
+}
+
 /** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     design();

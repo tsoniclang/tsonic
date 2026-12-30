@@ -583,6 +583,7 @@ export class NativeField implements ImplicitlyCopyable {
 export class Callback implements ImplicitlyCopyable {
     retainExecutor: boolean;
     suppliedExecutor: boolean;
+    endExecutor: boolean;
     readonly source: Id<Expression>;
     readonly local: Id<Binding>;
     readonly inputs: Run<Binding>;

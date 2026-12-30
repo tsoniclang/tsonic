@@ -431,6 +431,9 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
 - A warning belongs either to the author or to the writer. An authored item or value that nothing uses is harmless and gets its allowance on that item, or its record in RustFile.authored. A warning about code that only the writer made is a defect of the writer, and the text that causes it is not written:
   - A discarded value without an effect, a move or a failure has no statement. Every other discarded comparison or arithmetic result stands behind `let _ =`.
+  - A declared class or union has one `#[allow(dead_code)]` on its item. A program can name a class without making a value of it, or keep a field that nothing reads.
+  - An unused value or an unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
+  - A name gets `#[allow(non_snake_case)]` by Rust's own rule: a capital letter, or two underscores between other characters. The rule reads the complete printed name, `get_` of a record getter included.
   - A module constant is written only when a selected body reads it by its name.
   - A constructor ends at the first part that never arrives. The parts after it have no statement.
   - A route through a finalizer that never completes has no continuation, so it selects no label.
@@ -571,7 +574,7 @@ The user owns `Cargo.toml`. Its binary target points to the generated program.
     [profile.release]
     panic = "abort"
 
-Use `cargo add --path node_modules/@tsonic/rust/runtime` to add this dependency. npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder.
+Use `cargo add --path node_modules/@tsonic/rust/runtime` to add this dependency. npm resolves the source library. The user adds a Cargo path dependency on its installed folder only when it supplies Rust code. Resolve `path` relative to the root, including a custom output folder. The installed runtime is found as Node finds a package: the first `node_modules/@tsonic/rust` in the project folder or in a folder above it. npm installs the packages of a workspace in the folder of the workspace, so a project inside of one names its runtime there.
 For a Rust library the root is `lib.rs` in that folder, with no application entry. A source library has a different root, `src/native.rs`, and no generated output. Pure Tsonic packages need no Cargo project. A local Cargo scaffold for a multi-target library keeps its empty root outside the source folder.
 
 `edition` has to be `2024`, otherwise the command refuses with RUST_VERSION before it writes. The release profile above is optional. The native guard aborts the process if a panic unwinds out of a crate, before it can cross a generated frame ([part 6](06-libraries.md#7-links-and-calls)).

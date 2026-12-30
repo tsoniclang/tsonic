@@ -422,16 +422,14 @@ function change(dst: mut<File>, n: int32): void {
 ```
 
 ```rust
-fn change(dst: &mut Option<File>, n: i32) -> Result<(), Failure> {
+fn change(dst: &mut File, n: i32) -> Result<(), Failure> {
     let next = acquire(n)?;
-    let old = dst.take().expect("occupied at replacement");
-    let result = old.try_release();
-    *dst = Some(next);
-    result
+    let old = core::mem::replace(dst, next);
+    old.try_release()
 }
 ```
 
-The mutable argument is the selected owner home. This Option represents the vacancy during explicit consumption. An occupied entry warrants take. An acquisition failure leaves the old file untouched. A failed old end still installs next before the handler sees the result. There is no second install.
+The mutable argument is the selected owner home. The new file is ready before the old one leaves, so the place is never empty. An acquisition failure leaves the old file untouched. A failed old end still installs next before the handler sees the result. There is no second install.
 
 ## 13. Return through catch and finally
 
