@@ -44,6 +44,14 @@ import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
+function requiredBinder(bindings: Bindings, formal: Variable): NodeId {
+    const syntax = bindings.syntax();
+    const list = typeParameters(syntax, bindings.definition(formal.declaration));
+    return list === null || formal.position >= syntax.childCount(list)
+        ? bindings.nameNode(formal.declaration)
+        : syntax.child(list, formal.position);
+}
+
 function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predicate: TypeId, site: NodeId): NodeId {
     const formal = filled.parameter;
     const syntax = bindings.syntax();
@@ -176,7 +184,7 @@ class Trial implements ImplicitlyCopyable {
         const given = subjectType(this.use.actual);
         const count = required.entries.count;
         const at = bindings.syntax().span(this.site);
-        const declaration = bindings.nameNode(asked.declaration);
+        const declaration = requiredBinder(bindings, asked);
         if (
             headers.types().constructorArity(given) !== count ||
             count === 0 ||
@@ -189,7 +197,7 @@ class Trial implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < count; i += 1) {
             const formal = headers.types().variable(headers.types().argument(entries, i));
             if (!compatible(headers.types(), formal, actuals.at(i), pending)) {
-                return new Excluded(bindings.nameNode(formal.declaration), incompatible);
+                return new Excluded(declaration, incompatible);
             }
         }
         const result = headers.openConstructor(given, actuals, reports, at);
@@ -256,6 +264,14 @@ export function takesAll(
     reports: mut<Reports>,
 ): boolean {
     const before = reports.findingCount();
+    const expected = domain(headers.types(), use.parameter).entries.count;
+    const actual = headers.types().constructorArity(subjectType(use.actual));
+    if (actual !== expected) {
+        const syntax = bindings.syntax();
+        const declared = syntax.span(requiredBinder(bindings, use.parameter));
+        reports.report(Finding.difference(issueKIND02, syntax.span(site), declared, expected, actual));
+        return false;
+    }
     const unmet = excluded(bindings, headers, use, site, reports);
     if (reports.stopped() || reports.findingCount() !== before) {
         return false;

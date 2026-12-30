@@ -11,7 +11,7 @@ import { typeParameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../../types/domains/domains.js";
 import { type Subject, type SubjectId, subjectScope, subjectType } from "../../types/formation/bounds.js";
@@ -102,14 +102,14 @@ export class Inference {
     // What the parameters want for the arguments, with what is known at the start of a round of claims.
     private inputs: TypeList;
     // The claims among which nothing decided in the last round.
-    private possible: IdList<Node>;
+    private possible: List<Span>;
     private observed: List<SubjectId | null>;
 
     constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
         this.call = call;
         this.inputs = move(inputs);
         this.observed = createList<SubjectId | null>();
-        this.possible = new IdList<Node>();
+        this.possible = createList<Span>();
         this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
         this.remainders = createList<Remainder>();
@@ -190,9 +190,9 @@ export class Inference {
             reports.report(Finding.plain(issueCALL06, syntax.span(answer.site), syntax.span(other)));
             return null;
         }
-        this.possible = new IdList<Node>();
-        for (let i: uint32 = 0; i < answers.open.count(); i += 1) {
-            this.possible.append(answers.open.at(i));
+        this.possible = createList<Span>();
+        for (let i: uint32 = 0; i < rowCount(answers.open); i += 1) {
+            appendRow(this.possible, rowAt(answers.open, i));
         }
         this.settle(context, reports);
         if (this.slots.filled === before && !reports.stopped() && !this.heads(context, reports)) {
@@ -530,12 +530,12 @@ export class Inference {
 
     // The finding for a parameter without a type, with the claims that are possible.
     private open(syntax: Syntax, node: NodeId, binder: NodeId): Finding {
-        if (this.possible.count() === 0) {
+        if (rowCount(this.possible) === 0) {
             return Finding.hinted(issueCALL06, syntax.span(node), syntax.span(binder), unnamed);
         }
         let trail = createList<Span>();
-        for (let i: uint32 = 0; i < this.possible.count(); i += 1) {
-            appendRow(trail, syntax.span(this.possible.at(i)));
+        for (let i: uint32 = 0; i < rowCount(this.possible); i += 1) {
+            appendRow(trail, rowAt(this.possible, i));
         }
         return Finding.compared(
             new Advice(issueCALL06, null, null, several),

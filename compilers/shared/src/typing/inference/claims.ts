@@ -1,12 +1,13 @@
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
+import type { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindInterface, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
@@ -129,11 +130,11 @@ export class Answers {
     // The claim of each question that has only one possible answer.
     found: List<Question>;
     // The claims among which nothing decides.
-    open: IdList<Node>;
+    open: List<Span>;
 
     constructor() {
         this.found = createList<Question>();
-        this.open = new IdList<Node>();
+        this.open = createList<Span>();
     }
 
     private submit(this: mut<Answers>, types: Types, answer: Solution, site: NodeId): void {
@@ -165,10 +166,23 @@ export class Answers {
             reports.commitFlow(start.count);
             return null;
         }
-        if (!reports.discardTrial(start)) {
-            this.open.append(question.site);
+        if (reports.findingCount() > start.count) {
+            let findings = createList<Finding>();
+            reports.withdraw(start.count, findings);
+            reports.discardTrial(start);
+            const conflict = rowAt(findings, rowCount(findings) - 1);
+            const first = conflict.related();
+            if (first !== null && conflict.trailCount() !== 0) {
+                appendRow(this.open, first);
+                for (let i: uint32 = 0; i < conflict.trailCount(); i += 1) {
+                    appendRow(this.open, conflict.trailAt(i));
+                }
+            } else {
+                appendRow(this.open, span);
+            }
             return null;
         }
+        reports.discardTrial(start);
         return answer === null ? null : new Solution(captures, answer);
     }
 
@@ -225,7 +239,7 @@ export class Answers {
                 continue;
             }
             if (chosen !== null) {
-                this.open.append(question.site);
+                appendRow(this.open, context.bindings.syntax().span(question.site));
                 return;
             }
             chosen = answer;

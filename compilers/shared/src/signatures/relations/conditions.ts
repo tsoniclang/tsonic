@@ -6,7 +6,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { headOf } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type ImplicitlyCopyable, type borrow, type mut, type uint32, is, Error } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type borrow, type mut, type uint32, is, move, Error } from "../../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -156,9 +156,11 @@ class Obligations implements ImplicitlyCopyable {
 class Result implements ImplicitlyCopyable {
     readonly answer: Answer;
     readonly obligations: uint32;
-    constructor(answer: Answer, obligations: uint32) {
+    readonly offer: NodeId | null;
+    constructor(answer: Answer, obligations: uint32, offer: NodeId | null) {
         this.answer = answer;
         this.obligations = obligations;
+        this.offer = offer;
     }
 }
 
@@ -253,10 +255,18 @@ class Proof {
         return this.member !== null || this.captures.count !== 0;
     }
 
-    private conflict(this: mut<Proof>): Result {
+    private conflict(this: mut<Proof>, first: NodeId | null, second: NodeId | null): Result {
         const code = this.member === null ? issueKIND01 : issueCALL06;
-        this.reports.report(Finding.plain(code, this.site, null));
-        return new Result(invalid, 0);
+        const syntax = this.bindings.syntax();
+        if (first !== null && second !== null && !first.same(second)) {
+            let trail = createList<Span>();
+            appendRow(trail, syntax.span(second));
+            this.reports.report(Finding.traced(code, this.site, syntax.span(first), move(trail)));
+        } else {
+            const source = first ?? second;
+            this.reports.report(Finding.plain(code, this.site, source === null ? null : syntax.span(source)));
+        }
+        return new Result(invalid, 0, null);
     }
 
     private link(this: mut<Proof>, left: uint32, right: uint32): uint32 {
@@ -299,6 +309,8 @@ class Proof {
         let proof: Proven | null = null;
         let pending: uint32 = 0;
         let conflict = false;
+        let offer: NodeId | null = null;
+        let other: NodeId | null = null;
         const base = group.save === null ? rowCount(this.results) - group.first : group.first;
         while (rowCount(this.results) > base) {
             const item = popRow(this.results);
@@ -309,39 +321,46 @@ class Proof {
                 failed = true;
             } else if (is<Undecided>(next)) {
                 waiting = next;
+            } else if (conflict) {
+                continue;
             } else if (proof === null) {
                 proof = next;
+                offer = item.offer ?? next.supplier;
                 pending = item.obligations;
             } else if (!compatible(proof, next)) {
+                other = offer;
+                offer = item.offer ?? next.supplier;
                 conflict = true;
             } else if (group.every) {
+                offer = offer ?? item.offer ?? next.supplier;
                 proof = combine(proof, next);
                 pending = this.link(item.obligations, pending);
             } else {
                 proof = next;
+                offer = item.offer ?? next.supplier;
                 pending = item.obligations;
             }
         }
         if (bad) {
-            return new Result(invalid, 0);
+            return new Result(invalid, 0, null);
         }
         if (group.every && failed) {
-            return new Result(no, 0);
+            return new Result(no, 0, null);
         }
         if (conflict) {
-            return this.conflict();
+            return this.conflict(offer, other);
         }
         if (waiting !== null && (group.every || proof === null || (group.choice && this.demand()))) {
-            return new Result(waiting, 0);
+            return new Result(waiting, 0, null);
         }
         if (proof !== null) {
-            return new Result(proof, pending);
+            return new Result(proof, pending, offer);
         }
-        return new Result(group.every ? yes : no, 0);
+        return new Result(group.every ? yes : no, 0, null);
     }
 
     private submit(this: mut<Proof>, answer: Answer): void {
-        appendRow<Work>(this.work, new Result(answer, 0));
+        appendRow<Work>(this.work, new Result(answer, 0, null));
     }
 
     private compare(this: mut<Proof>, actual: TypeId, expected: TypeId): Answer {
@@ -413,7 +432,7 @@ class Proof {
             this.headers.rewindClaims(mark);
             if (met) {
                 appendRow(this.obligations, new Obligations(0, 0, claim));
-                appendRow<Work>(this.work, new Result(yes, rowCount(this.obligations)));
+                appendRow<Work>(this.work, new Result(yes, rowCount(this.obligations), null));
                 return;
             }
         } else if (copy !== null) {
@@ -521,28 +540,29 @@ class Proof {
             }
         }
         if (bad || ambiguous) {
-            return new Result(bad ? invalid : no, 0);
+            return new Result(bad ? invalid : no, 0, null);
         }
         if (blocked !== null || chosen === null) {
-            return new Result(blocked ?? no, 0);
+            return new Result(blocked ?? no, 0, null);
         }
         const slot = step.slot;
         if (!independentResult(this.headers, chosen.result, this.origin, this.bindings, this.reports)) {
-            return new Result(no, 0);
+            return new Result(no, 0, null);
         }
         const answer = this.compare(chosen.result, slot.result);
         if (!is<Proven>(answer)) {
-            return new Result(answer, 0);
+            return new Result(answer, 0, null);
         }
         const member = this.member;
         if (member === null || !member.same(this.bindings.definition(slot.method))) {
-            return new Result(answer, obligations);
+            return new Result(answer, obligations, null);
         }
         const source = this.bindings.definition(chosen.method ?? slot.method);
         const scope = chosen.scope;
         return new Result(
             new Proven(answer.bindings, source, scope === null ? noArguments : scope.actuals),
             obligations,
+            source,
         );
     }
 
@@ -630,8 +650,9 @@ class Proof {
         }
         appendRow<Work>(this.work, new Fold(offered.types.count(), false, true, null));
         for (let end = offered.types.count(); end > 0; end -= 1) {
-            const answer = this.supplied(goal, contract, offered.types.at(end - 1), offered.sites.at(end - 1));
-            this.submit(answer);
+            const site = offered.sites.at(end - 1);
+            const answer = this.supplied(goal, contract, offered.types.at(end - 1), site);
+            appendRow<Work>(this.work, new Result(answer, 0, site));
         }
     }
 
@@ -731,7 +752,7 @@ class Proof {
             const prior: Entry = rowAt(this.answers, index);
             if (is<Active>(prior)) {
                 this.cycles += 1;
-                appendRow(this.results, new Result(new Undecided(goal.type), 0));
+                appendRow(this.results, new Result(new Undecided(goal.type), 0, null));
                 return;
             }
             if (prior !== null) {
