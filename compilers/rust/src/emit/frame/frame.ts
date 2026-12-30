@@ -1,4 +1,13 @@
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "@platform/core";
 import {
     Assign,
     Declare,
