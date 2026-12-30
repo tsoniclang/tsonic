@@ -56,19 +56,13 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
     return result;
 }
 
-export function give(
-    frame: mut<Frame>,
-    rows: TypedRows,
-    node: NodeId,
-    action: Yielding,
-    given: Taken,
-): Offer<Child, Pause> {
+export function give(frame: mut<Frame>, rows: TypedRows, action: Yielding, given: Taken): Offer<Child, Pause> {
     const source = rows.expressions.at(action.value);
     const value = widenInput(frame, source, action.element, given);
     if (value === null) {
         throw new Error("Lost the value of a converted offer");
     }
-    return offer(frame, new Origin(node, roleWritten), value);
+    return offer(frame, new Origin(source.node, roleWritten), value);
 }
 
 // The suspended item outlives its operand. Keep the resumption inside the

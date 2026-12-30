@@ -90,7 +90,7 @@
       "cases": [
         {
           "name": "peer-dependency-does-not-change-3",
-          "refused": [{ "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }]
+          "refused": [{ "code": "BODY03", "at": "int32(1)+2", "start": 52, "end": 62, "related": [{ "at": "value", "start": 43, "end": 48 }] }]
         },
         { "name": "peer-dependency-does-not-change-4", "refused": [{ "code": "NUM01", "at": "256", "start": 54, "end": 57 }] }
       ]
@@ -104,7 +104,7 @@
         },
         {
           "name": "shifts-contextualize-pure-left-operand-2",
-          "refused": [{ "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "(1+2)", "start": 44, "end": 49 }] }]
+          "refused": [{ "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "1+2", "start": 45, "end": 48 }] }]
         }
       ]
     },
