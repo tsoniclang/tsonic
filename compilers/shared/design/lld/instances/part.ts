@@ -3,6 +3,9 @@
  * Excludes: Which blocks run
  * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
  * closed part refers only to selected members, built-ins, constants and concrete types.
+ * Carry the direct operand positions and their closed live types from each retained call to its
+ * own BodyUse. Preserve separate occurrences of a shared open target until application projection.
+ * An ordinary use needs no additional entry.
  */
 
 import { design } from "../design.js";

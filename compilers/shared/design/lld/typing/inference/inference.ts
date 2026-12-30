@@ -6,6 +6,9 @@
  * Confirm all original applications and origin constraints. At CALL06 for see(new Pair<int32,
  * string>()) suggest Pair<_, string> as an explicit argument, never as a selected solution. Build the
  * hint from the actual class and a legal hole placement.
+ * For each inferred argument whose bound depends on an observation, retain the direct operand
+ * positions at that call. An occurrence in a nested type, a written type argument, or an untested
+ * operand cannot take a premise from another operand. The positions describe a use only.
  */
 
 import { design } from "../../design.js";

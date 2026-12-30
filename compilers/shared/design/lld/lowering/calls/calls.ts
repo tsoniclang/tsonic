@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Ordered preparation and handoff to the selected instance, also the target and inputs of a call through a value
  * Excludes: Name lookup, choice of the function type
+ * Carry the direct inferred operand positions of a place-dependent call with its open occurrence.
+ * Count the receiver once. Keep the prepared operands and the original result destination. Do not
+ * evaluate an operand again or encode a place, proof or source position in the instance key.
  */
 
 import { design } from "../../design.js";

@@ -8,6 +8,10 @@
  * Follow the only inhabited edge of a closed constant test, otherwise both. Keep evaluation of the
  * subject, loans, moves and ends on all retained paths. A failure while observing the subject
  * precedes either branch.
+ * At a retained call with observed operands capture their live members in the same place walk as
+ * the enclosing test, before taking the inputs or invalidating a loan. At a join include every
+ * feasible incoming arm. An unreachable occurrence contributes no request. Preserve the occurrence
+ * across compaction. Do not select a callee here.
  */
 
 import { design } from "../design.js";

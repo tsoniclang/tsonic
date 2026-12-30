@@ -4,6 +4,13 @@
  * Project the actual supplier once. Return its InstanceKey, interface SlotTarget or the selected
  * primitive witness. Carry the exact numeric domain and overflow policy when applicable. Never
  * reconstruct the primitive from the name of a requirement.
+ * Close each observed direct inferred argument to the union of all live members at its supplying
+ * positions. Retain the ordinary application when this is the whole argument. Otherwise recheck
+ * the selected signature, every operand, receiver, access, result and origin with those actuals.
+ * Apply this rule equally to functions, methods and constructors. A read can use an arm view.
+ * A replaceable input needs the exact storage type. A result must fit the surrounding type by
+ * the ordinary conversion rules. Never widen through an invariant constructor. On a mismatch
+ * diagnose the use and relate the enclosing application. Do not demand a body for a failed fit.
  */
 
 import type { Quotes } from "../../types/rows/type-rows.js";

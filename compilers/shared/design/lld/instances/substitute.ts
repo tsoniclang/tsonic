@@ -11,6 +11,11 @@
  * Replace a requirement uniformly with its selected call or built-in operation. Discharge one-sided
  * tests after evaluating the subject. A mixed test keeps only explicit tag members. No predicate or
  * constructor computation may reach a closed instruction.
+ * Use the application selected for this occurrence. For a proper subset, view the prepared inputs
+ * at their selected types and widen a fitting result back to its original destination on success
+ * only. Preserve failures, cleanup and loans. A singleton calls its suppliers directly. With all
+ * members live emit the ordinary call without another view, tag test or instance. Discharge every
+ * use-specific projection before publication.
  */
 
 import { design } from "../design.js";
