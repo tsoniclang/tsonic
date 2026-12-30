@@ -219,6 +219,16 @@ function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: bool
     design();
 }
 
+/** [lld] Complete observation and conversion after any required copy and save. */
+function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] A direct reading formal permits a nonescaping, end-free module constant to stand for its CopyValue. Keep its selected save. */
+function constantInput(source: Source, invocation: Invocation, use: Use, index: uint32): boolean {
+    design();
+}
+
 /** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List and slice actions use the evaluated collection. A dispatch receiver uses the evaluated interface view. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     design();

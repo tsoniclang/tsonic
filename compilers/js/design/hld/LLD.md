@@ -123,6 +123,8 @@ For interpolation keep formatted parts in source order, with the same pending-in
 
 For a list length use the sole operand directly. A fixed extent can elide the receiver read, so keep its evaluation. A list pop can use the receiver directly when the selected representation reads it once. When wrapping an element needs a separate nonempty test, hold the receiver for both reads. Keep the ordinary call barriers for bounds, transfer work, replacement and failure. Test a direct length, a call returning the list and a joined string whose later call changes an earlier input.
 
+At a direct host instance call identify the receiver or parameter by the same formal position used for mutable inputs. A CopyValue reading a module constant with no escaping loan and no native end may use that constant directly only when this formal has Storage.readOnlyInput. Use the ordinary observation, save, conversion and transfer points. Keep a real copy for a forwarded result or a local input, including when another argument could write the local. Calls through an interface, callable or provider get no permission here.
+
 ### Native identities
 
 Homes retains the original JS binding of every declared local or parameter and the key binding of each two-input location. Declaration writers request these identities by BindingRef. Captures and receiver expressions require no new declaration.
@@ -357,6 +359,8 @@ Use selection.facts.entries and itemSite in the copy diagnostic client. Compare 
 At a published wide-integer entry check the first out-of-range bigint before arithmetic. Test foreign rejections through both direct and protected waits. For a task field lost across modules assert the entry site and the related declaration in the defining module.
 
 Test the layout through selected source. A mutable field precludes sharing even when only the constructor writes it. Keep a readonly class and a readonly containing field as controls to distinguish local mutability from a contained changeable object. Check the selected visible end and duty for both an owned capture and a scalar field capture. A local assignment through a native lexical capture needs no cell. Forwarding its address needs one shared cell. Match JavaScript binding names including generated dollar names and verify the value after the call.
+
+Exercise a failing replacement with a native synchronous sequence whose return can throw. Its successful and moved-out paths must close exactly the live sequences. A source drop hook may not throw. For nonwaiting release of a converted async sequence require the exact unhandled rejection in an isolated Node process, alongside the waiting rejection and no-open assertions. Check private constant reuse with a direct reading method and an escaping method on the same type, plus a mutable local changed by a later argument.
 
 ## Ticket test application
 
