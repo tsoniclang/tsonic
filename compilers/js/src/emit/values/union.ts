@@ -52,16 +52,6 @@ export function active(tree: mut<Tree>, layout: Layout, union: TypeId, value: Ex
     return binary(tree, operatorAnd, there, same);
 }
 
-// Whether `active` uses the value more than once.
-export function testsTwice(layout: Layout, union: TypeId, arm: TypeId): boolean {
-    const shape = layout.shapes.at(union);
-    const form = layout.shapes.form(arm);
-    if (!is<UnionShape>(shape) || !shape.nullable || form.same(formNull)) {
-        return false;
-    }
-    return shape.tagged || (shape.count !== 2 && form.same(formObject));
-}
-
 // A value of one arm in a union with tags.
 function tagged(tree: mut<Tree>, arm: uint32, value: ExpressionId): ExpressionId {
     let fields = new IdList<FieldValue>();

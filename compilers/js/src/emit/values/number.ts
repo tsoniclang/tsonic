@@ -29,7 +29,7 @@ import {
     shift,
 } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
-import { NumericBits } from "@platform/bits";
+import type { NumericBits } from "@platform/bits";
 import { signedInteger } from "@types/domains/numbers";
 import {
     type Relation,
@@ -62,7 +62,7 @@ import {
     intrinsicTrunc,
 } from "../../tree/intrinsic.js";
 import type { Expression } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
+import { FloatLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
 import {
     type BinaryOperator,
     operatorAdd,
@@ -123,25 +123,6 @@ export function wideLiteral(tree: mut<Tree>, domain: NumericDomain, bits: Numeri
     const count = tree.addExpression(new WideLiteral(0, 64, false));
     const shifted = binary(tree, operatorShiftLeft, high, count);
     return binary(tree, operatorBitOr, shifted, low);
-}
-
-// Appends the smallest and the largest number of an integer type.
-export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut<IdList<Expression>>): void {
-    const negative = signed(domain);
-    if (wide(domain)) {
-        const sign: uint32 = negative ? 0x8000_0000 : 0;
-        const all: uint32 = 0xffff_ffff;
-        const large = width(domain) === 128;
-        const min = large ? new NumericBits(sign, 0, 0, 0) : new NumericBits(0, 0, sign, 0);
-        const max = large ? new NumericBits(all - sign, all, all, all) : new NumericBits(0, 0, all - sign, all);
-        inputs.append(wideLiteral(tree, domain, min));
-        inputs.append(wideLiteral(tree, domain, max));
-        return;
-    }
-    const all: uint32 = 0xffff_ffff >> (32 - width(domain));
-    const largest = negative ? all >> 1 : all;
-    inputs.append(tree.addExpression(new IntegerLiteral(negative, negative ? largest + 1 : 0)));
-    inputs.append(integer(tree, largest));
 }
 
 export function symbol(operator: NumericOperator): BinaryOperator {

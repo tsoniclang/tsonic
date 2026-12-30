@@ -4,7 +4,6 @@ import { writeSignal, complete } from "../cleanup/entries.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
 import type { Point } from "@core/bodies/structure";
-import { InstallValue } from "@program/targets/control/cleanup";
 import type { Use } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { Assign } from "../../tree/expression.js";
@@ -39,14 +38,7 @@ export function replace(
     }
 }
 
-export function install(
-    frame: mut<Frame>,
-    source: Source,
-    destination: Address,
-    value: Stored,
-    action: Point | InstallValue,
-): Block {
-    const at = is<InstallValue>(action) ? action.at : action;
+export function install(frame: mut<Frame>, source: Source, destination: Address, value: Stored, at: Point): Block {
     frame.enter();
     const target = content(frame.link.tree, destination);
     const write = frame.link.tree.addExpression(new Assign(target, value.value));

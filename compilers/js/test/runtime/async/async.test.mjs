@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { asyncItems, guardInputs, guardSequence, itemsOf } from "../../../dist/runtime/iterable.mjs";
 import { abandon, background, errorFrom, observed, returnIterator } from "../../../dist/runtime/library.mjs";
@@ -27,26 +28,78 @@ test("a late result has one release, even if cleanup itself fails", async () => 
     assert.deepEqual(seen, [3]);
 });
 
-test("return of an async sequence waits for the pending request", async () => {
-    const events = [],
-        gate = Promise.withResolvers();
-    async function* body() {
-        try {
-            yield await gate.promise;
-        } finally {
-            events.push("closed");
-            throw new Error("abandoned");
+test("a nonwaiting return queues behind next and leaves a late rejection to Node", () => {
+    const library = new URL("../../../dist/runtime/library.mjs", import.meta.url);
+    const source = `
+        import assert from "node:assert/strict";
+        import { returnIterator } from ${JSON.stringify(library.href)};
+        const events = [], gate = Promise.withResolvers();
+        const failure = new Error("abandoned");
+        process.once("unhandledRejection", reason => {
+            assert.equal(reason, failure);
+            events.push("reported");
+        });
+        async function* body() {
+            try {
+                yield await gate.promise;
+            } finally {
+                events.push("closed");
+                throw failure;
+            }
         }
+        const iterator = body();
+        const first = iterator.next();
+        assert.equal(returnIterator(iterator), undefined);
+        assert.deepEqual(events, []);
+        gate.resolve(9);
+        assert.deepEqual(await first, { value: 9, done: false });
+        await new Promise(setImmediate);
+        assert.deepEqual(events, ["closed", "reported"]);
+        assert.equal((await iterator.next()).done, true);
+    `;
+    const child = spawnSync(
+        process.execPath,
+        ["--max-old-space-size=128", "--unhandled-rejections=throw", "--input-type=module", "-e", source],
+        { encoding: "utf8" },
+    );
+    assert.ifError(child.error);
+    assert.equal(child.status, 0, child.stderr);
+});
+
+test("a waiting end skips only a missing method and calls a present method once on its owner", async () => {
+    const seen = [];
+    const sequence = {
+        get return() {
+            seen.push("get");
+            return function () {
+                assert.equal(this, sequence);
+                seen.push("return");
+            };
+        },
+        [Symbol.asyncIterator]() {
+            assert.fail("opened");
+        },
+    };
+    assert.equal(returnIterator({}, true), undefined);
+    const pending = returnIterator(sequence, true);
+    assert.ok(pending instanceof Promise);
+    assert.equal(await pending, undefined);
+    assert.deepEqual(seen, ["get", "return"]);
+    const failure = new Error("close");
+    for (const wait of [false, true]) {
+        assert.throws(
+            () =>
+                returnIterator(
+                    {
+                        return() {
+                            throw failure;
+                        },
+                    },
+                    wait,
+                ),
+            error => error === failure,
+        );
     }
-    const iterator = body();
-    const first = iterator.next();
-    returnIterator(iterator);
-    assert.deepEqual(events, []);
-    gate.resolve(9);
-    assert.deepEqual(await first, { value: 9, done: false });
-    await new Promise(setImmediate);
-    assert.deepEqual(events, ["closed"]);
-    assert.equal((await iterator.next()).done, true);
 });
 
 test("converted iterators return their source once, also on a conversion error", async () => {
