@@ -16,6 +16,9 @@
  * diagnose the use and relate the enclosing application. Do not demand a body for a failed fit.
  */
 
+import type { Call } from "../../core/operations/call.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { RequirementTarget } from "../../core/operations/call.js";
@@ -23,7 +26,7 @@ import type { Projection, ProjectedWitness } from "../../instances/witnesses.js"
 import { InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type mut, type uint32, type ImplicitlyCopyable } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Specialization } from "../../signatures/headers/specialize.js";
@@ -74,6 +77,23 @@ export function signature(
 }
 
 // [lld] A selected call closes in one enclosing specialization and quotation environment.
+export class CallProjection implements ImplicitlyCopyable {
+    readonly key: InstanceKey;
+    readonly changed: TypeId | null;
+    readonly widen: TypeId | null;
+    constructor(key: InstanceKey, changed: TypeId | null, widen: TypeId | null) {
+        design();
+    }
+}
+export class ObservedCall {
+    constructor(bindings: Bindings, rows: BodyRows, call: Call, node: NodeId, enclosing: Span) {
+        design();
+    }
+    project(headers: mut<Headers>, ordinary: InstanceKey, reports: mut<Reports>): CallProjection | null {
+        design();
+    }
+}
+
 export class NestedCalls {
     constructor(context: Specialization, enclosing: Quotes | null, site: Span) {
         design();
