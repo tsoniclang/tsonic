@@ -19,10 +19,10 @@ the linked instructions for the project file before running `new`. Run `npm init
 
 | Target | 1. Platform | 2. Tsonic |
 | --- | --- | --- |
-| [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript` then `npx tsonic new js` |
-| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add "mojo==1.3.0"` | `npm install --save-dev tsonic @tsonic/mojo` then `npx tsonic new mojo` |
-| [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp` then `npx tsonic new csharp` |
-| [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust` then `npx tsonic new rust` |
+| [JavaScript](../javascript/build.md) | `npm init -y` | `npm install --save-dev tsonic @tsonic/javascript`, `npm install @tsonic/common`, then `npx tsonic new js` |
+| [Mojo](../mojo/build.md) | `pixi init -c https://conda.modular.com/max/ -c conda-forge` then `pixi add "mojo==1.3.0"` | `npm install --save-dev tsonic @tsonic/mojo`, `npm install @tsonic/common`, then `npx tsonic new mojo` |
+| [C#](../csharp/build.md) | `dotnet new console -n app -o . -f net11.0` and configure the SDK properties | `npm install --save-dev tsonic @tsonic/csharp`, `npm install @tsonic/common`, then `npx tsonic new csharp` |
+| [Rust](../rust/build.md) | `cargo init --bin --name app` and configure the binary path | `npm install --save-dev tsonic @tsonic/rust`, `npm install @tsonic/common`, then `npx tsonic new rust` |
 
 ### 1. Platform
 

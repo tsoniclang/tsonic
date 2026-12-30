@@ -8,8 +8,8 @@ spec: ["LANGUAGE.md", "VALUES.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"
 
 | Type | Example | Meaning |
 | --- | --- | --- |
-| `int8`, `int16`, `int32`, `int64` | `const delta: int16 = -150` | [Signed integers](../basics/numbers.md) with the indicated number of bits |
-| `uint8`, `uint16`, `uint32`, `uint64` | `const channel: uint8 = 255` | [Unsigned integers](../basics/numbers.md) starting at zero |
+| `int8`, `int16`, `int32`, `int64`, `int128` | `const delta: int16 = -150` | [Signed integers](../basics/numbers.md) with the indicated number of bits |
+| `uint8`, `uint16`, `uint32`, `uint64`, `uint128` | `const channel: uint8 = 255` | [Unsigned integers](../basics/numbers.md) starting at zero |
 | `float16`, `bfloat16`, `float32`, `float64` | `const mass: float64 = 2.5` | [Binary floating-point numbers](../basics/numbers.md#measure-a-fraction) |
 | `boolean` | `const ready = true` | [True or false](../basics/comparisons.md) |
 | `string` | `const city = "Pune"` | [Immutable text](../basics/strings.md) |

@@ -23,7 +23,7 @@ export function main(): void {
 }
 ```
 
-An [ambient module](../modules/packages.md) makes its exports available throughout the package, including files without imports.
+A module listed in [`autoImport`](../modules/package-settings.md) makes its exports available throughout the package, including files without imports.
 
 ```ts {file="distance.ts" call="distance()" gives="5"}
 import { Math } from "js:math";

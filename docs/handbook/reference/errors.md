@@ -272,7 +272,6 @@ command and compiler version in the report.
 | --- | --- |
 | `JS_ASYNC01` | Await the task, hand it to another owner or start background work. |
 | `JS_ASYNC02` | Put a value that a promise would unwrap into a record before returning or yielding it. |
-| `JS_ASYNC03` | Start the async sequence or transfer it to an owner that will. |
 | `JS_ATTR` | Move a native symbol or imported attribute to a file for a target that supports it. |
 | `JS_EXPORT` | Choose distinct export names and union members a JavaScript caller can distinguish. |
 | `JS_PROVIDER` | Check the native module path and the names it exports. |
