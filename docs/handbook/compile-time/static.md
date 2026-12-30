@@ -55,11 +55,15 @@ In a construction you can write the calculation between the brackets. A type or 
 ```ts {file="joined.ts" call='width()' gives='5'}
 import { comptime } from "lang:comptime";
 
-function sum<A extends comptime<uint32>, B extends comptime<uint32>>(): uint32 {
+function sum<
+    A extends comptime<uint32>, B extends comptime<uint32>
+>(): uint32 {
     return A + B;
 }
 
-type Joined<A extends comptime<uint32>, B extends comptime<uint32>> = int32[sum<A, B>];
+type Joined<
+    A extends comptime<uint32>, B extends comptime<uint32>
+> = int32[sum<A, B>];
 
 export function width(): uint32 {
     const row: Joined<2, 3> = [1, 2, 3, 4, 5];

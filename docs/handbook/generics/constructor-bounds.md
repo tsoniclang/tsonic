@@ -149,7 +149,9 @@ import { typefn } from "lang:comptime";
 
 type Same<T extends Clone> = T;
 
-function pair<F extends typefn<[T: Clone], Clone>>(item: F<int32>): origins<F<int32>[], never> {
+function pair<F extends typefn<[T: Clone], Clone>>(
+    item: F<int32>
+): origins<F<int32>[], never> {
     const second = item.clone();
     return [second.clone(), move(second)];
 }

@@ -57,7 +57,9 @@ interface Readable<T> { [operators.index](at: uint32): borrow<T, this>; }
 class Row {
     private cells: int32[];
     constructor(cells: owned<int32[]>) { this.cells = move(cells); }
-    [operators.index](at: uint32): borrow<int32, this> { return this.cells[at]; }
+    [operators.index](at: uint32): borrow<int32, this> {
+        return this.cells[at];
+    }
 }
 
 function read<R extends Readable<int32>>(row: R, at: uint32): int32 {
@@ -76,12 +78,16 @@ A container can require a way to be made from one item. Here `F` stands for the 
 ```ts {file="pure.ts" call='value()' gives='6'}
 import { typefn } from "lang:comptime";
 
-interface Pure<F extends typefn<1>, T> { pure<U>(this: void, item: owned<U>): F<U>; }
+interface Pure<F extends typefn<1>, T> {
+    pure<U>(this: void, item: owned<U>): F<U>;
+}
 
 class Box<T> implements Pure<Box, T> {
     readonly item: T;
     constructor(item: owned<T>) { this.item = move(item); }
-    static pure<U>(item: owned<U>): Box<U> { return new Box<U>(move(item)); }
+    static pure<U>(item: owned<U>): Box<U> {
+        return new Box<U>(move(item));
+    }
 }
 
 function wrap<F extends typefn<[T: _], Pure<F, T>>>(n: int32): F<int32> {

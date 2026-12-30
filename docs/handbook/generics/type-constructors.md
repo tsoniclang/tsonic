@@ -149,7 +149,9 @@ class Box<T> {
     constructor(item: owned<T>) { this.item = move(item); }
 }
 
-function holds<F extends typefn<1>, X>(value: F<X>): boolean { return true; }
+function holds<F extends typefn<1>, X>(value: F<X>): boolean {
+    return true;
+}
 
 export function kept(): boolean { return holds(new Box<int32>(4)); }
 ```

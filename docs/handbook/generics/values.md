@@ -136,7 +136,9 @@ import { comptime } from "lang:comptime";
 class Length<Unit extends comptime<string>> {
     readonly n: int32;
     constructor(n: int32) { this.n = n; }
-    plus(other: Length<Unit>): Length<Unit> { return new Length<Unit>(this.n + other.n); }
+    plus(other: Length<Unit>): Length<Unit> {
+        return new Length<Unit>(this.n + other.n);
+    }
 }
 
 export function total(): int32 {

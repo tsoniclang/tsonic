@@ -74,12 +74,16 @@ import { Add } from "lang:capabilities";
 class Vec<T extends int32 | float64> implements Add {
     readonly x: T;
     constructor(x: T) { this.x = x; }
-    static [operators.add]<U extends int32 | float64>(a: Vec<U>, b: Vec<U>): Vec<U> {
+    static [operators.add]<U extends int32 | float64>(
+        a: Vec<U>, b: Vec<U>
+    ): Vec<U> {
         return new Vec<U>(a.x + b.x);
     }
 }
 
-function join<T extends int32 | float64, V extends Vec<T> & Add>(a: V, b: V): V {
+function join<T extends int32 | float64, V extends Vec<T> & Add>(
+    a: V, b: V
+): V {
     return a + b;
 }
 
@@ -101,7 +105,9 @@ import { condition } from "lang:comptime";
 class Pool<P extends condition, T extends P> {
     items: T[];
     constructor() { this.items = []; }
-    add(this: mut<Pool<P, T>>, item: owned<T>): void { this.items.push(move(item)); }
+    add(this: mut<Pool<P, T>>, item: owned<T>): void {
+        this.items.push(move(item));
+    }
     size(): uint32 { return this.items.len(); }
 }
 

@@ -142,7 +142,8 @@ The product 300 keeps 44 in eight bits. The sum is 244.
 
 ```ts {file="edges.ts" call="edges(250, 10)" gives="[4, 240, 196, 6, 36]"}
 import {
-    wrappingAdd, wrappingMultiply, wrappingNegate, wrappingPower, wrappingSubtract
+    wrappingAdd, wrappingMultiply, wrappingNegate,
+    wrappingPower, wrappingSubtract
 } from "lang:arithmetic";
 
 export function edges(a: uint8, b: uint8): uint8[] {
