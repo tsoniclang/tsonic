@@ -68,13 +68,25 @@ export function give(
     if (value === null) {
         throw new Error("Lost the value of a converted offer");
     }
+    return offer(frame, new Origin(node, roleWritten), value);
+}
+
+// The suspended item outlives its operand. Keep the resumption inside the
+// offer, even when it is the last statement of a protected sequence.
+export function beginOffer(frame: mut<Frame>): void {
+    frame.beginExpression();
+    frame.beginExpression();
+}
+
+export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
     const transfer = frame.builder.point(new Acquire());
     const child = frame.occurrences.child(transfer);
-    const held = frame.endOperand(new Origin(node, roleWritten), transfer, value);
+    const held = frame.endOperand(origin, transfer, value);
     if (held === null) {
         throw new Error("Missing acquired offer");
     }
     const waiting = pause(frame.builder);
-    frame.emitAt(new Origin(node, roleWritten), new Yield(held), waiting.suspend);
+    frame.emitAt(origin, new Yield(held), waiting.suspend);
+    frame.endExpression(origin);
     return new Offer<Child, Pause>(child, transfer, waiting);
 }

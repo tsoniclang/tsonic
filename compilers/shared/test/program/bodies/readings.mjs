@@ -890,7 +890,10 @@ export async function operandDuties(api) {
     const offer = `
         class D { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<D>): void { this.n = 0; } }
         function describe(d: D): int32 { return d.n; }
-        function* g(): Sequence<{ a: int32; b: int32 }> { yield { a: 1, b: describe(new D(2)) }; }
+        function* g(): Sequence<{ a: int32; b: int32 }> {
+            try { yield { a: 1, b: describe(new D(2)) }; } finally { describeAfter(); }
+        }
+        function describeAfter(): void {}
         export function run(): int32 { for (const x of g()) { return x.b; } return 0; }
     `;
     const body = api.textBody(selection(api, { library: true, source: offer }, "run"), "g", null);
