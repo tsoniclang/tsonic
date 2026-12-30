@@ -13,8 +13,14 @@ import type { Reading } from "../frame/source.js";
 import { leaving } from "./exits.js";
 import { deliveredType } from "../expressions/places.js";
 
-/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. Read Loop.exhausted for pre-test, post-test and stepped loops. Only a tested loop has this point. Read its event and current left outcome directly. Follow a Path through its departure, account for Impossible, and use a native break for a local false exit. Never search neighboring phases for that exit. Record both selected test outcomes at each native loop test and retain a work-free left transfer as an explicit obligation. Write the exit of a loop test: test, run the ends of the leaving way, leave. An operand that both ways end stands in a KeepMaybe and its end asks whether a value is there. Complete the decision of the test after the exit. Use the native condition of the loop only where the test needs no statement of its own. */
-export function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
+/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. Read Loop.exhausted for pre-test, post-test and stepped loops. Only a tested loop has this point. Read its event and current left outcome directly. Follow a Path through its departure, account for Impossible, and use a native break for a local false exit. Never search neighboring phases for that exit. Record both selected test outcomes at each native loop test and retain a work-free left transfer as an explicit obligation. Write the exit of a loop test: test, run the ends of the leaving way, leave. An operand that both ways end stands in a KeepMaybe and its end asks whether a value is there. Complete the decision of the test after the exit. With `condition` the test of a native while is wanted: when neither the test nor its exit needs a statement of its own, nothing is written and the condition is the result. In every other case the test is written and the result is null. */
+export function testLoop(
+    reading: Reading,
+    frame: mut<Frame>,
+    test: Use,
+    exhausted: Point | null,
+    condition: boolean,
+): ExpressionId | null {
     design();
 }
 

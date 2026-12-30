@@ -207,7 +207,17 @@ and a slice, with calls across a module boundary and on failure.
 
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
 
-Loop supplies initial, test, testAfterBody, body, step, onContinue and onBreak. Write a native while for a pretest with an expression condition. Keep a statement prefix inside the repeated test. A posttest executes after the body and on its selected continue path. Run step once at the designated point. A jump over loops carries its selected destination through intervening scopes. Use a flag only for the intervening loops Mojo cannot label.
+Loop supplies initial, test, testAfterBody, body, step, onContinue and onBreak. Write a native while for a pretest with an expression condition: `while i < n:`. That holds when the test writes no statement of its own and its exit does nothing but leave. Otherwise the test stands at the head of `while True:` as `if not test: break`.
+
+A posttest executes after the body and on its selected continue path. Run step once at the designated point. Without a `continue` to this loop both simply stand at the end of the round:
+
+```mojo
+while i < n:
+    use(i)
+    i += 1
+```
+
+With such a `continue`, or when the body waits, a flag tells the first round, and step and posttest stand at the head of the round behind `if not first:`. `selection/order` tells which loops have a `continue`. A jump over loops carries its selected destination through intervening scopes. Use a flag only for the intervening loops Mojo cannot label.
 
 At a departure save the pending payload and follow the supplied arrival and continuation after cleanup. Keep close distinct from break and failure. At a finalizer resume the saved transfer unless the finalizer supersedes it.
 
@@ -438,5 +448,5 @@ for an immutable loan. Never add a copy operation to a ticket.
 - An exit out of a `try` with a handler runs the ends that stand outside of that `try` behind it, so that a failure of such an end does not come to this handler. The `try` then stands in a loop with one round, and a number tells which exit was taken. Only an exit with a failing end outside needs this.
 - A handler that waits keeps its error in an optional: `except error:` stores it, and the handler runs behind the `try`.
 - Write the opposite of a condition without a second `not`.
-- Two mutable places of one array or list in one call are both lent with `lendmut` before the call.
+- Mojo sees no difference between two elements of one array or list. When a call gets two of them and one is mutable, every one but the last is lent before the call under a name without a tracked origin: `var t: Pointer[Int32, MutUnsafeAnyOrigin] = lendmut(xs[0])`, then `swap(t[], xs[1])`. Shared has proved that they are different.
 - Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.

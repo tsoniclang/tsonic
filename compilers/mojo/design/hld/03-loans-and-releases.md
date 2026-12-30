@@ -281,7 +281,7 @@ In `if(test) this.a=first(); this.b=second(); this.a=third()`, with d still abse
 
 A field that leaves an owned local record for good is different: no later statement fills it again, and the rest of the record only has to end. Mojo refuses such a record as "destroyed out of the middle". The record is taken apart instead: `var kind, code, message = report^.unpack()`. From there on every field is the variable with its name. Nothing is copied, and a field that nobody reads ends at once under `_`. The rule holds for a named record without a planned release whose variable Mojo follows. A record with a store into one of its fields keeps its own variable, because Mojo follows a field that is filled again.
 
-The split stands before the outermost statement that contains the move and that no use of the whole record can follow. A use in the same loop counts as a use that follows. So the arms of a branch and the code behind it read the same variables. If there is no such statement, the split stands before the statement that moves the field out. `selection/splits` decides this once for each routine from the uses of the checked program, and `emit/slots/split` writes it. A place whose root is taken apart starts at the variable of its first field.
+The split stands before the outermost statement that contains the move and that no use of the whole record can follow. A use in the same loop counts as a use that follows. So the arms of a branch and the code behind it read the same variables. If there is no such statement, the split stands before the statement that moves the field out. `selection/splits` decides this once for each routine from the order of the uses (`selection/order`), and `emit/slots/split` writes it. A place whose root is taken apart starts at the variable of its first field.
 
 A method that gives up one arm of a union consumes the union. It moves the arm out of the payload with `self.payload^.unwrap[T]()` and copies nothing.
 
@@ -291,6 +291,11 @@ flag with the state of an owner on the ordinary path behind the loop.
 For scopes left by the selected jump use `Space` for owners consumed
 there or moved or written in the intervening loop, including a field
 move followed by a refill. A direct exit alone needs no such storage.
+`selection/order` finds them once for each routine: a jump with loops
+between its statement and its target, and the owners of the scopes that
+it crosses which stand outside of the outermost of these loops. An owner
+with a planned release always counts. Another one counts when these
+loops move it or write into it. The home of such an owner is a `Keep`.
 
 **A failing release on a jump.** Follow the failed departure to its handler or finalizer with the remaining owners. End a displaced result only at its supplied end. A finalizer can resume or supersede a pending jump.
 
