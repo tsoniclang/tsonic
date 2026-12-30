@@ -222,7 +222,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     } else if (empty) {
         output.calls.push(`            ${call};`);
     } else {
-        output.calls.push(`            var result = ${call};`);
+        output.calls.push(`            var result = ${call}${row.descriptorResult ? ".Value" : ""};`);
         if (!transfer && row.result.type.storage() && !row.readResult) {
             output.calls.push(`            try { return ${exported}; } finally { result.End(); }`);
         } else {

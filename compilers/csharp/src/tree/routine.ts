@@ -23,32 +23,19 @@ export class Direct implements ImplicitlyCopyable {}
 
 export class ReadyTask implements ImplicitlyCopyable {}
 
-export class AsyncTask {
-    readonly fields: uint32[];
-    constructor(fields: owned<uint32[]>) {
-        this.fields = move(fields);
-    }
-}
+export class AsyncTask implements ImplicitlyCopyable {}
 
 export class IteratorBody implements ImplicitlyCopyable {
     readonly asyncRequest: boolean;
-    readonly asyncIterator: boolean;
-    readonly unopened: uint32 | null;
-    constructor(asyncRequest: boolean, asyncIterator: boolean, unopened: uint32 | null) {
+    constructor(asyncRequest: boolean) {
         this.asyncRequest = asyncRequest;
-        this.asyncIterator = asyncIterator;
-        this.unopened = unopened;
     }
 }
 
-export class GatedBody {
+export class GatedBody implements ImplicitlyCopyable {
     readonly asyncRequest: boolean;
-    readonly unopened: uint32;
-    readonly fields: uint32[];
-    constructor(asyncRequest: boolean, unopened: uint32, fields: owned<uint32[]>) {
+    constructor(asyncRequest: boolean) {
         this.asyncRequest = asyncRequest;
-        this.unopened = unopened;
-        this.fields = move(fields);
     }
 }
 

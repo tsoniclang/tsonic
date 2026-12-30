@@ -1,6 +1,7 @@
 import { rowAt, rowCount } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import {
+    type Result,
     type Binding,
     type SelectedBody,
     type Storage,
@@ -44,6 +45,10 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
         kind.same(kindSlice) ||
         (read && (kind.same(kindCallable) || kind.same(kindInterface) || scalarName(kind) !== null))
     );
+}
+
+export function selectedResult(type: Type, result: Result): Type {
+    return resultType(type, result.mode.read(), result.mode.owned(), result.storedLoan || result.interfaceLoan);
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {

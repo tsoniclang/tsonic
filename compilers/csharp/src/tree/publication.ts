@@ -24,6 +24,7 @@ export class Publication {
     shapes: Projection[];
     inlineTask: boolean;
     readResult: boolean;
+    descriptorResult: boolean;
     fails: boolean;
     waits: boolean;
 
@@ -41,6 +42,7 @@ export class Publication {
         this.shapes = [];
         this.inlineTask = false;
         this.readResult = false;
+        this.descriptorResult = false;
         this.fails = false;
         this.waits = false;
     }

@@ -108,7 +108,7 @@ export class Frame {
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
         const index = this.routine.expressions.len();
-        this.requests.record(expression, this.site);
+        this.requests.record(expression, this.site, this.type.address && this.type.refReturn.isEmpty());
         this.routine.expressions.push(move(expression));
         this.routine.expressionSites.push(site);
         this.routine.expressionTypes.push(this.type);

@@ -80,7 +80,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         lines.push("    }");
         lines.push(`    private static ${result} Ready${row.method}(${args.join(", ")})`);
         lines.push("    {");
-    } else if (is<IteratorBody>(form) && !form.asyncRequest && form.unopened === null && !row.resumeOnClose) {
+    } else if (is<IteratorBody>(form) && !form.asyncRequest && row.unopened === null && !row.resumeOnClose) {
         lines.push(`        return ${type}.Import(Items${row.method}(${names.join(", ")}));`);
         lines.push("    }");
         lines.push(

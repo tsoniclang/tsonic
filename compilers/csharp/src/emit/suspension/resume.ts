@@ -8,7 +8,7 @@ import {
     GatedBody,
     IteratorBody,
 } from "../../tree/routine.js";
-import { Task, SequenceBody, AsyncSequence, type Storage } from "@program/targets/control/bodies";
+import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import type { Frame } from "../frame/frame.js";
 import type { Suspension } from "@program/targets/control/events";
@@ -26,21 +26,14 @@ export function execution(source: Source, routine: Routine): Execution {
     if (!sequence && !is<Task>(form)) {
         return new Direct();
     }
-    let fields: uint32[] = [];
-    for (const home of routine.inputs) {
-        const storage: borrow<Storage> = rowAt(source.body.bindings, home).storage;
-        if (storage.suspended && storage.addressRequired && !routine.variables[home].mode.isEmpty()) {
-            fields.push(home);
-        }
-    }
     if (!sequence) {
-        return new AsyncTask(move(fields));
+        return new AsyncTask();
     }
     const asyncRequest = is<AsyncSequence>(form);
     if (routine.gated) {
-        return new GatedBody(asyncRequest, routine.unopened ?? 0, move(fields));
+        return new GatedBody(asyncRequest);
     }
-    return new IteratorBody(asyncRequest, asyncRequest && source.body.canSuspend, routine.unopened);
+    return new IteratorBody(asyncRequest);
 }
 
 export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, job: boolean): uint32 {

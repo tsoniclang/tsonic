@@ -8,11 +8,13 @@ export class DispatchRequest {
     readonly type: uint32;
     readonly slot: uint32 | null;
     readonly site: SourceSite;
+    readonly descriptor: boolean;
 
-    constructor(type: uint32, slot: uint32 | null, site: SourceSite) {
+    constructor(type: uint32, slot: uint32 | null, site: SourceSite, descriptor: boolean) {
         this.type = type;
         this.slot = slot;
         this.site = site;
+        this.descriptor = descriptor;
     }
 }
 
@@ -41,14 +43,14 @@ export class Requirements {
         this.stores = new Set<uint32>();
     }
 
-    record(this: mut<Requirements>, value: Expression, site: SourceSite): void {
+    record(this: mut<Requirements>, value: Expression, site: SourceSite, descriptor: boolean): void {
         this.runtime.expression(value);
         if (is<Reference>(value) && value.constant) {
             this.constants.insert(value.slot);
         } else if (is<View>(value) && value.own && !value.type.view) {
             this.boxes.insert(value.concrete);
         } else if (is<Invoke>(value) && !value.direct) {
-            this.dispatches.push(new DispatchRequest(value.method, value.slot, site));
+            this.dispatches.push(new DispatchRequest(value.method, value.slot, site, descriptor));
         }
     }
 
@@ -74,12 +76,12 @@ export class Requirements {
         }
         const subscription = row.subscription;
         if (subscription !== null) {
-            this.callbacks.push(new DispatchRequest(subscription.stop, null, site));
+            this.callbacks.push(new DispatchRequest(subscription.stop, null, site, false));
         } else {
             for (const input of row.inputs) {
                 const id = input.callback;
                 if (id !== null) {
-                    this.callbacks.push(new DispatchRequest(id, input.conversion === "Method" ? 0 : null, site));
+                    this.callbacks.push(new DispatchRequest(id, input.conversion === "Method" ? 0 : null, site, false));
                 }
             }
         }
@@ -88,7 +90,7 @@ export class Requirements {
             for (const input of delegate.inputs) {
                 const id = input.callback;
                 if (id !== null) {
-                    this.callbacks.push(new DispatchRequest(id, null, site));
+                    this.callbacks.push(new DispatchRequest(id, null, site, false));
                 }
             }
         }

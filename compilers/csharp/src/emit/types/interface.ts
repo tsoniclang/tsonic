@@ -1,6 +1,7 @@
 import { resultType, scalarInput } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
+import type { DispatchRequest } from "../../layout/requirements.js";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
@@ -11,15 +12,16 @@ export function delivery(
     program: Program,
     layout: mut<Layout>,
     choices: Alternatives,
-    type: uint32,
+    request: DispatchRequest,
     slot: uint32,
 ): Dispatch | null {
+    const type = request.type;
     const signature = choices.requirement(program, type, slot);
     let result = layout.select(program, signature.result);
     if (result === null) {
         return null;
     }
-    result = resultType(result, signature.content.read(), signature.content.owned(), false);
+    result = resultType(result, signature.content.read(), signature.content.owned(), request.descriptor);
     let row = new Dispatch(type, result);
     row.slot = slot;
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {

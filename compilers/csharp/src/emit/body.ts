@@ -11,7 +11,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
 import { className } from "../layout/platform.js";
-import { resultType } from "../layout/loan.js";
+import { selectedResult } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
@@ -46,8 +46,7 @@ export function writeBody(
     if (result === null) {
         return internal("selected return type", body.definition.site);
     }
-    const mode = signature.result.mode;
-    let routine = new Routine(number, resultType(result, mode.read(), mode.owned(), false));
+    let routine = new Routine(number, selectedResult(result, signature.result));
     const name = body.definition.name;
     if (name !== null && !name.isEmpty()) {
         routine.authored = className(name);
@@ -118,12 +117,7 @@ export function writeBody(
     writeStatement(frame, source, body.root);
     freshGuards(frame, source);
     const form = execution(source, frame.routine);
-    if (
-        is<AsyncTask>(form) &&
-        form.fields.len() === 0 &&
-        frame.routine.receiver === null &&
-        frame.routine.captures.len() === 0
-    ) {
+    if (is<AsyncTask>(form) && frame.routine.receiver === null && frame.routine.captures.len() === 0) {
         let local = true;
         for (const home of frame.routine.inputs) {
             if (!frame.routine.variables[home].mode.isEmpty()) {

@@ -2,7 +2,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput, storedInput, copiedInput } from "../../layout/loan.js";
+import { scalarInput, storedInput, copiedInput, selectedResult } from "../../layout/loan.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { needsHandle } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
@@ -145,6 +145,10 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     }
     row.readResult = read;
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
+    if (read) {
+        const carrier = selectedResult(result.type, body.signature.result);
+        row.descriptorResult = carrier.address && carrier.refReturn.isEmpty();
+    }
     row.fails = body.signature.fails;
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {

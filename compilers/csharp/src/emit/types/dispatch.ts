@@ -17,14 +17,15 @@ import type { Layout } from "../../layout/layout.js";
 import { Dispatch, type Tree } from "../../tree/tree.js";
 import { parameter } from "../frame/bindings.js";
 
-function signature(program: Program, layout: mut<Layout>, index: uint32): Dispatch | null {
+function signature(program: Program, layout: mut<Layout>, request: DispatchRequest): Dispatch | null {
+    const index = request.type;
     const type = new Id<TypeRow>(index);
     let output = layout.select(program, program.types.resultType(type));
     if (output === null) {
         return null;
     }
     const access = program.types.resultBinding(type).access;
-    output = resultType(output, access.read(), access.value(), false);
+    output = resultType(output, access.read(), access.value(), request.descriptor);
     let row = new Dispatch(index, output);
     for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
         const parameterType = program.types.parameterType(type, i);
@@ -53,11 +54,11 @@ export function dispatch(
     const root = tree.root;
     if (root !== null) {
         const origin = choices.selected.body(root.body, new Host()).definition.site;
-        requests.push(new DispatchRequest(root.rights.cancel, null, origin));
-        requests.push(new DispatchRequest(root.rights.notify, null, origin));
+        requests.push(new DispatchRequest(root.rights.cancel, null, origin, false));
+        requests.push(new DispatchRequest(root.rights.notify, null, origin, false));
     }
     for (const provider of layout.requests.callbacks) {
-        requests.push(new DispatchRequest(provider.type, provider.slot, provider.site));
+        requests.push(new DispatchRequest(provider.type, provider.slot, provider.site, provider.descriptor));
     }
     let done = new Set<string>();
     for (const request of requests) {
@@ -83,7 +84,7 @@ function publish(
 ): Refusal | null {
     const id = request.type;
     const slot = request.slot;
-    let row = slot === null ? signature(program, layout, id) : delivery(program, layout, choices, id, slot);
+    let row = slot === null ? signature(program, layout, request) : delivery(program, layout, choices, request, slot);
     if (row === null) {
         return internal(slot === null ? "function value alternatives" : "interface delivery", request.site);
     }

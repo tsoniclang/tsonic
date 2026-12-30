@@ -39,7 +39,7 @@ import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { mode } from "../frame/bindings.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
-import { resultType } from "../../layout/loan.js";
+import { selectedResult, resultType } from "../../layout/loan.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
@@ -143,8 +143,14 @@ export function invoke(
     const signature = invocation.signature;
     if (is<CallSignature>(signature) && is<Id<ExternalKey>>(target)) {
         frame.type = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
-    } else if (is<CallSignature>(signature) && signature.content.read() && frame.type.union) {
-        frame.type = resultType(frame.type, true, false, false);
+    } else if (!is<Id<ExternalKey>>(target)) {
+        const selected: borrow<Selection> = source.layout.shapes.selected;
+        const output = is<Callable | DispatchSlot>(target)
+            ? selectedResult(frame.type, target.result)
+            : selectedResult(frame.type, selected.body(code.method, new Host()).signature.result);
+        if (output.refReturn.isEmpty()) {
+            frame.type = output;
+        }
     }
     const value = frame.add(move(code));
     const type = frame.routine.expressionTypes[value];
@@ -153,6 +159,7 @@ export function invoke(
         is<CallSignature>(signature) &&
         is<Id<InstanceKey> | Id<ClosureKey>>(target) &&
         !type.view &&
+        !type.address &&
         type.keyword !== "global::Tsonic.Runtime.UnionLoan" &&
         !signature.content.owned()
     ) {
@@ -164,7 +171,7 @@ export function invoke(
     }
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
-    if (is<Id<ExternalKey>>(target) && type.address && !frame.storedResult) {
+    if (type.address && !frame.storedResult) {
         frame.type = type;
         frame.type.address = false;
         return frame.add(new Syntax(["", ".Value"], [ready]));
