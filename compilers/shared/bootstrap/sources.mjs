@@ -559,6 +559,7 @@ export const sources = [
     "typing/calls/omissions.ts",
     "typing/inference/overloads.ts",
     "typing/rows/paths.ts",
+    "typing/statements/projected.ts",
     "typing/statements/pattern-assignments.ts",
     "typing/patterns/bindings.ts",
     "typing/patterns/elements.ts",

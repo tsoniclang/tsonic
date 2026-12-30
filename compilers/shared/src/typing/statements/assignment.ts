@@ -5,6 +5,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
+import { slotDeref, slotIndex } from "../../syntax/tokens/operators.js";
+import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { settles } from "../../syntax/tokens/assignment.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type AssignmentOperator, localLet, simpleAssignment } from "../../syntax/tokens/operation-roles.js";
@@ -15,6 +17,7 @@ import { factAfter, stored } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
 import {
     Building,
+    DirectCall,
     type ExpressionId,
     Required,
     StaticRead,
@@ -66,7 +69,7 @@ export function declare(
             return null;
         }
         const local = new Local(name, spelling(syntax, name), type, ownedPassing, true);
-        return new Declaration(rows.locals.declare(node, local), null);
+        return new Declaration(rows.locals.declare(node, local), null, null);
     }
     const name = data.name.of(node);
     if (hasParts(context.bindings.syntax(), name)) {
@@ -98,7 +101,26 @@ export function declare(
     if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) {
         return null;
     }
-    const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
+    let mode = written;
+    const form = value.meaning;
+    if (annotation === null && mayLend(form)) {
+        const operator = is<DirectCall>(form) ? context.bindings.operatorMethod(form.target.declaration) : null;
+        const projected =
+            operator !== null &&
+            (operator.slot.position === slotDeref.position || operator.slot.position === slotIndex.position);
+        if (
+            !projected ||
+            !supportsCopy(
+                context.headers.types(),
+                value.type,
+                implicitCopy,
+                reports,
+                context.bindings.syntax().span(value.node),
+            )
+        ) {
+            mode = rights(context, rows, value).content;
+        }
+    }
     const mutable = data.role.same(localLet) && !mode.read();
     let input = expression;
     const kind = context.headers.types().kind(value.type);

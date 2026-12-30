@@ -391,6 +391,10 @@ export class Headers {
         return bounds.needs(new ThreadClaim(site, type, capability), reports);
     }
 
+    readOperator(write: DeclarationId): DeclarationId | null {
+        return this.formation.readOperator(write);
+    }
+
     claimMark(): uint32 {
         return rowCount(this.claims);
     }

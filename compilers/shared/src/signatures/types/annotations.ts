@@ -3,7 +3,8 @@ import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
-import { beside, type DeclarationId } from "../../names/declarations/declaration.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { beside, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -78,6 +79,7 @@ export class InspectedHeaders {
 
 export class SignatureFormation {
     private sealed: boolean;
+    private readOperators: PairIndex;
     // Instance formation needs the same value requirements and substitution cache after the requests are closed.
     substitutions: Substitutions;
     annotations: Annotations;
@@ -85,6 +87,7 @@ export class SignatureFormation {
 
     constructor(nodes: uint32) {
         this.sealed = false;
+        this.readOperators = new PairIndex();
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork();
@@ -183,6 +186,15 @@ export class SignatureFormation {
     close(this: mut<SignatureFormation>): void {
         this.requireOpen();
         this.sealed = true;
+    }
+
+    pair(this: mut<SignatureFormation>, write: DeclarationId, read: DeclarationId): void {
+        this.readOperators.insert(write.position, 0, read.position);
+    }
+
+    readOperator(write: DeclarationId): DeclarationId | null {
+        const paired = this.readOperators.lookup(write.position, 0);
+        return paired === null ? null : new Id<Declaration>(paired);
     }
 
     hasWork(): boolean {

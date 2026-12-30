@@ -1,0 +1,170 @@
+{
+  "rules": [
+    {
+      "rule": "Read a held receiver, evaluate keys once and activate mutable access only for the store.",
+      "cases": [
+        {
+          "name": "deref",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 238
+            }
+          ]
+        },
+        {
+          "name": "index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 238
+            }
+          ]
+        },
+        {
+          "name": "nested",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 232
+            }
+          ]
+        },
+        {
+          "name": "failure",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "await",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 29,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "key-once",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1218
+            }
+          ]
+        },
+        {
+          "name": "conditional",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "paired-read",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 19
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The hold excludes changes. A call that returns a loan still borrows its input.",
+      "cases": [
+        {
+          "name": "change-receiver",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "r",
+              "start": 442,
+              "end": 443,
+              "related": [
+                {
+                  "at": "r",
+                  "start": 428,
+                  "end": 429
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "actual-call",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "n",
+              "start": 467,
+              "end": 468,
+              "related": [
+                {
+                  "at": "const n = read(h);",
+                  "start": 428,
+                  "end": 446
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -95,6 +95,6 @@ export class NewName implements ImplicitlyCopyable {
                 remember(context, rows, id, this.site, expression);
             }
         }
-        return new Declaration(id, input);
+        return new Declaration(id, input, null);
     }
 }
