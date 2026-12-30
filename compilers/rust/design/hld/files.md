@@ -11,7 +11,7 @@ Baseline at `9befefcc98` is 128 TypeScript files and 23,949 physical lines under
 | `emit/control` | — | — | — | `control`, `finalizer`, `suspend` |
 | `emit/expressions` | — | — | `calls`, `construction`, `expression`, `places` | — |
 | `emit/frame` | — | `frame`, `link`, `source` | `bindings`, `events` | `choices` |
-| `emit/operations` | `machine-input` | `job`, `list`, `machine` | — | `argument`, `call`, `closure`, `compute`, `parts`, `prefix`, `transfer` |
+| `emit/operations` | — | `job`, `list`, `machine` | — | `machine-input`, `argument`, `call`, `closure`, `compute`, `parts`, `prefix`, `transfer` |
 | `emit/releases` | — | `step`, `work` | — | `ending`, `flags`, `release` |
 | `emit/slots` | — | — | — | `operand`, `space` |
 | `emit/statements` | — | — | `exits`, `iteration`, `statement`, `stores` | — |
@@ -37,7 +37,7 @@ Outside src the only planned compiler signature change is command/target.ts pass
 
 ## Physical line budget
 
-Counts of present files, baseline and whole-file removals are measured. Replacement and addition counts are planning estimates. No implementation exists in this branch for measuring those changes. Each percentage uses the original src as denominator. Retained plus removed equals the baseline. Retained plus incoming gives the proposed total.
+Counts of present files, baseline and whole-file removals are measured. Replacement and addition counts are planning estimates. These are the original estimates before implementation. The subsequent retirement of machine-input removes 26 more lines as a whole file. The four other unused functions are within changed files. Each percentage uses the original src as denominator. Retained plus removed equals the baseline. Retained plus incoming gives the proposed total.
 
 | Category | Lines | Baseline share |
 | --- | ---: | ---: |

@@ -46,7 +46,7 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): 
     design();
 }
 
-/** [lld] Declare each projected boolean on region entry, including fresh routine entry. Write its initial value only for initialRead. */
+/** [lld] Declare each projected boolean on region entry, including fresh routine entry. Write its initial value only for initialRead. Use mut for initialRead or rewritten. */
 export function enterRegion(frame: mut<Frame>, region: Region | null): void {
     design();
 }

@@ -41,7 +41,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         operations/
           job.ts                  The selected native job adapter.
           list.ts                 Safe slice, bounds and split operations.
-          machine-input.ts        Admitted native arguments for a selected machine operation.
           machine.ts              Admitted Rust machine operations.
         releases/
           step.ts                 One native field or child end for a selected type.

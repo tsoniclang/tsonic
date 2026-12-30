@@ -12,11 +12,6 @@ import type { NumericOperation, NumericConversion } from "@types/domains/operato
 import { type Relation } from "@types/domains/operators";
 import { type BinaryOperator } from "../../tree/operator.js";
 
-/** [lld] Perform the selected packed width adjustment at the field boundary. */
-export function fieldWidth(tree: mut<Tree>, value: Id<Expression>, signed: boolean, store: boolean): Id<Expression> {
-    design();
-}
-
 /** [lld] Preserve comparison domain and signedness. */
 export function relation(which: Relation): BinaryOperator {
     design();

@@ -14,7 +14,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Point } from "@core/bodies/structure";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
-/** [lld] Read Outcomes.replacement at the replace event. Enter its local plan with the prepared operands, or write directly at installation when absent. */
+/** [lld] Read Outcomes.replacement at the replace event. Enter its local plan with the prepared operands, or write directly at installation when absent. An unchanged same-home transfer has no native write in either form. */
 export function replace(
     frame: mut<Frame>,
     page: Source,
@@ -25,7 +25,7 @@ export function replace(
     design();
 }
 
-/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once. */
+/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once even if the native source already occupies the destination. */
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
     design();
 }

@@ -17,6 +17,11 @@ export function selectedBody(selection: Selection, number: uint32, domain: Domai
     design();
 }
 
+/** [lld] One native caller-loan convention for a task producer and a direct wait on it. Read receiver, parameters and environment from the selected child signature. */
+export function callerLoan(program: Program, layout: Layout, body: SelectedBody): boolean {
+    design();
+}
+
 /** [lld] Read shared answers throughout native tree construction. */
 export class Source {
     /** [lld] Immutable program declarations. */
