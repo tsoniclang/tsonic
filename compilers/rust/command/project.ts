@@ -3,7 +3,7 @@ import { installedAt } from "@command/package/npm";
 import { cleaned, forward } from "@command/settings/paths";
 import { commandLine, pathArgument } from "@command/output/line";
 import { realpathSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join as joinPath, relative } from "node:path";
 import { cwd } from "node:process";
 import { Json, jsonOf } from "../reader/json";
 import { roots, cargoGraph } from "../reader/tool";
@@ -44,7 +44,7 @@ export function addition(name: string, crate: string, folder: string): string {
     if (path === null) {
         return commandLine(["npm", "install", name]);
     }
-    const at = pathArgument(forward(relative(folder, join(path, crate))));
+    const at = pathArgument(forward(relative(folder, joinPath(path, crate))));
     return commandLine(["cargo", "add", "--path", at]);
 }
 

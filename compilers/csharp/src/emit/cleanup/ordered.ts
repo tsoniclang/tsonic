@@ -21,7 +21,7 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
             frame.routine.enter(block);
             remaining = next;
         }
-        frame.line = mark(source.program, item.site);
+        frame.line = mark(source, item.site);
         const guard = item.condition;
         if (guard !== null) {
             const yes = frame.routine.child();

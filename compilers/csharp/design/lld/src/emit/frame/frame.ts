@@ -3,6 +3,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
 import type { SourceSite, Program } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
+import type { Source } from "./source.js";
 import { type Routine } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal } from "@program/targets/refusal";
@@ -128,8 +129,8 @@ export class Frame {
     }
 }
 
-/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. */
-export function mark(program: Program, site: SourceSite): Line {
+/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Hide a site in the module of the program's start driver: it is generated and no file bears its label. */
+export function mark(source: Source, site: SourceSite): Line {
     design();
 }
 

@@ -1,7 +1,8 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
-import type { SourceSite, Program } from "@program/rows/program";
+import { siteOf, type SourceSite, type Program } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
+import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal } from "@program/targets/refusal";
@@ -196,7 +197,16 @@ export class Frame {
     }
 }
 
-export function mark(program: Program, site: SourceSite): Line {
+export function mark(source: Source, site: SourceSite): Line {
+    const program = source.program;
+    const start = source.layout.shapes.selected.facts.driver.start;
+    if (start !== null) {
+        // The module of the driver is generated. No file bears its label.
+        const generated = siteOf(program, program.instance(start).origin);
+        if (generated.instance === site.instance && generated.source === site.source) {
+            return new Line("", 1, 1, true);
+        }
+    }
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const id = new Id<ModuleKey>(i);
         const row = program.module(id);
