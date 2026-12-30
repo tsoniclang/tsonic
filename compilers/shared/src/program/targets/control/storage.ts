@@ -25,15 +25,7 @@ import { rowAt, rowCount } from "../../../platform/list.js";
 import { Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import {
-    type ActionId,
-    EndRemaining,
-    Install,
-    Lose,
-    Possible,
-    RunEnd,
-    type SupportId,
-} from "../../../core/bodies/release.js";
+import { type ActionId, EndRemaining, Install, Lose, Possible, RunEnd } from "../../../core/bodies/release.js";
 import {
     slotOf,
     type Use,
@@ -51,21 +43,13 @@ import type { Operation, OperationId } from "../../../core/operations/operation.
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
-import {
-    ArmStep,
-    ElementStep,
-    FieldStep,
-    TargetStep,
-    Place,
-    type PlaceId,
-    selector,
-} from "../../../core/storage/place.js";
-import { InputSlot, type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
+import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 import { Unpack } from "../../../core/operations/parts.js";
-import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import type { Transfers } from "../selection/transfers.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
@@ -438,13 +422,21 @@ function retainedTake(code: Verified, makers: Fillers, ref: ExpressionRef, slot:
     );
 }
 
+function acquisition(transfers: Transfers, id: OperationId): Access {
+    if (transfers.lends(id)) {
+        return new Lend();
+    }
+    return transfers.moves(id) ? new MoveValue() : new CopyValue();
+}
+
 export function modeOf(
     program: Program,
-    code: Verified,
+    transfers: Transfers,
     points: PointUses,
     makers: Fillers,
     child: Child,
 ): Access | null {
+    const code: borrow<Verified> = transfers.code;
     const tree = code.body.structure();
     const ref = child.expression;
     const take = child.take;
@@ -478,7 +470,7 @@ export function modeOf(
             const id = points.operation(point, i);
             const op = code.body.row(id).operation;
             if (is<Copy>(op)) {
-                return new CopyValue();
+                return acquisition(transfers, id);
             }
             if (is<Move>(op)) {
                 return consumesPlace(code, id, op) ? new MoveValue() : null;
@@ -493,9 +485,9 @@ export function modeOf(
         const use = code.use(ids.at(0));
         const subject = use.subject;
         if (is<Id<Slot>>(subject)) {
-            const maker = makers.only(subject);
-            if (is<Copy>(maker)) {
-                return new CopyValue();
+            const maker = makers.source(subject);
+            if (maker !== null && is<Copy>(code.body.row(maker).operation)) {
+                return isTemporary(code.body.slot(subject)) ? acquisition(transfers, maker) : new CopyValue();
             }
         }
         const action = useAccess(code, use, program, expression.type);
@@ -606,141 +598,6 @@ export function borrowedCopy(
         slot = operation.value;
     }
     return null;
-}
-
-function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
-    const op = code.body.row(id).operation;
-    const uses = code.uses(id);
-    for (let i: uint32 = 0; i < uses.count; i += 1) {
-        const use = code.use(code.at(uses, i));
-        const transfer = use.action.same(useTake) || use.action.same(usePut);
-        const changes = use.action.same(useChange) || use.access.mutable();
-        if (changes || transfer) {
-            const changed = slotOf(code, use.subject);
-            if (changed !== null && changed.same(slot)) {
-                return false;
-            }
-        }
-        // A read loan can enter or leave its slot without changing its backing.
-        const indirect = changes || (transfer && !(use.access.read() && is<Id<Slot>>(use.subject)));
-        if (!indirect && !is<Call>(op)) {
-            continue;
-        }
-        for (let j: uint32 = 0; j < use.support.count; j += 1) {
-            const first = code.at(use.support, j);
-            // A call may receive a change loan inside another input.
-            if (!indirect && !code.support(first).access.mutable()) {
-                continue;
-            }
-            let next: SupportId | null = first;
-            while (next !== null) {
-                const right = code.support(next);
-                const backing = slotOf(code, right.backing);
-                if (backing !== null && backing.same(slot)) {
-                    return false;
-                }
-                next = right.parent;
-            }
-        }
-    }
-    return true;
-}
-
-// The copy may read through the incoming right. It cannot keep a local
-// reborrow alive, or carry a loan in the value produced by the copy.
-function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boolean {
-    const view = code.body.place(place);
-    const root = view.root;
-    const inputs = code.uses(from);
-    let supported = false;
-    let read = false;
-    for (let j: uint32 = 0; j < inputs.count; j += 1) {
-        const use = code.use(code.at(inputs, j));
-        if (use.until.count !== 0) {
-            return false;
-        }
-        if (use.support.count === 0) {
-            continue;
-        }
-        if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {
-            return false;
-        }
-        for (let k: uint32 = 0; k < use.support.count; k += 1) {
-            const right = code.support(code.at(use.support, k));
-            const baseSlot = wholeSlot(code.body, right.backing);
-            if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) {
-                return false;
-            }
-            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
-                return false;
-            }
-            supported = true;
-            if (right.access.read()) {
-                read = true;
-            }
-        }
-    }
-    if (!is<Id<Slot>>(root)) {
-        return true;
-    }
-    const slot = code.body.slot(root);
-    if (slot.content.owned()) {
-        return !supported;
-    }
-    if (!is<InputSlot>(slot.role) || view.steps.count === 0) {
-        return false;
-    }
-    if (!slot.content.read() && !supported) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < view.steps.count; i += 1) {
-        const step = code.body.step(code.body.at(view.steps, i));
-        if (i === 0) {
-            if (!is<TargetStep>(step)) {
-                return false;
-            }
-        } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Include the handoff itself. A sibling can have obtained a mutable
-// right earlier and activate it only when the call begins.
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
-    const row = code.body.row(source);
-    const copy = row.operation;
-    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy) || !protectedRoot(code, source, copy.place)) {
-        return false;
-    }
-    const first = outline.spot(source);
-    const last = outline.spot(handoff);
-    if (first.block !== last.block || first.position >= last.position) {
-        return false;
-    }
-    const view = code.body.place(copy.place);
-    const root = view.root;
-    for (let i = first.position + 1; i <= last.position; i += 1) {
-        const by = outline.operation(code.body, new Spot(first.block, i));
-        if (!code.reached(by)) {
-            continue;
-        }
-        const op = code.body.row(by).operation;
-        if (suspends(op) || is<Branch | Loop | Scope | Protect>(op)) {
-            return false;
-        }
-        if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
-            return false;
-        }
-        for (let k: uint32 = 0; k < view.steps.count; k += 1) {
-            const index = selector(code.body.step(code.body.at(view.steps, k)));
-            if (index !== null && !preserved(code, index, by)) {
-                return false;
-            }
-        }
-    }
-    return true;
 }
 
 // Find the immediate child containing this operation. A call nested in a

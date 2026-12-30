@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
+import { transferPaths, transferReads, transferExits } from "./readings/transfers.mjs";
 import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
@@ -220,6 +221,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("follow whole replacements through a retained loan field", () => retainedAddresses(api));
     await context.test("keep returned loan backing separate from replacement", () => returnedAddresses(api));
     await context.test("track open and closed callback inputs through widening", () => indirectAddresses(api));
+    await context.test("transfer only if all paths release the old value", () => transferPaths(api));
+    await context.test("lend through stable reads and keep independent fields", () => transferReads(api));
+    await context.test("preserve old values through handlers and finalizers", () => transferExits(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("resume a traversal with its source and position and end the right producer", () =>

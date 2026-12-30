@@ -1,3 +1,4 @@
+import { stableRead, Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -112,7 +113,6 @@ import {
     directSubjects,
     jointActivation,
     modeOf,
-    stableRead,
     unchangedSource,
     wholeBacking,
 } from "./storage.js";
@@ -259,13 +259,16 @@ export class Observations {
         this.code = code;
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
+        let homes = new Homes(program, selected, number, points, makers);
+        const transfers = new Transfers(program, code, homes.outline, points);
+        homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
         let unresolved: ExpressionRef | null = null;
         if (points.valid) {
             for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
                 const ref = new ExpressionRef(tree.owner, i);
-                const action = modeOf(program, code, points, makers, points.edge(ref));
+                const action = modeOf(program, transfers, points, makers, points.edge(ref));
                 if (action === null) {
                     unresolved = ref;
                     break;
@@ -275,7 +278,7 @@ export class Observations {
         }
         this.unresolved = unresolved;
         this.modes = move(modes);
-        this.homes = new Homes(program, selected, number, points, makers);
+        this.homes = move(homes);
         this.subjects = directSubjects(code, points, this.homes.consumers);
         this.points = move(points);
         this.makers = move(makers);

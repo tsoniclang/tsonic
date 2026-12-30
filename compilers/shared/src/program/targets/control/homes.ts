@@ -1,3 +1,4 @@
+import type { Transfers } from "../selection/transfers.js";
 import { Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -535,7 +536,7 @@ export class Homes {
     readonly initial: Initializations;
     readonly consumers: Uint32Vector;
     readonly outline: Outline;
-    private readonly states: List<SlotState>;
+    private states: List<SlotState>;
     private readonly counters: Uint32Vector;
     private readonly marks: Uint32Vector;
     private readonly writes: Uint32Vector;
@@ -639,6 +640,27 @@ export class Homes {
         this.outline = move(outline);
         this.writes = move(computed);
         this.marks = move(marks);
+    }
+
+    transferred(this: mut<Homes>, transfers: Transfers): void {
+        const code: borrow<Verified> = transfers.code;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (!transfers.moves(id)) {
+                continue;
+            }
+            const op = code.body.row(id).operation;
+            if (is<Copy>(op)) {
+                const place = code.body.place(op.place);
+                const root = place.root;
+                if (is<Id<Slot>>(root)) {
+                    const state = editRow(this.states, root.position);
+                    state.readOnlyInput = false;
+                    if (place.steps.count !== 0) {
+                        state.partial = true;
+                    }
+                }
+            }
+        }
     }
 
     state(slot: SlotId): borrow<SlotState, this> {
