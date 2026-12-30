@@ -10,7 +10,7 @@ The shared compiler evaluates static arguments and fixed extents, including calc
 
 Read the selected Program through both shared parts. Build settings and native bindings cannot change a checked answer. Respect the allowed target differences. Locate unsupported uses. Missing required answers are compiler defects.
 
-Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and `node-mojo` supply the contracts selected for `js:` and `node:`. A provider's own formatting conventions cannot set language results.
+Mojo and Pixi build the emitted modules. The native libraries `globals-native` and `node-native` supply the contracts selected for `js:` and `node:`. A provider's own formatting conventions cannot set language results.
 
 | | Native |
 | --- | --- |
