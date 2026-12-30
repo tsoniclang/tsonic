@@ -681,9 +681,9 @@ function suspension(out: mut<Writer>, tree: Tree, row: Offer | Request | Deliver
 function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
     const value = row.value;
     if (value === null) {
-        out.text("match items.start()");
+        out.text("match ts0_items.start()");
     } else {
-        out.text("match items.give(");
+        out.text("match ts0_items.give(");
         expression(out, tree, value);
         if (row.release === 2) {
             out.text(", tsonic_runtime::TryRelease::try_release)");

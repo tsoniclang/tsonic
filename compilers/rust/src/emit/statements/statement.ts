@@ -1,124 +1,147 @@
-import { testEdges, written, writtenExit, writtenReturn } from "../frame/events.js";
-import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
+import { contextIndex, eventAt, outcomesAt, testEdges, written, writtenExit, writtenReturn } from "../frame/events.js";
+import {
+    AsyncSequence,
+    ConstructorBody,
+    type Invocation,
+    SequenceBody,
+    Task,
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+} from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
-import { samePoint } from "@core/bodies/structure";
+import { BindingRef, Point, StatementRef, samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { logicalRight } from "../values/number.js";
-import { proceed, continues, splitSignal } from "../statements/exits.js";
-import type { ExpressionKind } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
+import { arithmetic, checked, logicalRight } from "../values/number.js";
+import {
+    chainStart,
+    completes,
+    continues,
+    depart,
+    excludesMiss,
+    inlineInput,
+    leave,
+    payloadCount,
+    proceed,
+    splitSignal,
+    unchanged,
+    writeChain,
+} from "./exits.js";
+import { Call, type ExpressionKind, FunctionValue, Literal, Read, Wait } from "@core/bodies/expressions";
 import { pointer } from "../../layout/loan.js";
-import { Address, Cloned } from "../../tree/expression.js";
+import {
+    Absurd,
+    Address,
+    Binary,
+    Cloned,
+    Excluded,
+    type Expression,
+    Global,
+    IfValue,
+    Method,
+    Negated,
+    Optional,
+    TailValue,
+    Truth,
+} from "../../tree/expression.js";
 import { split } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
 import { rawCall } from "../expressions/calls.js";
-import { CaughtValue, Return as NativeReturn } from "../../tree/statement.js";
-import { Raise, CatchAt, FinalizeAt, Finish, ReturnResult } from "@program/targets/control/events";
-import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Call, FunctionValue, Read, Literal, Wait } from "@core/bodies/expressions";
-import { Id } from "@base/identity/id";
-import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { StatementKind } from "@core/bodies/statements";
-import type { Fault } from "@types/domains/operators";
-import type { Outcome, Departure } from "@program/targets/control/events";
-import type { List } from "@platform/list";
-import type { Event as SharedEvent } from "@program/targets/control/events";
-import { type uint32, is, Error } from "@platform/core";
-import { rowCount, rowAt } from "@platform/list";
-import { IdList } from "@base/identity/list";
-import { Path, BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
-import { ConstructorBody } from "@program/targets/control/bodies";
-import { Producer } from "@core/bodies/statements";
-import { Point } from "@core/bodies/structure";
-import { kindArray, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import {
-    Declare as Local,
-    Storage,
-    Hold,
-    Assign,
-    Declare as Declaration,
-    Evaluate as EvaluateValue,
-    Branch as If,
-    LoopHead,
-    Repeat,
-    Jump,
-    Traversal as Iterator,
-    Match,
-    MatchArm,
-    Handled,
-    Finalized,
-    Resume,
+    BindingPattern,
     Cases,
-    Group,
+    CaughtValue,
     Decompose,
     Destination,
-    Remainder,
-    BindingPattern,
     ErrorValue,
-    Offer as YieldValue,
+    Evaluate as EvaluateValue,
+    Finalized,
+    Group,
+    Handled,
+    Hold,
+    Branch as If,
     IndexGuard,
+    Declare as Local,
+    Match,
+    MatchArm,
+    Return as NativeReturn,
+    Remainder,
+    Repeat,
+    Resume,
     type Statement,
+    Storage,
+    Offer as YieldValue,
 } from "../../tree/statement.js";
-import { Negated, Truth, IfValue, TailValue, Binary, Optional, Method, Excluded } from "../../tree/expression.js";
-import { Parameter } from "../../tree/type.js";
-
-import { type Block } from "../../tree/block.js";
-import { type Binding } from "../../tree/binding.js";
-import { fieldPath } from "../../layout/packed.js";
-import { type ExpressionId } from "../frame/frame.js";
-import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
-import { placeText } from "../frame/link.js";
-import { writeUse, writeExpression, writeKeys, operand } from "../expressions/expression.js";
-import { assembleReceiver } from "../expressions/construction.js";
-import { arithmetic, checked } from "../values/number.js";
-import { enterCleanup, enterRegion } from "../cleanup/entries.js";
-import { suspend, terminalAwait } from "../suspension/resume.js";
-import { bindValue, save, ownerValue } from "../expressions/places.js";
-import { replace } from "./stores.js";
-import { TraversalInput, request, deliver, close, loopTest } from "./iteration.js";
 import {
-    payloadCount,
-    completes,
-    excludesMiss,
-    inlineInput,
-    depart,
-    chainStart,
-    writeChain,
-    leave,
-    unchanged,
-} from "./exits.js";
-import type { ConstantId } from "@core/storage/constant";
-import type { Expression } from "../../tree/expression.js";
-import { constant } from "../values/constant.js";
-import { Forms } from "../types/typing.js";
-
+    BoundCheck,
+    CatchAt,
+    FinalizeAt,
+    type ItemDelivery,
+    type Outcome,
+    Path,
+    Proven,
+    Raise,
+    type Suspension,
+    TestOnly,
+    type Use,
+} from "@program/targets/control/events";
+import { Id } from "@base/identity/id";
+import type { Source } from "../frame/source.js";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
-    Sequence,
-    Evaluate,
+    Branch,
+    BreakLoop,
+    Choose,
+    CloseBody,
+    ContinueLoop,
     Declare,
     Destructure,
-    PatternCheck,
-    Store,
-    Update,
-    Split,
-    Branch,
-    Choose,
+    Evaluate,
     Loop,
-    Traversal,
+    Offer,
+    PatternCheck,
+    Producer,
     Protected,
     ReturnValue,
+    Sequence,
+    Split,
+    type StatementKind,
+    Store,
     ThrowValue,
-    BreakLoop,
-    ContinueLoop,
-    CloseBody,
-    Offer,
+    Traversal,
+    Update,
 } from "@core/bodies/statements";
-import { StatementRef } from "@core/bodies/structure";
-import type { ImplicitlyCopyable, mut } from "@platform/core";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
-import type { Frame } from "../frame/frame.js";
+import type { Fault } from "@types/domains/operators";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { IdList } from "@base/identity/list";
+import {
+    floating,
+    kindArray,
+    kindList,
+    kindNever,
+    kindString,
+    kindUnion,
+    kindVoid,
+    numeric,
+} from "@types/domains/domains";
+import { Parameter } from "../../tree/type.js";
+import type { Block } from "../../tree/block.js";
+import type { Binding } from "../../tree/binding.js";
+import { fieldPath } from "../../layout/packed.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import { placeText } from "../frame/link.js";
+import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
+import { assembleReceiver } from "../expressions/construction.js";
+import { enterRegion } from "../cleanup/entries.js";
+import { suspend, terminalAwait } from "../suspension/resume.js";
+import { bindValue, ownerValue, save } from "../expressions/places.js";
+import { replace } from "./stores.js";
+import { TraversalInput, close, deliver, loopTest, request } from "./iteration.js";
+import type { ConstantId } from "@core/storage/constant";
+import { constant } from "../values/constant.js";
+import { Forms } from "../types/typing.js";
+import { finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 
 export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef): void {
     if (!page.body.statement(id).reachable) {
@@ -251,12 +274,9 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     const name = frame.name(node.binding);
     if (frame.tree.bindings.at(name).manual) {
         const parameter = new Parameter(name, frame.type(page, node.binding));
-        frame.statement(new Storage(parameter, false));
-        if (value !== null) {
-            let assignment = new Assign(name, value);
-            assignment.authored = true;
-            frame.statement(assignment);
-        }
+        let home = new Storage(parameter, false);
+        home.initial = value;
+        frame.statement(home);
     } else if (value !== null) {
         bindValue(frame, page, node.binding, value, true);
     } else {
@@ -292,10 +312,6 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const binding = part.binding;
-        if (binding !== null && eventAt(page.body, part.acquire).priorWrite) {
-            const name = frame.name(binding);
-            frame.tree.markWrite(name);
-        }
         if ((dynamic || skipped !== null) && binding !== null) {
             const param = new Parameter(frame.name(binding), frame.type(page, binding));
             frame.statement(new Local(param));
@@ -363,9 +379,6 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     const delivered = node.delivery;
     if (delivered !== null) {
         const target = frame.name(delivered.binding);
-        if (eventAt(page.body, delivered.acquire).priorWrite) {
-            frame.tree.markWrite(target);
-        }
         const staged = frame.local(delivered.staged);
         const source = page.body.binding(delivered.staged).type;
         const destination = page.body.binding(delivered.binding).type;
@@ -453,12 +466,15 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
 
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
     const miss = node.miss;
+    const domain = numeric(page.program.types.kind(page.body.expression(node.subject.expression).type));
+    // Rust compares floating point numbers by a condition, never by a pattern.
+    const fractional = domain !== null && floating(domain);
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
         if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
             continue;
         }
-        if (arm.guard !== null || arm.constants === null) {
+        if (arm.guard !== null || arm.constants === null || fractional) {
             operand(frame, page, node.subject);
             selectionArm(frame, page, node, 0);
             return;
@@ -485,7 +501,8 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
         }
         let keys = new IdList<Expression>();
         for (let j: uint32 = 0; j < rowCount(constants); j += 1) {
-            const key = constant(frame.tree, forms, rowAt(constants, j));
+            const key =
+                namedConstant(frame, page, rowAt(arm.keys, j)) ?? constant(frame.tree, forms, rowAt(constants, j));
             if (key === null) {
                 throw new Error("Missing Rust pattern representation");
             }
@@ -516,6 +533,19 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     frame.statement(choice);
 }
 
+// A named constant stays its own pattern. Text has no constant that a pattern could name.
+function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId | null {
+    const source = page.body.expression(key.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (!is<Read>(kind) || is<BindingRef>(kind.root) || !page.program.types.kind(source.type).numeric()) {
+        return null;
+    }
+    if (page.layout.selection.constantLoanEscapes(kind.root)) {
+        return null;
+    }
+    return frame.expression(new Global(kind.root.position, false, false));
+}
+
 function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
     if (initial !== null) {
@@ -526,7 +556,10 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     frame.begin();
     const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
-    const body = block(frame, page, node.body);
+    frame.begin();
+    writeStatement(frame, page, node.body);
+    point(frame, page, node.onContinue);
+    const body = frame.end();
     frame.begin();
     const step = node.step;
     if (step !== null && page.body.statement(step).reachable) {
@@ -566,6 +599,8 @@ function writeTraversal(
     const scan = request(frame, page, node, new TraversalInput(id.position, source, cursor));
     deliver(frame, page, node);
     writeStatement(frame, page, node.body);
+    // An item that the body leaves alone ends with its round.
+    point(frame, page, node.onContinue);
     const body = frame.end();
     const none = empty(frame);
     const head = frame.closeLoop(id.position, none, null);
@@ -597,7 +632,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     protectedBody(frame, page, node);
     const body = frame.end();
     const limit = rowCount(frame.routes);
-    let forward = native && page.body.signature.fails;
+    let forward = native && page.body.signature.fails && eventAt(page.body, node.after).reachable;
     let active: FinalizeAt | null = null;
     let carries: uint32 = 0;
     for (let i: uint32 = start; i < limit; i += 1) {
@@ -667,97 +702,6 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         frame.statement(new Cases(finalizer.position, arms));
     }
     point(frame, page, node.after);
-}
-
-function finalizerExit(page: Source, finalizer: StatementRef): borrow<SharedEvent, page> {
-    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(finalizer).kind;
-    if (!is<Sequence>(node)) {
-        throw new Error("Expected a selected finalizer sequence");
-    }
-    return eventAt(page.body, node.fallthrough);
-}
-
-// The labelled block already owns the continuation. Run only the work that
-// remains on the checked completion, never the continuation a second time.
-function residual(frame: mut<Frame>, page: Source, event: SharedEvent): void {
-    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
-    written(frame, page, event, signalCompleted, outcome);
-    if (is<Path>(outcome)) {
-        enterCleanup(frame, page, outcome.transfer, null);
-    }
-}
-
-class FinalizedReturn implements ImplicitlyCopyable {
-    readonly site: StatementRef;
-    readonly entry: FinalizeAt;
-
-    constructor(site: StatementRef, entry: FinalizeAt) {
-        this.site = site;
-        this.entry = entry;
-    }
-}
-
-// The two return sites may use a single Rust value only when they have
-// the same result representation and the same finalizer and destination.
-function throughFinalizer(
-    frame: Frame,
-    page: Source,
-    body: StatementRef,
-    finalizer: StatementRef,
-): FinalizedReturn | null {
-    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(body).kind;
-    if (
-        !is<Sequence>(sequence) ||
-        rowCount(sequence.children) !== 1 ||
-        !continues(frame, page, eventAt(page.body, sequence.enter))
-    ) {
-        return null;
-    }
-    const region = rowAt(page.cleanup.regions, sequence.scope.position);
-    if (region !== null && rowCount(region.initial) !== 0) {
-        return null;
-    }
-    const site = rowAt(sequence.children, 0);
-    const statement = page.body.statement(site);
-    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
-    if (!is<ReturnValue<Use>>(node)) {
-        return null;
-    }
-    const use: borrow<Use | null> = node.value;
-    if (
-        use === null ||
-        use.save !== null ||
-        !page.body.expression(use.expression).type.same(page.body.signature.result.type) ||
-        !continues(frame, page, eventAt(page.body, use.observe)) ||
-        !continues(frame, page, eventAt(page.body, use.handoff))
-    ) {
-        return null;
-    }
-    const install = node.install;
-    if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
-        return null;
-    }
-    const event = eventAt(page.body, node.leave);
-    if (!event.reachable || !continues(frame, page, event)) {
-        return null;
-    }
-    const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
-    if (is<Path>(left)) {
-        const exit: borrow<Departure> = left.transfer;
-        const arrival = exit.arrival;
-        if (
-            is<ReturnResult>(exit.pending.reason) &&
-            is<FinalizeAt>(arrival) &&
-            arrival.body.position === finalizer.position &&
-            rowCount(exit.continuation) === 1 &&
-            is<Finish>(rowAt(exit.continuation, 0)) &&
-            unchanged(page, exit)
-        ) {
-            return new FinalizedReturn(site, arrival);
-        }
-        return null;
-    }
-    return null;
 }
 
 function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalizer: StatementRef): boolean {
@@ -850,6 +794,17 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
               ? ownerValue(frame, form.receiver, true, false)
               : null;
     if (input !== null && value !== null) {
+        const source = page.body.expression(input.expression);
+        if (
+            source.reachable &&
+            page.program.types.kind(source.type).same(kindNever) &&
+            !is<Absurd | Excluded>(frame.tree.expressions.at(value))
+        ) {
+            // A place of a type without values has no successor either.
+            const absurd = frame.expression(new Absurd(value));
+            leave(frame, page, id, absurd);
+            return;
+        }
         const output = page.body.signature.result.type;
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
         const delivered = deliverUnion(frame, page, input, value, target);
@@ -1042,8 +997,19 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     }
     const error = handler.error;
     const name = frame.handler(handler.body.position, error);
+    const incoming = frame.assembled;
     const body = block(frame, page, node.body);
+    const afterBody = frame.assembled;
+    frame.assembled = incoming;
     const caught = block(frame, page, handler.body);
+    if (!completes(frame, page, handler.body)) {
+        frame.assembled = afterBody;
+    }
+    if (!frame.caught(handler.body.position)) {
+        // Every failure of the body has gone, so the handler has no way in.
+        frame.statement(new Group(body, true));
+        return;
+    }
     const fallsThrough = completes(frame, page, node.body);
     frame.statement(new Handled(name, body, caught, fallsThrough));
 }

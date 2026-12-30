@@ -1,33 +1,48 @@
 import { Hold } from "../../tree/statement.js";
-import { is, Error } from "@platform/core";
-import { type ExpressionKind, Call, Literal, Read, Projection, Field, Element } from "@core/bodies/expressions";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import {
+    Call,
+    type Cast,
+    Element,
+    type ExpressionKind,
+    Field,
+    Literal,
+    Projection,
+    Read,
+    type TypeTest,
+} from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
+import type { Suspension, Use } from "@program/targets/control/events";
 import { pointer } from "../../layout/loan.js";
-import { readPassing } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
-import { Builtin, Variable } from "../../tree/expression.js";
+import {
+    Builtin,
+    Cloned,
+    type Expression,
+    Mapping,
+    Matches,
+    Optional,
+    Remap,
+    Variable,
+    VariantPath,
+} from "../../tree/expression.js";
 import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
-import { type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { type Cast, type TypeTest } from "@core/bodies/expressions";
-import { type Use } from "@program/targets/control/events";
-import { type Tree } from "../../tree/tree.js";
-import { type Expression, Mapping, Optional, Matches, Remap, VariantPath } from "../../tree/expression.js";
+import type { Tree } from "../../tree/tree.js";
 import { concat } from "../../platform/format.js";
 import { absence, nullable } from "../../layout/union.js";
-import { type Frame, type ExpressionId } from "../frame/frame.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import { Forms, valueType } from "../types/typing.js";
 import { ArmSource, armPath, pack, selectArm } from "./arm.js";
+
 export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     const program: borrow<Program> = forms.program;
     if (absence(program, arm)) {
@@ -65,6 +80,15 @@ export function readMember(
     value: ExpressionId,
 ): ExpressionId {
     const home = page.body.binding(root);
+    if (
+        page.program.types.kind(type).same(kindUnion) &&
+        !page.program.types.kind(home.type).same(kindUnion) &&
+        !absence(page.program, home.type)
+    ) {
+        // The home holds the single arm that the wider reading expects.
+        const read = home.mode.read();
+        return convertUnion(frame, page, new ArmSource(home.type, value, read, false), type, read);
+    }
     if (
         home.type.same(type) ||
         !page.program.types.kind(home.type).same(kindUnion) ||
@@ -189,7 +213,7 @@ export function deliverUnion(
     const actual = frame.tree.expressions.at(value);
     let type = page.body.expression(use.expression).type;
     let loan = false;
-    if (saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved))) {
+    if (saved !== null && (frame.guardedSave(saved) || (is<Variable>(actual) && actual.name.same(frame.name(saved))))) {
         const binding = page.body.binding(saved);
         type = binding.type;
         loan = binding.mode.read();
@@ -250,6 +274,13 @@ export function convertUnion(
     let maps = new IdList<Mapping>();
     let partial = false;
     const reference = read && !source.loan;
+    let origin = source.value;
+    if (reference && is<Cloned>(frame.tree.expressions.at(origin))) {
+        // The loans of the arms last as long as the copy that they refer to.
+        const home = frame.fresh();
+        frame.statement(new Hold(home, origin));
+        origin = frame.tree.read(home);
+    }
     for (let i: uint32 = 0; i < page.program.types.memberCount(source.type); i += 1) {
         const arm = page.program.types.member(source.type, i);
         if (!contains(page.program, target, arm)) {
@@ -275,6 +306,6 @@ export function convertUnion(
         }
         maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
     }
-    const mapping = new Remap(source.value, frame.tree.mappings.run(maps), reference, partial);
+    const mapping = new Remap(origin, frame.tree.mappings.run(maps), reference, partial);
     return frame.expression(mapping);
 }

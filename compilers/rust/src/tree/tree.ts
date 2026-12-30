@@ -130,10 +130,19 @@ export class Tree {
         return this.mixedHomes.lookup(slot.position, 0) !== null;
     }
 
+    // A use of a captured binding reads the environment which holds it.
+    private enters(this: mut<Tree>, slot: Id<Binding>): void {
+        const capture = this.bindings.at(slot).capture;
+        if (capture !== null) {
+            this.observed.insert(capture.receiver.position, 0, 1);
+        }
+    }
+
     receiverUse(this: mut<Tree>, slot: Id<Binding>, take: boolean, write: boolean): Id<Expression> {
         if (this.inlined(slot) || (!take && !write)) {
             return this.read(slot);
         }
+        this.enters(slot);
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }
@@ -147,6 +156,7 @@ export class Tree {
         if (this.inlined(slot)) {
             return new Id<Expression>(this.nested.at(slot.position) - 1);
         }
+        this.enters(slot);
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }

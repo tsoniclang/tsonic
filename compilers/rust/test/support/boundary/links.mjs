@@ -74,7 +74,17 @@ const declared = new Map([
     ["put", "write_unknown"],
 ]);
 
-function conversion(target, input) {
+// Leading inputs of a copied class that the native declaration takes by reference.
+const lent = new Map([
+    ["raw", 1],
+    ["offset", 1],
+    ["add", 2],
+]);
+
+function conversion(target, input, position) {
+    if (position < (lent.get(target) ?? 0)) {
+        return "&";
+    }
     if (target === "same" && input.type === "tsonic_runtime::Text") {
         return "string";
     }
@@ -212,10 +222,10 @@ export function boundary(program, options) {
             }
         }
         api.linkApplication(options, program, i, "crate::boundary::" + target);
-        for (const input of site.inputs) {
-            api.linkValue(options, conversion(target, input));
+        for (const [position, input] of site.inputs.entries()) {
+            api.linkValue(options, conversion(target, input, position));
         }
-        api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
+        api.linkValue(options, target === "same" ? conversion(target, site.result, 0) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
         api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, null, "safe");
         used.add(site.id);

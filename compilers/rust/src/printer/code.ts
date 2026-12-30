@@ -69,9 +69,10 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<Absurd>(row)) {
-        out.text("match ");
+        // Rust itself sees that a type without values has no successor, and warns about the match that says so.
+        out.text("{ #[allow(unreachable_code)] { match ");
         expression(out, tree, row.value);
-        return out.text(" {}");
+        return out.text(" {} } }");
     }
     if (is<Excluded>(row)) {
         out.text("unreachable!()");

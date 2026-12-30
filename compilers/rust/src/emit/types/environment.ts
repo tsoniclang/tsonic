@@ -10,12 +10,12 @@ import type { ClosureId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { concat } from "../../platform/format.js";
 import { environmentName } from "../../layout/environment.js";
-import { Receiver, Field } from "../../tree/expression.js";
-import { CopyForm, Struct, StructForm, Cleanup } from "../../tree/item.js";
-import { Defer, Attempt, Destroy, type Statement } from "../../tree/statement.js";
+import { Field, Receiver } from "../../tree/expression.js";
+import { Cleanup, CopyForm, Struct, StructForm } from "../../tree/item.js";
+import { Attempt, Defer, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { contentType, type Forms } from "./typing.js";
+import { type Forms, contentType } from "./typing.js";
 
 export function captureSlot(selection: Selection, id: ClosureId, index: uint32): boolean {
     const body = selection.body(selection.facts.bodies.closure(id), new Host());
@@ -106,6 +106,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     const independent = forms.layout.environments.independent(arrow, body);
     let end = new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
     end.group = group;
+    end.certain = forms.layout.ends(arrow) && !forms.layout.releasing.throws(arrow);
     const name = environmentName(id);
     tree.usage.name(concat("crate::tsonic_types::", name));
     tree.items.add(new Struct(name, run, form, end, null));

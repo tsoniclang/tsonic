@@ -51,6 +51,9 @@ the target can read the verification steps.
    starts the indicated entry. Only `Arrive` calls `arrive`. A local
    successor, `CatchAt`, `FinalizeAt` and `Finish` have distinct meanings.
    Never repeat the call handoff or a store installation on arrival.
+5. Write the completion of `onContinue` directly after the body of a
+   round, in a loop and in a traversal and before any step. An item
+   which the body does not consume ends there.
 
 ## Ordered work
 

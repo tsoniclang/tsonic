@@ -68,11 +68,11 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         out.text(index);
         out.text(", &ready");
         out.text(index);
-        out.text(", |items| crate::");
+        out.text(", |ts0_items| crate::");
         out.text(call.item.module);
         out.text("::produce_");
         out.text(call.item.worker);
-        out.text("(items");
+        out.text("(ts0_items");
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             out.text(", ");
             expression(out, tree, tree.expressions.item(call.inputs, i));

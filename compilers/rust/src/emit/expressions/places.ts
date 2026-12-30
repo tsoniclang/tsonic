@@ -1,54 +1,56 @@
 import { receiverField } from "./construction.js";
 import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
-import { readPassing, type TypeRow, type TypeId } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import { MachineTarget, projection } from "@core/operations/machine";
-import { type ExpressionKind, Call, Projection, Field as Member, Read } from "@core/bodies/expressions";
-import { Callable, type Invocation } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
-import { MoveValue } from "@program/targets/control/events";
+import { Call, type ExpressionKind, Field as Member, Projection, Read } from "@core/bodies/expressions";
+import { Callable, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
 import {
-    Payload,
-    Method,
+    ArmPath,
+    CopyValue,
+    Deref,
+    FieldPath,
+    Immediate,
+    Lend,
+    type Location,
+    MoveValue,
+    SavedIndex,
+    SelectOnly,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+import {
+    Address,
+    Cloned,
+    Element,
     Extract,
+    Field,
     Filled,
-    Vector,
-    Optional,
+    Global,
     IfValue,
+    Load,
+    Method,
     FunctionValue as NativeFunction,
+    ObjectValue,
+    Optional,
+    Payload,
+    Vector,
 } from "../../tree/expression.js";
-import { ConstructorBody } from "@program/targets/control/bodies";
 import { absence } from "../../layout/union.js";
-import { kindUnion, kindInterface, kindList, kindCallable } from "@types/domains/domains";
+import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
-import { kindArray } from "@types/domains/domains";
 import { pointer, resultPassing } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
-import { is, Error, type uint32 } from "@platform/core";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import {
-    SelectOnly,
-    Immediate,
-    FieldPath,
-    SavedIndex,
-    ArmPath,
-    Deref,
-    Lend,
-    CopyValue,
-} from "@program/targets/control/events";
 import { identity } from "../../layout/class.js";
-import { Address, ObjectValue, Cloned, Element, Field, Global, Load } from "../../tree/expression.js";
 import { Hold } from "../../tree/statement.js";
 import { fieldPath } from "../../layout/packed.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
-import { ArmSource, selectArm, common } from "../values/arm.js";
+import { ArmSource, common, selectArm } from "../values/arm.js";
 import { eventAt } from "../frame/events.js";
-
-import type { borrow, mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-import type { Location, Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 
 export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
@@ -223,6 +225,80 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
     return pointer(page.program, expression.type, signature.content, page.layout);
 }
 
+// Rust takes a mutable place through every owner up to the first stored address. An item of a list
+// and an arm are reached by a mutable access of their own, so the root changes even before that address.
+export function markPlace(frame: mut<Frame>, page: Source, place: Location, whole: boolean): void {
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return;
+    }
+    const form = page.body.form;
+    if (!frame.assembled && is<ConstructorBody>(form) && form.receiver.position === root.position) {
+        return;
+    }
+    let changesRoot = rowCount(place.path) !== 0 || whole;
+    let type = page.body.binding(root).type;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        if (is<Deref>(part)) {
+            changesRoot = false;
+            break;
+        }
+        if (!is<FieldPath>(part) && !(is<SavedIndex>(part) && page.program.types.kind(type).same(kindArray))) {
+            break;
+        }
+        type = is<FieldPath>(part) ? part.type : is<SavedIndex>(part) ? part.type : type;
+    }
+    if (changesRoot) {
+        const name = frame.name(root);
+        frame.tree.markWrite(name);
+    }
+}
+
+// The arms that the path selects belong to one owner. Taking them takes the owner.
+function armsOnly(place: Location): boolean {
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        if (!is<ArmPath>(rowAt(place.path, i))) {
+            return false;
+        }
+    }
+    return rowCount(place.path) !== 0;
+}
+
+// A moved arm leaves its owner. An owner with an end of its own stays usable for that end,
+// so an optional place gives up its contents and an occupied home gives up itself.
+function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const place: borrow<Location | null> = use.place;
+    let owner = value;
+    let takes = false;
+    if (place !== null && is<BindingRef>(place.root) && page.body.binding(place.root).mode.owned()) {
+        const root = place.root;
+        const manual = frame.tree.bindings.at(frame.name(root)).manual || frame.guardedSave(root);
+        if (manual && armsOnly(place)) {
+            const home = ownerValue(frame, root, true, false);
+            owner = selectPlace(frame, page, place, home, false);
+        } else {
+            takes = !manual && rowAt(frame.storage, root.position).explicitEnd;
+        }
+        if (takes) {
+            const name = frame.name(root);
+            frame.tree.markWrite(name);
+        }
+    }
+    const selected = frame.tree.expressions.at(owner);
+    if (is<Payload>(selected)) {
+        const held = takes ? frame.expression(new Method(selected.owner, "take")) : selected.owner;
+        const content = frame.expression(new Method(held, "unwrap"));
+        return selected.boxed ? frame.expression(new Method(content, "into_inner")) : content;
+    }
+    if (is<Extract>(selected)) {
+        const held =
+            takes && selected.tag.optional ? frame.expression(new Method(selected.value, "take")) : selected.value;
+        return frame.expression(new Extract(held, selected.tag, false, true, selected.boxed));
+    }
+    return value;
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
@@ -260,16 +336,9 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             const form = page.body.form;
             const split = !frame.assembled && is<ConstructorBody>(form) && form.receiver.position === root.position;
             if (!split) {
-                let changesRoot = rowCount(place.path) !== 0 || !is<SelectOnly>(use.access);
-                for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-                    if (is<Deref>(rowAt(place.path, i))) {
-                        changesRoot = false;
-                        break;
-                    }
-                }
-                if (changesRoot) {
-                    const name = frame.name(root);
-                    frame.tree.markWrite(name);
+                // The store marks its own place, and only when it is reached.
+                if (!is<SelectOnly>(use.access)) {
+                    markPlace(frame, page, place, true);
                 }
             } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
                 const head = rowAt(place.path, 0);
@@ -311,12 +380,8 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     }
     if (is<MoveValue>(use.access)) {
         const selected = frame.tree.expressions.at(value);
-        if (is<Payload>(selected)) {
-            const content = frame.expression(new Method(selected.owner, "unwrap"));
-            return selected.boxed ? frame.expression(new Method(content, "into_inner")) : content;
-        }
-        if (is<Extract>(selected)) {
-            return frame.expression(new Extract(selected.value, selected.tag, false, true, selected.boxed));
+        if (is<Payload | Extract>(selected)) {
+            return takeArm(frame, page, use, value);
         }
     }
     if (

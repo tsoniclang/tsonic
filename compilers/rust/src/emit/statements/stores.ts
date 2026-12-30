@@ -1,29 +1,20 @@
-import { handled } from "../frame/events.js";
+import { eventAt, handled, outcomesAt } from "../frame/events.js";
 import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
-import { proceed, splitSignal } from "../statements/exits.js";
-import type { Location } from "@program/targets/control/events";
-import type { borrow } from "@platform/core";
-import { Deref } from "@program/targets/control/events";
-import { Part, Load, Optional, Variable } from "../../tree/expression.js";
-import { Prepared } from "../cleanup/entries.js";
+import { proceed, splitSignal } from "./exits.js";
+import { Deref, type Location, type Use } from "@program/targets/control/events";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import { Load, Optional, Part, Variable } from "../../tree/expression.js";
+import { Prepared, entryBlock } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
-import { Action, Install, StepRef } from "@program/targets/control/cleanup";
+import { Action, Install, type InstallValue, StepRef } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
-import type { Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
-import { is, Error } from "@platform/core";
-import { eventAt, outcomesAt } from "../frame/events.js";
-import { entryBlock } from "../cleanup/entries.js";
-import { location } from "../expressions/places.js";
+import { location, markPlace } from "../expressions/places.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
-import { Store, Hold } from "../../tree/statement.js";
-
-import type { mut } from "@platform/core";
+import { Hold, Store } from "../../tree/statement.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-import type { InstallValue } from "@program/targets/control/cleanup";
 
 // A bare same-home transfer has no native store. Its installation
 // event is still consumed, including when it belongs to a general plan.
@@ -51,6 +42,9 @@ export function replace(
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
     const unchanged = sameHome(frame, place, value);
+    if (selected !== null) {
+        markPlace(frame, page, selected, false);
+    }
     if (
         !unchanged &&
         written !== null &&

@@ -1,9 +1,8 @@
-import type { Part } from "./expression.js";
+import type { Expression, Part, VariantPath } from "./expression.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Expression, VariantPath } from "./expression.js";
 import type { Parameter, Type } from "./type.js";
 import type { Id } from "@base/identity/id";
 
@@ -252,10 +251,12 @@ export class Guarded implements ImplicitlyCopyable {
 }
 
 export class Storage implements ImplicitlyCopyable {
+    initial: Id<Expression> | null;
     readonly variable: Parameter;
     readonly input: boolean;
 
     constructor(variable: Parameter, input: boolean) {
+        this.initial = null;
         this.variable = variable;
         this.input = input;
     }

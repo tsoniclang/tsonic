@@ -532,6 +532,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
         frame.routine.blocks[body].advanceAt = 0;
     }
     writeStatement(frame, source, node.body);
+    completeAt(frame, source, node.onContinue);
     if (prefix) {
         const position = frame.routine.blocks[body].nodes.len();
         frame.routine.blocks[body].advanceAt = position;
@@ -596,6 +597,7 @@ export function writeTraversal(
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);
         writeStatement(frame, source, node.body);
+        completeAt(frame, source, node.onContinue);
         frame.routine.leave();
         frame.emit(new While(next, body, false));
     } else if (each) {
@@ -605,6 +607,7 @@ export function writeTraversal(
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);
         writeStatement(frame, source, node.body);
+        completeAt(frame, source, node.onContinue);
         frame.routine.leave();
         const iterable = is<Elements>(protocol)
             ? enumerate(frame, collection)
@@ -625,6 +628,7 @@ export function writeTraversal(
         const value = traversalElement(frame, source, node, collection, index);
         deliver(frame, source, node, value);
         writeStatement(frame, source, node.body);
+        completeAt(frame, source, node.onContinue);
         frame.routine.leave();
         frame.emit(new For(zero, condition, advance, body));
     } else if (is<Cursor<Use>>(protocol)) {
@@ -825,6 +829,7 @@ function writeCursor(
     const value = cursorItem(frame, source, loop, result);
     deliver(frame, source, loop, value);
     writeStatement(frame, source, loop.body);
+    completeAt(frame, source, loop.onContinue);
     frame.routine.leave();
     const condition = frame.add(new Syntax(["true"], []));
     frame.emit(new While(condition, body, false));
@@ -890,6 +895,7 @@ function writeProducer(
         deliver(frame, source, loop, value);
     }
     writeStatement(frame, source, loop.body);
+    completeAt(frame, source, loop.onContinue);
     frame.routine.leave();
     const condition = frame.add(new Syntax(["true"], []));
     frame.emit(new While(condition, body, false));

@@ -1,15 +1,14 @@
-import { queueName } from "./release/header.js";
+import { endCall, endTail, header, queueName, releaseHeader } from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
-import { endCall, endTail, header, releaseHeader } from "./release/header.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Cleanup, Descent, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
-import { closeCall, openCall, renderType, printType } from "./types.js";
+import { closeCall, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -154,14 +153,28 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
         return descent(out, tree, name, release);
     }
     if (release.recursive) {
-        return structureStep(out, tree, name, release);
+        structureStep(out, tree, name, release);
+    } else {
+        releaseHeader(out, name, release.fails, release.executor, release.changes);
+        out.depth += 1;
+        out.line();
+        cleanupBody(out, tree, release);
+        out.depth -= 1;
+        out.line();
+        out.text("} }");
     }
-    releaseHeader(out, name, release.fails, release.executor, release.changes);
-    out.depth += 1;
-    out.line();
-    cleanupBody(out, tree, release);
-    out.depth -= 1;
-    out.line();
+    if (release.certain) {
+        certainRelease(out, name, release.executor);
+    }
+}
+
+// The selected end of this value cannot fail, so its one caller that knows this needs no result.
+function certainRelease(out: mut<Writer>, name: string, executor: string | null): void {
+    releaseHeader(out, name, false, executor, false);
+    out.text(endCall(true, executor !== null));
+    out.text("self");
+    endTail(out, executor !== null);
+    out.text('.expect("infallible environment release")');
     out.text("} }");
 }
 

@@ -323,4 +323,10 @@ export class Frame {
         this.handlers.insert(index, 0, key.position);
         return key;
     }
+    catches(this: mut<Frame>, index: uint32): void {
+        this.handlers.insert(index, 1, 1);
+    }
+    caught(index: uint32): boolean {
+        return this.handlers.lookup(index, 1) !== null;
+    }
 }

@@ -2,23 +2,19 @@ import { deliverUnion } from "../values/union.js";
 import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
-import { Error, is } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
-import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
-import { Field, Part, Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
-import { Assign, Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
+import { type Expression, Field, Initializer as Named, ObjectValue, Part, Variable } from "../../tree/expression.js";
+import { Assign, Declare, Grow, Hold, PushItem } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
 import { identity } from "../../layout/class.js";
 import { eventAt } from "../frame/events.js";
-
-import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
 import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
@@ -111,9 +107,22 @@ export function installField(
         const member = page.program.field(page.program.at(fields, field.position));
         delivered = deliverUnion(frame, page, field.value, value, member.type);
     }
+    const saved = field.value.save;
+    const actual = frame.tree.expressions.at(delivered);
+    const form = page.body.form;
     if (kind.same(kindList)) {
         const target = frame.local(receiver);
         frame.statement(new PushItem(target, delivered));
+    } else if (
+        saved !== null &&
+        is<Variable>(actual) &&
+        actual.name.same(frame.name(saved)) &&
+        rowAt(frame.storage, saved.position).explicitEnd &&
+        !(is<ConstructorBody>(form) && form.receiver.position === receiver.position)
+    ) {
+        // Until the object is complete, a failure ends the saved owner itself. The part is that owner.
+        const part = frame.part(receiver, field.position);
+        frame.tree.substitute(part, delivered);
     } else {
         const fieldName = frame.part(receiver, field.position);
         frame.statement(new Hold(fieldName, delivered));
@@ -134,11 +143,25 @@ export function appendRange(
     proceed(frame, page, at.point);
 }
 
+// The use of such a field takes the part out of the source itself.
+function savedByField(group: FieldGroup<Use>, part: BindingRef): boolean {
+    for (let i: uint32 = 0; i < rowCount(group.fields); i += 1) {
+        const saved = rowAt(group.fields, i).value.save;
+        if (saved !== null && saved.position === part.position) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<Use>, value: ExpressionId): void {
     const name = frame.name(group.binding);
     frame.statement(new Hold(name, value));
     const type = page.body.binding(group.binding).type;
     for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
+        if (savedByField(group, rowAt(group.parts, i))) {
+            continue;
+        }
         const path = fieldPath(page.program, page.layout.fields, type, i);
         const source = frame.local(group.binding);
         const part = frame.expression(new Field(source, path));

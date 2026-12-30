@@ -1,31 +1,31 @@
 import type { Facts } from "@program/targets/selection/facts";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
-import { is, type mut, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
-import { type IdList } from "@base/identity/list";
-import { type Call } from "@core/bodies/expressions";
-import { type Invocation } from "@program/targets/control/bodies";
-import { type Use } from "@program/targets/control/events";
-import { type Frame, type ExpressionId } from "../frame/frame.js";
+import type { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
-import { MachineElement, Growth } from "../../tree/instruction.js";
-import { type Expression, Instruction } from "../../tree/expression.js";
-import { type Run } from "../../tree/run.js";
+import { Growth, MachineElement } from "../../tree/instruction.js";
+import { Adapt, type Expression, Instruction } from "../../tree/expression.js";
+import type { Run } from "../../tree/run.js";
 import {
     Atomic,
-    validMachineShape,
-    validWord,
-    cloneOf,
     ListAction,
     MachineTarget,
+    cloneOf,
     listAppendOwned,
+    listPop,
+    validMachineShape,
+    validWord,
 } from "@core/operations/machine";
-
 import { pointerClass } from "../../layout/class.js";
+
 function instruction(
     target: MachineTarget,
     inputs: Run<Expression>,
@@ -94,5 +94,9 @@ export function machineCall(
     if (native.premise !== null) {
         frame.tree.moduleBoundary = true;
     }
-    return frame.expression(native);
+    const result = frame.expression(native);
+    // A list stores its items plainly. An optional value of the same type keeps a boxed one.
+    return is<ListAction>(op) && listPop.same(op.action) && layout.boxes.has(type)
+        ? frame.expression(new Adapt(result, "option-block"))
+        : result;
 }

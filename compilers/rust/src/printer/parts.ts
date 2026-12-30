@@ -1,25 +1,37 @@
 import { ReplaceValue } from "@core/operations/machine";
-import type { Attempt } from "../tree/statement.js";
+import {
+    type Assign,
+    type Attempt,
+    type BindingPattern,
+    type Decompose,
+    Destroy,
+    type Evaluate,
+    type Grow,
+    type Hold,
+    Initialize,
+    type Installed,
+    type Remainder,
+    Storage,
+    type Store,
+} from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
 import {
+    Address,
+    type Expression,
+    Global,
     Instruction,
-    Negated,
     Load,
     Matches,
     Method,
-    Variable,
-    Global,
-    Address,
+    Negated,
     Optional,
-    type Expression,
+    Variable,
 } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
-import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
 import { expression } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
@@ -227,12 +239,20 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
 
 function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     const name = binding(tree, row.variable.name);
+    const initial = row.initial;
+    if (initial !== null) {
+        origin(out, tree, row.variable.name, true, true);
+    }
     out.text("let mut ");
     out.text(name);
     out.text(": Option<");
     printType(out, tree, row.variable.type);
     out.text("> = ");
-    if (row.input) {
+    if (initial !== null) {
+        out.text("Some(");
+        expression(out, tree, initial);
+        out.text(")");
+    } else if (row.input) {
         out.text("Some(");
         out.text(name);
         out.text(")");

@@ -1,35 +1,31 @@
-import { written, handled } from "../frame/events.js";
-import { signalFailed, nativeSignal } from "@program/targets/control/bodies";
+import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
+import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@program/targets/control/bodies";
 import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
-import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Fallible, Method } from "../../tree/expression.js";
-import { Hold } from "../../tree/statement.js";
+import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
+import { Evaluate, Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
-import { location } from "../expressions/places.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { location, readAddress } from "../expressions/places.js";
 import { depart, directFinish } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
-import { Error, is, type borrow, type mut } from "@platform/core";
-import { type Split } from "@core/bodies/statements";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import type { Split } from "@core/bodies/statements";
 import {
+    BoundCheck,
     type Event,
-    type Outcome,
-    Path,
-    Raise,
     Location,
     MeasuredLength,
-    BoundCheck,
+    type Outcome,
+    Path,
     Proven,
+    Raise,
     TestOnly,
     type Use,
 } from "@program/targets/control/events";
-import { type ExpressionId, type Frame } from "../frame/frame.js";
-import { Builtin, type Expression, Address, TextValue } from "../../tree/expression.js";
-import { Evaluate, Pair } from "../../tree/statement.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
@@ -97,16 +93,11 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     }
     frame.statement(new Evaluate(value));
 }
-export function sliceBase(frame: mut<Frame>, source: Use, value: ExpressionId): ExpressionId {
-    if (frame.tree.isReference(value)) {
-        return value;
-    }
-    return frame.expression(new Address(value, source.mode.mutable(), false));
-}
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();
     const type = page.body.expression(row.source.expression).type;
-    args.append(page.program.types.kind(type).same(kindSlice) ? source : sliceBase(frame, row.source, source));
+    const direct = page.program.types.kind(type).same(kindSlice) || readAddress(frame, page, row.source, source);
+    args.append(direct ? source : frame.expression(new Address(source, row.source.mode.mutable(), false)));
     args.append(at);
     const event = eventAt(page.body, row.begin);
     args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));

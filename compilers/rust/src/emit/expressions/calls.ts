@@ -1,36 +1,39 @@
+import { type Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { borrowPlace } from "./places.js";
 import { bound } from "../operations/list.js";
 import type { Selection } from "@program/targets/control/select";
 import { proceed } from "../statements/exits.js";
-import type { ExpressionKind } from "@core/bodies/expressions";
-import type { Suspension } from "@program/targets/control/events";
+import {
+    type Activation,
+    CopyValue,
+    Deferred,
+    Immediate,
+    Lend,
+    MoveValue,
+    Simultaneous,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
-import { Read } from "@core/bodies/expressions";
 import type { CallSignature } from "@core/storage/signature";
-import type { TypeId } from "@types/rows/type-rows";
-import type { TypeRow } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { deliverUnion } from "../values/union.js";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { Target as SharedTarget } from "@program/targets/control/bodies";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import {
+    Callable,
+    DispatchSlot,
+    type Invocation,
+    type Target as SharedTarget,
+    Task,
+} from "@program/targets/control/bodies";
 import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
-import { rowCount, rowAt } from "@platform/list";
-import { is, Error, type uint32 } from "@platform/core";
-import { type InstanceKey, type ClosureKey, type ClosureId } from "@core/storage/key";
-import { MachineTarget, ReplaceValue, ListAction, listPush, listInsert } from "@core/operations/machine";
-import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
-import {
-    Lend,
-    Immediate,
-    Deferred,
-    MoveValue,
-    CopyValue,
-    Simultaneous,
-    type Activation,
-} from "@program/targets/control/events";
-import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
+import { rowAt, rowCount } from "@platform/list";
+import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
+import { ListAction, MachineTarget, ReplaceValue, listInsert, listPush } from "@core/operations/machine";
+import { Address, Builtin, Dispatch, type Expression, Indirect, Invoke, Launch, Truth } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { callerArgument } from "../../layout/driver.js";
@@ -38,15 +41,10 @@ import { eventAt } from "../frame/events.js";
 import { machineCall } from "../operations/machine.js";
 import { Hold } from "../../tree/statement.js";
 import { operand } from "./expression.js";
-
-import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-import type { Call } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
-import type { Invocation } from "@program/targets/control/bodies";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
+import { Forms } from "../types/typing.js";
+import { stable } from "../values/constant.js";
 
 export function prepareCall(
     frame: mut<Frame>,
@@ -90,6 +88,12 @@ export function prepareCall(
     return dest;
 }
 
+// A result can lend out of this argument and outlive the statement. A literal then needs a lasting home.
+function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
@@ -99,6 +103,9 @@ export function handoff(
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
+    const lends = is<Id<TypeRow>>(signature)
+        ? is<Callable>(call.target.target) && page.program.types.resultBinding(signature).count() !== 0
+        : !signature.content.owned();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
@@ -146,7 +153,8 @@ export function handoff(
         }
         if (wanted !== null) {
             const supplied = values.at(i);
-            const delivered = deliverUnion(frame, page, use, supplied, wanted);
+            const home = address && lends ? literalHome(frame, page, use) : null;
+            const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);
             if (address && !is<Lend>(use.access) && !held && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {

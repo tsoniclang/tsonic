@@ -1,83 +1,83 @@
 import { Type } from "../../tree/type.js";
 import { smallLiteral } from "../../tree/literal.js";
-import { PendingPart, Excluded } from "../../tree/expression.js";
-import { Match, MatchArm } from "../../tree/statement.js";
-import { type Signal, writtenSignal, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
-import { returningReceiver, written } from "../frame/events.js";
-import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
-import { type borrow } from "@platform/core";
+import { Builtin, Dispatch, Excluded, type Expression, Indirect, Invoke, PendingPart } from "../../tree/expression.js";
+import {
+    CatchError,
+    Finish as Complete,
+    Evaluate as EvaluateValue,
+    Hold,
+    Match,
+    MatchArm,
+    Pause,
+    Resume,
+    Return,
+    UnitChain,
+    exitLoop,
+    nextIteration,
+} from "../../tree/statement.js";
+import {
+    AsyncSequence,
+    ConstructorBody,
+    type Invocation,
+    SequenceBody,
+    type Signal,
+    Task,
+    impossibleSignal,
+    nativeSignal,
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+    writtenSignal,
+} from "@program/targets/control/bodies";
+import { eventAt, outcomesAt, returningReceiver, written } from "../frame/events.js";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import {
-    Sequence,
-    ReturnValue,
-    ThrowValue,
     BreakLoop,
-    ContinueLoop,
     CloseBody,
+    ContinueLoop,
     Evaluate,
+    ReturnValue,
+    Sequence,
     type StatementKind,
+    ThrowValue,
 } from "@core/bodies/statements";
-import { type ScopeRef, type StatementRef } from "@core/bodies/structure";
-import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
-import { type Invocation } from "@program/targets/control/bodies";
+import { Point, type ScopeRef, type StatementRef, samePoint } from "@core/bodies/structure";
+import { Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import {
+    type Arrival,
+    BreakTo,
+    CatchAt,
+    Closing,
+    ContinueAt,
+    ContinueHere,
+    type Departure,
     type EntryKey,
     type Event,
-    type ItemDelivery,
-    Suspension,
+    FinalizeAt,
+    Finish,
     Impossible,
-    ContinueHere,
+    type ItemDelivery,
+    Normal,
     type Outcome,
-    type Use,
     Path,
+    type Pending,
+    Raise,
+    ReturnResult,
+    Suspension,
+    type Use,
 } from "@program/targets/control/events";
-import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
+import { Arrive, type End, EndValue, type GeneralRef, Ordered, OrderedStart } from "@program/targets/control/cleanup";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
-import { Builtin, Dispatch, Indirect, Invoke, type Expression } from "../../tree/expression.js";
-import { UnitChain } from "../../tree/statement.js";
 import { rawCall } from "../expressions/calls.js";
 import { location } from "../expressions/places.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
-import { appendRow } from "@platform/list";
-import { FinalizerRoute } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/frame.js";
-import type { CleanupInput } from "../cleanup/entries.js";
+import { appendRow, rowAt, rowCount } from "@platform/list";
+import { type ExpressionId, FinalizerRoute, type Frame } from "../frame/frame.js";
+import { type CleanupInput, RangeCall, enterCleanup, entryBlock } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
-import { is, Error, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { Point, samePoint } from "@core/bodies/structure";
-import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
-import {
-    BreakTo,
-    ContinueAt,
-    ReturnResult,
-    Raise,
-    Closing,
-    CatchAt,
-    FinalizeAt,
-    Finish,
-    Normal,
-} from "@program/targets/control/events";
-import {
-    Evaluate as EvaluateValue,
-    Return,
-    Finish as Complete,
-    Pause,
-    Resume,
-    exitLoop,
-    nextIteration,
-    CatchError,
-    Hold,
-} from "../../tree/statement.js";
-import { Arrive } from "@program/targets/control/cleanup";
 import { assembleReceiver } from "../expressions/construction.js";
-import { enterCleanup, entryBlock, RangeCall } from "../cleanup/entries.js";
-
-import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
-import type { Departure, Pending, Arrival } from "@program/targets/control/events";
 
 export function directFinish(page: Source, exit: Departure): boolean {
     return is<Finish>(exit.arrival) && rowCount(exit.continuation) === 0 && unchanged(page, exit);
@@ -112,6 +112,10 @@ export function depart(
         const target = frame.name(payload);
         frame.statement(new Hold(target, saved));
         saved = null;
+    } else if (!direct && payload === null && saved !== null && !is<ConstructorBody>(form)) {
+        // A result without a value has no home. Its call still runs before the ends and the finalizers.
+        frame.statement(new EvaluateValue(saved));
+        saved = null;
     }
     enterCleanup(frame, page, exit, input);
     finishInterval(frame, page, exit, saved);
@@ -128,6 +132,7 @@ export function arrive(
     if (is<CatchAt>(arrival)) {
         const error = arrival.error;
         const target = frame.handler(arrival.handler.position, error);
+        frame.catches(arrival.handler.position);
         frame.statement(new CatchError(target));
         return;
     }

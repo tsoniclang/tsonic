@@ -245,9 +245,9 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text("tsonic_runtime::sequence::");
     out.text(row.effects.waits ? "async_sequence" : "sequence");
-    out.text("(move |items| produce_");
+    out.text("(move |ts0_items| produce_");
     out.text(row.item.worker);
-    out.text("(items");
+    out.text("(ts0_items");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(", ");
         if (row.hasExecutor && i + 1 === row.inputs.count) {
@@ -272,7 +272,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.result.bound) {
         out.text("<'a>");
     }
-    out.text("(items: tsonic_runtime::sequence::Items<'_, ");
+    out.text("(ts0_items: tsonic_runtime::sequence::Items<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

@@ -5,7 +5,7 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
-import { type Expression, type Global, VariantPath, TextValue } from "../tree/expression.js";
+import { type Expression, type Global, TextValue, VariantPath } from "../tree/expression.js";
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
 import { concat, decimal } from "../platform/format.js";
@@ -35,6 +35,9 @@ export function binding(tree: Tree, id: Id<Binding>): string {
         return concat("_live", decimal(id.position));
     }
     const wanted = tree.bindings.at(id).wanted;
+    if (wanted !== null && wanted === "environment" && !tree.observedName(id)) {
+        return "_";
+    }
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
 }
 
@@ -48,6 +51,9 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
     }
     if (is<Literal>(literal)) {
         return out.text(numberText(literal, false));
+    }
+    if (is<Global>(literal) && !literal.lazy) {
+        return globalName(out, literal);
     }
     throw new Error("Expected a literal pattern");
 }

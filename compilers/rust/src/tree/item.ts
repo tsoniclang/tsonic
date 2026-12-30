@@ -97,6 +97,8 @@ export class NativeDrop implements ImplicitlyCopyable {
 
 export class Cleanup implements ImplicitlyCopyable {
     group: uint32 | null;
+    // A caller that knows the end cannot fail ends the value without a result.
+    certain: boolean;
     readonly actions: Block;
     readonly fails: boolean;
 
@@ -105,6 +107,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly executor: string | null;
     constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
         this.group = null;
+        this.certain = false;
         this.executor = executor;
         this.changes = changes;
         this.recursive = recursive;

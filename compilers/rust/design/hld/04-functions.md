@@ -203,6 +203,10 @@ Use [the common child order](writer.md#3-children-and-effects). Preserve declare
 
 For a loop with a step wrap the body in a labelled block when a continue must reach the step. Break to that block from the continue path after its cleanup. The step executes once and the next test follows. A post-test loop enters the body before testing, including the first iteration. An abrupt exit skips any unused step and test.
 
+Write the completion of `onContinue` directly after the body of a round, in a loop and in a traversal. An item which the body does not consume ends there. It has no row of its own in the body, because the scope of the round belongs to the loop.
+
+A return without a value first runs its call, then the ends and the finalizers, then the return. A handler which no departure reaches is not written; its body stays a plain block. The state of a partly assembled receiver before a protected body is also the state at the start of its handler.
+
 ## 9. Loops over values
 
 Select the native protocol from Traversal.protocol. Elements may use a native iterator only when source stability, access and observability permit. A changing indexed source retains its own test and saved index. Scalars iterate by the selected scalar semantics. A cursor uses its selected requests. A producer uses [part 5](05-tasks-and-threads.md#7-sequences). The four iteration helpers keep request, deliver, exhaust and close distinct. Assign the item only after successful delivery. Do not run exhaustion on an early exit. Enter the supplied close for every departure that owes it.
