@@ -1,4 +1,6 @@
 /** [lld]
+ * Keep diagnostics of an invalid mandatory header application. Discard
+ * trial state on suspension and never publish a partially selected call.
  * Owns: Check a source once and lower it for a given table of targets
  * Excludes: Choosing the roots
  * Replace the optional RequiredSize in Question with the originating Request. Translate the selected

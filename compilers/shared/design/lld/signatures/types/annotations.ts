@@ -144,6 +144,17 @@ export class SignatureFormation {
         design();
     }
 
+    // [lld] Prepare each explicit input of a type-position call as a normal call argument.
+    callInputs(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        site: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
     inputs(root: NodeId): uint32 {
         design();
     }

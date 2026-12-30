@@ -126,6 +126,11 @@ export class Headers {
     rewindAnnotations(this: mut<Headers>, mark: uint32): void {
         design();
     }
+    // [lld] Prepare each explicit input of a type-position call as a normal call argument.
+    callInputs(this: mut<Headers>, bindings: Bindings, site: NodeId, reports: mut<Reports>): boolean {
+        design();
+    }
+
     inputs(root: NodeId): uint32 {
         design();
     }
