@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import { selectedFlow } from "./selected/flow.mjs";
 import { verifiedFlow } from "./verified/flow.mjs";
 
+function readConstant(constants, script, ref) {
+    const row = constants.rows[ref.position].value;
+    const value = row.value;
+    if (value === undefined) {
+        // AbsentConstant is the sole constant with just a type and no payload.
+        assert.deepEqual(Object.keys(row), ["type"]);
+        script.absent = row.type;
+        return null;
+    }
+    return typeof value === "string" ? value : value.bits.word3;
+}
+
 // Resolve each call at its own target. The two readers share explicit inputs
 // and the native first-request protocol, but never a frame or an end decision.
 export function execution(api, assembly, selection) {
@@ -11,18 +23,7 @@ export function execution(api, assembly, selection) {
 
     function run(id, script) {
         script.absent = absent;
-        const literal = ref => {
-            const row = constants.rows[ref.position].value;
-            const value = row.value;
-            if (value === undefined) {
-                // AbsentConstant is the sole constant with just a type and no payload.
-                assert.deepEqual(Object.keys(row), ["type"]);
-                script.absent = row.type;
-                return null;
-            }
-            return typeof value === "string" ? value : value.bits.word3;
-        };
-
+        const literal = ref => readConstant(constants, script, ref);
         if (selection === null) {
             return verifiedFlow(api, instances.facts[id.position].code, literal, script);
         }

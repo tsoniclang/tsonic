@@ -54,7 +54,7 @@ export function checkNamedOutcomes(api, body, proof) {
                 }
                 const impossible = signal !== "replacement" && api.variantOutcome(answer) === "Impossible";
                 for (const record of records) {
-                    api.emissionHandle(record, event, index, null, signal, impossible ? "impossible" : "written");
+                    api.emissionHandle(record, event, index, signal, impossible ? "impossible" : "written");
                 }
             }
         }

@@ -28,7 +28,7 @@ function change(flags, snapshot, changes) {
 
 // Follow explicit entries only. A failed end may still owe an installation
 // or a later end before the pending error can escape.
-export function followCleanup(api, cleanup, key, result, end, pending = null, flags = new Map()) {
+export function followCleanup(api, cleanup, key, result, { end, pending = null, flags = new Map() }) {
     const visited = new Set();
     entries: for (;;) {
         assert.ok(!visited.has(key.position), "cycle in selected cleanup");
