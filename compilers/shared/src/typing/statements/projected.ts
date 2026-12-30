@@ -71,43 +71,50 @@ function reading(context: mut<Context>, node: NodeId, target: Selected, reports:
     return callee.apply(context, node, argumentsList, null, reports);
 }
 
-function save(
-    rows: mut<TypedRows>,
-    steps: mut<IdList<TypedStatement>>,
-    id: ExpressionId,
-    mode: PassingMode,
-    reserve: ExpressionId | null,
-    mutable: boolean,
-): ExpressionId {
-    const row: TypedExpression = rows.expressions.at(id);
-    const local = rows.locals.hide(new Local(row.node, null, row.type, mode, mutable));
-    steps.append(rows.statement(row.node, new Declaration(local, id, reserve)));
-    return rows.expression(row.node, row.type, new Read(local));
-}
+class Preparation {
+    statements: IdList<TypedStatement>;
 
-// A computed key is evaluated once. Copy a small key and keep a loan for a noncopyable place.
-function key(
-    context: Context,
-    rows: mut<TypedRows>,
-    steps: mut<IdList<TypedStatement>>,
-    id: ExpressionId,
-    reserve: ExpressionId,
-    reports: mut<Reports>,
-): ExpressionId {
-    const value: TypedExpression = rows.expressions.at(id);
-    const form = value.meaning;
-    const access = rights(context, rows, value);
-    const place = is<Read | Projection | Element | View>(form) || !access.content.owned();
-    const copy =
-        place &&
-        supportsCopy(
-            context.headers.types(),
-            context.observed(rows, id),
-            implicitCopy,
-            reports,
-            context.bindings.syntax().span(value.node),
-        );
-    return save(rows, steps, id, place && !copy ? readPassing : ownedPassing, reserve, false);
+    constructor() {
+        this.statements = new IdList<TypedStatement>();
+    }
+
+    save(
+        this: mut<Preparation>,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        mode: PassingMode,
+        reserve: ExpressionId | null,
+    ): ExpressionId {
+        const row: TypedExpression = rows.expressions.at(id);
+        const local = rows.locals.hide(new Local(row.node, null, row.type, mode, reserve === null));
+        this.statements.append(rows.statement(row.node, new Declaration(local, id, reserve)));
+        return rows.expression(row.node, row.type, new Read(local));
+    }
+
+    // A computed key is evaluated once. Copy a small key and keep a loan for a noncopyable place.
+    key(
+        this: mut<Preparation>,
+        context: Context,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        reserve: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        const value: TypedExpression = rows.expressions.at(id);
+        const form = value.meaning;
+        const access = rights(context, rows, value);
+        const place = is<Read | Projection | Element | View>(form) || !access.content.owned();
+        const copy =
+            place &&
+            supportsCopy(
+                context.headers.types(),
+                context.observed(rows, id),
+                implicitCopy,
+                reports,
+                context.bindings.syntax().span(value.node),
+            );
+        return this.save(rows, id, place && !copy ? readPassing : ownedPassing, reserve);
+    }
 }
 
 function path(
@@ -229,11 +236,11 @@ export function projectedWrite(
         return action;
     }
     let current: ExpressionId = base;
-    let steps = new IdList<TypedStatement>();
+    let steps = new Preparation();
     const root: TypedExpression = rows.expressions.at(current);
     if (!is<Read | Building>(root.meaning)) {
         const mode = rights(context, rows, root).content;
-        current = save(rows, steps, current, mode, null, true);
+        current = steps.save(rows, current, mode, null);
     }
     let reserve = current;
     let stable = true;
@@ -250,7 +257,7 @@ export function projectedWrite(
             : is<DirectCall>(part) && part.count === 2
               ? rows.argument(part.first, 1)
               : null;
-        const saved = index === null ? null : key(context, rows, steps, index, reserve, reports);
+        const saved = index === null ? null : steps.key(context, rows, index, reserve, reports);
         if (reports.stopped()) {
             return null;
         }
@@ -279,20 +286,20 @@ export function projectedWrite(
         // Finish the receiver before later keys. Beyond the first operator
         // only an update walks the read path. The store uses the saved keys.
         if (i > 1 && (prefix || update) && is<Element | DirectCall>(part)) {
-            old = save(rows, steps, old, readPassing, reserve, false);
+            old = steps.save(rows, old, readPassing, reserve);
         }
     }
     if (rows.replaces(target)) {
         rows.replace(write);
     }
-    let storing = new IdList<TypedStatement>();
+    let storing = new Preparation();
     const value = replacement(context, rows, node, action, old);
     const row: TypedExpression = rows.expressions.at(value);
-    const saved = save(rows, storing, value, ownedPassing, reserve, false);
+    const saved = storing.save(rows, value, ownedPassing, reserve);
     const moved = rows.expression(row.node, row.type, new Transfer(saved, true));
     const view = is<Store>(action) ? action.view : is<Settling>(action) ? action.store.view : null;
-    storing.append(rows.statement(node, new Store(write, moved, view)));
-    const body = rows.sequence(storing);
+    storing.statements.append(rows.statement(node, new Store(write, moved, view)));
+    const body = rows.sequence(storing.statements);
     if (is<Settling>(action)) {
         const test: TypedExpression = rows.expressions.at(action.test);
         // A branch consumes its test. Only a coalescing expression retains the operand.
@@ -303,16 +310,16 @@ export function projectedWrite(
         }
         const branch = rows.statement(node, body);
         if (absent || action.when) {
-            steps.append(rows.statement(node, new Branch(condition, branch, null)));
+            steps.statements.append(rows.statement(node, new Branch(condition, branch, null)));
         } else {
             const skip = rows.sequence(new IdList<TypedStatement>());
             const empty = rows.statement(node, skip);
-            steps.append(rows.statement(node, new Branch(condition, empty, branch)));
+            steps.statements.append(rows.statement(node, new Branch(condition, empty, branch)));
         }
-    } else if (steps.count() === 0) {
+    } else if (steps.statements.count() === 0) {
         return body;
     } else {
-        steps.append(rows.statement(node, body));
+        steps.statements.append(rows.statement(node, body));
     }
-    return rows.sequence(steps);
+    return rows.sequence(steps.statements);
 }

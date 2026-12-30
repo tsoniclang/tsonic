@@ -81,7 +81,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
 import { opNegate, opPower } from "../../syntax/tokens/operators.js";
 import { arithmetic, ArithmeticRequest, secondType } from "../values/operators.js";
-import { numericResult, Request } from "../choices/operands.js";
+import { NumericResult, Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
 import { sourceElement } from "../collections/spread.js";
 import { Stack } from "./stack.js";
@@ -501,7 +501,7 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, invocation.node));
         } else {
             this.stack.results.append(
-                numericResult(context, rows, invocation.node, operation, left, right, false, reports),
+                new NumericResult(invocation.node, operation, left, right, false).record(context, rows, reports),
             );
         }
     }

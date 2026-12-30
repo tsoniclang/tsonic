@@ -165,14 +165,17 @@ export class HeaderTasks {
                     return false;
                 }
             }
-            this.signatures.binders(syntax, definition, id, this.table);
+            if (!this.signatures.binders(bindings, id, this.table, reports)) {
+                return false;
+            }
             if (is<TypeAlias>(data)) {
                 reserveAlias(bindings, id, this.table, this.signatures.annotations);
             }
-            if (is<Aggregate>(data)) {
-                if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) {
-                    return false;
-                }
+            if (
+                is<Aggregate>(data) &&
+                !this.signatures.declareAggregate(bindings, definition, id, this.table, reports)
+            ) {
+                return false;
             }
         }
         if (!declareRecords(bindings, this.table, 0, reports)) {
@@ -208,13 +211,7 @@ export class HeaderTasks {
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(bindings, id, this.table, reports)) {
                 return false;
             }
-            if (!is<TypeAlias>(syntax.production(bindings.definition(id)))) {
-                continue;
-            }
-            if (!this.inputs.declaration(bindings, id, reports)) {
-                return false;
-            }
-            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
+            if (is<TypeAlias>(syntax.production(bindings.definition(id))) && !this.start(bindings, id, reports)) {
                 return false;
             }
         }
@@ -235,13 +232,7 @@ export class HeaderTasks {
                 }
                 continue;
             }
-            if (!bindings.whole(id).same(id)) {
-                continue;
-            }
-            if (!this.inputs.declaration(bindings, id, reports)) {
-                return false;
-            }
-            if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) {
+            if (bindings.whole(id).same(id) && !this.start(bindings, id, reports)) {
                 return false;
             }
         }
@@ -374,6 +365,13 @@ export class HeaderTasks {
     private ownerType(bindings: Bindings, id: DeclarationId): TypeId | null {
         const parent = bindings.parent(id);
         return parent === null ? null : this.signatures.annotations.get(bindings.definition(parent));
+    }
+
+    private start(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        return (
+            this.inputs.declaration(bindings, id, reports) &&
+            (this.inputs.pending(id) || this.form(bindings, id, reports))
+        );
     }
 
     private form(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {

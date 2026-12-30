@@ -184,14 +184,14 @@ export function labelOf(kind: Kind): TypeKind {
     if (kind.same(kindVariable)) {
         return "Variable";
     }
-    if (kind.same(kindBoundEntry)) {
-        return "BoundEntry";
-    }
     if (kind.same(kindApplication)) {
         return "Application";
     }
     if (kind.same(kindCondition)) {
         return "Condition";
+    }
+    if (kind.same(kindBoundEntry)) {
+        return "BoundEntry";
     }
     throw new Error("Expected a type");
 }

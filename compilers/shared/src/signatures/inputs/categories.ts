@@ -223,11 +223,8 @@ export function checkClass(
     if (!reports.admitWork(chargeHeaders, item.count(), site)) {
         return false;
     }
-    let fits = true;
     const count = typeParameterCount(syntax, node);
-    if (!classFacts(item, count)) {
-        fits = false;
-    }
+    let fits = classFacts(item, count);
     const facts = new Stated(item);
     const category = facts.category;
     if (

@@ -340,11 +340,8 @@ export class SignatureFormation {
     }
 
     inputs(root: NodeId): uint32 {
-        if (this.pending === null || this.annotations.get(root) !== null) {
-            return 0;
-        }
-        const range = this.pending.requests.deferred(root);
-        return range === null ? 0 : range.count;
+        const range = this.pending === null ? null : this.pending.requests.deferred(root);
+        return range === null || this.annotations.get(root) !== null ? 0 : range.count;
     }
 
     input(root: NodeId, position: uint32): NodeId {
@@ -394,14 +391,15 @@ export class SignatureFormation {
 
     binders(
         this: mut<SignatureFormation>,
-        syntax: Syntax,
-        definition: NodeId,
+        bindings: Bindings,
         id: DeclarationId,
         types: mut<Types>,
-    ): void {
-        const list = typeParameters(syntax, definition);
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) {
-            return;
+            return true;
         }
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
@@ -427,6 +425,10 @@ export class SignatureFormation {
                 }
             }
         }
+        if (this.pending === null) {
+            throw new Error("Missing annotation work");
+        }
+        return this.pending.kinds.declare(bindings, types, id, this.annotations, reports);
     }
 
     declareKinds(
@@ -480,10 +482,8 @@ export class SignatureFormation {
                 return false;
             }
         }
-        if (this.pending === null) {
-            throw new Error("Missing annotation work");
-        }
-        return this.pending.kinds.declare(bindings, types, id, this.annotations, reports);
+        this.editWork().kinds.finish(types, id, syntax.childCount(list));
+        return true;
     }
 
     // Forms the default of one type parameter. `own` has the parameters before it, which are open there. False after a finding.

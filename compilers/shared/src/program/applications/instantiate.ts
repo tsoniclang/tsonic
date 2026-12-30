@@ -34,7 +34,6 @@ import { substitute } from "../../instances/substitute.js";
 import type { BodyUse, CopyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
-import type { Quotes } from "../../types/rows/type-rows.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -47,7 +46,7 @@ import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Selected } from "../../typing/rows/targets.js";
-import { bind, Methods, project, signature } from "../projection/applications.js";
+import { bind, Methods, NestedCalls, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "../rows/externals.js";
@@ -113,8 +112,7 @@ class Filling {
 
     private calls(
         headers: mut<Headers>,
-        context: Specialization,
-        enclosing: Quotes | null,
+        nested: NestedCalls,
         demand: mut<Demand>,
         map: mut<Relocation>,
         reports: mut<Reports>,
@@ -126,7 +124,7 @@ class Filling {
             if (map.targets.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, enclosing, this.shared.applications.at(id), this.site, reports);
+            const key = nested.project(headers, this.shared.applications.at(id), reports);
             if (key === null) {
                 return false;
             }
@@ -147,7 +145,7 @@ class Filling {
             if (map.externals.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, enclosing, this.shared.externals.at(id), this.site, reports);
+            const key = nested.project(headers, this.shared.externals.at(id), reports);
             if (key === null) {
                 return false;
             }
@@ -444,7 +442,7 @@ class Filling {
         if (!this.copies(headers, demand, map, reports)) {
             return null;
         }
-        if (!this.calls(headers, context, key.quotes, demand, map, reports)) {
+        if (!this.calls(headers, new NestedCalls(context, key.quotes, this.site), demand, map, reports)) {
             return null;
         }
         if (!this.requirements(headers, context, demand, map, reports)) {

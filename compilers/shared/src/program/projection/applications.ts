@@ -131,45 +131,51 @@ function closedTypes(
     return move(map);
 }
 
-// The same call in an instance of the function around it.
-export function project(
-    headers: mut<Headers>,
-    context: Specialization,
-    enclosing: Quotes | null,
-    key: InstanceKey,
-    site: Span,
-    reports: mut<Reports>,
-): InstanceKey | null {
-    const receiver = key.owner;
-    const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
-    if (receiver !== null && owner === null) {
-        return null;
+export class NestedCalls {
+    private readonly context: Specialization;
+    private readonly enclosing: Quotes | null;
+    private readonly site: Span;
+
+    constructor(context: Specialization, enclosing: Quotes | null, site: Span) {
+        this.context = context;
+        this.enclosing = enclosing;
+        this.site = site;
     }
-    let inputs = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-        const template = headers.types().argument(key.actuals, i);
-        const type = context.project(headers, template, site, reports);
-        if (type === null) {
+
+    project(headers: mut<Headers>, key: InstanceKey, reports: mut<Reports>): InstanceKey | null {
+        const context = this.context;
+        const site = this.site;
+        const receiver = key.owner;
+        const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
+        if (receiver !== null && owner === null) {
             return null;
         }
-        inputs.append(type);
+        let inputs = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+            const template = headers.types().argument(key.actuals, i);
+            const type = context.project(headers, template, site, reports);
+            if (type === null) {
+                return null;
+            }
+            inputs.append(type);
+        }
+        const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
+        if (application === null) {
+            return null;
+        }
+        const quotes = key.quotes;
+        const actuals = application.actuals();
+        if (quotes === null) {
+            return new InstanceKey(key.declaration(), owner, actuals, null);
+        }
+        const map = closedTypes(headers, context, quotes, site, reports);
+        if (map === null) {
+            return null;
+        }
+        let types = headers.editTypes();
+        const closed = types.quoted.close(this.enclosing, quotes, map);
+        return new InstanceKey(key.declaration(), owner, actuals, closed);
     }
-    const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
-    if (application === null) {
-        return null;
-    }
-    const quotes = key.quotes;
-    const actuals = application.actuals();
-    if (quotes === null) {
-        return new InstanceKey(key.declaration(), owner, actuals, null);
-    }
-    const map = closedTypes(headers, context, quotes, site, reports);
-    if (map === null) {
-        return null;
-    }
-    let types = headers.editTypes();
-    const closed = types.quoted.close(enclosing, quotes, map);
-    return new InstanceKey(key.declaration(), owner, actuals, closed);
 }
 
 export class Methods implements Projection {
@@ -219,7 +225,7 @@ export class Methods implements Projection {
         }
         const chosen = this.headers.scalarCalls().selected(head, target.signature, domain);
         const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
-        const key = project(this.headers, this.context, null, application, this.site, reports);
+        const key = new NestedCalls(this.context, null, this.site).project(this.headers, application, reports);
         if (key === null) {
             return null;
         }

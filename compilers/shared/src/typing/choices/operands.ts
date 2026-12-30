@@ -104,34 +104,52 @@ import {
 const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
 const calledOnly = "`code` is not a value. It can only be called.";
 
-export function numericResult(
-    context: Context,
-    rows: mut<TypedRows>,
-    node: NodeId,
-    operation: SelectedOperation,
-    left: ExpressionId,
-    right: ExpressionId | null,
-    fails: boolean,
-    reports: mut<Reports>,
-): ExpressionId {
-    if (is<OpenOperation>(operation)) {
-        return rows.expression(node, operation.type, new OpenCalculation(operation, left, right, fails));
+export class NumericResult implements ImplicitlyCopyable {
+    private readonly node: NodeId;
+    private readonly operation: SelectedOperation;
+    private readonly left: ExpressionId;
+    private readonly right: ExpressionId | null;
+    private readonly fails: boolean;
+
+    constructor(
+        node: NodeId,
+        operation: SelectedOperation,
+        left: ExpressionId,
+        right: ExpressionId | null,
+        fails: boolean,
+    ) {
+        this.node = node;
+        this.operation = operation;
+        this.left = left;
+        this.right = right;
+        this.fails = fails;
     }
-    const result = context.headers.types().existingPrimitive(new Kind(operation.domain));
-    const meaning: UnaryCalculation | Calculation =
-        right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, fails);
-    const computed = rows.expression(node, result, meaning);
-    const overflow = rows.known.overflow(computed);
-    if (overflow !== null) {
-        const advice = new Advice(
-            issueCONST03,
-            overflow.domain.name(),
-            null,
-            "The integer result does not fit the selected type.",
-        );
-        reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
+
+    record(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const operation = this.operation;
+        const node = this.node;
+        const left = this.left;
+        const right = this.right;
+        const fails = this.fails;
+        if (is<OpenOperation>(operation)) {
+            return rows.expression(node, operation.type, new OpenCalculation(operation, left, right, fails));
+        }
+        const result = context.headers.types().existingPrimitive(new Kind(operation.domain));
+        const meaning: UnaryCalculation | Calculation =
+            right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, fails);
+        const computed = rows.expression(node, result, meaning);
+        const overflow = rows.known.overflow(computed);
+        if (overflow !== null) {
+            const advice = new Advice(
+                issueCONST03,
+                overflow.domain.name(),
+                null,
+                "The integer result does not fit the selected type.",
+            );
+            reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
+        }
+        return computed;
     }
-    return computed;
 }
 
 export class Request implements ImplicitlyCopyable {
@@ -446,7 +464,7 @@ export class Request implements ImplicitlyCopyable {
         if (operation === null) {
             return faulty(context, rows, this.node);
         }
-        return numericResult(context, rows, this.node, operation, input, null, false, reports);
+        return new NumericResult(this.node, operation, input, null, false).record(context, rows, reports);
     }
 }
 
@@ -557,7 +575,7 @@ export class Operands implements ImplicitlyCopyable {
         }
         const right = rows.known.bits(rows.expressions, this.right);
         const fails = canFail(context, operation, right);
-        return numericResult(context, rows, node, operation, this.left, this.right, fails, reports);
+        return new NumericResult(node, operation, this.left, this.right, fails).record(context, rows, reports);
     }
 
     choice(

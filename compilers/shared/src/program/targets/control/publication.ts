@@ -827,6 +827,29 @@ function kernel(
     return new Submissions(move(launches));
 }
 
+function exitIssue(view: Observations, name: Definition, exits: Departures): SelectionIssue {
+    const tree = view.code.body.structure();
+    const conflict = exits.conflict;
+    if (conflict !== null) {
+        const owner = conflict.node;
+        const origin = is<ExpressionRef>(owner)
+            ? rowAt(tree.expressions, owner.position).site.origin
+            : rowAt(tree.statements, owner.position).site.origin;
+        return new SelectionIssue(
+            null,
+            "Unassigned or conflicting effect at body exit",
+            siteOf(view.program, origin),
+            null,
+        );
+    }
+    return new SelectionIssue(
+        null,
+        "Missing control transfer or unsupported continuation in selected body",
+        name.site,
+        null,
+    );
+}
+
 export function publishBody(
     view: Observations,
     ready: ReadyTasks,
@@ -851,25 +874,7 @@ export function publishBody(
     }
     const exits = new Departures(view, ready);
     if (!exits.complete()) {
-        const conflict = exits.conflict;
-        if (conflict !== null) {
-            const owner = conflict.node;
-            const origin = is<ExpressionRef>(owner)
-                ? rowAt(tree.expressions, owner.position).site.origin
-                : rowAt(tree.statements, owner.position).site.origin;
-            return new SelectionIssue(
-                null,
-                "Unassigned or conflicting effect at body exit",
-                siteOf(view.program, origin),
-                null,
-            );
-        }
-        return new SelectionIssue(
-            null,
-            "Missing control transfer or unsupported continuation in selected body",
-            name.site,
-            null,
-        );
+        return exitIssue(view, name, exits);
     }
     const locals = view.bindings(storage, suppliers.kernels);
     const missing = view.missingSupply(homes);

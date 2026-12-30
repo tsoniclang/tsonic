@@ -601,16 +601,11 @@ export class Ranges {
                     if (fitted !== null) {
                         this.annotations.assign(node, fitted);
                     }
-                } else if (
-                    !reports.report(
-                        Finding.plain(
-                            issueKIND03,
-                            syntax.span(node),
-                            input.binder === null ? null : syntax.span(input.binder),
-                        ),
-                    )
-                ) {
-                    return false;
+                } else {
+                    const related = input.binder === null ? null : syntax.span(input.binder);
+                    if (!reports.report(Finding.plain(issueKIND03, syntax.span(node), related))) {
+                        return false;
+                    }
                 }
                 continue;
             }
@@ -675,6 +670,9 @@ export class Ranges {
         written: WrittenRange,
         reports: mut<Reports>,
     ): boolean {
+        if (written.role !== null && this.requests.deferred(written.root) !== null) {
+            return true;
+        }
         const first = this.requests.inputs.count();
         let preparation = new Preparation(bindings, this.annotations, this.kinds);
         if (!preparation.prepare(written, types, this.requests.inputs, reports)) {

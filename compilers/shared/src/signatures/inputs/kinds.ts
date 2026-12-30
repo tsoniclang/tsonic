@@ -148,8 +148,12 @@ export class Application implements ImplicitlyCopyable {
 
 export class Kinds {
     applications: List<Application | ConstructorUse>;
-    private arguments: PairIndex;
-    private shapes: PairIndex;
+    private nextShape: uint32;
+    private values: PairIndex;
+    private conditions: PairIndex;
+    private quantities: PairIndex;
+    private constructors: PairIndex;
+    private predicates: PairIndex;
     private declarations: PairIndex;
     private restricted: PairIndex;
     private requests: PairIndex;
@@ -158,8 +162,12 @@ export class Kinds {
 
     constructor() {
         this.applications = createList<Application | ConstructorUse>();
-        this.arguments = new PairIndex();
-        this.shapes = new PairIndex();
+        this.nextShape = 1;
+        this.values = new PairIndex();
+        this.conditions = new PairIndex();
+        this.quantities = new PairIndex();
+        this.constructors = new PairIndex();
+        this.predicates = new PairIndex();
         this.declarations = new PairIndex();
         this.restricted = new PairIndex();
         this.requests = new PairIndex();
@@ -169,17 +177,8 @@ export class Kinds {
 
     // The overload key contains the full tree of input kinds, without local names
     // or particular constraints. Identical entry shapes share the same prefix.
-    private extend(this: mut<Kinds>, shape: uint32, tag: uint32, value: uint32): uint32 {
-        const next = this.arguments.count();
-        const input = this.arguments.insert(tag, value, next) ?? next;
-        const step = this.shapes.count() + 1;
-        return this.shapes.insert(shape, input, step) ?? step;
-    }
-
     private signature(this: mut<Kinds>, types: Types, prefix: uint32, input: Domain): uint32 {
-        if (is<StaticDomain>(input)) {
-            return this.extend(prefix, 2, input.domain.position);
-        }
+        let prior: uint32 | null;
         if (is<ConstructorInput>(input)) {
             let tuple: uint32 = 0;
             for (let i: uint32 = 0; i < input.entries.count; i += 1) {
@@ -187,9 +186,22 @@ export class Kinds {
                 const entry = this.domain(types, variable);
                 tuple = this.signature(types, tuple, entry);
             }
-            return this.extend(prefix, is<ConditionInput>(input.result) ? 4 : 3, tuple);
+            prior = is<ConditionInput>(input.result)
+                ? this.predicates.insert(prefix, tuple, this.nextShape)
+                : this.constructors.insert(prefix, tuple, this.nextShape);
+        } else if (is<StaticDomain>(input)) {
+            prior = this.quantities.insert(prefix, input.domain.position, this.nextShape);
+        } else if (is<ConditionInput>(input)) {
+            prior = this.conditions.insert(prefix, 0, this.nextShape);
+        } else {
+            prior = this.values.insert(prefix, 0, this.nextShape);
         }
-        return this.extend(prefix, is<ConditionInput>(input) ? 1 : 0, 0);
+        if (prior !== null) {
+            return prior;
+        }
+        const next = this.nextShape;
+        this.nextShape += 1;
+        return next;
     }
 
     private constructorDomain(
@@ -260,7 +272,7 @@ export class Kinds {
             if (count !== 1 || (role.isCondition() && !head.same(bound))) {
                 return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
             }
-            // Static domains were formed in dependency order by SignatureFormation.
+            // SignatureFormation supplies the static domain in dependency order.
             if (role.isComptimeOperation()) {
                 continue;
             }
@@ -309,13 +321,16 @@ export class Kinds {
                 return false;
             }
         }
+        return true;
+    }
+
+    finish(this: mut<Kinds>, types: Types, owner: DeclarationId, count: uint32): void {
         let shape: uint32 = 0;
-        for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
+        for (let position: uint32 = 0; position < count; position += 1) {
             const input = types.bounds.domain(owner, position);
             shape = this.signature(types, shape, input);
         }
         this.declarations.insert(owner.position, 0, shape);
-        return true;
     }
 
     domain(types: Types, parameter: Variable): Domain {
