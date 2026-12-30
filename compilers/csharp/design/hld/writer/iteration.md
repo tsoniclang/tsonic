@@ -30,7 +30,9 @@ enumerator keep their own boundaries.
 same owner as an ordinary wait. Its struct result is the pattern reader
 for `await foreach`, or a named reader for explicit requests. On an
 explicit iteration place `MoveNextAsync` at the test inside the loop
-and close the reader from finally. The named cursor protocol remains
+and end the cursor by its own name from finally. The reader shares the
+registration of the cursor and does not take it, so the first of both
+to end it closes the producer. The named cursor protocol remains
 a separate source call. A completed asynchronous dispose has no extra
 turn. Its only operation is to end the cursor.
 
