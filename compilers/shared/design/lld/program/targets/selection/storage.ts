@@ -85,7 +85,7 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] Preserve the original location for a boundary, whole replacement or stored scalar loan. */
+    /** [lld] Preserve the location for a boundary, whole replacement, keyed scalar field or mutable scalar local loan. */
     requiresAddress(node: uint32): boolean {
         design();
     }
@@ -161,8 +161,11 @@ export class StorageUses {
  * The view needs that identity while valid, even if it never escapes.
  * This alone implies neither a field store nor whole replacement.
  *
- * Preserve the location of a scalar lent to a keyed field even if
- * every selected use excludes replacement. Carry the address requirement
+ * Preserve the location of a scalar lent to a keyed field or stored
+ * as a mutable loan in a local, even when no later use reads the loan.
+ * The local store installs an actual location. A read-only local or a
+ * copy of the scalar alone does not impose this requirement.
+ * Carry the address requirement
  * through the same whole-referent edges to the supplying owner, including
  * the actual behind a constructor argument. Keep a projected loan's
  * backing at its own place. Never promote it to whole replacement or

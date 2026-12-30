@@ -24,7 +24,11 @@ import type { Initializations } from "./exits.js";
  * One row per verified slot. Combine selected loan writes with captures,
  * conditional presence, live parts, use counts and support across pauses.
  * Each dependent selector or backing is also a demand. Keep the rights
- * at their source slot. Mark the backing of a result as escaping.
+ * at their source slot. Also attach the whole loan rights of a verified
+ * transfer to its local destination. A choice between two loans supplies
+ * both alternatives even when the destination is never read. Exclude
+ * transfers into parts, owned values and rights for nested parts.
+ * Mark the backing of a result as escaping.
  */
 export class SlotState {
     captured: boolean;
@@ -37,6 +41,17 @@ export class SlotState {
      * place. Exclude reads, loans, writes, cleanup and proper parts.
      */
     takesWholeCapture: boolean;
+    /** [lld]
+     * Prove read-only use of an incoming receiver or parameter during
+     * the existing walk of reachable verified uses. Include projections,
+     * supporting loans, entry transfers, failure and cleanup. Allow plain
+     * reads and comparisons of their values. A write to any part, a
+     * move, a stored or returned input, capture, address identity or
+     * transfer to an unproved consumer rules out the proof. A separate
+     * owned entry home does not establish read-only use. Do not infer
+     * the answer from the passing mode or absence of whole replacement.
+     */
+    readOnlyInput: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;

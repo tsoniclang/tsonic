@@ -326,7 +326,7 @@ export class Facts {
     replacements: Arena<Replacement>;
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
-    unobserved: PairIndex;
+    guardProofs: PairIndex;
     exits: Arena<ScopeExit>;
     proofs: Arena<Proof>;
     closings: Arena<Closing>;
@@ -371,7 +371,7 @@ export class Facts {
         this.replacements = new Arena<Replacement>();
         this.flags = new Arena<Flag>();
         this.changes = new Arena<FlagChange>();
-        this.unobserved = new PairIndex();
+        this.guardProofs = new PairIndex();
         this.exits = new Arena<ScopeExit>();
         this.proofs = new Arena<Proof>();
         this.closings = new Arena<Closing>();
@@ -446,9 +446,12 @@ export class Verified {
     }
     observed(id: Id<FlagChange> | Id<Flag>): boolean {
         if (is<Id<Flag>>(id)) {
-            return this.facts.unobserved.lookup(id.position, 1) === null;
+            return this.facts.guardProofs.lookup(id.position, 1) === null;
         }
-        return this.facts.unobserved.lookup(id.position, 0) === null;
+        return this.facts.guardProofs.lookup(id.position, 0) === null;
+    }
+    rewritten(id: Id<Flag>): boolean {
+        return this.facts.guardProofs.lookup(id.position, 2) === null;
     }
     change(id: Id<FlagChange>): FlagChange {
         return this.facts.changes.at(id);

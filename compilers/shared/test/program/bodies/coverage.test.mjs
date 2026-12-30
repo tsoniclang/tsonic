@@ -54,12 +54,14 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./readings/counts.mjs";
 import { taskPrefixes, prefixCases } from "./readings/task-prefix.mjs";
+import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.mjs";
 import { missingDeparture } from "./readings/outcomes.mjs";
 import { directOperands, lentOperand, preservedOperand, strictArguments } from "./readings/operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import {
     constantLoans,
     interfaceLoans,
+    localLoans,
     savedBase,
     sliceBacking,
     storedExternal,
@@ -136,6 +138,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
+    await context.test("text parts retain their resumed values across every later wait", () => joinedText(api));
+    await context.test("earlier operands name the saved value live at the next wait", () => waitingOperands(api));
+    await context.test("a range retains the installed list instead of its earlier elements", () => waitingRanges(api));
     await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
     await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
     await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
@@ -177,6 +182,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("publish escaping module constants for each selection", () => constantLoans(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
+    await context.test("keep both sources of a loan installed in an unread local", () => localLoans(api));
     await context.test("preserve the supplying loan for a borrowed interface delivery", () => interfaceLoans(api));
     await context.test("publish the whole loan support of a saved projection base", () => savedBase(api));
     await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));

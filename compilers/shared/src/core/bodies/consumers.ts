@@ -2,6 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ListAction, MachineTarget, listAppend, listAppendOwned, listPush } from "../operations/machine.js";
+import { ArrayBuild, Join } from "../operations/build.js";
 import { Call, type Target, ValueTarget } from "../operations/call.js";
 import type { OperationId, OperationRow } from "../operations/operation.js";
 import { Copy, Write } from "../operations/transfer.js";
@@ -228,7 +229,7 @@ function onlyFinal(ids: mut<IdList<Use>>): void {
 }
 
 // At a common handoff the role of a use is determined by its ordinal.
-// A slot filled directly by another child of the same call contradicts it.
+// A slot filled directly by another child in the same group contradicts it.
 function fromSibling(code: Verified, makers: Fillers, inputs: List<InputUse>, edge: Child, use: Use): boolean {
     const slot = use.subject;
     if (!is<Id<Slot>>(slot) || !isTemporary(code.body.slot(slot))) {
@@ -265,7 +266,11 @@ export function bindOperands(
         }
         const operation = code.body.row(id).operation;
         let ids = operandIds(code, id);
-        if (is<Call>(operation)) {
+        if (is<Join | ArrayBuild>(operation)) {
+            if (cursor !== 0 || ids.count() !== count) {
+                return false;
+            }
+        } else if (is<Call>(operation)) {
             const size = is<ValueTarget>(operation.target) ? operation.inputs.count + 1 : operation.inputs.count;
             if (ids.count() !== size || cursor !== 0) {
                 return false;
@@ -297,7 +302,7 @@ export function bindOperands(
             const key = ids.at(j);
             const use = code.use(key);
             const parent = rowAt(inputs, edge.expression.position).parent;
-            if (is<Call>(operation) && fromSibling(code, sources.makers, inputs, edge, use)) {
+            if (is<Call | Join | ArrayBuild>(operation) && fromSibling(code, sources.makers, inputs, edge, use)) {
                 return false;
             }
             if (!sources.accepts(code, edge, parent, use)) {
