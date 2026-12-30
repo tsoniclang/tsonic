@@ -131,7 +131,7 @@
             { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
           ],
           "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
-          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1159, "end": 1163, "related": [{ "at": "State<Box<T>>", "start": 1076, "end": 1089 }] }]
+          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1159, "end": 1163, "related": [{ "at": "s: State<Box<T>>", "start": 1073, "end": 1089 }] }]
         },
         {
           "name": "extract-from-guarded-record", "library": true,
@@ -150,7 +150,7 @@
             { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
           ],
           "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
-          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1116, "end": 1120, "related": [{ "at": "State<Box<T>>", "start": 1033, "end": 1046 }] }]
+          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1116, "end": 1120, "related": [{ "at": "s: State<Box<T>>", "start": 1030, "end": 1046 }] }]
         }
       ]
     }
