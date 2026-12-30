@@ -82,21 +82,20 @@ test("a broken destination must name an actual parent before it precludes origin
 function impossibleCuts(body, most) {
     const reads = new Map(),
         pins = new Map();
-    lendings(body, most, true, (history, broken) => {
-        const row = history.at(-1);
-        if (!row) return;
-        const [root, field] = row.from;
+    lendings(body, most, true, ([root, field], history) => {
+        const row = history.at(-1).row;
         if (body.slots[root].kind !== "local") return;
         if (row.kind === "pin" && field === undefined) {
             const blocked = pins.get(root) ?? new Set();
-            for (const step of history) blocked.add(step.id);
+            for (const { row: step } of history) blocked.add(step.id);
             pins.set(root, blocked);
         }
         if (typeof field !== "number") return;
         const prior = reads.get(row.id);
         const candidates = new Set();
         const causes = prior?.causes ?? new Set();
-        for (const step of history) {
+        const broken = history.flatMap(step => step.broken).filter(entry => entry.root === root);
+        for (const { row: step } of history) {
             if (!prior || prior.candidates.has(step.id)) candidates.add(step.id);
             if (broken.some(b => b.field !== field && b.at === step.id)) {
                 causes.add(step.id);

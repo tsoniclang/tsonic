@@ -688,15 +688,20 @@ function run(context, rows, state, scopes, next) {
 }
 function step(context, row, state, scopes, after) {
     if (context.observe) {
-        state.trace.push(row);
-        if (Array.isArray(row.from)) {
-            const [root] = row.from;
-            const installed = state.trace.findLastIndex(op => op.to != null && key(list(op.to)) === key([root]));
+        // A write to one field can remove a dead loan. Keep its earlier
+        // invalidation until this whole installation has been replaced.
+        const broken = loans(state)
+            .filter(({ cell, loan }) => typeof cell[1] === "number" && state.dead.has(loan))
+            .map(({ cell, loan }) => ({ root: cell[0], field: cell[1], at: state.dead.get(loan) }));
+        state.trace.push({ row, broken });
+        const place = Array.isArray(row.from) ? row.from : row.to;
+        if (Array.isArray(place)) {
+            const [root] = place;
+            const installed = state.trace.findLastIndex(
+                ({ row: op }) => op.to != null && key(list(op.to)) === key([root]),
+            );
             const history = state.trace.slice(installed + 1);
-            const broken = loans(state)
-                .filter(({ cell, loan }) => cell[0] === root && typeof cell[1] === "number" && state.dead.has(loan))
-                .map(({ cell, loan }) => ({ field: cell[1], at: state.dead.get(loan) }));
-            context.observe(history, broken);
+            if (history.length) context.observe(place, history);
         }
     }
     if (row.kind === "choose") {
