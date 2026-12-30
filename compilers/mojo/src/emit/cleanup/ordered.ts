@@ -298,10 +298,7 @@ export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRe
         orderedEnd(reading, frame, end, null);
         const after = frame.end();
         if (after.count === 0) {
-            for (let j: uint32 = 0; j < body.count; j += 1) {
-                const part = frame.link.tree.statement(body, j);
-                frame.statement(part);
-            }
+            frame.include(body);
         } else {
             frame.statement(new Protect(body, null, after));
         }

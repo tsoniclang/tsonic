@@ -7,7 +7,7 @@ import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { method0, integer, binary, unary } from "../frame/expression.js";
+import { method0, integer, binary, negated } from "../frame/expression.js";
 import { Destructure, PatternCheck, Store, Update, Split } from "@core/bodies/statements";
 import { Impossible, type Outcome, type Suspension, type Use } from "@program/targets/control/events";
 import { save } from "../expressions/places.js";
@@ -20,7 +20,7 @@ import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } fr
 import { required, writeUse } from "../expressions/expression.js";
 import { type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorIsNot, operatorNot } from "../../tree/operator.js";
+import { operatorIsNot } from "../../tree/operator.js";
 import type { Reading } from "../frame/source.js";
 import { deviceSplit } from "../adapters/slice.js";
 import { absent } from "../../tree/literal.js";
@@ -117,7 +117,7 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
         test = binary(frame.link.tree, operatorIsNot, old, none);
     }
     if (!condition.when) {
-        test = unary(frame.link.tree, operatorNot, test);
+        test = negated(frame.link.tree, test);
     }
     decide(reading, frame, condition.decision);
     frame.begin();

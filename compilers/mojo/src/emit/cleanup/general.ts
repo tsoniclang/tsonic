@@ -10,6 +10,7 @@ import {
     Guarded,
     Install,
     StepRef,
+    EndValue,
 } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { type List, rowAt } from "@platform/list";
@@ -88,10 +89,7 @@ function finishArm(reading: Reading, frame: mut<Frame>, body: Block, join: StepR
         return body;
     }
     frame.begin();
-    for (let i: uint32 = 0; i < body.count; i += 1) {
-        const part = frame.link.tree.statement(body, i);
-        frame.statement(part);
-    }
+    frame.include(body);
     writeUntil(reading, frame, join, null, state);
     return frame.end();
 }
@@ -118,8 +116,9 @@ function writeAction(
         remaining = null;
     } else {
         const empty = writeEnd(reading, frame, work, step.site, installation);
-        if (empty && installation !== null) {
-            remaining = new Installation(installation.place, installation.value, installation.pointer, true);
+        const old = is<EndValue>(work) && work.hook === null;
+        if (installation !== null && (empty || old)) {
+            remaining = new Installation(installation.place, installation.value, installation.pointer, empty);
         }
     }
     if (failure !== null && !passThrough(reading, frame, failure)) {

@@ -140,6 +140,9 @@ export function request(
                 : method0(frame.link.tree, iterator, "next");
             const waiting: borrow<Suspension | null> = loop.waiting;
             const next = waiting === null ? advance : awaitTask(reading, frame, waiting, advance);
+            if (next === null) {
+                throw new Error("An iterator delivers a step");
+            }
             const result = frame.temporary(next, false);
             const none = frame.link.tree.addExpression(absent);
             const finished = binary(frame.link.tree, operatorIs, result, none);

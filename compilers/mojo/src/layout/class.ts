@@ -14,13 +14,13 @@ export function rawPointer(layout: ClassLayout | null): boolean {
     return layout !== null && rolePointer.same(layout.form.runtime);
 }
 
-// The fields of a class or a record, in the order of the struct.
 // Two values of the class are the same only as objects.
 export function identity(program: Program, id: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.classLayout(id);
     return layout !== null && layout.form.reference;
 }
 
+// The fields of a class or a record, in the order of the struct.
 export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     const fields = program.fieldsOf(type);
     if (fields === null) {

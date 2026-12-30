@@ -43,11 +43,13 @@ import { entryBlock } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { complete } from "./exits.js";
 import { type Work, type Entry, type InstallValue, StepRef, Guarded, Install } from "@program/targets/control/cleanup";
+import { zeros } from "@base/identity/uint32-vector";
 
 export class Installation implements ImplicitlyCopyable {
     readonly place: ExpressionId;
     readonly value: ExpressionId;
     readonly pointer: uint32 | null;
+    // Nothing is in the place, and Mojo does not see that. An assignment would end a value.
     readonly empty: boolean;
     constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
         this.place = place;
@@ -119,6 +121,19 @@ function freshPlace(reading: Reading, place: Location | null, written: boolean):
     return !written && is<ConstructorBody>(form) && form.receiver.position === root.position;
 }
 
+// The old value has nothing to end, unless the cleanup of the store writes that end.
+function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update<Use>, place: ExpressionId): boolean {
+    const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+    const type = reading.body.expression(written).type;
+    const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
+    const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
+    return (
+        !freshPlace(reading, root, installed.priorWrite) &&
+        frame.packed(place) === null &&
+        frame.link.layout.releasing.requiresPlan(type)
+    );
+}
+
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -162,7 +177,8 @@ function replaceAt(
                 }
             }
         }
-        const installation = new Installation(place, given, pointer, false);
+        const vacant = work !== null && unseenVacancy(reading, frame, node, place);
+        const installation = new Installation(place, given, pointer, vacant);
         entryBlock(reading, frame, entry, installation, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
@@ -183,16 +199,7 @@ function replaceAt(
             }
         }
     }
-    const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
-    const type = reading.body.expression(written).type;
-    const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
-    const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
-    if (
-        !freshPlace(reading, root, installed.priorWrite) &&
-        frame.packed(place) === null &&
-        frame.link.layout.releasing.requiresPlan(type)
-    ) {
-        // The old value has nothing to end. An assignment of Mojo would end it.
+    if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
         frame.statement(new Evaluate(fill, true));
         return false;
@@ -318,14 +325,29 @@ function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): Expre
 function bindOwnedParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, object: ExpressionId): void {
     const type = reading.body.expression(node.source.expression).type;
     const values = ownedParts(frame, type, object);
+    let unnamed = zeros(values.count());
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        unnamed.replace(i, 1);
+    }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const binding = part.binding;
-        if (binding === null || part.rest) {
-            throw new Error("An owned record is taken apart into all its fields");
+        const field = part.field ?? i;
+        if (binding !== null) {
+            unnamed.replace(field, 0);
+            save(reading, frame, binding, values.at(field));
         }
-        save(reading, frame, binding, values.at(part.field ?? i));
         complete(reading, frame, part.acquire);
+    }
+    // Mojo ends a field without a name as soon as it is dropped. A planned release has its own name in the checked program.
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const field = fieldAt(reading.program, type, i);
+        if (unnamed.at(i) !== 0 && field.content.owned()) {
+            if (frame.link.layout.releasing.requiresPlan(field.type)) {
+                throw new Error("A field with a planned release has no owner");
+            }
+            frame.statement(new Evaluate(values.at(i), false));
+        }
     }
     leaveParts(frame, type, object);
 }

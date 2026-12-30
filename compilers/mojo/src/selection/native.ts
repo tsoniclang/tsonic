@@ -24,6 +24,7 @@ import { onlyArm } from "../layout/union.js";
 import { concat, decimal } from "../platform/format.js";
 import { RuntimeName } from "../runtime/catalog.js";
 import { SuppliedLinks } from "./links.js";
+import { rawPointer } from "../layout/class.js";
 
 // An input as the author of a native file writes it. `type` is empty if the type has no form there.
 export class ExternalInput implements ImplicitlyCopyable {
@@ -389,6 +390,10 @@ function nativeType(program: Program, names: SuppliedLinks, external: NativeOwne
     const externalName = foreignClassName(program, type);
     if (externalName !== null) {
         const layout = program.classLayout(type);
+        if (rawPointer(layout)) {
+            const element = signatureType(program, names, external, program.types.argument(type, 0));
+            return element === "" ? "" : around("Pointer", concat(element, ", MutUntrackedOrigin"));
+        }
         const id = layout === null ? null : layout.form.external;
         return nativeClass(
             program,

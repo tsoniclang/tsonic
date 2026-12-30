@@ -15,9 +15,10 @@ import {
     method0,
     reference,
     invoke0,
+    temporaryName,
 } from "./expression.js";
 import { wildcard } from "../types/typing.js";
-import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
+import { type Expression, Invoke, receiver, Reference, Take } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
 import {
@@ -50,6 +51,7 @@ import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
 import type { ClosureId } from "@core/storage/key";
 import { caught } from "../adapters/foreign.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
@@ -66,7 +68,7 @@ export class Frame {
     }
     link: mut<Link, link>;
     readonly body: borrow<SelectedBody, body>;
-    readonly storage: List<Home>;
+    storage: List<Home>;
 
     context: ActiveRow | null;
     route: FinalRoute | null;
@@ -82,6 +84,13 @@ export class Frame {
         }
         const origin = eventAt(this.body, active.point);
         return event.index(origin.at(active.index).context);
+    }
+    // The statements of a finished block, in the block that is being written.
+    include(this: mut<Frame>, block: Block): void {
+        for (let i: uint32 = 0; i < block.count; i += 1) {
+            const row = this.link.tree.statement(block, i);
+            this.statement(row);
+        }
     }
     // Whether Mojo can come to the end of the block that is being written.
     passes(): boolean {
@@ -203,6 +212,14 @@ export class Frame {
         return selected;
     }
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
+        const row = this.link.tree.expressions.at(value);
+        // `None` alone has no type that a name could keep. A value that leaves a temporary name can stay under it.
+        if (is<AbsentLiteral>(row)) {
+            return value;
+        }
+        if (is<Take>(row) && !loan && temporaryName(this.link.tree, row.place)) {
+            return row.place;
+        }
         const name = this.link.tree.bindings.add(new Binding(null));
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);
