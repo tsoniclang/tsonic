@@ -119,6 +119,12 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
  * in order. Prove that relation from the checked operands and their
  * actual consumers. Do not apply it to work outside those siblings,
  * a repeated or conditional use, or a value needed on a sibling's exit.
+ * A single direct use does not guarantee a stable place. For a copy
+ * crossing work by later siblings, require stableRead through the
+ * consumer. Otherwise supply Use.save at the original observation.
+ * Apply this rule to scalar and comparison inputs, interpolations and
+ * calls as well as initializers. A computed value with no source place
+ * still follows ordinary strict evaluation.
  * Keep a snapshot when the order or the consumer is uncertain.
  * The caller keeps suspended homes unconditionally. Supply the point
  * index only for a single operand with no separate storage duty.
