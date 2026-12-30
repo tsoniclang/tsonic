@@ -96,7 +96,7 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import { Evaluate, Hold } from "../../tree/statement.js";
-import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
+import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
 import { lendArms, lentFallback, sameForm, view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
@@ -144,7 +144,7 @@ import {
     moduleConstant,
 } from "./places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { afterValue, checkedValue } from "./results.js";
+import { afterValue, checkedValue, decisiveArm, neverBuilt } from "./results.js";
 import { fieldPlace } from "../values/storage.js";
 import {
     growsAt,
@@ -396,6 +396,12 @@ function writeProjection(
                 return receiverField(frame, page, root, part.position, false);
             }
         }
+        if (is<Read>(base) && is<BindingRef>(base.root)) {
+            const home = frame.separated.find(base.root.position, part.position);
+            if (home !== null) {
+                return frame.tree.read(home);
+            }
+        }
         return fieldPlace(frame.tree, forms, value, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
@@ -554,6 +560,14 @@ function writeConditional(
     const at = node.test.decision;
     const test = frame.crossValue(at, condition, false);
     testEdges(frame, page, at);
+    const yesRuns = page.body.expression(node.yes.expression).reachable;
+    if (yesRuns !== page.body.expression(node.no.expression).reachable) {
+        // The test is settled, so there is no choice to write.
+        frame.discard(test);
+        const only = yesRuns ? node.yes : node.no;
+        const value = armValue(frame, page, only, yesRuns ? node.installs.yes : node.installs.no, id);
+        return afterValue(frame, page, value, at);
+    }
     frame.openChoice();
     lendArms(frame, node);
     const yes = arm(frame, page, node.yes, node.installs.yes, id);
@@ -679,12 +693,6 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
     const result = frame.expression(choice);
     return afterValue(frame, page, result, at);
-}
-
-// The parts after one that never arrives have no value and no statement.
-function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
-    frame.statement(new Evaluate(value));
-    return frame.expression(new Excluded());
 }
 
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
@@ -863,10 +871,12 @@ function writeCall(
         frame.releaseArms(arms);
     }
     const kind = page.program.types.kind(page.body.expression(id).type);
-    const checked = checkedValue(frame, page, node.invoke, value, kind.same(kindVoid));
-    if (checked === null) {
+    const answer = checkedValue(frame, page, node.invoke, value, kind.same(kindVoid));
+    if (answer === null) {
         return null;
     }
+    const plain = future || kind.same(kindVoid) || kind.same(kindNever);
+    const checked = plain ? answer : resultUnion(frame, page, node, page.body.expression(id).type, answer);
     const invocation = eventAt(page.body, node.invoke);
     const answers = outcomesAt(page.body, invocation, frame.context);
     const completed: borrow<Outcome | null> = answers.completed;
@@ -953,16 +963,20 @@ function writeWait(
         : value;
 }
 
-function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
-    frame.begin();
-    const literal = frame.expression(new Truth(value));
-    const result = afterValue(frame, page, literal, install);
-    const block = frame.end();
-    return block.count === 0 ? result : frame.expression(new TailValue(block, result));
-}
-
 function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, result: ExpressionRef): ExpressionId {
     frame.begin();
+    const value = armValue(frame, page, use, install, result);
+    const block = frame.end();
+    return block.count === 0 ? value : frame.expression(new TailValue(block, value));
+}
+
+function armValue(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    install: Point | null,
+    result: ExpressionRef,
+): ExpressionId {
     const answer = writeUse(frame, page, use, install);
     let value: ExpressionId;
     if (answer === null) {
@@ -980,8 +994,7 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, r
                 : deliverUnion(frame, page, use, answer, target);
         value = afterValue(frame, page, converted, install);
     }
-    const block = frame.end();
-    return block.count === 0 ? value : frame.expression(new TailValue(block, value));
+    return value;
 }
 
 function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId {

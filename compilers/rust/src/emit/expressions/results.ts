@@ -10,13 +10,14 @@ import {
 import { type Departure, type Outcome, Path, Raise } from "@program/targets/control/events";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { Fallible, Instruction } from "../../tree/expression.js";
+import { Excluded, Fallible, Instruction, TailValue, Truth } from "../../tree/expression.js";
 import { Growth } from "../../tree/instruction.js";
-import { Hold } from "../../tree/statement.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
 import { RangeCall, entryBlock } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { continues, depart, directFinish, proceed, splitSignal } from "../statements/exits.js";
+import { separate } from "./separate.js";
 import { eventAt, handled, nativeReplacement, outcomesAt, written } from "../frame/events.js";
 
 // The value of an expression and the exits that its last operation takes.
@@ -28,13 +29,14 @@ export function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId,
     if (!event.reachable) {
         return value;
     }
+    const given = separate(frame, page, event, value) ?? value;
     const answers = outcomesAt(page.body, event, frame.context);
     if (!answers.completesReceiver && continues(frame, page, event)) {
         proceed(frame, page, at);
-        return value;
+        return given;
     }
     const name = frame.fresh();
-    frame.statement(new Hold(name, value));
+    frame.statement(new Hold(name, given));
     proceed(frame, page, at);
     return frame.tree.read(name);
 }
@@ -103,4 +105,18 @@ export function checkedValue(
     }
     const failed = frame.end();
     return frame.expression(new Fallible(delivered, failed, unit));
+}
+
+// The parts after one that never arrives have no value and no statement.
+export function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    frame.statement(new Evaluate(value));
+    return frame.expression(new Excluded());
+}
+
+export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
+    frame.begin();
+    const literal = frame.expression(new Truth(value));
+    const result = afterValue(frame, page, literal, install);
+    const block = frame.end();
+    return block.count === 0 ? result : frame.expression(new TailValue(block, result));
 }

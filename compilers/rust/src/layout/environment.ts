@@ -215,6 +215,11 @@ export class Environments {
                 }
             }
         }
+        // One interface value can also be seen as another interface without a delivery of its own.
+        const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+        for (let i: uint32 = 0; i < dispatch.interfaceCount(); i += 1) {
+            this.views.insert(dispatch.interfaceSeen(i).position, dispatch.interfaceSupplier(i).position, 1);
+        }
         this.inherit();
     }
 

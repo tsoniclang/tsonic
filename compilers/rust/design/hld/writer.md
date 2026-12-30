@@ -76,7 +76,7 @@ Shared accepts a use of the backing of a loan while another field of the holder 
 
 frame/separated.ts keeps one row for each field with its root, position, native name and event. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
 
-A name can be written only as a statement. When the value of the event has already been formed and its effect reads the same root, the value gets a name first. A use with Use.separated and no row, a holder kept in an Option, a receiver under construction and two fields whose ends can fail are errors of the writer. None of them may fall back to the holder.
+A name can be written only as a statement. When the value of the event has already been formed and its effect changes the same root, the value gets a name first. A use with Use.separated and no row, a holder kept in an Option, a receiver under construction and two fields whose ends can fail are errors of the writer. None of them may fall back to the holder.
 
 ### Unions at a delivery
 

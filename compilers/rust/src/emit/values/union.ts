@@ -26,6 +26,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import {
+    Address,
     Builtin,
     Cloned,
     type Expression,
@@ -213,7 +214,7 @@ export function storedView(page: Source, use: Use): boolean {
         }
         if (is<ThroughLoan>(kind.part)) {
             // Reading through a loan keeps the form in which the loan refers to the union.
-            return use.mode.read() && storedView(page, kind.base);
+            return storedView(page, kind.base);
         }
     }
     return use.mode.read();
@@ -232,7 +233,7 @@ export function deliverUnion(
         const changes = page.program.types.kind(given).same(kindCallable) && !given.same(wanted);
         return changes ? supplied(frame, given, wanted, value) : value;
     }
-    if (!kind.same(kindUnion) || use.mode.mutable()) {
+    if (use.mode.mutable()) {
         return value;
     }
     const saved = use.save;
@@ -245,6 +246,17 @@ export function deliverUnion(
         loan = binding.mode.read();
     } else {
         loan = storedView(page, use);
+    }
+    if (!kind.same(kindUnion)) {
+        if (!page.program.types.kind(type).same(kindUnion) || absence(page.program, wanted)) {
+            return value;
+        }
+        const forms = new Forms(page.program, page.layout);
+        const arm = selectArm(frame.tree, forms, new ArmSource(type, value, loan, false), wanted);
+        if (arm === null) {
+            throw new Error("Missing Rust arm at a delivery");
+        }
+        return arm;
     }
     const read = use.mode.read();
     if (type.same(wanted) && loan === read) {
@@ -287,11 +299,16 @@ export function convertUnion(
         if (!read) {
             return pack(frame.tree, forms, target, source.type, source.value);
         }
+        const lent = page.layout.pointer(source.type, readPassing) && !source.loan;
+        const value =
+            lent && !frame.tree.isReference(source.value)
+                ? frame.expression(new Address(source.value, false, true))
+                : source.value;
         if (optionalPayload(page.program, target) !== null) {
-            return frame.expression(new Optional(source.value));
+            return frame.expression(new Optional(value));
         }
         let args = new IdList<Expression>();
-        args.append(source.value);
+        args.append(value);
         const path = armPath(frame.tree, forms, target, source.type, true);
         const inputs = frame.tree.expressions.run(args);
         const loan = frame.expression(new Builtin(path, inputs, false));
@@ -342,4 +359,48 @@ export function convertUnion(
     }
     const mapping = new Remap(origin, frame.tree.mappings.run(maps), reference, partial);
     return frame.expression(mapping);
+}
+
+// The result of a call in the type that the caller sees. A generic function can name a wider union than its caller.
+export function resultUnion(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    type: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    const signature = call.target.signature;
+    let given: TypeId;
+    let read: boolean;
+    if (is<Id<TypeRow>>(signature)) {
+        if (!is<Callable>(call.target.target)) {
+            return value;
+        }
+        given = page.program.types.resultType(signature);
+        const access = page.program.types.resultBinding(signature).access;
+        if (access.mutable()) {
+            return value;
+        }
+        read = access.read();
+    } else {
+        if (signature.content.mutable()) {
+            return value;
+        }
+        given = signature.result;
+        read = signature.content.read();
+    }
+    const from = page.program.types.kind(given).same(kindUnion);
+    const to = page.program.types.kind(type).same(kindUnion);
+    if (given.same(type) || (!from && !to) || absence(page.program, type)) {
+        return value;
+    }
+    const source = new ArmSource(given, value, read, false);
+    if (to) {
+        return convertUnion(frame, page, source, type, read);
+    }
+    const arm = selectArm(frame.tree, new Forms(page.program, page.layout), source, type);
+    if (arm === null) {
+        throw new Error("Missing Rust arm of a call result");
+    }
+    return arm;
 }

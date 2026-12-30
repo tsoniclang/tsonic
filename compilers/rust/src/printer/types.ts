@@ -435,7 +435,8 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", Spent");
     }
     if (stored) {
-        out.text(", Stored(Box<dyn ");
+        // A value that is stored and never called has no reader.
+        out.text(callable ? ", Stored(Box<dyn " : ", #[allow(dead_code)] Stored(Box<dyn ");
         out.text(quantifier(row.result));
         out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);

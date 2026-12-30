@@ -13,6 +13,9 @@ import { eventAt, returningReceiver } from "../frame/events.js";
 import { PendingPart } from "../../tree/expression.js";
 import { Branch, Destroy, End as EndCall, type EndFailure } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
+import { Forms } from "../types/typing.js";
+import { fieldPlace } from "../values/storage.js";
+import type { TypeId } from "@types/rows/type-rows";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
@@ -22,12 +25,43 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 // The end of a value with a known expression, such as the old value that an exchange has given.
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
-    const executor = page.layout.releaseExecutor(end.type) !== null;
-    if (failed === null && !page.layout.releasing.throws(end.type)) {
-        const native = page.layout.drops(page.program, end.type) || !page.layout.ends(end.type);
+    endTyped(frame, page, end.type, failed, value);
+}
+
+function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, value: ExpressionId): void {
+    const executor = page.layout.releaseExecutor(type) !== null;
+    if (failed === null && !page.layout.releasing.throws(type)) {
+        const native = page.layout.drops(page.program, type) || !page.layout.ends(type);
         frame.statement(new Destroy(value, native, executor));
     } else {
         frame.statement(new EndCall(value, failed, executor));
+    }
+}
+
+// The end of a holder whose fields have left it in part. Only a field with an end of its own needs a statement.
+function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    const type = page.body.binding(root).type;
+    const fields = page.program.fieldsOf(type);
+    if (fields === null) {
+        throw new Error("A separated holder has no fields");
+    }
+    const forms = new Forms(page.program, page.layout);
+    let failing = false;
+    for (let i = fields.count; i > 0; i -= 1) {
+        const field = page.program.field(page.program.at(fields, i - 1));
+        if (!field.content.owned() || !page.layout.ends(field.type)) {
+            continue;
+        }
+        if (page.layout.releasing.throws(field.type)) {
+            if (failing) {
+                throw new Error("Two fields of a separated holder can fail at their end");
+            }
+            failing = true;
+        }
+        const name = frame.separated.find(root.position, i - 1);
+        const holder = frame.local(root);
+        const value = name === null ? fieldPlace(frame.tree, forms, holder, type, i - 1) : frame.tree.read(name);
+        endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, value);
     }
 }
 
@@ -84,6 +118,9 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             assembleReceiver(frame, page, true);
         }
         const whole = is<BindingRef>(root) && rowCount(end.value.path) === 0 ? root : null;
+        if (whole !== null && frame.separated.any(whole.position)) {
+            return endFields(frame, page, whole, failed);
+        }
         const value =
             whole === null
                 ? location(frame, page, end.value)
@@ -109,6 +146,9 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         const offered = frame.offered;
         if (offered !== null && offered.position === end.binding.position) {
             return;
+        }
+        if (frame.separated.any(end.binding.position)) {
+            return endFields(frame, page, end.binding, null);
         }
         const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.

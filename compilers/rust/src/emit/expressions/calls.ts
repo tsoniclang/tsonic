@@ -1,5 +1,6 @@
 import { type Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { borrowPlace, readsUnion } from "./places.js";
+import { separate } from "./separate.js";
 import { bound } from "../operations/list.js";
 import type { Selection } from "@program/targets/control/select";
 import { proceed } from "../statements/exits.js";
@@ -165,6 +166,8 @@ export function handoff(
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
 ): void {
+    separate(frame, page, eventAt(page.body, call.handoff), null);
+    separate(frame, page, eventAt(page.body, call.invoke), null);
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
@@ -204,7 +207,11 @@ export function handoff(
             const supplied = values.at(i);
             const home = address && lends ? literalHome(frame, page, use) : null;
             const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);
-            if (address && !is<Lend>(use.access) && !held && !frame.tree.isReference(delivered)) {
+            // The arm out of a lent union is a place, also when the union was lent.
+            const selects =
+                delivered.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
+            const owned = !is<Lend>(use.access) && !held;
+            if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {
                 values.replace(i, delivered);

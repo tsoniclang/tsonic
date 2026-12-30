@@ -10,7 +10,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 /** [lld] Declare Event.separations once, before the first operation of the event. A value already formed for this event is
- * handed in and comes back as a name when its effect reads one of the holders. */
+ * handed in and comes back as a name when its effect changes one of the holders. */
 export function separate(
     frame: mut<Frame>,
     page: Source,

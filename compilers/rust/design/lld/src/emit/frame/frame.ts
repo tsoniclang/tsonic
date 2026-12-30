@@ -179,9 +179,14 @@ export class Frame {
         design();
     }
 
-    /** [lld] Whether an expression formed since the last statement has an effect and reads this local. Asked by
+    /** [lld] Name a field that leaves its holder in the current block. Every later use in the block starts at the name. */
+    separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Whether an expression formed since the last statement lends this local for a change. Asked by
      * expressions/separate, because a statement would run before that expression. */
-    pendingEffect(root: BindingRef): boolean {
+    pendingChange(root: BindingRef): boolean {
         design();
     }
 

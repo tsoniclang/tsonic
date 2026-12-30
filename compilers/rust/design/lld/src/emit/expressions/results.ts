@@ -24,3 +24,13 @@ export function checkedValue(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] A part of a construction never arrives. Keep its effect and hand over a value that is never reached. */
+export function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The arm of a short circuit whose answer is known, with the installation that belongs to it. */
+export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
+    design();
+}

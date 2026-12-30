@@ -17,6 +17,8 @@ import { applied2 } from "../adapters/apply.js";
 import { type ExpressionId, integer, invoke1, invoke2, named, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
+import { plainInvoke } from "../adapters/view.js";
 
 // Lowering §37. Keep the byte displacement separate from the expression that reads a value.
 
@@ -110,7 +112,8 @@ export function insideField(
 
 export function insideArray(link: mut<Link>, path: PackedValue, index: ExpressionId, type: TypeId): PackedValue {
     const element = valueType(link, type);
-    const offset = applied2(link, runtimePackedelement, element, path.offset, index);
+    const position = link.tree.form(index).literal ? index : plainInvoke(link, intrinsicInt, index);
+    const offset = applied2(link, runtimePackedelement, element, path.offset, position);
     return new PackedValue(link, path.root, offset, type, null);
 }
 

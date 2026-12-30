@@ -1,3 +1,4 @@
+import { separate } from "../expressions/separate.js";
 import { Type } from "../../tree/type.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { Builtin, Dispatch, Excluded, type Expression, Indirect, Invoke, PendingPart } from "../../tree/expression.js";
@@ -413,6 +414,7 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
     if (!event.reachable) {
         return;
     }
+    separate(frame, page, event, null);
     const answers = outcomesAt(page.body, event, frame.context);
     if (answers.completesReceiver) {
         assembleReceiver(frame, page, answers.conditionalReceiver);

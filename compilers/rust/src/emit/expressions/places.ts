@@ -46,6 +46,7 @@ import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { identity } from "../../layout/class.js";
+import type { Binding } from "../../tree/binding.js";
 import { Hold } from "../../tree/statement.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
@@ -151,7 +152,7 @@ export function selectPlace(
                     type = part.type;
                     continue;
                 }
-                const home = frame.existingPart(root, part.index);
+                const home = frame.separated.find(root.position, part.index) ?? frame.existingPart(root, part.index);
                 if (home !== null) {
                     result = frame.tree.read(home);
                     type = part.type;
@@ -285,6 +286,16 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
     return page.layout.pointer(expression.type, signature.content);
 }
 
+// The name of the field at the start of the path, when it has left its holder.
+export function separatedHome(frame: Frame, place: Location): Id<Binding> | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || rowCount(place.path) === 0) {
+        return null;
+    }
+    const head = rowAt(place.path, 0);
+    return is<FieldPath>(head) ? frame.separated.find(root.position, head.index) : null;
+}
+
 // Rust takes a mutable place through every owner up to the first stored address. An item of a list
 // and an arm are reached by a mutable access of their own, so the root changes even before that address.
 export function markPlace(frame: mut<Frame>, page: Source, place: Location, whole: boolean): void {
@@ -310,7 +321,7 @@ export function markPlace(frame: mut<Frame>, page: Source, place: Location, whol
         type = is<FieldPath>(part) ? part.type : is<SavedIndex>(part) ? part.type : type;
     }
     if (changesRoot) {
-        const name = frame.name(root);
+        const name = separatedHome(frame, place) ?? frame.name(root);
         frame.tree.markWrite(name);
     }
 }
@@ -409,7 +420,8 @@ function changedPlace(
                 }
             }
             if (rowCount(place.path) !== 0 && is<Read | Projection<Use>>(kind)) {
-                const base = ownerValue(frame, root, false, true);
+                const base =
+                    separatedHome(frame, place) === null ? ownerValue(frame, root, false, true) : frame.local(root);
                 selectedPlace = selectPlace(frame, page, place, base, true);
             } else if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
                 selectedPlace = frame.tree.dereference(value);
@@ -423,6 +435,10 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
     const place: borrow<Location | null> = projectionPlace(page, use);
+    const used: borrow<Location | null> = use.place;
+    if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
+        throw new Error("A separated field has no name at this use");
+    }
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (converts(frame.tree, value) && !use.mode.mutable()) {

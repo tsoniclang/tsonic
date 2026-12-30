@@ -99,6 +99,11 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
 }
 
 /** [lld] Record the mutable access that Rust requires of every owner up to the first stored address. */
+/** [lld] The name of the field at the start of the path, when it has left its holder. */
+export function separatedHome(frame: Frame, place: Location): Id<Binding> | null {
+    design();
+}
+
 export function markPlace(frame: mut<Frame>, page: Source, place: Location, whole: boolean): void {
     design();
 }

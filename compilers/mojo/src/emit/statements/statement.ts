@@ -12,7 +12,7 @@ import {
     alwaysLeaves,
     waitsFor,
 } from "../values/guard.js";
-import { kindVoid } from "@types/domains/domains";
+import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeUnreached, runtimeFailure } from "../../runtime/catalog.js";
 import {
     take,
@@ -263,6 +263,11 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         frame.statement(new Discard(value, false));
     }
     complete(reading, frame, node.value.handoff);
+    const type = reading.body.expression(node.value.expression).type;
+    if (reading.program.types.kind(type).same(kindNever) && frame.passes()) {
+        // Mojo does not follow that the call never returns, and would ask for what has been moved out before it.
+        frame.unreached();
+    }
 }
 
 function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {

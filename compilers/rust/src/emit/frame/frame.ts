@@ -50,8 +50,9 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { type Expression, Truth, Variable } from "../../tree/expression.js";
+import { Address, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
+import { SeparatedFields } from "./separated.js";
 import type { PassingMode } from "@types/rows/type-rows";
 
 export type ExpressionId = Id<Expression>;
@@ -133,6 +134,9 @@ export class Frame {
     private exits: Uint32Vector;
     private continues: Uint32Vector;
     arms: HeldArms;
+    separated: SeparatedFields;
+    // The number of expressions at the last statement of each open block.
+    private settled: Uint32Vector;
     environment: Id<Binding> | null;
     readonly first: uint32;
     bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
@@ -265,6 +269,9 @@ export class Frame {
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.arms = new HeldArms();
+        this.separated = new SeparatedFields();
+        this.settled = new Uint32Vector(0xffff_ffff);
+        this.settled.append(tree.expressions.count());
         this.growing = null;
         this.environment = null;
         this.blocks.append(0);
@@ -372,6 +379,42 @@ export class Frame {
             }
         }
         this.pending.append(this.tree.addStatement(value, depth));
+        this.settled.replace(this.settled.count() - 1, this.tree.expressions.count());
+    }
+    // A name for the field, which every later use in this block starts at.
+    separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
+        const name = this.tree.bindings.add(new Binding(null, "field", false, null));
+        this.separated.add(root.position, field, name);
+        return name;
+    }
+    // Whether an expression without a statement of its own can change this local.
+    pendingChange(root: BindingRef): boolean {
+        const name = this.name(root);
+        for (let i = this.settled.at(this.settled.count() - 1); i < this.tree.expressions.count(); i += 1) {
+            const row = this.tree.expressions.at(new Id<Expression>(i));
+            if (is<Address>(row) && row.mutable && this.reaches(row.place, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    private reaches(place: ExpressionId, name: Id<Binding>): boolean {
+        let at = place;
+        while (true) {
+            const row = this.tree.expressions.at(at);
+            if (is<Variable>(row)) {
+                return row.name.same(name);
+            }
+            if (is<Field>(row)) {
+                at = row.object;
+            } else if (is<Element>(row)) {
+                at = row.list;
+            } else if (is<Load>(row)) {
+                at = row.pointer;
+            } else {
+                return false;
+            }
+        }
     }
     // Keeps the effects of a value that nothing reads.
     discard(this: mut<Frame>, value: ExpressionId): void {
@@ -470,6 +513,8 @@ export class Frame {
     begin(this: mut<Frame>): void {
         this.blocks.append(this.pending.count());
         this.arms.open(this.pending.count());
+        this.separated.open();
+        this.settled.append(this.tree.expressions.count());
     }
     // The match of a held arm stands only where a second use below the arm needs it.
     private written(this: mut<Frame>, start: uint32): IdList<Statement> {
@@ -515,6 +560,8 @@ export class Frame {
         const start = this.blocks.pop();
         const block = this.written(start);
         this.arms.close(start);
+        this.separated.close();
+        this.settled.pop();
         this.pending.truncate(start);
         return this.tree.block(block);
     }

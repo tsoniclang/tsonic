@@ -109,8 +109,22 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
     }
 }
 
+// The author keeps the name of a part that nothing reads, because the name decides when the part ends.
+function unreadParts(out: mut<Writer>, tree: Tree, row: Decompose): void {
+    for (let i: uint32 = 0; i < row.named.count; i += 1) {
+        const id = tree.destinations.at(tree.destinations.item(row.named, i)).target;
+        const name = tree.localName(id);
+        if (name !== null && name.authored && !tree.observedName(id)) {
+            out.text("#[allow(unused_variables)]");
+            out.line();
+            return;
+        }
+    }
+}
+
 function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPattern): void {
     if (form.declare) {
+        unreadParts(out, tree, row);
         out.text("let ");
     }
     const structure = form.structure;
@@ -343,7 +357,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         return;
     }
     if (
-        is<Address | Negated | Minus | Method | Global | Binary>(value) ||
+        is<Address | Load | Negated | Minus | Method | Global | Binary>(value) ||
         (is<Instruction>(value) && is<ReplaceValue>(value.operation))
     ) {
         out.text("let _ = ");

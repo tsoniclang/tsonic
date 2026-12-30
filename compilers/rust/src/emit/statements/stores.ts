@@ -20,6 +20,7 @@ import {
 } from "@core/bodies/statements";
 import { BindingRef } from "@core/bodies/structure";
 import { location, markPlace } from "../expressions/places.js";
+import { separate } from "../expressions/separate.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
 import { Evaluate, Hold, Store } from "../../tree/statement.js";
@@ -53,7 +54,8 @@ export function replace(
     const at = is<WrittenStore<Use>>(node) ? node.replace : node.replace;
     const installation = is<WrittenStore<Use>>(node) ? node.install : node.install;
     const event = eventAt(page.body, at);
-    const value = writeStored(frame.tree, place, given);
+    const ready = separate(frame, page, event, given) ?? given;
+    const value = writeStored(frame.tree, place, ready);
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
@@ -89,6 +91,7 @@ export function replace(
             store.authored = written === null ? null : frame.name(written);
             frame.statement(store);
         }
+        storedWhole(frame, selected);
         proceed(frame, page, installation);
         return;
     }
@@ -101,10 +104,19 @@ export function replace(
     const depth: uint32 = selected === null ? 0 : rowCount(selected.path);
     const input = new Prepared(destination, staged, depth, written);
     if (splitSignal(frame, page, event, signalReplacement, input)) {
+        storedWhole(frame, selected);
         return;
     }
     entryBlock(frame, page, entry, input);
+    storedWhole(frame, selected);
     handled(frame, page, event, signalReplacement, writtenSignal);
+}
+
+// A new holder has all of its fields again.
+function storedWhole(frame: mut<Frame>, place: Location | null): void {
+    if (place !== null && rowCount(place.path) === 0 && is<BindingRef>(place.root)) {
+        frame.separated.hide(place.root.position);
+    }
 }
 
 // The place keeps its content, and the calls append the rest of the value.
@@ -120,6 +132,7 @@ export function extendPlace(
         markPlace(frame, page, selected, true);
     }
     const event = eventAt(page.body, node.replace);
+    separate(frame, page, event, null);
     for (let i: uint32 = 0; i < value.calls.count; i += 1) {
         const call = frame.tree.expressions.item(value.calls, i);
         frame.statement(new Evaluate(call));
