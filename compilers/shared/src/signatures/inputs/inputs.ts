@@ -1,5 +1,5 @@
 import type { Request } from "../../types/rows/environments.js";
-import { TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Call } from "../../syntax/nodes/expression.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -175,12 +175,13 @@ export class PrerequisiteAnswer implements ImplicitlyCopyable {
 export class HeaderTask {
     readonly subject: Subject;
     inputs: List<Prerequisite>;
-    state: HeaderState;
+    // A null state is internal to collection, waiting only for class loan layouts.
+    state: HeaderState | null;
 
-    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+    constructor(subject: Subject) {
         this.subject = subject;
         this.inputs = createList<Prerequisite>();
-        this.state = new Pending(id, 0, input);
+        this.state = null;
     }
 }
 
@@ -228,8 +229,24 @@ export class HeaderInputs {
         }
     }
 
+    afterLayouts(position: uint32): HeaderId | null {
+        return rowAt(this.tasks, position).state === null ? new Id<HeaderTask>(position) : null;
+    }
+
+    formed(this: mut<HeaderInputs>, id: HeaderId): void {
+        let task = editRow(this.tasks, id.position);
+        if (task.state !== null || rowCount(task.inputs) !== 0) {
+            throw new Error("Outstanding header prerequisite");
+        }
+        task.state = new Finished(task.subject);
+    }
+
     state(id: HeaderId): HeaderState {
-        return rowAt(this.tasks, id.position).state;
+        const current = rowAt(this.tasks, id.position).state;
+        if (current === null) {
+            throw new Error("Class layouts are not available");
+        }
+        return current;
     }
     subject(id: HeaderId): Subject {
         return rowAt(this.tasks, id.position).subject;
@@ -246,7 +263,7 @@ export class HeaderInputs {
 
     pending(id: DeclarationId): boolean {
         const key = this.forDeclaration(id);
-        return key !== null && is<Pending>(this.state(key));
+        return key !== null && !is<Finished>(rowAt(this.tasks, key.position).state);
     }
 
     require(request: Pending): Prerequisite {
@@ -329,13 +346,22 @@ export class HeaderInputs {
         }
     }
 
-    private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
+    private reserve(this: mut<HeaderInputs>, subject: Subject): uint32 {
         const next = this.count();
         const prior = this.subjects.insert(subject.declaration.position, subject.part.index, next);
         if (prior === null) {
-            appendRow(this.tasks, new HeaderTask(new Id<HeaderTask>(next), subject, input));
+            appendRow(this.tasks, new HeaderTask(subject));
         }
-        appendRow(editRow(this.tasks, prior ?? next).inputs, input);
+        return prior ?? next;
+    }
+
+    private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
+        const index = this.reserve(subject);
+        let task = editRow(this.tasks, index);
+        if (task.state === null) {
+            task.state = new Pending(new Id<HeaderTask>(index), 0, input);
+        }
+        appendRow(task.inputs, input);
     }
 
     // An overload may use the type at this same site. Queue the value without choosing a binder.
@@ -414,6 +440,9 @@ export class HeaderInputs {
             const form = syntax.production(site);
             const runs =
                 position >= body || (is<ModuleConstant>(kind) && evaluated(syntax, definition, kind, position));
+            if (is<FunctionType>(form) && (!header || is<TypeAlias>(kind))) {
+                this.reserve(subject);
+            }
             if (header && is<TypeParameter>(form)) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
@@ -478,9 +507,6 @@ export class HeaderInputs {
 
     domains(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (!bindings.hasInputCandidates()) {
-            return true;
-        }
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) {
             return true;
@@ -516,9 +542,6 @@ export class HeaderInputs {
     }
 
     conditions(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        if (!bindings.hasInputCandidates()) {
-            return true;
-        }
         const syntax = bindings.syntax();
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) {
@@ -558,7 +581,7 @@ export class HeaderInputs {
     defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const list = typeParameters(syntax, bindings.definition(id));
-        if (!bindings.hasInputCandidates() || list === null) {
+        if (list === null) {
             return true;
         }
         const subject = new Subject(id, defaultPart);
@@ -588,7 +611,11 @@ export class HeaderInputs {
     }
 
     declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        if (!bindings.hasInputCandidates()) {
+        if (
+            !bindings.hasInputCandidates() &&
+            this.count() === 0 &&
+            !is<TypeAlias>(bindings.syntax().production(bindings.definition(id)))
+        ) {
             return true;
         }
         const parent = bindings.parent(id);

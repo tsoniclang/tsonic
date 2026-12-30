@@ -202,6 +202,15 @@ export class HeaderTasks {
         ) {
             return false;
         }
+        for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
+            const key = this.inputs.afterLayouts(i);
+            if (key !== null) {
+                if (!this.resume(bindings, key, reports)) {
+                    return false;
+                }
+                this.inputs.formed(key);
+            }
+        }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
@@ -216,13 +225,7 @@ export class HeaderTasks {
                 return false;
             }
         }
-        if (!this.collect(bindings, reports)) {
-            return false;
-        }
-        if (this.inputs.count() === 0 && !this.validate(bindings, reports)) {
-            return false;
-        }
-        return true;
+        return this.collect(bindings, reports) && (this.inputs.count() !== 0 || this.validate(bindings, reports));
     }
 
     // The header of a text of `code`, whose names stand for these types and whose signature is the closed function type. It can
