@@ -8,6 +8,8 @@ import type { Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Stored } from "../frame/address.js";
+import type { IdList } from "@base/identity/list";
+import type { Statement } from "../../tree/statement.js";
 
 /** [lld] Read the selected slot from the closed interface layout. A direct method uses its native property, a unique free function takes the explicit receiver. */
 export function directSlot(source: Source, call: Call<Use, Invocation>): InstanceId | null {
@@ -26,7 +28,17 @@ export function invoke(
     design();
 }
 
-/** [lld] Materialize unsaved inputs in order up to the current count before the next prefix, transfer, protected invocation or a non-positional use. Return the first position still to prepare. */
+/** [lld] Write the statements of the next operand. They come after the earlier inputs, so those get names first. An input that only reads stays in its place if the statements only check. Return the first position still to prepare. */
+export function passInputs(
+    frame: mut<Frame>,
+    inputs: mut<List<Stored>>,
+    first: uint32,
+    prefix: IdList<Statement>,
+): uint32 {
+    design();
+}
+
+/** [lld] Materialize unsaved inputs in order up to the current count before a transfer, a protected invocation or a non-positional use. Return the first position still to prepare. */
 export function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
     design();
 }

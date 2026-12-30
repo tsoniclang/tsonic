@@ -79,14 +79,16 @@ Use the source name subject to part 1 §6. Keep an unnamed native value inline o
 | A loan of a whole owned local, of an input or of an unnamed loan | the name that exists already. The loan forbids a replacement of its source, so the name stays valid as long as the loan. |
 | The place of `replace(x, value)` when `x` is a local without a cell | none. The place is the variable itself, and a name for it would be a copy that takes the store. The loan keeps the later inputs from changing `x`. |
 | A literal, or a constant name | itself |
-| A copied or moved value whose type has no observable end, at a consumer that takes the operand whole | the expression in the place of the operand. Consumers are a declaration, a store, a field of a construction, an operand of a scalar or comparison, a part of an interpolation and an input of a call. A consumer that writes a statement before its use names the operand first. |
+| A copied or moved value whose type has no observable end, at a consumer that takes the operand whole | the expression in the place of the operand. Consumers are a declaration, a store, a field of a construction, an operand of a scalar or comparison, a part of an interpolation and an input of a call. A consumer that writes a statement before its use names the operand first. An operand that only reads names, members and elements needs no name before statements that only check a bound: they change nothing, and the reading has no effect of its own. |
 | A new value that is lent to a call, if the result of the call holds no loan, the type has no observable end and the callee takes no location | the expression in the place of the input. The loan ends with the call. |
 | The old value of an exchange that a declaration of a constant takes | that constant, declared between the reading and the writing of the place |
 | A part of a decomposition whose only reader is one of the declarations that follow directly | the local of that declaration, declared by the decomposition |
 | The item of a cursor without a name of the author | the constant that holds the result of the step |
 | Everything else | a declaration of the home |
 
-Inputs with a loan content and unnamed loan homes never change, so their names can be repeated. Assignment through such a loan writes to its location and not to the name.
+Inputs with a loan content and unnamed loan homes never change, so their names can be repeated. This also holds for the base and the key of an input that the body replaces: the store goes to the place, not to the two names. A measured length is read by its own check alone and stands in that check. Assignment through such a loan writes to its location and not to the name.
+
+The place of a loan has its key as text when it is a field. A key that is a valid name is written as the member `this.count`, every other key in brackets.
 
 Declare a local without an initial value at its first store if that store is the next statement and has no condition. This includes a first store in a nested scope that needs no block of its own. The local is a constant if nothing else changes it. The same holds for a home without a name of the author. `Tree` records the bindings that an assignment targets, so the printer can choose the word when the body is complete. A local that the author declared with `let` and an initial value keeps its word.
 

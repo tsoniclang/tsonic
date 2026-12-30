@@ -66,6 +66,21 @@ export class Tree {
         design();
     }
 
+    /** [lld] A literal, a name, or members and elements of such. Its evaluation has no effect and cannot fail. */
+    reads(value: Id<Expression>): boolean {
+        design();
+    }
+
+    /** [lld] Mark a statement that only fails or does nothing. */
+    check(this: mut<Tree>, statement: Id<Statement>): void {
+        design();
+    }
+
+    /** [lld] Whether each statement is a marked check or a constant that only reads. */
+    checksOnly(statements: IdList<Statement>): boolean {
+        design();
+    }
+
     /** [lld] A standalone literal, name or reserved function identity has no native effect. Keep all other prepared evaluations. */
     inert(value: Id<Expression>): boolean {
         design();
