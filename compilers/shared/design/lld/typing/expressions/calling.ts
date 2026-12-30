@@ -4,6 +4,8 @@
  * selected integer type for literals. An explicit type argument, if supplied, fixes that type.
  * Power's second operand is uint32. Visit each operand once in source order. Complete the same
  * typed numeric expression as for an operator. No call to a library body remains in this case.
+ * Dispatch a call on a type binder through the ordinary requirement
+ * candidates. No expression is evaluated for an omitted receiver.
  * Owns: The steps of a call and of an array literal: what is called, and which inputs wait for it
  * Excludes: Selection of a declaration, operators
  */

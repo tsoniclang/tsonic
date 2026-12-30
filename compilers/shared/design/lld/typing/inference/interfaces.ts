@@ -21,18 +21,21 @@ import { type ExpressionId } from "../rows/expressions.js";
 import { Requirement } from "../rows/targets.js";
 import type { Grant } from "../places/transfers.js";
 
+// [lld] A static subject has a type and no receiver value. Preserve the
+// [lld] proving contract through overload selection in both forms. Only
+// [lld] methods with the requested receiver convention are candidates.
 export class Receiver implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
+    readonly id: ExpressionId | null;
     readonly type: TypeId;
     readonly requirement: Requirement | null;
 
-    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
+    constructor(id: ExpressionId | null, type: TypeId, requirement: Requirement | null) {
         design();
     }
 }
 
 export class BoundFamily implements ImplicitlyCopyable {
-    constructor(id: ExpressionId, type: TypeId, first: uint32, width: uint32) {
+    constructor(id: ExpressionId | null, type: TypeId, first: uint32, width: uint32) {
         design();
     }
 
