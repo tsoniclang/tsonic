@@ -71,6 +71,14 @@ export function subjectOf(scope: ScopeId | null, type: TypeId): Subject {
     design();
 }
 
+export function subjectType(subject: Subject): TypeId {
+    design();
+}
+
+export function subjectScope(subject: Subject): ScopeId | null {
+    design();
+}
+
 export class Assumption implements ImplicitlyCopyable {
     readonly predicate: TypeId;
     readonly site: NodeId;

@@ -126,6 +126,11 @@ export class Types {
         design();
     }
 
+    // [lld] The result kind includes forwarded condition parameters and abstract applications.
+    condition(type: TypeId): boolean {
+        design();
+    }
+
     predicate(this: mut<Types>, condition: Predicate): TypeId {
         design();
     }

@@ -8,15 +8,15 @@ live in [lld](lld) under the same paths as `src`. This map gives their dependenc
 ## Measurements
 
 Compare the same paths on `08d9f70d0c` and in the proposed design. Count physical
-lines including descriptions, with zero for new files. Source budgets estimate
+lines including descriptions, with zero for new files. Source counts for syntax and names are measured. The other budgets estimate
 the finished implementation. Replace estimates with measurements at completion.
 The table excludes tests, writer changes, the handbook, and common.
 
 | Area | Files | Source before | Source budget | LLD before | LLD after |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| syntax | 6 | 2061 | 2500 | 370 | 447 |
-| names | 6 | 2624 | 2850 | 571 | 580 |
-| types | 14 | 4017 | 5200 | 1822 | 1997 |
+| syntax | 9 | 3075 | 3212 | 680 | 747 |
+| names | 8 | 3027 | 3275 | 748 | 791 |
+| types | 15 | 4217 | 5200 | 1969 | 2161 |
 | signatures | 28 | 11880 | 13000 | 2641 | 2786 |
 | typing | 28 | 8442 | 9400 | 2552 | 2618 |
 | core | 2 | 403 | 430 | 255 | 261 |
@@ -24,16 +24,16 @@ The table excludes tests, writer changes, the handbook, and common.
 | instances | 8 | 2797 | 2850 | 721 | 730 |
 | program | 16 | 6903 | 7350 | 1950 | 1998 |
 | public | 1 | 644 | 680 | 9 | 12 |
-| Total | 112 | 41532 | 46040 | 11185 | 11732 |
+| Total | 118 | 43149 | 47177 | 11819 | 12407 |
 
 | Responsibility | Source before | LLD before | LLD after | Disposition |
 | --- | ---: | ---: | ---: | --- |
-| `types/formation/bounds` | 364 | 227 | 232 | Replace shapes, sets, nonNull, sends, shares, copyRights and plain with the scoped condition index. Replace kinds, entries and staticDomains by the binder domain. Keep class grants and native storage facts. |
+| `types/formation/bounds` | 364 | 227 | 240 | Replace shapes, sets, nonNull, sends, shares, copyRights and plain with the scoped condition index. Replace kinds, entries and staticDomains by the binder domain. Keep class grants and native storage facts. |
 | `signatures/inputs/numeric-bounds` | 340 | 25 | 15 | Retire declareNumbers and its alias interpreter. Check the packed element contract only. Project finite alternatives in types/formation/scalar-choices (16 design lines). |
 | `signatures/contracts/contracts` | 953 | 200 | 182 | Keep declared claims and raw candidates. Retire parameter groups and operatorIndex with its parallel operations. |
 | `signatures/relations/operator-bounds` | 337 | 66 | 24 | One ordered operation selection. Delete the five privileged roles Add, Subtract, Multiply, Divide and Remainder from the core catalog. The library definitions select by canonical computed key. |
 | `types/rows/environments` | 256 | 141 | 112 | Retire RequiredSize, bySite, projected and conversion identities. Signature sizes and body sizes share one calculation and one queue. |
-| `types/formation/formation` | 881 | 392 | 378 | Replace the three scalar accessors. Intern the result of an immutable term independently of requester identity. |
+| `types/formation/formation` | 881 | 392 | 383 | Replace the three scalar accessors. Intern the result of an immutable term independently of requester identity. |
 | `signatures/contracts/completed` | 718 | 497 | 477 | Remove per-operator bound queries. Keep declaration lookup, distinct from proof. |
 | `instances/part` and `relocate` | 900 | 347 | 332 | Remove the separate operator list and relocation index. |
 | `program/evaluation/prerequisites` | 962 | 90 | 94 | Replace sizes with drain and keep fragment construction in fragments. |
@@ -104,18 +104,19 @@ and `design/lld`. New modules are equations in formation, scalar-choices,
 matching, conditions in relations, outputs and reduction. Change callers in
 the layer of their owner, including callers whose own signatures stay fixed.
 
-- `syntax/declarations/`  `members`
+- `syntax/declarations/`  `computed`, `members`
 - `syntax/events/`  `builder`, `type-data`
 - `syntax/grammar/`  `lookahead`, `types`
 - `syntax/nodes/`  `type-syntax`
+- `syntax/tokens/`  `declaration-roles`, `scan`
 
-- `names/bindings/`  `heads`
+- `names/bindings/`  `arguments`, `heads`, `inputs`
 - `names/declarations/`  `core`, `language`
 - `names/modules/`  `discovery`
 - `names/resolution/`  `resolve-names`, `type-order`
 
 - `types/builtins/`  `open-numbers`
-- `types/domains/`  `domains`
+- `types/domains/`  `domains`, `operators`
 - `types/formation/`  `bounds`, `equations`, `formation`, `scalar-choices`, `static`
 - `types/relations/`  `matching`, `relations`, `requirements`, `substitution`, `type-text`
 - `types/rows/`  `environments`, `type-rows`

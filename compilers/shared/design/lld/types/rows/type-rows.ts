@@ -8,7 +8,7 @@
  */
 
 import type { NumericConversion, NumericOperation } from "../domains/operators.js";
-import type { CoreId } from "../../names/declarations/core.js";
+import type { CoreDeclaration, CoreId } from "../../names/declarations/core.js";
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -197,10 +197,12 @@ export class Fields implements ImplicitlyCopyable {
     }
 }
 
+// [lld] Retain the resolved declaration. Its id keys identity. Its meaning supplies the storage law
+// without re-reading names or constructing a second catalog in the type store.
 export class Capability implements ImplicitlyCopyable {
-    readonly name: CoreId;
+    readonly declaration: CoreDeclaration;
 
-    constructor(name: CoreId) {
+    constructor(declaration: CoreDeclaration) {
         design();
     }
 }
