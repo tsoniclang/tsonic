@@ -12,7 +12,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { type ExpressionId, reference, load, member } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import { Read } from "@core/bodies/expressions";
 import { copiedArm } from "../values/arm.js";
 import { scalar } from "../../layout/union.js";
@@ -89,12 +89,12 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     design();
 }
 
-/** [lld] Read the type of a sum in the selected save or whole backing. It has already received its arm at save time. The selected save may itself be a read carrier. */
-export function savedUnion(reading: Reading, use: Use): TypeId | null {
+/** [lld] Read the type of a sum, function or interface in the selected save or whole backing. The save has already received its converted value. The selected save may itself be a read carrier. */
+export function savedType(reading: Reading, use: Use): TypeId | null {
     design();
 }
 
-/** [lld] Supply the actual native input type after observation to declarations, stores and returns. Use savedUnion when present, otherwise the expression type. */
+/** [lld] Supply the actual native input type after observation to declarations, stores and returns. Use savedType when present, otherwise the expression type. */
 export function deliveredType(reading: Reading, use: Use): TypeId {
     design();
 }
@@ -104,7 +104,7 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
     design();
 }
 
-/** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before unionInput. */
+/** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before typedInput. */
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

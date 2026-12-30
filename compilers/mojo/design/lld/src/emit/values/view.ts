@@ -5,6 +5,7 @@
 
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { IdList } from "@base/identity/list";
@@ -14,6 +15,11 @@ import type { DeliveryId } from "@core/storage/key";
 
 /** [lld] Project the declared receiver once, preserving its actual owner and access. Use the same Callables.receivers decision as dispatchFields. Closed read layouts use readView with the actual span or stable receiver place. Preserve the storage check for a pointer. Only erased receivers carry an object and numeric code. The borrowed objectof preserves the receiver’s origin until its address enters the selected dispatch carrier. It erases the pointee type only. */
 export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Evaluate the source descriptor once. For each typed read arm reproject the original subject under its unchanged delivery number into the receiving layout. Otherwise transfer the existing code and any object and count into descriptor. Conversion neither allocates nor ends the payload. */
+export function convertView(frame: mut<Frame>, source: TypeId, target: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
 

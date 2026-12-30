@@ -25,7 +25,29 @@ export function readView(
     design();
 }
 
+/** [lld] Select the concrete place or span by original delivery number. Read an optional field only on the corresponding arm. A singleton needs no discriminant. */
+export function subject(
+    link: mut<Link>,
+    input: ExpressionId,
+    count: uint32,
+    number: uint32,
+    concrete: TypeId,
+): ExpressionId {
+    design();
+}
+
 export function readSubject(link: mut<Link>, count: uint32, number: uint32, concrete: TypeId): ExpressionId {
+    design();
+}
+
+/** [lld] Construct the selected layout with the supplied code. A tag-only function needs no payload. A capture-free value entering a layout with an environment uses the empty object. Carry an existing slice count when present. */
+export function descriptor(
+    link: mut<Link>,
+    type: TypeId,
+    code: ExpressionId,
+    object: ExpressionId | null,
+    count: ExpressionId | null,
+): ExpressionId {
     design();
 }
 

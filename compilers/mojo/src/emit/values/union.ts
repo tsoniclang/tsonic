@@ -1,3 +1,4 @@
+import { convertView } from "./view.js";
 import { Choice } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
 import {
@@ -23,7 +24,7 @@ import type { Reading } from "../frame/source.js";
 import { fieldChoice, insertField, readFields, itemName, fieldValue } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
-import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { dispatched, absence, armTag, onlyArm, tagged } from "../../layout/union.js";
 import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
 import {
     runtimeArmloan,
@@ -116,8 +117,9 @@ export function widen(
     if (from.same(result)) {
         return value;
     }
-    if (frame.link.program.types.kind(result).same(kindUnion)) {
-        return unionInput(frame, from, result, owned, value);
+    const kind = frame.link.program.types.kind(result);
+    if (kind.same(kindUnion) || (dispatched(kind) && frame.link.program.types.kind(from).same(kind))) {
+        return typedInput(frame, from, result, owned, value);
     }
     if (frame.link.program.types.kind(from).same(kindUnion)) {
         return armOut(frame.link, from, result, value);
@@ -252,14 +254,21 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
     return wanted.same(loanWide) ? invoke1(link.tree, callee, zero) : invoke2(link.tree, callee, zero, zero);
 }
 
-export function unionInput(
+export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
     target: TypeId,
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
-    if (source.same(target) || !frame.link.program.types.kind(target).same(kindUnion)) {
+    if (source.same(target)) {
+        return value;
+    }
+    const kind = frame.link.program.types.kind(target);
+    if (!kind.same(kindUnion)) {
+        if (dispatched(kind) && frame.link.program.types.kind(source).same(kind)) {
+            return convertView(frame, source, target, value);
+        }
         return value;
     }
     if (owned) {

@@ -1,7 +1,7 @@
 import { rowCount, rowAt } from "@platform/list";
 import { type uint32, is, type mut } from "@platform/core";
 import { leaveParts, ownedParts } from "../slots/parts.js";
-import { unionInput } from "../values/union.js";
+import { typedInput } from "../values/union.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import { MoveValue, type Use } from "@program/targets/control/events";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
@@ -27,7 +27,7 @@ export function installField(
     const base = frame.local(receiver);
     const source = deliveredType(reading, field.value);
     const element = frame.link.program.types.argument(type, 0);
-    const item = unionInput(frame, source, element, true, value);
+    const item = typedInput(frame, source, element, true, value);
     if (frame.link.program.types.kind(type).same(kindList)) {
         const added = method1(frame.link.tree, base, "append", item);
         frame.statement(new Evaluate(added, true));

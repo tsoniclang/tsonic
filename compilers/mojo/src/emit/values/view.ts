@@ -1,36 +1,92 @@
-import { readView, valueOf } from "../types/receiver.js";
+import { readView, valueOf, descriptor, subject } from "../types/receiver.js";
 import { requirePlace, runtimeCall } from "../adapters/apply.js";
-import type { uint32, mut } from "@platform/core";
-import { kindSlice } from "@types/domains/domains";
+import { Error, is, type uint32, type mut } from "@platform/core";
+import { kindCallable, kindSlice } from "@types/domains/domains";
 import { memberName } from "../../layout/view.js";
 import { runtimeNewobject, runtimeObjectof, runtimeViewobject } from "../../runtime/catalog.js";
 import { counted } from "../adapters/view.js";
-import { invoke, member, type ExpressionId } from "../frame/expression.js";
+import { invoke, member, binary, integer, type ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
+import { Choice, type Expression } from "../../tree/expression.js";
 import type { Invocation, DispatchSlot } from "@program/targets/control/bodies";
+import type { TypeId } from "@types/rows/type-rows";
+import { Id } from "@base/identity/id";
+import type { DeliveryKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
+import { operatorEqual } from "../../tree/operator.js";
+import { codeName, countName } from "../types/dispatch.js";
+import { objectName } from "../types/environment.js";
 import type { DeliveryId } from "@core/storage/key";
 
 export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId): ExpressionId {
     const row = frame.link.program.delivery(delivery);
-    const number = frame.link.names.callables.delivery(delivery);
     const slice = frame.link.program.types.kind(row.concrete).same(kindSlice);
-    if (frame.link.names.callables.receivers(row.seen) !== 0) {
+    const kept = slice && frame.link.names.callables.receivers(row.seen) === 0 ? frame.temporary(value, false) : value;
+    return viewAs(frame, delivery, row.seen, kept, slice);
+}
+
+function viewAs(
+    frame: mut<Frame>,
+    delivery: DeliveryId,
+    target: TypeId,
+    value: ExpressionId,
+    slice: boolean,
+): ExpressionId {
+    const number = frame.link.names.callables.delivery(delivery);
+    if (frame.link.names.callables.receivers(target) !== 0) {
         if (!slice) {
             requirePlace(frame.link, value);
         }
-        return readView(frame.link, row.seen, number, value, slice);
+        return readView(frame.link, target, number, value, slice);
     }
     if (slice) {
-        const kept = frame.temporary(value, false);
-        const object = runtimeCall(frame.link, runtimeViewobject, kept);
-        const count = counted(frame.link, kept);
-        return valueOf(frame.link, row.seen, number, object, count);
+        const object = runtimeCall(frame.link, runtimeViewobject, value);
+        const count = counted(frame.link, value);
+        return valueOf(frame.link, target, number, object, count);
     }
     const own = frame.link.names.callables.owns(delivery);
     const object = runtimeCall(frame.link, own ? runtimeNewobject : runtimeObjectof, value);
-    return valueOf(frame.link, row.seen, number, object, null);
+    return valueOf(frame.link, target, number, object, null);
+}
+
+export function convertView(frame: mut<Frame>, source: TypeId, target: TypeId, value: ExpressionId): ExpressionId {
+    const arms = frame.link.names.callables.receivers(source);
+    if (arms === 0) {
+        const callable = frame.link.program.types.kind(source).same(kindCallable);
+        const payload = !callable || frame.link.layout.functionObject(source);
+        const kept = payload ? frame.temporary(value, false) : value;
+        const code = member(frame.link.tree, kept, codeName);
+        const object = payload ? member(frame.link.tree, kept, objectName) : null;
+        const count = frame.link.layout.views.counts(source) ? member(frame.link.tree, kept, countName) : null;
+        return descriptor(frame.link, target, code, object, count);
+    }
+    const kept = frame.temporary(value, false);
+    const rows = frame.link.names.callables.of(source);
+    let result: ExpressionId | null = null;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const delivery = row.target;
+        if (!is<Id<DeliveryKey>>(delivery)) {
+            throw new Error("An interface receiver needs a delivery");
+        }
+        const concrete = frame.link.program.delivery(delivery).concrete;
+        const slice = frame.link.program.types.kind(concrete).same(kindSlice);
+        const item = subject(frame.link, kept, arms, row.number, concrete);
+        const one = viewAs(frame, delivery, target, item, slice);
+        if (result === null) {
+            result = one;
+        } else {
+            const code = member(frame.link.tree, kept, codeName);
+            const number = integer(frame.link.tree, row.number);
+            const selected = binary(frame.link.tree, operatorEqual, code, number);
+            result = frame.link.tree.addExpression(new Choice(selected, one, result));
+        }
+    }
+    if (result === null) {
+        throw new Error("A read view needs a receiver");
+    }
+    return result;
 }
 
 export function viewCall(

@@ -1,8 +1,7 @@
 import type { Selection } from "@program/targets/control/select";
-import { Id } from "@base/identity/id";
+import type { Dispatch } from "@program/targets/selection/dispatch";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { DeliveryKey } from "@core/storage/key";
-import type { uint32 } from "@platform/core";
+import type { borrow, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -22,14 +21,11 @@ export class Views {
 
     constructor(program: Program, selection: Selection) {
         this.counted = zeros(program.types.count());
-        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
-            const id = new Id<DeliveryKey>(position);
-            if (!selection.facts.index.delivery(id)) {
-                continue;
-            }
-            const delivery = program.delivery(id);
+        const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+        for (let position: uint32 = 0; position < dispatch.deliveryCount(); position += 1) {
+            const delivery = program.delivery(dispatch.deliveryId(position));
             if (program.types.kind(delivery.concrete).same(kindSlice)) {
-                this.counted.replace(delivery.seen.position, 1);
+                this.counted.replace(dispatch.deliveryType(position).position, 1);
             }
         }
     }
