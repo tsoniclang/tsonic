@@ -32,6 +32,36 @@ export class Hold implements ImplicitlyCopyable {
     }
 }
 
+// A part of an arm and the name that lends it. The place selects the part from the union.
+export class HeldPart implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly place: Id<Expression>;
+    readonly write: boolean;
+
+    constructor(name: Id<Binding>, place: Id<Expression>, write: boolean) {
+        this.name = name;
+        this.place = place;
+        this.write = write;
+    }
+}
+
+// One match that lends several parts of one arm. Without a part nothing needs it.
+export class HeldMatch implements ImplicitlyCopyable {
+    readonly parts: Run<HeldPart>;
+
+    constructor(parts: Run<HeldPart>) {
+        this.parts = parts;
+    }
+}
+
+export class HoldArm implements ImplicitlyCopyable {
+    readonly match: Id<HeldMatch>;
+
+    constructor(match: Id<HeldMatch>) {
+        this.match = match;
+    }
+}
+
 export class Assign implements ImplicitlyCopyable {
     assembly: boolean;
     authored: boolean;
@@ -535,6 +565,7 @@ export type Statement =
     | Store
     | Declare
     | Hold
+    | HoldArm
     | Assign
     | Evaluate
     | Return

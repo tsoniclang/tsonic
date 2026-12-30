@@ -6,6 +6,8 @@ import {
     type Destination,
     Grow,
     Handled,
+    type HeldMatch,
+    type HeldPart,
     Hold,
     Installed,
     type MatchArm,
@@ -90,6 +92,8 @@ export class Tree {
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
+    holds: Rows<HeldMatch>;
+    heldParts: Rows<HeldPart>;
     tags: Rows<VariantPath>;
 
     private patterns: PairIndex;
@@ -403,6 +407,8 @@ export class Tree {
         this.conditions = new Rows<ThreadCondition>();
         this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
+        this.holds = new Rows<HeldMatch>();
+        this.heldParts = new Rows<HeldPart>();
         this.tags = new Rows<VariantPath>();
     }
 

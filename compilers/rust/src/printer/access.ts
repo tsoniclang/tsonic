@@ -1,5 +1,6 @@
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import { Error, is, move, type mut, type uint32, type origins, type owned } from "@platform/core";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Binding } from "../tree/binding.js";
@@ -21,6 +22,7 @@ import {
     Payload,
     type VariantPath,
 } from "../tree/expression.js";
+import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 
 function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | null {
@@ -325,6 +327,36 @@ export class ArmPrinter {
         }
     }
 
+    // One match lends every part of a held arm under its own name.
+    held(out: mut<Writer>, tree: Tree, parts: Run<HeldPart>): void {
+        const single = tree.heldParts.at(tree.heldParts.item(parts, 0));
+        out.text(parts.count === 1 ? "let " : "let (");
+        let write = false;
+        let names = "";
+        for (let i: uint32 = 0; i < parts.count; i += 1) {
+            const part = tree.heldParts.at(tree.heldParts.item(parts, i));
+            names = concat(names, concat(i === 0 ? "" : ", ", binding(tree, part.name)));
+            write = write || part.write;
+        }
+        out.text(names);
+        if (parts.count === 1) {
+            out.text(" = ");
+            this.reach(out, tree, single.place, single.write);
+            return;
+        }
+        out.text(") = match ");
+        const arm = armOf(tree, single.place);
+        const first = this.outermost(tree, arm) ?? arm;
+        const place = this.scrutinee(out, tree, armOwner(tree, first), write);
+        out.text(" { ");
+        let all = new IdList<HeldPart>();
+        for (let i: uint32 = 0; i < parts.count; i += 1) {
+            all.append(tree.heldParts.item(parts, i));
+        }
+        this.steps(out, tree, arm, first, partsPattern(tree, all, place, 0));
+        out.text(concat(" => (", concat(names, "), _ => unreachable!() }")));
+    }
+
     // A place keeps its other parts free. A value is lent, and the pattern binds by default.
     private scrutinee(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): boolean {
         const row = tree.expressions.at(owner);
@@ -430,6 +462,58 @@ function fieldsOnly(tree: Tree, id: Id<Expression>, first: Id<Expression>): bool
     }
     const row = tree.expressions.at(id);
     return is<Field>(row) && fieldsOnly(tree, row.object, first);
+}
+
+// The arm that selects this place through fields alone.
+function armOf(tree: Tree, id: Id<Expression>): Id<Expression> {
+    const row = tree.expressions.at(id);
+    return is<Field>(row) ? armOf(tree, row.object) : id;
+}
+
+function depth(tree: Tree, id: Id<Expression>): uint32 {
+    const row = tree.expressions.at(id);
+    return is<Field>(row) ? depth(tree, row.object) + 1 : 0;
+}
+
+// The field of this place at this distance from the arm.
+function fieldAt(tree: Tree, id: Id<Expression>, level: uint32): Field {
+    let at = id;
+    for (let i = depth(tree, id); i !== level + 1; i -= 1) {
+        at = fieldRow(tree, at).object;
+    }
+    return fieldRow(tree, at);
+}
+
+function fieldRow(tree: Tree, id: Id<Expression>): Field {
+    const row = tree.expressions.at(id);
+    if (!is<Field>(row)) {
+        throw new Error("Expected a field below an arm");
+    }
+    return row;
+}
+
+// One pattern for all parts. Their paths agree up to this level, and no part contains another.
+function partsPattern(tree: Tree, parts: IdList<HeldPart>, place: boolean, level: uint32): string {
+    const first = tree.heldParts.at(parts.at(0));
+    if (depth(tree, first.place) === level) {
+        return concat(place ? (first.write ? "ref mut " : "ref ") : "", binding(tree, first.name));
+    }
+    let text = concat(fieldAt(tree, first.place, level).structure ?? "", " { ");
+    for (let i: uint32 = 0; i < parts.count(); i += 1) {
+        const name = fieldAt(tree, tree.heldParts.at(parts.at(i)).place, level).name;
+        let same = new IdList<HeldPart>();
+        let seen = false;
+        for (let j: uint32 = 0; j < parts.count(); j += 1) {
+            if (fieldAt(tree, tree.heldParts.at(parts.at(j)).place, level).name === name) {
+                seen = seen || j < i;
+                same.append(parts.at(j));
+            }
+        }
+        if (!seen) {
+            text = concat(text, concat(name, concat(": ", concat(partsPattern(tree, same, place, level + 1), ", "))));
+        }
+    }
+    return concat(text, ".. }");
 }
 
 export function fieldPattern(structure: string, name: string, inner: string): string {

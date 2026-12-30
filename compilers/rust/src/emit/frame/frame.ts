@@ -5,6 +5,7 @@ import {
     Evaluate,
     Finish,
     Hold,
+    HoldArm,
     Jump,
     LoopHead,
     type Resume,
@@ -40,8 +41,8 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { type Expression, Variable, Address } from "../../tree/expression.js";
-import { ArmAccess, HeldArms, armPrefix, armRows } from "./arms.js";
+import { Address, type Expression, Variable } from "../../tree/expression.js";
+import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import type { PassingMode } from "@types/rows/type-rows";
 
 export type ExpressionId = Id<Expression>;
@@ -345,23 +346,27 @@ export class Frame {
         this.blocks.append(this.pending.count());
         this.arms.open(this.pending.count());
     }
-    // The loan of a whole arm stands only where a second loan below it needs one.
-    private written(start: uint32): IdList<Statement> {
+    // The match of a held arm stands only where a second use below the arm needs it.
+    private written(this: mut<Frame>, start: uint32): IdList<Statement> {
+        this.arms.settle(this.tree, start);
         let block = new IdList<Statement>();
         for (let i: uint32 = start; i < this.pending.count(); i += 1) {
-            if (!this.arms.unused(i)) {
+            const row = this.tree.statementAt(this.pending.at(i));
+            if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
                 block.append(this.pending.at(i));
             }
         }
         return move(block);
     }
-    // A use of a place whose root is a binding, before its address is formed. A changing loan below an arm can need a later
-    // access below the same arm to go through a loan of the whole arm.
+    // A use of a place whose root is a binding, before its address is formed. While a changing loan below an arm lives, a later
+    // access below the same arm goes through the match that holds it.
     reachArms(this: mut<Frame>, place: Location, value: ExpressionId | null, loan: PassingMode | null): void {
         const rows = value === null ? null : armRows(this.tree, place, value);
-        const access = new ArmAccess(this.pending.count(), loan !== null && loan.read());
+        const changing = loan !== null && loan.mutable();
+        const written = rows !== null && writesArm(this.tree, rows.at(rows.count() - 1));
+        const access = new ArmAccess(this.pending.count(), value, changing || written);
         const covered = this.arms.reach(this.tree, place, rows, access);
-        if (rows === null || loan === null || !loan.mutable()) {
+        if (rows === null || !changing) {
             return;
         }
         for (let i: uint32 = covered; i < rows.count(); i += 1) {
@@ -369,19 +374,14 @@ export class Frame {
             if (prefix === null) {
                 return;
             }
-            const selected = rows.at(i);
-            const row: Expression = this.tree.expressions.at(selected);
-            const direct = this.expression(row);
-            const name = this.tree.bindings.add(new Binding(null, "arm", false, null));
-            this.tree.markReference(name);
-            const whole = this.expression(new Address(direct, true, true));
-            const at = this.arms.next(this.pending.count(), i + 1);
-            this.arms.add(move(prefix), name, selected, direct, at);
-            this.statement(new Hold(name, whole));
+            const match = this.arms.add(this.tree, move(prefix), this.pending.count());
+            const last = this.arms.count() - 1;
+            this.arms.enter(this.tree, last, place, rows.at(i), access);
+            this.statement(new HoldArm(match));
         }
     }
     reachWhole(this: mut<Frame>, root: BindingRef): void {
-        this.arms.reachWhole(this.tree, root, this.pending.count());
+        this.arms.reachWhole(root, this.pending.count());
     }
     releaseArms(this: mut<Frame>, from: uint32): void {
         this.arms.release(from, this.pending.count());
