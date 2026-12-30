@@ -1,5 +1,5 @@
 import { quoted } from "@command/output/json";
-import { installCommand, installedAt } from "@command/package/npm";
+import { installedAt } from "@command/package/npm";
 import { cleaned, forward } from "@command/settings/paths";
 import { commandLine, pathArgument } from "@command/output/line";
 import { realpathSync } from "node:fs";
@@ -42,7 +42,7 @@ export const handbook = "https://tsonic.org/handbook/rust/build/";
 export function addition(name: string, crate: string, folder: string): string {
     const path = installedAt(name, folder);
     if (path === null) {
-        return installCommand(name);
+        return commandLine(["npm", "install", name]);
     }
     const at = pathArgument(forward(relative(folder, join(path, crate))));
     return commandLine(["cargo", "add", "--path", at]);
