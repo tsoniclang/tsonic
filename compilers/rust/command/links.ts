@@ -65,7 +65,7 @@ export class Bindings {
         output: mut<Output>,
     ): Selected | null {
         const selected = selectExports(assembly, options);
-        const program = assembly.program;
+        const program: borrow<Program> = assembly.program;
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
             return null;
