@@ -244,3 +244,38 @@ for (const [name, methods, item, expected] of [
         assert.equal(client.checkHeader(Buffer.from(text)), expected);
     });
 }
+
+for (const [name, promise, demand, expected] of [
+    ["project a promise through the implementing class", " extends T", " extends int32", "accepted"],
+    ["projected premises exclude an unrelated demand", " extends T", " extends boolean", "IMPL02"],
+    ["an implementation cannot assume its own bound", "", " extends int32", "IMPL02"],
+    ["an implementation may accept a wider domain", " extends T", " extends boolean | int32", "accepted"],
+    ["a narrower method drops an allowed input", " extends int32 | boolean", " extends int32", "IMPL02"],
+    ["a projected premise can be unused", " extends T", "", "accepted"],
+]) {
+    test(name, () => {
+        const text =
+            "interface Source<T> { f<U" +
+            promise +
+            ">(x: U): void; } " +
+            "class C implements Source<int32> { f<V" +
+            demand +
+            ">(x: V): void {} }";
+        assert.equal(client.checkHeader(Buffer.from(text)), expected);
+    });
+}
+for (const [name, promise, demand, expected] of [
+    ["a method can use reverse equality between arbitrary parameters", "A, B extends A", "X extends Y, Y", "accepted"],
+    ["the candidate's own reverse equality is unavailable", "A, B", "X extends Y, Y", "IMPL02"],
+]) {
+    test(name, () => {
+        const text =
+            "interface Source { f<" +
+            promise +
+            ">(a: A, b: B): void; } " +
+            "class C implements Source { f<" +
+            demand +
+            ">(a: X, b: Y): void {} }";
+        assert.equal(client.checkHeader(Buffer.from(text)), expected);
+    });
+}

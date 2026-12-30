@@ -102,6 +102,85 @@ export class InspectedHeaders {
     }
 }
 
+// At a declaration the written facts already belong to its own formals.
+// Add only unconditional reverse equalities to a child. In a trial put the
+// projected premises and their reverse equalities in that child. A trial
+// cannot change a declaration's layout or publish caller obligations.
+export class Premises {
+    private plan: Scope;
+    private trial: boolean;
+    private local: ScopeId | null;
+
+    constructor(scope: Scope, trial: boolean) {
+        this.plan = scope;
+        this.trial = trial;
+        this.local = null;
+    }
+
+    private child(this: mut<Premises>, types: mut<Types>): ScopeId {
+        const local = this.local;
+        if (local !== null) {
+            return local;
+        }
+        const next = types.bounds.enter(this.plan);
+        this.local = next;
+        return next;
+    }
+
+    add(
+        this: mut<Premises>,
+        types: mut<Types>,
+        formal: TypeId,
+        fact: Assumption,
+        syntax: Syntax,
+        reports: mut<Reports>,
+    ): boolean {
+        const id = this.plan.owner;
+        if (this.trial) {
+            const local = this.child(types);
+            types.bounds.assume(subjectOf(local, formal), fact);
+        }
+        let pending = new IdList<TypeRow>();
+        pending.append(fact.predicate);
+        while (pending.count() !== 0) {
+            if (!reports.admitWork(chargeHeaders, 1, syntax.span(fact.site))) {
+                return false;
+            }
+            const shape = types.at(pending.pop()).shape;
+            if (is<Together>(shape)) {
+                for (let k: uint32 = 0; k < shape.terms.count; k += 1) {
+                    pending.append(types.argument(shape.terms, k));
+                }
+            } else if (is<Claim>(shape) && !this.trial) {
+                const contract: TypeId = shape.contract;
+                const owner = types.nominalOwner(contract);
+                for (let k: uint32 = 0; k < types.argumentCount(contract); k += 1) {
+                    if (types.layouts.loanless(owner, k)) {
+                        const argument = types.at(types.argument(contract, k)).shape;
+                        if (is<Variable>(argument) && argument.declaration.same(id)) {
+                            types.layouts.declareLoanless(id, argument.position);
+                        }
+                    }
+                }
+            } else if (is<Equal>(shape) && !shape.expected.same(formal)) {
+                const other: TypeId = shape.expected;
+                const local = this.child(types);
+                const reverse = types.predicate(new Equal(formal));
+                types.bounds.assume(subjectOf(local, other), new Assumption(reverse, fact.site));
+            }
+        }
+        return true;
+    }
+
+    finish(this: mut<Premises>, types: mut<Types>): ScopeId | null {
+        const local = this.local;
+        if (local !== null) {
+            types.bounds.seal(local);
+        }
+        return local;
+    }
+}
+
 export class SignatureFormation {
     private sealed: boolean;
     private readOperators: PairIndex;
@@ -686,8 +765,6 @@ export class SignatureFormation {
         return null;
     }
 
-    // Only unconditional equations contribute reverse evidence. A disjunction
-    // must keep its equalities inside the corresponding proof branches.
     // After all written obligations, seal their index and establish lexical reverse
     // evidence for unconditional equalities. Do not publish entry premises to the enclosing
     // declaration. No reverse fact becomes an extra caller obligation.
@@ -708,7 +785,8 @@ export class SignatureFormation {
             if (list === null) {
                 continue;
             }
-            let local: ScopeId | null = null;
+            const parent = this.scope(bindings, bindings.parent(id));
+            let facts = new Premises(new Scope(id, parent), false);
             for (let i: uint32 = 0; i < syntax.childCount(list); i += 1) {
                 const formal = this.annotations.get(syntax.child(list, i));
                 if (formal === null) {
@@ -717,43 +795,14 @@ export class SignatureFormation {
                 const count = rowCount(types.bounds.conditions(formal));
                 for (let j: uint32 = 0; j < count; j += 1) {
                     const fact: Assumption = rowAt(types.bounds.conditions(formal), j);
-                    let pending = new IdList<TypeRow>();
-                    pending.append(fact.predicate);
-                    while (pending.count() !== 0) {
-                        if (!reports.admitWork(chargeHeaders, 1, syntax.span(fact.site))) {
-                            return false;
-                        }
-                        const shape = types.at(pending.pop()).shape;
-                        if (is<Together>(shape)) {
-                            for (let k: uint32 = 0; k < shape.terms.count; k += 1) {
-                                pending.append(types.argument(shape.terms, k));
-                            }
-                        } else if (is<Claim>(shape)) {
-                            const contract: TypeId = shape.contract;
-                            const owner = types.nominalOwner(contract);
-                            for (let k: uint32 = 0; k < types.argumentCount(contract); k += 1) {
-                                if (types.layouts.loanless(owner, k)) {
-                                    const argument = types.at(types.argument(contract, k)).shape;
-                                    if (is<Variable>(argument) && argument.declaration.same(id)) {
-                                        types.layouts.declareLoanless(id, argument.position);
-                                    }
-                                }
-                            }
-                        } else if (is<Equal>(shape) && !shape.expected.same(formal)) {
-                            const other: TypeId = shape.expected;
-                            if (local === null) {
-                                const parent = this.scope(bindings, bindings.parent(id));
-                                local = types.bounds.enter(new Scope(id, parent));
-                                this.scopes.insert(id.position, 0, local.position);
-                            }
-                            const reverse = types.predicate(new Equal(formal));
-                            types.bounds.assume(subjectOf(local, other), new Assumption(reverse, fact.site));
-                        }
+                    if (!facts.add(types, formal, fact, syntax, reports)) {
+                        return false;
                     }
                 }
             }
+            const local = facts.finish(types);
             if (local !== null) {
-                types.bounds.seal(local);
+                this.scopes.insert(id.position, 0, local.position);
             }
         }
         return true;
@@ -771,32 +820,23 @@ export class SignatureFormation {
         let argumentsList = new IdList<TypeRow>();
         const contract = bindings.sourceType(headOf(syntax, claim));
         const owner = contract === null ? null : typeSource(contract).owner;
-        if (owner !== null && !is<TypeApplication>(syntax.production(claim))) {
-            return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
-                ? move(argumentsList)
-                : null;
-        }
-        if (owner !== null && !this.editWork().kinds.expect(syntax, types, claim, owner, reports)) {
-            return null;
-        }
-        const first = syntax.child(claim, 1);
-        let reader = this.reader();
-        if (
-            !reader.resolveRange(
-                bindings,
-                types,
-                new WrittenRange(first.position, syntax.subtreeEnd(claim), self, null, null),
-                reports,
-            )
-        ) {
-            return null;
-        }
-        for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
-            const actual = this.annotations.get(syntax.child(claim, slot));
-            if (actual === null) {
+        if (is<TypeApplication>(syntax.production(claim))) {
+            if (owner !== null && !this.editWork().kinds.expect(syntax, types, claim, owner, reports)) {
                 return null;
             }
-            argumentsList.append(actual);
+            const first = syntax.child(claim, 1);
+            const written = new WrittenRange(first.position, syntax.subtreeEnd(claim), self, null, null);
+            let reader = this.reader();
+            if (!reader.resolveRange(bindings, types, written, reports)) {
+                return null;
+            }
+            for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
+                const actual = this.annotations.get(syntax.child(claim, slot));
+                if (actual === null) {
+                    return null;
+                }
+                argumentsList.append(actual);
+            }
         }
         return owner === null || this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim))
             ? move(argumentsList)

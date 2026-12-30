@@ -12,7 +12,15 @@ import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List }
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindVoid, kindInterface } from "../../types/domains/domains.js";
-import { type Subject, subjectOf, subjectType, subjectScope, type ScopeId } from "../../types/formation/bounds.js";
+import {
+    Assumption,
+    Scope,
+    type Subject,
+    subjectOf,
+    subjectType,
+    subjectScope,
+    type ScopeId,
+} from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { match, Pattern, Apart, Blocked } from "../../types/relations/matching.js";
 import { supportsCopy, supportsPlain, CopyRequirement } from "../../types/relations/relations.js";
@@ -33,6 +41,7 @@ import {
 import type { Headers } from "../contracts/completed.js";
 import type { Filled } from "../contracts/applications.js";
 import type { MethodPair } from "../contracts/interfaces.js";
+import { Premises } from "../types/annotations.js";
 import { ThreadClaim } from "../types/threads.js";
 import { fieldOn, meetsFields } from "./shape-bounds.js";
 import { slotsOnly } from "../contracts/interfaces.js";
@@ -832,48 +841,76 @@ export function missingBound(
 
 // Entail the implementation's domain from the interface's promises.
 // Keep the class substitution and the method renaming distinct.
+// Compare both methods at one arbitrary tuple distinct from either
+// declaration's written formals. Project the requirement through the claim
+// before renaming its method parameters. Assume those premises in a child of
+// the implementing class. Never import the candidate's assumptions, including
+// its reverse equalities. Entail each candidate demand in that sealed child.
 export function admitsMethod(
     bindings: Bindings,
     headers: mut<Headers>,
     pair: MethodPair,
     reports: mut<Reports>,
 ): boolean {
+    const syntax = bindings.syntax();
     const site = bindings.definition(pair.candidate);
-    const at = bindings.syntax().span(site);
-    const parent = headers.bound(pair.head).environment;
+    const at = syntax.span(site);
+    const claim = headers.bound(pair.head);
+    const enclosing = claim.environment;
+    const parent = subjectScope(headers.subjectAt(bindings, pair.head, claim.receiver));
     const count = bindings.typeCount(pair.required);
-    let parameters = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        parameters.append(headers.editTypes().parameter(pair.required, i));
-    }
-    const rename = headers.bind(pair.candidate, parameters, reports, at);
-    if (rename === null) {
+    if (!reports.admitWork(chargeRelation, count, at)) {
         return false;
     }
+    let parameters = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        parameters.append(headers.editTypes().asked(pair.required, i));
+    }
+    // These variables cannot see either set of written obligations.
+    const required = headers.editTypes().environment(pair.required, parameters, null);
+    const candidate = headers.editTypes().environment(pair.candidate, parameters, null);
+    let premises = new Premises(new Scope(pair.required, parent), true);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const parameter = headers.editTypes().parameter(pair.required, i);
+        const n = rowCount(headers.types().bounds.conditions(parameter));
+        for (let j: uint32 = 0; j < n; j += 1) {
+            const fact: Assumption = rowAt(headers.types().bounds.conditions(parameter), j);
+            const outer = headers.project(enclosing, fact.predicate, reports, at);
+            const promised = outer === null ? null : headers.project(required, outer, reports, at);
+            if (
+                promised === null ||
+                !premises.add(
+                    headers.editTypes(),
+                    parameters.at(i),
+                    new Assumption(promised, fact.site),
+                    syntax,
+                    reports,
+                )
+            ) {
+                return false;
+            }
+        }
+    }
+    const local = premises.finish(headers.editTypes());
+    const mark = headers.claimMark();
     for (let i: uint32 = 0; i < count; i += 1) {
         const parameter = headers.editTypes().parameter(pair.candidate, i);
+        const subject = subjectOf(local === null ? parent : local, parameters.at(i));
         const n = rowCount(headers.types().bounds.conditions(parameter));
         for (let j: uint32 = 0; j < n; j += 1) {
             const condition: TypeId = rowAt(headers.types().bounds.conditions(parameter), j).predicate;
-            const applied = headers.project(rename, condition, reports, at);
-            if (applied === null) {
+            const demand = headers.project(candidate, condition, reports, at);
+            if (demand === null) {
+                headers.rewindClaims(mark);
                 return false;
             }
-            const expected = headers.project(parent, applied, reports, at);
-            if (expected === null) {
-                return false;
-            }
-            const result = prove(
-                bindings,
-                headers,
-                new Question(parameters.at(i), expected, noArguments, site),
-                reports,
-            );
+            const result = prove(bindings, headers, new Question(subject, demand, noArguments, pair.head), reports);
             if (!is<Proven>(result)) {
+                headers.rewindClaims(mark);
                 if (is<Invalid>(result)) {
                     return false;
                 }
-                const source = bindings.syntax().span(bindings.nameNode(pair.required));
+                const source = syntax.span(bindings.nameNode(pair.required));
                 return reports.report(Finding.plain(issueIMPL02, at, source));
             }
         }
