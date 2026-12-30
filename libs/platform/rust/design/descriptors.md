@@ -62,8 +62,11 @@ close and two overlapping claims that outlive retirement.
 
 ## 12. Transfers
 
-In `src/io.ts` keep a lease until after each system call, on either
-outcome. The caller supplies an already initialized exclusive byte
+In `src/io.ts` keep a lease until after each operation, on either
+outcome. For an owned endpoint the lease lends its original File to Read
+or Write, or to FileExt read_at or write_at for an explicit offset.
+Reject negative offsets with EINVAL. Preserve the underlying append
+mode. Acquire no second handle and make no temporary change of offset. The caller supplies an already initialized exclusive byte
 slice to read or pread and a read slice to write or pwrite. Select the
 offset variant only on an explicit position. Return zero for a read
 of zero capacity before acquiring a lease. Read into the caller's slice
@@ -75,8 +78,9 @@ subslice. A nonnegative return is the count transferred. Propagate
 errors immediately as in §11. No loop, seek, resizing of a borrowed
 buffer, decoding of a status string or buffering of standard streams.
 
-poll takes initialized descriptors and requested directions from live
-leases in the same order. All leases outlive the wait. Compute a single
+Use one libc poll in native/descriptor.rs for both endpoint and descriptor
+waits. It borrows initialized rows in input order. Preserve duplicate
+rows, including both directions on an ordinary file. All leases outlive the wait. Compute a single
 saturating deadline, round a positive remainder up to milliseconds and
 honor the original timeout on the first call. After EINTR retry even if
 the remainder is zero. Keep negative waits indefinite. Check every
@@ -105,11 +109,16 @@ A descriptor has meaning only in the same process.
   indices in input order including repeated descriptors. Reject empty
   or mismatched arrays and apply §12 to interruption and timeout.
 
-`src/descriptor/calls.ts` owns the native calls shared with `src/io.ts`.
-The endpoint path passes a live lease through each transfer and the
-whole lease slice through the wait. The descriptor path passes the
-borrowed numbers. Resolve each number once in the corresponding typed
-call. Allocate just the poll rows and result in the wait itself.
+`src/descriptor/calls.ts` binds borrowed transfers to
+`src/native/descriptor.rs`. Keep the single poll and the four borrowed
+transfers together there. These are the only five libc calls in this file.
+Dispatch owned endpoint operations on the live File. Only for a borrowed
+standard stream or a descriptor opened by the service caller, use one
+of the four isolated libc transfers in that file. The kernel validates
+the number. Lend exactly the selected slice and check the count before
+conversion. Never make a File from the borrowed number. The endpoint
+path passes the live lease slice through the wait. Resolve each number
+once in the corresponding typed call. Allocate just the poll rows and result in the wait itself.
 Use the target's actual width for the descriptor count. Preserve the
 endpoint path's native error on WouldBlock. Capture the OS error
 before converting it or dropping a lease.

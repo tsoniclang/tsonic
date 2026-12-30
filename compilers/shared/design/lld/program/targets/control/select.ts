@@ -38,6 +38,15 @@ export class Selection {
     }
 
     /** [lld]
+     * Compute Frames once for the selection. Read the component of a host
+     * body by its BodyList number. Return null outside a cycle, including
+     * a one-way caller of a recursive body. A self edge counts as a cycle.
+     */
+    frameCircle(body: uint32): uint32 | null {
+        design();
+    }
+
+    /** [lld]
      * The one capture signature for construction and declaration of this
      * closure in every domain. Return the same fields on repeated reads,
      * an empty list for a reached closure without captures, and reject an

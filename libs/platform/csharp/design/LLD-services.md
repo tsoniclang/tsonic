@@ -15,7 +15,10 @@ or GC reachability test decides a language end.
   Final release takes H and retires the storage. Ets checks liveness,
   orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
-  Return false on reentry. Each WaitSet uses its own monitor. Bind it
+  Return a Grant struct with one nullable reference to the Lock and
+  fail on reentry. Pass it by reference to wait. Clear the reference
+  on leave so disposing the grant cannot release a later acquisition.
+  Each WaitSet uses its own monitor. Bind it
   under that monitor on first wait to the held lock's stable identity.
   A lock starts with identity zero. Under its grant, assign a nonzero
   number once from the process-wide 64-bit counter by compare-exchange,
@@ -54,9 +57,9 @@ or GC reachability test decides a language end.
   may import the raw file. An allocator must check size and stride,
   preserve its unique deallocator, retain all loan origins and admit no
   address after retirement.
-* Loop.cs accepts the checked uint32 key supplied by ets at the raw
-  reservation boundary. The three scope markers select distinct ets
-  overloads. Only the key and the selected caller executor, where
+* The three scope markers select distinct reserve overloads in loop.ts.
+  Each derives the uint32 key from the complete allocation type and
+  passes it to a private binding. Only the key and the caller executor, where
   required, cross into C#. Use a Dictionary<uint, Entry> for each
   scope. A key identifies the same header and payload throughout
   its scope, including when two types have identical CLR layouts.

@@ -1,5 +1,10 @@
 /** [lld]
  * Owns: Prove when a producer frame can use local storage
+ * The containment graph includes each reached wait whose task expression
+ * is a call to a known local task body. Use the checked child and call
+ * target independently of immediate completion and placement, including
+ * loops. Add each eligible stored producer as well. An edge for a direct
+ * wait alone never admits a producer for local storage.
  * Excludes: Determining producer progress
  */
 

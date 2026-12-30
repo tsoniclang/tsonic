@@ -425,9 +425,12 @@ or parent environment, even on body failure. The first failed worker
 in registration order supplies the single group cleanup failure. It
 replaces a pending body failure. Without one, resume the body exit.
 
-A Lock holds the platform gate inline. Test the calling thread for
-reentry and return false on a second entry. Release wakes only a
-registered waiter. No uncontended operation needs a system call.
+A Lock holds its gate and identity inline. Test the calling thread for
+reentry before returning a Grant that points to the borrowed lock.
+Fail on reentry. The pointer has the origin of the receiver and the
+loan keeps the lock in place. Release once, at leave or destruction,
+and wake only a registered waiter. No uncontended operation needs
+a system call.
 The identity word starts at zero. On first wait use the process
 counter and compare and exchange to install a permanent nonzero number.
 A counter that cannot advance must fail before releasing the grant.
@@ -465,7 +468,7 @@ special cases in sections 4, 6 and 11 as their users migrate.
 | --- | --- |
 | allocation | Allocation[H,T] is a copyable identity of one aligned block. A header and a value occupy separate fields. Each survives a move of the handle. Loan either in place. Take moves out T once. Release transfers H and frees the block. Neither runs a user end. Preserve a distinct address for empty payloads too. |
 | threads | Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or ordinary ets completion. Use the grants and enrollment protocol in §11. |
-| loop | One slot per nominal closed type and actual scope. Only process slots need a shared grant. Thread and executor slots use a local initialization flag. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Publish the allocation identity with its cleanup job for local slots. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
+| loop | One slot per closed allocation type and actual scope. Only a private binding takes the key derived by reserve. Only process slots need a shared grant. Thread and executor slots use a local initialization flag. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Check the process grant or local vacancy before changing an entry. Publish the allocation identity with its cleanup job for local slots. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
 | io | Keep the existing ets timer queue over monotonic waits. Keep service:io as the single owner of endpoint identities and leases. A wait uses the supplied executor. Never retain a descriptor without its live registration. |
 | words, pointers | Use the existing volatile and fence module. Check the allocation product and use a typed aligned sentinel for empty storage. A view is exactly the requested Span backed by the pointer, with the input grant and origin. |
 | diagnostics | Read the native cause and code without changing them. Claim a failure once under exclusive access. EMLINK gives 10, EBUSY and ETXTBSY give 11. ELOOP retains its code with kind zero. Stack and fatal exit are native. |

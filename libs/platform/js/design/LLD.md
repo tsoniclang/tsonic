@@ -54,8 +54,10 @@ Applications use [`common:threads`](../../../common/README.md#running-work-on-an
 Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
-returns false on reentry. A WaitSet remembers the first lock. A wait
-with another lock returns false. No other execution could notify a
+returns a Grant tied to this lock and throws on reentry. The mutable
+grant reaches WaitSet.wait as its base and key. Read the grant there
+without replacing it. A WaitSet remembers the first lock. A wait with
+another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.
 
@@ -83,7 +85,9 @@ Observe a failing main after retirement. Timers use Node's one-shot timers
 with the declared reference. Test stale and repeated notifications,
 reentrant stop, synchronous delivery, failed admission and slot retirement.
 
-Claim a vacant key before running its factory. Reject recursive entry.
+Derive the key in the reserve overload from the closed allocation type.
+Only the private binding takes a numeric key. Claim a vacant key before
+running its factory. Reject recursive entry and publication without a claim.
 Release of the unpublished reservation removes its claim for retry.
 Publication keeps the allocation identity. Link thread and executor
 entries in publication order, including nested initializers. On close

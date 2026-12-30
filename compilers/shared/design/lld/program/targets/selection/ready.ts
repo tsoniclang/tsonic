@@ -11,7 +11,7 @@
 
 import { design } from "../../../design.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { Call } from "../../../core/operations/call.js";
+import type { Target } from "../../../core/operations/call.js";
 import { Fillers } from "../../../core/bodies/fillers.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -25,7 +25,7 @@ export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId
     design();
 }
 
-export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
+export function frameBody(program: Program, bodies: BodyList, callTarget: Target): uint32 | null {
     design();
 }
 

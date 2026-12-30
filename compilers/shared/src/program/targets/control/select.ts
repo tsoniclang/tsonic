@@ -15,6 +15,7 @@ import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
 import { ReadyTasks } from "../selection/ready.js";
 import { Device, type Domain, Host, type SelectedBody } from "./bodies.js";
+import { Frames } from "./frames.js";
 import { Observations } from "./observations.js";
 import { publishBody } from "./publication.js";
 
@@ -96,6 +97,7 @@ export class Selection {
     readonly facts: Facts;
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
+    private readonly frames: Frames;
     private readonly environments: Environments;
 
     constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
@@ -113,9 +115,14 @@ export class Selection {
             }
         }
         this.positions = move(positions);
+        this.frames = new Frames(program, facts.bodies);
         this.environments = new Environments(program, facts, bodies);
         this.facts = move(facts);
         this.rows = move(bodies);
+    }
+
+    frameCircle(body: uint32): uint32 | null {
+        return this.frames.circle(body);
     }
 
     environment(id: ClosureId): borrow<List<Input>, this> {

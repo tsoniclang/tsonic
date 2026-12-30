@@ -179,6 +179,11 @@ remains reusable when its full key still matches.
 3. Call `select(assembly, choices)` once per output. Selection closes
    [Facts](../lld/program/targets/selection/facts.ts) before publishing
    any body. Use `selection.body(number, domain)` for executable meaning.
+   Use `selection.frameCircle(body)` for the group of host frames that
+   would contain one another. Acyclic bodies have no group. A directly
+   awaited local task call contributes an edge even inside a loop and
+   even when the task cannot use local storage. Only compare group
+   numbers from the same selection.
    Read the following fields on `selection.facts`. Use `bodies` only for
    body numbers, `index` for
    membership, `demand` for home, reason and first site, `dispatch` for

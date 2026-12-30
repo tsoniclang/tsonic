@@ -18,7 +18,7 @@ import {
 import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Widen } from "../../../core/operations/build.js";
-import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
+import { bodyOfTarget, Call, externalOfTarget, type Target } from "../../../core/operations/call.js";
 import { Await, Background, Leave, ReturnExit, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
@@ -70,8 +70,8 @@ export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId
 }
 
 // The body that a call runs as a task or a sequence, or null.
-export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
-    const target = bodyOfTarget(call.target);
+export function frameBody(program: Program, bodies: BodyList, callTarget: Target): uint32 | null {
+    const target = bodyOfTarget(callTarget);
     if (target === null) {
         return null;
     }
@@ -389,7 +389,7 @@ export class ReadyTasks {
                 if (!is<Call>(call)) {
                     continue;
                 }
-                const callee = frameBody(program, bodies, call);
+                const callee = frameBody(program, bodies, call.target);
                 if (callee === null || bodies.form(program, callee).yields) {
                     continue;
                 }
