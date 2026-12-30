@@ -124,16 +124,14 @@ test("a native struct owner stays inline, is lent by reference and ends once on 
 });
 
 test("a stated owner needs IDisposable and no name of our own interface", () => {
-    const stated = project("disposable struct ", " : global::System.IDisposable");
-    assert.equal(stated.status, 0, stated.report);
-    execFileSync(
-        "dotnet",
-        ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(stated.cwd)],
-        {
-            cwd: stated.cwd,
+    for (const explicit of [false, true]) {
+        const { cwd, status, report } = project("disposable struct ", " : global::System.IDisposable", explicit);
+        assert.equal(status, 0, report);
+        execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+            cwd,
             timeout: 90000,
-        },
-    );
+        });
+    }
     const { status, report } = project("endless struct ", "");
     assert.notEqual(status, 0);
     assert.match(report, /CSHARP_LINK[^\n]*Grant has an end, and its native type does not implement IDisposable\./);
