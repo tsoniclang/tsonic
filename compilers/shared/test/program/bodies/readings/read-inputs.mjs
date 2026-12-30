@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { types, programs } from "../../../cases/generated/inputs.mjs";
 import { selection } from "../readings.mjs";
 
 const tag = `
@@ -32,12 +33,52 @@ function firstCopy(api, body) {
     return copies[0];
 }
 
+function stableSources(api) {
+    for (const name of ["read", "other", "later", "receiver", "replaced", "moved", "value"]) {
+        const source = types + "export function run(): int32 { " + programs[name][0] + " }";
+        const result = selection(api, { library: true, source }, "run");
+        const body = api.textBody(result, name === "value" ? "apply" : "run", null);
+        const argumentsOfCalls = body.rows.expressions
+            .filter(row => api.variantExpression(row.kind) === "Call")
+            .flatMap(row => row.kind.value.inputs);
+        const stable = argumentsOfCalls.filter(input => input.sourceUnchanged);
+        if (name === "read") {
+            // Only the last use transfers the field outright. No read needs a copy.
+            const reads = argumentsOfCalls.slice(-3);
+            assert.deepEqual(
+                reads.map(input => api.variantAccess(input.access)),
+                ["CopyValue", "CopyValue", "MoveValue"],
+            );
+            assert.deepEqual(
+                reads.map(input => input.sourceUnchanged),
+                [true, true, false],
+            );
+        } else if (name === "replaced") {
+            // The old p needs a save. The scalar read from fresh(p) is already after that replacement.
+            const [prior, current] = body.rows.expressions
+                .filter(row => api.variantExpression(row.kind) === "Call")
+                .find(row => row.kind.value.inputs.length === 2).kind.value.inputs;
+            assert.ok(prior.save);
+            assert.equal(prior.sourceUnchanged, false);
+            assert.deepEqual(stable, [current]);
+        } else {
+            assert.equal(stable.length, 0, name);
+        }
+        for (const input of stable) {
+            assert.equal(api.variantAccess(input.access), "CopyValue", name);
+            assert.equal(input.save, null, name);
+        }
+    }
+}
+
 export function readInputs(api) {
+    stableSources(api);
     const choose = code => selection(api, { library: true, source: tag + code }, "run");
     const body = (selected, name = "run") => api.textBody(selected, name, null);
     const compare = choose("export function run(x: Tag): boolean { return x.matches(value); }");
     assert.deepEqual(inputs(api, api.textMethod(compare, "matches", null)), [true, true]);
     assert.equal(firstCopy(api, body(compare)).save, null);
+    assert.equal(firstCopy(api, body(compare)).sourceUnchanged, false);
     const through = choose("export function run(x: Tag): Tag { return x.forward(value); }");
     assert.deepEqual(inputs(api, api.textMethod(through, "forward", null)), [true, false]);
 

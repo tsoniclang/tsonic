@@ -189,12 +189,15 @@ export class Operand implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A protected call input observed directly through the end of the call. */
+export class StableInput implements ImplicitlyCopyable {}
+
 /** [lld] Observation and handoff of one operand, including its saved value. */
 export class UsePoints implements ImplicitlyCopyable {
     /** [lld] Supply `Use.observe` at construction. */
     readonly observe: Point;
-    /** [lld] Supply `Use.save` at construction. */
-    readonly save: BindingRef | null;
+    /** [lld] A required save, a proven stable input, or neither. */
+    readonly save: BindingRef | StableInput | null;
     /** [lld] Supply `Use.convert` at construction. */
     readonly convert: Point | null;
     /** [lld] Supply `Use.handoff` at construction. */
@@ -203,7 +206,7 @@ export class UsePoints implements ImplicitlyCopyable {
     readonly decision: Point | null;
     constructor(
         observe: Point,
-        save: BindingRef | null,
+        save: BindingRef | StableInput | null,
         handoff: Point,
         decision: Point | null,
         convert: Point | null,
@@ -273,6 +276,12 @@ export class Use {
      * a read, repeat a child or omit a required save.
      */
     readonly save: BindingRef | null;
+    /** [lld]
+     * A copied input with a stable source from observation to the end of
+     * the synchronous call. Combine with the formal's readOnlyInput.
+     * This grants no permission to repeat or reorder the observation.
+     */
+    readonly sourceUnchanged: boolean;
     /** [lld]
      * Exact point where the parent implicitly converts this observed
      * input before accepting it. Apply the outcome once at this operand,

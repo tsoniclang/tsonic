@@ -110,6 +110,16 @@ export class Homes {
         design();
     }
 
+    /** [lld]
+     * For a stable borrowed copy, require an uncaptured slot and a
+     * direct synchronous body whose result cannot extend the loan.
+     * Callers establish source stability through handoff and exclude
+     * retention by the verified use.
+     */
+    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+        design();
+    }
+
     /** [lld] Read the closed facts at this slot in the indexed body. */
     /** [lld]
      * Require a unique use of each supporting slot outside repeated

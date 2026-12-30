@@ -394,7 +394,7 @@ export declare function rows(): Item[];`,
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
     writeFileSync(part, source.replace("Item[] rows", "Item[] other"));
-    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*missing public static member/);
+    assert.match(invoke(cwd, "build", 1), /EXTERNAL02 .*No matching static native member for ProviderApi\.rows\./);
     writeFileSync(part, source.replace("Item[] rows", "System.IDisposable[] rows"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected catalog.Item\[\].*found System.IDisposable\[\]/);
 });

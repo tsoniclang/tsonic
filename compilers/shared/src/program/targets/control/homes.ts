@@ -45,7 +45,8 @@ import {
 import { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
-import { type Target } from "../../../core/operations/call.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import type { InstanceKey } from "../../../core/storage/key.js";
 import { Compare, Compute } from "../../../core/operations/compute.js";
 import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -665,6 +666,30 @@ export class Homes {
                 }
             }
         }
+    }
+
+    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+        const copy = code.body.row(source).operation;
+        const call = code.body.row(site).operation;
+        if (!is<Copy>(copy) || !is<Call>(call)) {
+            return false;
+        }
+        const root = code.body.place(copy.place).root;
+        const target = call.target;
+        if (!is<Id<Slot>>(root) || !is<Id<InstanceKey>>(target)) {
+            return false;
+        }
+        if (is<CaptureSlot>(code.body.slot(root).role) || this.state(root).captured) {
+            return false;
+        }
+        const form = selected.bodies.form(program, selected.bodies.instance(target));
+        const signature = program.instance(target).signature;
+        return (
+            !form.waits &&
+            !form.yields &&
+            signature.content.local().value() &&
+            !selected.contents.containsLoan(signature.result)
+        );
     }
 
     lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
