@@ -487,6 +487,7 @@
         "ownership/transfers/fields.json",
         "ownership/transfers/inputs.json",
         "ownership/transfers/open-ownership.json",
+        "ownership/transfers/parts-after.json",
         "ownership/transfers/paths.json",
         "ownership/transfers/refused-moves.json",
         "ownership/transfers/signatures.json",

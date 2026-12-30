@@ -342,7 +342,7 @@ export function emitMachine(
             declare(frame, source, local, new Stored(destination, null));
             before = frame.homes.value(local);
         } else if (used) {
-            before = frame.keep(destination, "previous");
+            before = frame.name(destination, "previous");
         }
         const replacement = load(frame, rowAt(inputs, 1));
         const write = frame.link.tree.addExpression(new Assign(destination, replacement));

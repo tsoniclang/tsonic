@@ -8,6 +8,7 @@ import {
     delivery,
     knownDecision,
     load,
+    consumed,
     protectedOperation,
     temporary,
     testInput,
@@ -664,7 +665,13 @@ export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Cal
     const event = eventAt(source.body, node.invoke);
     const effect = source.program.types.kind(source.body.expression(use.expression).type).same(kindVoid);
     frame.enter();
-    const value = invoke(frame, source, node, args, use);
+    let value = invoke(frame, source, node, args, use);
+    if (callee !== null && callee.mode.owned() && !is<Id<ClosureKey>>(target)) {
+        const type = source.body.expression(callee.expression).type;
+        if (source.layout.suppliers.ends(type)) {
+            value = consumed(frame, source, type, rowAt(args, 0).value, value);
+        }
+    }
     return protectedOperation(frame, source, event, value, effect);
 }
 

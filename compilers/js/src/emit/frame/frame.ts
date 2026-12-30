@@ -193,7 +193,7 @@ export class Frame {
         return reference(this.link.tree, binding);
     }
 
-    private name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
         const binding = this.link.tree.bindings.add(new Binding(wanted));
         this.link.tree.settle(binding);
         this.append(new Constant(binding, value));

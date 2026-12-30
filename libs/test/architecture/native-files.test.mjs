@@ -266,7 +266,7 @@ const approved = [
     [
         "platform/rust/src/native/text.rs",
         18,
-        "cbd0ab3bf996575882403a4e714c5c53f08c50400913d0e058a2f6124150725e",
+        "02ad8285da308b72ab8dd100dfafa56296ef6e375693a5c44e9fad359a31dd86",
         "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
     ],
     [

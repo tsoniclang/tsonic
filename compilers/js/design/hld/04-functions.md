@@ -125,9 +125,18 @@ consuming type keeps the existing value and release method. Its single
 source payload requires no union construction. Use the prepared owner
 of a callable target. The caller evaluates and takes that owner before the first
 argument. Do not read the source position again, including after a wait.
-Follow the checked release on failed preparation, normal return, failure
-and cancellation. A repeatable body delivered through a consuming type
-retains its ordinary captures until the environment ends.
+Follow the checked release on failed preparation and cancellation. From
+the invocation on the call owns the value, and the shared compiler plans
+no end for it. A repeatable body delivered through a consuming type
+retains its ordinary captures for the whole call. So the call ends that
+environment itself, in a native `finally` around the invocation:
+`try { action(); } finally { action.release?.(); }`. It writes that end
+only if a repeatable environment with a release duty, or a value from
+outside of the program, can supply the consuming type. `layout/suppliers`
+answers this once for each type from the callable links of the shared
+compiler. A known closure of a consuming type never needs it. A body of
+an async function reads no capture of a repeatable environment after its
+first wait, so the end can stand directly after the call.
 
 For a consuming body, transfer its owned captures from the environment
 to the capture slots at entry. Clear the environment's release right

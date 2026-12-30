@@ -41,8 +41,9 @@ The `lang:cell` UnsafeCell and a local Word have the representation of the paylo
 their containing field. A standalone mutable place uses the normal
 address convention. Enclosing and opening transfer the value. A
 projection keeps the same base and key. Replace reads the previous
-value once and installs the already evaluated incoming owner without
-an end between them. Keep the old binding until its last checked use.
+value once into a name of its own, also where the place is a local, because
+the store that follows changes that local. It installs the already evaluated
+incoming owner without an end between them. Keep the old binding until its last checked use.
 Exclusive projects a mutable cell. Access and Inspect rely on the caller’s exclusion proof for a change or a read. None grants thread permission. A narrowed view describes only the old value. For a field, list item,
 interior access or block edit, keep both owner and key stable across
 evaluation of the incoming value. A read loan to an interior cell or

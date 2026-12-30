@@ -144,7 +144,7 @@ const approved = [
     [
         "runtime/text/text.rs",
         246,
-        "34761719048feb2b24b48924478d6fea9a5a1e28e0f016791fce7a5e305573a6",
+        "e8e719f2a79e39b8485cc7378499fb5f07fd45d45a614bba55cdf7d47d1d1447",
         "Claude 550 and 2026-12-30, Ada A-2927 and A-3337, Rust LLD 8. Render integers in their own signed or unsigned domain. Append at a place that gives its text.",
     ],
     [
