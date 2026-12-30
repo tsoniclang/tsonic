@@ -5,6 +5,7 @@
  * Excludes: Deciding occupancy or inventing additional transfers
  */
 
+import type { Id } from "../../../base/identity/id.js";
 import { design } from "../../../design.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -17,7 +18,9 @@ import {
     type Start,
     type StartId,
 } from "../../../core/bodies/release.js";
-import type { Point } from "../../../core/bodies/structure.js";
+import type { BodyStamp, Point, ScopeRef } from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { FrameOccupancy, Guard } from "./events.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -160,5 +163,23 @@ export function sameExit(code: Verified, failed: Uint32Vector, flags: Flags, lef
  * with no incoming wait or close surviving the transfer.
  */
 export function sameEscape(code: Verified, left: StartId, right: StartId): boolean {
+    design();
+}
+
+/** [lld] Map a lexical scope and its guards to this selected body once. */
+export function lexical(code: Verified, owner: BodyStamp, id: ScopeId): ScopeRef {
+    design();
+}
+
+export function bit(code: Verified, owner: BodyStamp, id: Id<Flag>): Guard {
+    design();
+}
+
+/** [lld]
+ * Translate one verified replacement for the linked write into the
+ * corresponding certainty or scoped presence guard. Share this answer
+ * across the store, the update and their cleanup installations.
+ */
+export function frameOccupancy(code: Verified, owner: BodyStamp, points: PointUses, at: Point): FrameOccupancy | null {
     design();
 }
