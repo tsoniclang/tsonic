@@ -3,6 +3,7 @@
  * Excludes: Rules
  */
 
+import type { Origin } from "../../core/storage/origin.js";
 import { design } from "../../design.js";
 import type { Offer } from "../../core/bodies/statements.js";
 import type { Child, Pause } from "../../core/bodies/links.js";
@@ -38,6 +39,20 @@ export function own(frame: mut<Frame>, locals: Locals): void {
  * An operand that never delivers a task ends before the wait is formed.
  */
 export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null, waiting: Pause): SlotId | null {
+    design();
+}
+
+/** [lld]
+ * Begin the offer lifetime, then its nested operand. The offer retains the
+ * acquired value until acceptance or close. A normal resumption completes
+ * this offer before any enclosing sequence or traversal can fall through.
+ */
+export function beginOffer(frame: mut<Frame>): void {
+    design();
+}
+
+/** [lld] Close the operand, suspend in the offer scope, then leave that scope on resumption. */
+export function offer(frame: mut<Frame>, origin: Origin, value: Taken): Offer<Child, Pause> {
     design();
 }
 
