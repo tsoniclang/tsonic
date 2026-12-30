@@ -183,7 +183,7 @@ and claim. A fixed system test becomes a constant. A portable target
 uses the checked system branch.
 
 Bind a representation operation only at its checked discriminant and
-closed signature. Require one validated link. Never discover a service
+closed signature. A type argument enters it by its metadata name, a scalar as `System.Int32`. Require one validated link. Never discover a service
 by package path or spelling. Other services, including timers, thread
 entry, file operations and stack capture, are ordinary bodies or native
 links. They introduce no request into selection.
