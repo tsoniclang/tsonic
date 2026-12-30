@@ -340,6 +340,11 @@ Choose the home in the ordered binding list. Give an unconditional owner
 its native variable. For `if (c) take(move(x))` keep x in one typed
 optional across the join if its presence is conditional. On the taken
 edge empty it before the call. Only the other edge owes the old end.
+Mojo follows each variable and asks for its end on every path. It has no
+drop flag. So an owner whose end depends on a flag, and an owner of a
+nullable or tagged type with a planned release, has a `Keep`: an absent
+arm has nothing to end there. A field that holds an absent arm gets its
+next value with `fillplace`.
 Keep the supplied flags for logical obligations that differ from
 occupancy. Do not use the optional to select a different action.
 

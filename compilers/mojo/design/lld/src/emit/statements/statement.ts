@@ -83,7 +83,7 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Emit the test once. Mark the label boundary before each of the two arms and pass the native if to suspension.branch for direct execution or a resumed entry. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. Use Use.decision on the actual test, including a proved choice, then complete the normal join on return from the arms. */
+/** [lld] Emit the test once. Mark the label boundary before each of the two arms and pass the native if to suspension.branch for direct execution or a resumed entry. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. A test that is only a truth value leaves nothing, and any other one is kept with `discard`. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. Use Use.decision on the actual test, including a proved choice, then complete the normal join on return from the arms. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
@@ -166,12 +166,12 @@ function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Poi
     design();
 }
 
-/** [lld] Read the Choose at id. At each emitted constant arm call emission.labels(body, cleanup, id, at) once with the original zero-based arm position. The default, miss, dynamic keys and guard receive no label credit. Reuse the evaluated subject throughout the equality chain. */
+/** [lld] Read the Choose at id. At each emitted constant arm call emission.labels(body, cleanup, id, at) once with the original zero-based arm position. The default, miss, dynamic keys and guard receive no label credit. Reuse the evaluated subject throughout the equality chain. Ask `settled` with the last decision of the arm: a settled arm is written without a test and ends the chain, or it is left out. */
 function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
     design();
 }
 
-/** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. */
+/** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. An arm without a guard whose decision is `settled` is written directly and ends the search, or is left out, and its test stays only as an effect. Rust and C# decide the same way. */
 function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
     design();
 }

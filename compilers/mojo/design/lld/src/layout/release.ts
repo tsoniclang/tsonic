@@ -19,6 +19,7 @@ export function providerOwns(layout: ClassLayout): boolean {
     design();
 }
 
+/** [lld] Which types have a planned release. A type that copies implicitly never has one, also if its address leads back to a type that owns it. */
 export class Releasing {
     /** [lld] Native whole-value owners selected for release. */
     readonly owners: origins<Owners, selection>;

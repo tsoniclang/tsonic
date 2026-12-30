@@ -12,6 +12,16 @@ import type { Layout } from "../layout/layout.js";
 import type { OutputStructs } from "./structs.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
+/** [lld] The struct that takes the function as a method, or null. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. A struct with loans keeps functions: the receiver of a `deinit` method has the origins of the struct and not the wildcard. */
+function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
+    design();
+}
+
+/** [lld] Whether the struct gets a method that gives up all fields. It needs an owned field that is not plain. A type with a hook is never taken apart. Loans and planned releases in the fields do not matter. */
+function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
+    design();
+}
+
 /** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
 export class Methods {
     constructor(program: Program, layout: Layout, structs: OutputStructs) {

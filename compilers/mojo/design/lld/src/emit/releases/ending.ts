@@ -78,6 +78,11 @@ export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, 
     design();
 }
 
+/** [lld] Give the only field of a consumed object a name before the call. Mojo ends the parts of a `deinit` object at their last use, so a finally block cannot read them any more. */
+export function takenField(link: mut<Link>, place: ExpressionId, statements: mut<IdList<Statement>>): ExpressionId {
+    design();
+}
+
 export function endField(
     link: mut<Link>,
     endings: mut<Endings>,

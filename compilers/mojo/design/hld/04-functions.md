@@ -261,9 +261,9 @@ For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destro
 ### Whole unpack
 
 Mojo rejects field moves out of a local even when every field moves.
-For a checked complete unpack with ordinary destruction and no
-interior loans, give the declaring struct one consuming method if a
-field needs to move. The method takes `deinit self` and returns the field
+For a checked complete unpack give the declaring struct one consuming
+method if a field needs to move, also if the fields hold loans or have a
+planned release. A type with a hook is never taken apart. The method takes `deinit self` and returns the field
 or a tuple of the fields in layout order. Mojo permits only one
 `out` parameter. Bind all tuple members in one declaration before
 giving any one of them to the checked destinations. Reserve the method
@@ -273,9 +273,8 @@ complete unpack may call the consuming method.
 
 A destructuring of an owned record or object and the spread of an owned
 value into a construction are complete unpacks: the shared compiler
-names a binding for every field. Both use the same writer. If the type
-has a planned release, holds loans or stands in device code, there is no
-consuming method. Then move each field that is not plain out of its place,
+names a binding for every field. Both use the same writer. Device code
+has no consuming method. There move each field that is not plain out of its place,
 read the plain ones, and forget the empty object after the last field.
 A record with plain fields only is read, because nothing remains to end.
 
@@ -287,6 +286,21 @@ const { handle, count } = move(row);
 var t_1, t_2 = row^.unpack()
 var handle: Handle = t_1^
 var count: Int32 = t_2
+```
+
+A function that takes over its receiver and moves single fields out of it
+becomes a method with `deinit self` on the struct. There Mojo permits
+moves of fields on some paths, and it ends the rest by itself. A struct
+with loans keeps the function, because the receiver of such a method
+cannot name the wildcard.
+
+```typescript
+@finish close(this: owned<Group>): void { move(this.tx).commit(); }
+```
+
+```mojo
+def close(deinit self):
+    commit(self.tx^)
 ```
 
 ## 11. Errors

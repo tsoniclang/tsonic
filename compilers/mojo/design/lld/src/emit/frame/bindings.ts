@@ -5,6 +5,9 @@
 
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";
+import type { TypeId } from "@types/rows/type-rows";
 import type { BindingRef } from "@core/bodies/structure";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
@@ -35,6 +38,31 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 /** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. */
 export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+    design();
+}
+
+/** [lld] A nullable or tagged type with a planned release. An absent or plain arm of it has nothing to end, but Mojo asks for the end of every value that it follows. So `homes` keeps such an owner in a Keep. A capture stays in its environment. */
+function union(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] The bindings whose whole end stands under a flag, in an ordered end with a condition or in an arm of a guarded step. */
+function flagged(cleanup: Cleanup, count: uint32): Uint32Vector {
+    design();
+}
+
+/** [lld] Follow the steps of one arm up to its join. A nested guarded step continues at its own join, and its arms are read by `flagged`. */
+function markArm(steps: List<Step>, first: StepRef | null, join: StepRef | null, marks: mut<Uint32Vector>): void {
+    design();
+}
+
+/** [lld] Mark the root of an end without a path. */
+function markEnd(work: Work, marks: mut<Uint32Vector>): void {
+    design();
+}
+
+/** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. */
+export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     design();
 }
 

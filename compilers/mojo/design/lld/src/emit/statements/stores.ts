@@ -49,7 +49,7 @@ export function install(
     design();
 }
 
-/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. Stage a computed right side before any intervening end, flag change, branch or failure region. For an immediate install with no saved input the native assignment itself is the delivery. In reading 1 total = total + x needs no temporary. In File the constructor input currently names a selected save. In work the copied read has a selected whole backing. Preserve a required backing across the call, and otherwise leave the value in place when Mojo can pass it directly. An owned saved input is moved out of its name in every case, also when Mojo ends its type by itself. Only a type with a planned release needs a name first. */
+/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. Stage a computed right side before any intervening end, flag change, branch or failure region. For an immediate install with no saved input the native assignment itself is the delivery. In reading 1 total = total + x needs no temporary. In File the constructor input currently names a selected save. In work the copied read has a selected whole backing. Preserve a required backing across the call, and otherwise leave the value in place when Mojo can pass it directly. An owned saved input is moved out of its name in every case, also when Mojo ends its type by itself. Only a type with a planned release needs a name first. An owned computed operand that was staged is moved out of its temporary. A field whose old value has nothing to end but was written before gets its new value with fillplace, because an assignment of Mojo would end the old one. */
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -83,6 +83,11 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
 
 /** [lld] The source keeps a part that is not moved out of it, so an owned binding gets a copy. A scalar and a packed value are read directly. */
 function copiedPart(frame: mut<Frame>, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] `const { handle, count } = move(row)`: save every part from its own name, complete its acquire, and leave nothing of the object. */
+function bindOwnedParts(reading: Reading, frame: mut<Frame>, node: Destructure<Use>, object: ExpressionId): void {
     design();
 }
 
