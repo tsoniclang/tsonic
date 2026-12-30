@@ -269,7 +269,7 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     complete(reading, frame, node.value.handoff);
     const type = reading.body.expression(node.value.expression).type;
     if (reading.program.types.kind(type).same(kindNever) && frame.passes()) {
-        // Mojo does not follow that the call never returns, and would ask for what has been moved out before it.
+        // The Mojo type of a native function or of an awaited result does not say that it never returns.
         frame.unreached();
     }
 }

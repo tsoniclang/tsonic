@@ -68,6 +68,8 @@ import {
     Protect,
     Return,
     Raise as Throw,
+    type Statement,
+    Stop,
     Variable,
     jumpBreak,
     jumpContinue,
@@ -497,6 +499,13 @@ export function protectProved(frame: mut<Frame>, code: Block): void {
     frame.statement(new Protect(code, new Handler(null, handler), null));
 }
 
+function callStatement(call: ExpressionId, stops: boolean): Statement {
+    if (stops) {
+        return new Stop(call);
+    }
+    return new Evaluate(call, true);
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -529,6 +538,8 @@ export function callResult(
     const held = heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
+    // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
+    const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);
     const outcomes = outcomesAt(event, frame.contextAt(event));
     const failure: borrow<Outcome | null> = outcomes.failed;
@@ -561,7 +572,7 @@ export function callResult(
         }
         frame.begin();
         if (result === null) {
-            frame.statement(new Evaluate(actual, true));
+            frame.statement(callStatement(actual, stops));
         } else {
             frame.statement(new Assign(result, actual));
         }
@@ -587,7 +598,7 @@ export function callResult(
             result = translated(frame, form, result ?? value, native);
             named = returns;
         } else if (!returns && value !== null) {
-            frame.statement(new Evaluate(value, true));
+            frame.statement(callStatement(value, stops));
             result = null;
         }
     }

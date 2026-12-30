@@ -1,8 +1,7 @@
 import { is, type uint32 } from "@platform/core";
-import { runtimeUnreached } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
 import {
-    Evaluate,
+    Stop,
     If,
     type Jump,
     jumpBreak,
@@ -46,7 +45,7 @@ export function passed(link: Link, row: Statement): boolean {
         }
         return passes(link, row.otherwise);
     }
-    return !is<Evaluate>(row) || !link.calls(row.value, runtimeUnreached);
+    return !is<Stop>(row);
 }
 
 // Whether a `break` of this block leaves the loop around it.

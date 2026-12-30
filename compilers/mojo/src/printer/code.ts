@@ -35,6 +35,7 @@ import {
     Destructure,
     Inferred,
     Evaluate,
+    Stop,
     For,
     If,
     Match,
@@ -455,6 +456,9 @@ export class Code {
             }
             return this.expression(row.value, choiceStrength);
         }
+        if (is<Stop>(row)) {
+            return this.expression(row.value, choiceStrength);
+        }
         if (is<Capturing>(row)) {
             this.text.out.text("def ");
             this.name(row.binding);
@@ -593,7 +597,7 @@ export class Code {
             const no = row.no;
             if (no === null && row.yes.count === 1) {
                 const action = this.tree.statement(row.yes, 0);
-                if (is<Return>(action) || (is<Evaluate>(action) && action.used)) {
+                if (is<Return>(action) || is<Stop>(action) || (is<Evaluate>(action) && action.used)) {
                     this.text.out.text(" ");
                     return this.statement(action);
                 }

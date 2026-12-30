@@ -31,7 +31,7 @@ import {
     type borrow,
     type owned,
 } from "@platform/core";
-import { Assign, Evaluate, If, type Statement, Variable, Inferred } from "../../tree/statement.js";
+import { Assign, Evaluate, If, type Statement, Stop, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PackedValue } from "../values/packed.js";
@@ -108,7 +108,7 @@ export class Frame {
         const name = this.link.runtime(runtimeUnreached);
         const callee = reference(this.link.tree, name);
         const stop = invoke0(this.link.tree, callee);
-        this.statement(new Evaluate(stop, true));
+        this.statement(new Stop(stop));
     }
     mark(): uint32 {
         return this.destinations.count();

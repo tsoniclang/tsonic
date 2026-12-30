@@ -18,6 +18,15 @@ export class Evaluate implements ImplicitlyCopyable {
     }
 }
 
+// A call whose native function gives `Never`. Nothing follows it.
+export class Stop implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
@@ -198,6 +207,7 @@ export type Statement =
     | Destructure
     | Inferred
     | Evaluate
+    | Stop
     | Variable
     | Assign
     | Return
