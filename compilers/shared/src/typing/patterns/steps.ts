@@ -164,7 +164,7 @@ export class Steps {
         }
         const local = rows.locals.hide(new Local(row.node, null, row.type, readPassing, false));
         rows.known.bind(local, id);
-        this.add(context, rows, row.node, new Declaration(local, id), reports);
+        this.add(context, rows, row.node, new Declaration(local, id, null), reports);
         return rows.expression(row.node, row.type, new Read(local));
     }
 
@@ -307,7 +307,7 @@ export class Steps {
         } else {
             rows.known.bind(local, id);
         }
-        this.add(context, rows, row.node, new Declaration(local, id), reports);
+        this.add(context, rows, row.node, new Declaration(local, id, null), reports);
         const read = rows.expression(row.node, row.type, new Read(local));
         const place = noteFunction(context, rows, read);
         if (copied) {

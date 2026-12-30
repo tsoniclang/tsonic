@@ -229,6 +229,7 @@ function paired(
         const element = types.resultType(other);
         const result = formation.substitutions.project(types, environment, element, reports, site);
         if (result !== null && result.same(types.resultType(own))) {
+            formation.pair(method, read);
             return true;
         }
     }

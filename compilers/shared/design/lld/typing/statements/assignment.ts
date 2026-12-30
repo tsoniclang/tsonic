@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Destination, compound operation and result check
+ * An inferred binding copies an implicitly copyable projected place. A loan from a call stays a loan.
  * Excludes: Write order
  */
 

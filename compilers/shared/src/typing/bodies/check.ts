@@ -42,6 +42,7 @@ import {
 import { kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import { appendRow } from "../../platform/list.js";
+import { projectedWrite } from "../statements/projected.js";
 import { assign, declare } from "../statements/assignment.js";
 import { Round } from "../context/attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
@@ -646,7 +647,7 @@ class Checker {
                 const target = assigned(action);
                 this.rows.acknowledge(target);
             }
-            return action;
+            return action === null ? null : projectedWrite(context, this.rows, write, action, reports);
         }
         const id = checkExpression(context, this.rows, new Request(source, null, false), reports);
         return id === null ? null : new Evaluation(id);

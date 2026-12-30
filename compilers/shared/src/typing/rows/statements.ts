@@ -118,7 +118,10 @@ export class Declaration implements ImplicitlyCopyable {
     readonly local: LocalId;
     readonly initializer: ExpressionId | null;
 
-    constructor(local: LocalId, initializer: ExpressionId | null) {
+    readonly reserved: ExpressionId | null;
+
+    constructor(local: LocalId, initializer: ExpressionId | null, reserved: ExpressionId | null) {
+        this.reserved = reserved;
         this.local = local;
         this.initializer = initializer;
     }
