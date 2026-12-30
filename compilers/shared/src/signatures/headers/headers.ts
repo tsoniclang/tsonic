@@ -507,7 +507,8 @@ export class HeaderTasks {
                 return !reports.stopped();
             }
         }
-        this.rows.open(new OpenFunction(id, this.receiverOf(bindings, id, data), move(inputs)));
+        const receiver = this.receiverOf(bindings, id, data);
+        this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (inferred(syntax, bindings.definition(id))) {
             return true;
         }
@@ -666,7 +667,8 @@ export class HeaderTasks {
         if (input === null) {
             throw new Error("Missing static input");
         }
-        const term = fit(this.table, answer.term, this.inputDomain(input), bindings.syntax().span(node), reports);
+        const domain = this.inputDomain(input);
+        const term = fit(this.table, answer.term, domain, bindings.syntax().span(node), reports);
         if (term === null) {
             return false;
         }
