@@ -8,6 +8,10 @@
  * Use a work list keyed by head, ordered actuals and visible proof environment.
  * Cache proven reductions separately from source sites. Report repeated active keys
  * with the selected chain, charge growth and stop at the compiler work limit.
+ * Normalize children through the same reconstruction as substitution. Never
+ * enter a constructor template until it has its arguments. Check restrictions
+ * under the captured tuple before entering the chosen arm. Discard tentative
+ * obligations on a failed row. No active or unresolved answer escapes its scope.
  * Excludes: parsing a pattern, interpreting scalar code or a second test of a claim
  */
 

@@ -14,6 +14,7 @@
  * Hold a conditional or open application for the proof layer. Do not run the evaluator here.
  */
 
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import { design } from "../../design.js";
 import { type TypeId, type TypeList } from "../rows/type-rows.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
@@ -55,6 +56,27 @@ export function assembledType(
     site: Span,
 ): TypeId | null {
     design();
+}
+
+// [lld] Rebuild a term from the known images of its children. Substitution
+// [lld] and ordered reduction share one reconstruction, including callable
+// [lld] origins, contracts, static operations and the selected receiver.
+// [lld] Each traversal owns its cache and its choice of which children to visit.
+export class Images {
+    constructor(cache: PairIndex, items: mut<TypeList>) {
+        design();
+    }
+
+    rebuild(
+        this: mut<Images>,
+        types: mut<Types>,
+        type: TypeId,
+        scope: uint32,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
 }
 
 export class Substitutions {
