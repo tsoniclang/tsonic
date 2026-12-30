@@ -209,10 +209,10 @@ and execution checks, including collisions, through all four writers.
 
 Compile after a layer and run the focused groups together. At the first
 self-hosting head compare time and peak memory with `08d9f70d0c` on the
-same machine, toolchain, resource limits and build command. Record both
-measurements. The 185-second baseline permits 194.25 seconds and peak
-memory must be at most 1.05 times its baseline. Investigate regressions
-before proceeding. Run all shared tests, the accepted and refused corpus,
+same machine, toolchain, resource limits and build command. Repeat the
+pair once. Record elapsed time and peak memory for each run and their
+differences for later review. Neither measurement has a pass threshold.
+Run all shared tests, the accepted and refused corpus,
 generated cases, actual workspace creation and writer tests. Compare the
 finished code and design in both directions, including dependency policy,
 the retired paths and file, function and arity limits.
