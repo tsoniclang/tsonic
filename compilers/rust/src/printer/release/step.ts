@@ -1,6 +1,6 @@
-import { concat } from "../../platform/format.js";
-import { enqueue } from "./work.js";
-import { header, releaseHeader } from "./header.js";
+import { enqueue, tied } from "./work.js";
+import { header, releaseHeader, StepOwner } from "./header.js";
+import { groupName } from "../../tree/work.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
 import { Attempt } from "../../tree/statement.js";
@@ -8,8 +8,12 @@ import type { Tree } from "../../tree/tree.js";
 import { sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
-export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanup: Cleanup): void {
-    header(out, name, cleanup.fails, cleanup.executor, cleanup.group);
+function stepOwner(tree: Tree, name: string, lifetime: boolean, group: uint32 | null): StepOwner {
+    return new StepOwner(name, lifetime, group !== null && tied(tree, groupName(group)));
+}
+
+export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetime: boolean, cleanup: Cleanup): void {
+    header(out, stepOwner(tree, name, lifetime, cleanup.group), cleanup.fails, cleanup.executor, cleanup.group);
     if (cleanup.executor !== null && cleanup.changes) {
         out.text("let ts0_executor = steps.executor(); ");
     }
@@ -43,7 +47,7 @@ export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): voi
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    header(out, row.lifetime ? concat(row.name, "<'_>") : row.name, row.fails, row.executor, row.group);
+    header(out, stepOwner(tree, row.name, row.lifetime, row.group), row.fails, row.executor, row.group);
     out.text("match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

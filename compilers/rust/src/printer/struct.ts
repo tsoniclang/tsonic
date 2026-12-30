@@ -1,4 +1,4 @@
-import { endCall, endTail, header, queueName, releaseHeader } from "./release/header.js";
+import { endCall, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
@@ -91,7 +91,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     if (access !== null) {
         record(out, tree, row, access);
     }
-    releaseImpl(out, tree, row.form.lifetime ? concat(row.name, "<'_>") : row.name, row.release);
+    releaseImpl(out, tree, row);
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {
@@ -137,7 +137,9 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text("}");
 }
 
-function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | NativeDrop | Descent | null): void {
+function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
+    const release = row.release;
+    const name = row.form.lifetime ? concat(row.name, "<'_>") : row.name;
     if (release === null) {
         return;
     }
@@ -162,7 +164,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
         return descent(out, tree, name, release);
     }
     if (release.recursive) {
-        structureStep(out, tree, name, release);
+        structureStep(out, tree, row.name, row.form.lifetime, release);
     } else {
         releaseHeader(out, name, release.fails, release.executor, release.changes);
         out.depth += 1;
@@ -334,7 +336,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (row.end.walk) {
-        header(out, name, row.end.fails, executor, row.end.group);
+        header(out, new StepOwner(name, false, false), row.end.fails, executor, row.end.group);
         out.text(row.name);
         out.text("::end(self, steps)");
         out.depth -= 1;

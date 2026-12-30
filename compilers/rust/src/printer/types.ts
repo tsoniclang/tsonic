@@ -1,4 +1,4 @@
-import { endCall, endTail, header, queueName, releaseHeader } from "./release/header.js";
+import { endCall, endTail, header, queueName, releaseHeader, StepOwner } from "./release/header.js";
 import { binding, bindingAttributes, origin, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
@@ -338,7 +338,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     if (row.form.recursive) {
-        header(out, owner, true, executor, row.form.group);
+        header(out, new StepOwner(owner, false, false), true, executor, row.form.group);
         out.text("let value = self; ");
         if (executor !== null) {
             out.text("let ts0_executor = steps.executor(); ");
