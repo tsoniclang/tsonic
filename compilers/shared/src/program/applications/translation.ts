@@ -32,7 +32,7 @@ import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { Request } from "../../types/rows/environments.js";
+import type { CalculationMark, Request } from "../../types/rows/environments.js";
 import type { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
 import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
@@ -177,14 +177,14 @@ export class Source {
 class Traces {
     readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
-    private readonly requests: uint32;
+    private readonly checkpoint: CalculationMark;
     private readonly claims: uint32;
     private readonly findings: TrialFindings;
 
     constructor(headers: mut<Headers>, reports: mut<Reports>) {
         this.annotations = headers.annotationMark();
         this.requirements = headers.substitutionMark();
-        this.requests = headers.types().calculations.mark();
+        this.checkpoint = headers.types().calculations.mark();
         this.claims = headers.claimMark();
         this.findings = reports.beginTrial();
     }
@@ -193,7 +193,7 @@ class Traces {
         // A caller can request an early value before the next drain. Make all
         // accepted open dependencies visible together with the checked body.
         const end = headers.types().calculations.mark();
-        for (let i = this.requests; i < end; i += 1) {
+        for (let i = this.checkpoint.requests; i < end.requests; i += 1) {
             const use = headers.types().calculations.at(i);
             if (use.environment.actuals.open || headers.types().open(use.term)) {
                 headers.editTypes().calculations.defer(i);
@@ -204,7 +204,7 @@ class Traces {
     }
 
     drop(headers: mut<Headers>, reports: mut<Reports>): void {
-        headers.editTypes().calculations.rewind(this.requests);
+        headers.editTypes().calculations.rewind(this.checkpoint);
         headers.rewindClaims(this.claims);
         headers.rewindAnnotations(this.annotations);
         headers.rewindSubstitutions(this.requirements);

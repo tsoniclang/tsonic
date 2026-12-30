@@ -1,3 +1,4 @@
+import type { CalculationMark } from "../../types/rows/environments.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
 import type { Detached } from "../../flow/routes.js";
 import type { mut, uint32 } from "../../platform/core.js";
@@ -12,7 +13,7 @@ export class Attempt {
     private readonly requirements: SubstitutionMark;
     private readonly findings: TrialFindings;
     private readonly claims: uint32;
-    private readonly requests: uint32;
+    private readonly requests: CalculationMark;
     private readonly needsClaim: boolean;
 
     constructor(context: mut<Context>, rows: TypedRows, reports: mut<Reports>) {
@@ -97,7 +98,7 @@ export class Round {
     private readonly start: Boundary;
     private readonly annotations: uint32;
     private readonly claims: uint32;
-    private readonly requests: uint32;
+    private readonly requests: CalculationMark;
     private readonly flow: FlowMark;
 
     constructor(context: Context, rows: TypedRows) {

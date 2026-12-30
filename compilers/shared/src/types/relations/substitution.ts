@@ -1,5 +1,5 @@
 import { Request } from "../rows/environments.js";
-import { fit } from "../formation/static.js";
+import { fit, FitSite } from "../formation/static.js";
 import { modeExact, NumericConversion } from "../domains/operators.js";
 import { StaticInput, ConditionInput, ConstructorInput } from "../formation/bounds.js";
 import {
@@ -384,7 +384,8 @@ export class Images {
             const operands = types.list(this.items);
             const op = shape.operation;
             if (is<NumericConversion>(op) && op.policy.same(modeExact)) {
-                return fit(types, this.items.at(0), shape.domain, site, reports);
+                const use = new FitSite(types.calculations.fitSite(type), site);
+                return fit(types, this.items.at(0), shape.domain, use, reports);
             }
             let operation = op;
             if (is<SelectedCall>(op)) {

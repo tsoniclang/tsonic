@@ -237,9 +237,9 @@
           "refused": [
             {
               "code": "BOUND01",
-              "at": "TaggedId",
-              "start": 249,
-              "end": 257,
+              "at": "ask<TaggedId>()",
+              "start": 245,
+              "end": 260,
               "related": []
             }
           ]

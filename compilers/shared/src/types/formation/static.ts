@@ -15,10 +15,10 @@ import { StaticCalculation, StaticValue, type TypeId, type TypeRow } from "../ro
 import type { Types } from "./formation.js";
 
 export class FitSite implements ImplicitlyCopyable {
-    readonly written: Span;
+    readonly written: Span | null;
     readonly related: Span;
 
-    constructor(written: Span, related: Span) {
+    constructor(written: Span | null, related: Span) {
         this.written = written;
         this.related = related;
     }
@@ -45,8 +45,9 @@ export function fit(
     site: Span | FitSite,
     reports: mut<Reports>,
 ): TypeId | null {
-    const written = is<FitSite>(site) ? site.written : site;
-    const related = is<FitSite>(site) ? site.related : null;
+    const origin = is<FitSite>(site) ? site.written : site;
+    const written = is<FitSite>(site) ? (origin ?? site.related) : site;
+    const related = is<FitSite>(site) && origin !== null ? site.related : null;
     const actual = types.staticDomain(term);
     if (domain !== null && actual !== null && domain.same(actual)) {
         return term;
@@ -62,7 +63,11 @@ export function fit(
         operands.append(term);
         const range = types.list(operands);
         const operation = new NumericConversion(from, to, modeExact);
-        return types.computation(new StaticCalculation(operation, range, domain));
+        const result = types.computation(new StaticCalculation(operation, range, domain));
+        if (origin !== null && types.open(result)) {
+            types.calculations.recordFit(result, origin);
+        }
+        return result;
     }
     const value = types.staticValue(term);
     if (is<string>(value)) {

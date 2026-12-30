@@ -1,6 +1,6 @@
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import type { Span } from "../../source/span.js";
+import { type Span, compareSpans } from "../../source/span.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -117,9 +117,21 @@ export class Request implements ImplicitlyCopyable {
     }
 }
 
+export class CalculationMark implements ImplicitlyCopyable {
+    readonly requests: uint32;
+    readonly fits: uint32;
+
+    constructor(requests: uint32, fits: uint32) {
+        this.requests = requests;
+        this.fits = fits;
+    }
+}
+
 // A request belongs to its use. Only the closed answer belongs to the term.
 export class Calculations {
     private pending: List<Request>;
+    private fits: List<Span>;
+    private fitIndex: PairIndex;
     private first: uint32;
     private deferredUses: PairIndex;
     private owners: PairIndex;
@@ -132,6 +144,8 @@ export class Calculations {
 
     constructor() {
         this.pending = createList<Request>();
+        this.fits = createList<Span>();
+        this.fitIndex = new PairIndex();
         this.first = 0;
         this.deferredUses = new PairIndex();
         this.owners = new PairIndex();
@@ -210,16 +224,39 @@ export class Calculations {
         return this.first < rowCount(this.pending);
     }
 
-    mark(): uint32 {
-        return rowCount(this.pending);
+    recordFit(this: mut<Calculations>, term: TypeId, site: Span): void {
+        const next = rowCount(this.fits);
+        const first = this.fitIndex.insert(term.position, 0, next);
+        if (first !== null) {
+            if (
+                compareSpans(rowAt(this.fits, first), site) === 0 ||
+                this.fitIndex.insert(term.position, 1, next) !== null
+            ) {
+                return;
+            }
+        }
+        appendRow(this.fits, site);
     }
 
-    rewind(this: mut<Calculations>, mark: uint32): void {
-        if (mark < this.first || mark > rowCount(this.pending)) {
+    fitSite(term: TypeId): Span | null {
+        const first = this.fitIndex.lookup(term.position, 0);
+        return first === null || this.fitIndex.lookup(term.position, 1) !== null ? null : rowAt(this.fits, first);
+    }
+
+    mark(): CalculationMark {
+        return new CalculationMark(rowCount(this.pending), rowCount(this.fits));
+    }
+
+    rewind(this: mut<Calculations>, mark: CalculationMark): void {
+        if (mark.requests < this.first || mark.requests > rowCount(this.pending) || mark.fits > rowCount(this.fits)) {
             throw new Error("Invalid calculation checkpoint");
         }
-        while (rowCount(this.pending) > mark) {
+        while (rowCount(this.pending) > mark.requests) {
             popRow(this.pending);
+        }
+        while (rowCount(this.fits) > mark.fits) {
+            this.fitIndex.pop();
+            popRow(this.fits);
         }
     }
 
