@@ -68,9 +68,10 @@ export class DriverSource implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly registration: ModuleKey;
     readonly launch: string;
+    readonly worker: string | null;
     readonly start: boolean;
 
-    constructor(key: ModuleKey, registration: ModuleKey, launch: string, application: boolean) {
+    constructor(key: ModuleKey, registration: ModuleKey, launch: string, worker: string | null, application: boolean) {
         design();
     }
 }

@@ -77,6 +77,8 @@ export class SupplyGraph {
 export class Jobs {
     // The failed deferred call, even if a driver request failed in the same round.
     issue: UseSite | null;
+    /** [lld] Distinguish a needed but unregistered worker from an unresolved supplier at this site. */
+    missingWorker: boolean;
 
     constructor() {
         design();

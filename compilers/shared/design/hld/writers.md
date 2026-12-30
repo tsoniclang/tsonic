@@ -414,7 +414,7 @@ or separate driver discovery by a writer.
 Build the checked `start` as a call to the profile's selected `launch`
 overload with `main`. Exactly when a `launch` input exists, the compiler
 admits a private source module with no path from a user import or ambient
-list. Import the registered launch export, and the application main for
+list. Import the registered launch export and the separately registered worker export when supplied. Both belong to the same driver module. Import application main for
 `start`. Check, lower and verify these functions once with the rest of the
 sources. Attribute the generated module to the registration of `launch`.
 The order of descriptions never changes a path or a finding. Without
@@ -427,7 +427,7 @@ At an executor receiver callback pass the receiver as its hidden executor.
 With a `launch` input, emit for a fresh callback an ordinary private call at the evaluation of
 that input. Its two possible bodies take and return the same owned
 once-only Send job. `plain(job)` returns `move(job)`. `fresh(job)` returns
-the closure `() => launch(job)` with the job moved into it. Both consume
+the closure `() => worker(job)` with the job moved into it. Generate this alternative only for a registered worker. A worker enters, drains and closes its own executor without applying program status. Both consume
 the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
@@ -455,13 +455,13 @@ type can have different executor requirements. An outside or mutably
 aliased source still prevents a closed proof. Include the calls and
 releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
-suppliers. An `executor` input without `launch` was refused at admission.
+suppliers. If a selected job needs a fresh executor without a registered worker, report `Missing driver worker` at that submission. A plain job needs no worker registration. Reject an `executor` or `worker` input without `launch` at admission.
 Store the choice by body and call occurrence in the shared selection.
 Publish the selected target on that call. All discovery, effect,
 release and writer reads use that same decision. The unused alternative
 contributes no demand or edges at this site. Keep verified rows immutable.
 The writer passes the supplied value on unchanged. Rejection must retire
-it once. Close only the executor made by launch. End thread slots at
+it once. Close only the executor made by the selected entry. End thread slots at
 thread exit.
 
 For retained one-shot local actions the declaration distinguishes two
@@ -517,6 +517,7 @@ imports and re-exports.
 | Slot | Import from the wrapper | Export | Declaration and check |
 | --- | --- | --- | --- |
 | `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
+| `worker` | `common:executor/driver` | `worker` | One ordinary synchronous function consumes a zero-argument once-only job returning void. |
 | `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
 | `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
 | `report` | `common:executor/loop` | `reportUncaught` | The common executor receives a failed background statement after cleanup. |

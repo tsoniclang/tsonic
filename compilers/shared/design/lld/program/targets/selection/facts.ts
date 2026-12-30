@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Resolve entry requests and close reachability before publishing selected bodies
+ * Report Missing driver worker at the selected submission when its supplier requires the absent worker entry.
  * Excludes: Choosing the public platform facade
  */
 
