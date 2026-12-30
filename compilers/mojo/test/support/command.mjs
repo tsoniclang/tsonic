@@ -4,7 +4,7 @@ import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commandPackage } from "../../build/command-package.mjs";
-import { limited, limitedAsync, scratch } from "./build.mjs";
+import { limited, limitedCompiler, scratch } from "./build.mjs";
 import { environment } from "./environment.mjs";
 
 function javascriptRoot() {
@@ -25,7 +25,7 @@ export async function buildCommand(name, entry) {
     if (entry) {
         cpSync(entry, join(own, "src/backend/command/main.ts"));
     }
-    const made = await limitedAsync(process.execPath, [compiler, own], own);
+    const made = await limitedCompiler(process.execPath, [compiler, own], own);
     if (made.code !== 0) {
         throw new Error(made.errors.slice(0, 4000));
     }
