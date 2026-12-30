@@ -162,6 +162,8 @@ const libraries = new Map([
 
 function localPackages(root) {
     const paths = new Map([...tools].map(([name, path]) => [name, relative(root, resolve(path))]));
+    // @tsonic/platform-rust declares this package as its dependency.
+    paths.set("@tsonic/rust", relative(root, resolve(".")));
     for (const [name, path] of libraries) {
         paths.set(name, relative(root, resolve(libs, path)));
     }
