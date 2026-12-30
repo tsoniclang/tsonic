@@ -1,3 +1,5 @@
+import { Graph } from "@base/order/graph";
+import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Shapes } from "./model/shape.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -38,18 +40,18 @@ function reserved(name: string): boolean {
 
 // A delivery can omit its wrapper only if no slot needs to adapt an
 // address. The receiver types differ by construction. Other types agree.
-function compatible(program: Program, facts: Facts, releasing: Releasing, id: DeliveryId): boolean {
+function compatible(program: Program, facts: Facts, releasing: Releasing, id: DeliveryId, seen: TypeId): boolean {
     const row = program.delivery(id);
     if (
-        facts.outside.crosses(row.seen) ||
+        facts.outside.crosses(seen) ||
         facts.outside.crosses(row.concrete) ||
-        releasing.has(row.seen) ||
+        releasing.has(seen) ||
         releasing.has(row.concrete)
     ) {
         return false;
     }
     for (let i: uint32 = 0; i < row.functions.count; i += 1) {
-        const slot = program.requirement(program.requirementAt(row.seen, i)).signature;
+        const slot = program.requirement(program.requirementAt(seen, i)).signature;
         const body = program.instance(program.at(row.functions, i)).signature;
         if (
             !body.receiver ||
@@ -70,7 +72,7 @@ function compatible(program: Program, facts: Facts, releasing: Releasing, id: De
                 return false;
             }
             if (j === 0) {
-                if (!input.content.read() || !input.type.same(row.concrete) || !need.type.same(row.seen)) {
+                if (!input.content.read() || !input.type.same(row.concrete) || !need.type.same(seen)) {
                     return false;
                 }
             } else if (!input.type.same(need.type)) {
@@ -233,30 +235,43 @@ export class Classes {
     }
 
     private chooseViews(this: mut<Classes>, program: Program, facts: Facts, releasing: Releasing): void {
+        const dispatch: borrow<Dispatch> = facts.dispatch;
         let table = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const id = new Id<DeliveryKey>(i);
-            if (!facts.index.delivery(id)) {
-                continue;
-            }
-            const type = program.delivery(id).seen;
+        for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {
+            const id = dispatch.deliveryId(i);
+            const type = dispatch.deliveryType(i);
             const first = this.direct(type);
-            if (!compatible(program, facts, releasing, id) || (first !== null && !this.agree(program, first, id))) {
+            if (
+                !compatible(program, facts, releasing, id, type) ||
+                (first !== null && !this.agree(program, first, id))
+            ) {
                 table.replace(type.position, 1);
             } else if (first === null) {
-                this.views.replace(type.position, i + 1);
+                this.views.replace(type.position, id.position + 1);
             }
         }
-        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const id = new Id<DeliveryKey>(i);
-            if (!facts.index.delivery(id)) {
+        // A conversion passes the same receiver. Representation constraints
+        // therefore travel in both directions, unlike supplier reachability.
+        if (dispatch.interfaceCount() !== 0) {
+            let shared = new Graph(program.types.count());
+            for (let i: uint32 = 0; i < dispatch.interfaceCount(); i += 1) {
+                const from = dispatch.interfaceSupplier(i).position;
+                const to = dispatch.interfaceSeen(i).position;
+                shared.connect(from, to);
+                shared.connect(to, from);
+                if (this.views.at(from) === 0 || this.views.at(to) === 0) {
+                    table.replace(from, 1);
+                }
+            }
+            shared.spread(table);
+        }
+        for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {
+            const type = dispatch.deliveryType(i);
+            if (table.at(type.position) === 0) {
                 continue;
             }
-            const row = program.delivery(id);
-            if (table.at(row.seen.position) === 0) {
-                continue;
-            }
-            this.views.replace(row.seen.position, 0);
+            this.views.replace(type.position, 0);
+            const row = program.delivery(dispatch.deliveryId(i));
             for (let j: uint32 = 0; j < row.functions.count; j += 1) {
                 this.suffix.replace(program.at(row.functions, j).position, 0);
             }
