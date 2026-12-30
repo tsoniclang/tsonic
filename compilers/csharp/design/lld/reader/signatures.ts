@@ -27,7 +27,15 @@ export class Parameters {
         design();
     }
 
-    add(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type, index: uint32): void {
+    /** [lld] Take a direct declaring type variable by value as owned, including for a constructor, setter or void method. Take a direct method variable by value as owned when a parameter result can carry it. Preserve in, ref and out. Keep the label of a transferred variable for possible carried origins. */
+    add(
+        this: mut<Parameters>,
+        item: mut<Item>,
+        scope: Scope,
+        type: Type,
+        index: uint32,
+        variableResult: boolean,
+    ): void {
         design();
     }
 

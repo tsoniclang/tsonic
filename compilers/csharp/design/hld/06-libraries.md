@@ -188,8 +188,19 @@ operator expression can select that exact method. A public method
 without SpecialName keeps its ordinary name, even if it starts with
 `op_`. A constant without a known value or a changing static property is
 a read method. Use closed substitutions and enforce every native constraint. Never equate CLR types by projected spelling.
-For a type parameter result name possible origins per the external contract and set escapes to result for exactly those slots.
-For example, Single<T>.Echo(n: T) gives origins<T, this | n>. Its getter gives T from this alone.
+A direct parameter of the declaring type, passed by value, transfers
+its contents. A constructor, setter or Add(T) may keep that value even
+when it returns nothing. Apply the same rule to a direct method type
+parameter passed by value when a type parameter can be returned.
+Keep the specified loans for in and ref. These rules concern whole
+parameters. Do not infer a transfer for a nested type argument.
+
+For a type parameter result name possible origins per the external
+contract and set escapes to result for exactly those slots. For example,
+Single<T>.Echo(n: owned<T>) gives origins<T, this | n>. The input can
+supply carried origins, never a loan of its own slot. A getter gives T
+from this alone. The CLR still needs a supported representation and
+a valid contract for every retained owner.
 
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
 Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
