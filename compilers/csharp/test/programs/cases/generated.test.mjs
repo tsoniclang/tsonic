@@ -119,7 +119,7 @@ export function run(): int32[] {
             runAll(rows) {
                 const text = rows[0].output.files.map(file => file.text).join("\n");
                 // The finally blocks nest, so the last owner ends first and a later failure replaces an earlier one.
-                const calls = [...text.matchAll(/finally \{ x(\d+)\.end\(\); \}/g)];
+                const calls = [...text.matchAll(/finally\s*\{\s*x(\d+)\.end\(\);\s*\}/g)];
                 context.diagnostic(count + " owners, " + calls.length + " hook calls");
                 assert.deepEqual(
                     calls.map(match => Number(match[1])),
