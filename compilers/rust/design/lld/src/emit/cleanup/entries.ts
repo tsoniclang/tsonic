@@ -35,6 +35,11 @@ export class RangeCall implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Whether the plan of a replacement consists of the installation alone. Called by the store and by growth. */
+export function onlyInstalls(page: Source, entry: EntryKey): boolean {
+    design();
+}
+
 export type CleanupInput = Prepared | RangeCall | BindingRef | null;
 
 /** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */

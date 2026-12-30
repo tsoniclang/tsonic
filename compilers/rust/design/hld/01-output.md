@@ -30,6 +30,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         expressions/
           calls.ts                The native call boundary after child evaluation.
           construction.ts         Installation into one typed receiver in selected order.
+          growth.ts               Appending to the place of a store instead of a copy of its list.
           expression.ts           Typed expression recursion and the consumption of each operand at its use.
           places.ts               Prepared Rust lvalues and observations.
           results.ts              Results of statements and arms that reach no value.

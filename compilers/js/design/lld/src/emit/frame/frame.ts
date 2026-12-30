@@ -16,6 +16,7 @@ import type { StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
+import type { TypeId } from "@types/rows/type-rows";
 
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
@@ -44,6 +45,8 @@ export class Frame {
     storing: StatementRef | null;
     /** [lld] Optional binding holding the prefix only on a granted arm. */
     prefix: Id<Binding> | null;
+    /** [lld] The list type of the prefix. The destination can be an untagged union that holds the list. */
+    prefixType: TypeId | null;
     /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
     handlers: Uint32Vector;
     /** [lld] Count native catches outside each finalizer before entering the protected child. */

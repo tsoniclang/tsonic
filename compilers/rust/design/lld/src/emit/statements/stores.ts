@@ -10,6 +10,7 @@ import { Prepared } from "../cleanup/entries.js";
 import { type InstallValue } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
+import type { Grown } from "../../tree/expression.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 /** [lld] Read Outcomes.replacement at the replace event. Enter its local plan with the prepared operands, or write directly at installation when absent. An unchanged same-home transfer has no native write in either form. */
@@ -19,6 +20,18 @@ export function replace(
     node: WrittenStore<Use> | WrittenUpdate<Use>,
     place: ExpressionId,
     given: ExpressionId,
+): void {
+    design();
+}
+
+/** [lld] Append to the place instead of replacing it. The events of the replacement are consumed in the same order. Called by the
+ * store for a Grown value. */
+export function extendPlace(
+    frame: mut<Frame>,
+    page: Source,
+    node: WrittenStore<Use>,
+    place: ExpressionId,
+    value: Grown,
 ): void {
     design();
 }

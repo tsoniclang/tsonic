@@ -292,6 +292,7 @@ export type Expression =
     | TailValue
     | Absurd
     | Excluded
+    | Grown
     | Truth
     | Instruction
     | ByteStep
@@ -613,6 +614,16 @@ export class Part implements ImplicitlyCopyable {
 /** [lld] A Rust boolean literal. */
 /** [lld] A required Rust expression position that shared proves unreachable. */
 export class Excluded implements ImplicitlyCopyable {}
+
+/** [lld] The value of a store whose place already holds the first part. The calls append the rest. They stand where the store would.
+ * Made by emit/expressions/growth and consumed by extendPlace alone. */
+export class Grown implements ImplicitlyCopyable {
+    readonly calls: Run<Expression>;
+
+    constructor(calls: Run<Expression>) {
+        design();
+    }
+}
 
 /** [lld] Eliminate the impossible successful value of a call that returns never. */
 export class Absurd implements ImplicitlyCopyable {

@@ -257,6 +257,22 @@ Use Event.giveTo on the install event of the selected AppendRange. It authorizes
 
 Keep checked length arithmetic, observation time, active variant, ownership of each acquired item and the failure site. On a failed preparation end the acquired prefix as specified. On a failed old end install at the projected action. Check conditional arms independently, including one failing scalar after a spread, an alias of the destination and an empty suffix.
 
+The form follows the way from the value of the store to the granted list. Shared has proved that nothing changes the old list on this way.
+
+- **The list is the value of the store.** The parts after the spread are evaluated into names. Where the store stands, the calls append them, and there is no store:
+
+      xs = [...xs, f(), 4];     let a = f()?; let b = 4i32; list::add(&mut xs, a); list::add(&mut xs, b);
+      xs = [...xs, ...ys];      list::spread_slice(&mut xs, 0u32, &ys);
+
+- **The list is one arm of the value, or its type differs from the type of the place, or the replacement has work of its own.** After its last part the arm takes the old list out of the place and appends to it. Between this point and the store nothing is evaluated. The other arms are ordinary values, and the store replaces the place as always:
+
+      xs = c ? [...xs, 5] : [];
+      xs = if c { let a = 5i32; let mut v = std::mem::replace(&mut xs, vec![]); list::add(&mut v, a); v } else { vec![] };
+
+- **The list stands elsewhere**, for example inside of another list. It is copied.
+
+A range that is not the last part is copied into a new list together with the parts after it, since these can change the range. That list is appended as a whole. The same holds for a last range that lends from the place itself, as `const rest = xs.slice(1); xs = [...xs, ...rest]`: the backing of the loan, `Use.support`, tells it. Where the place holds a union, such as `int32[] | null`, the content that grows is the arm which the spread lends. A place that can still be empty, such as a part of an object under construction, is copied.
+
 ### Scalar text
 
 Read a scalar with `str::chars` and preserve the UTF-8 boundary through suspension. Join formats numeric values in the original domain with `number_text`. A string method, search cursor or slash constant follows its ordinary closed body or selected native call. No class changes representation because a later call tests its result.

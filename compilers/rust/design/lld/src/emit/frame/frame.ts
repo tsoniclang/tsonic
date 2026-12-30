@@ -40,8 +40,20 @@ export class FinalizerRoute implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The store whose value is being written, and the place that a granted list extends. */
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+
+    constructor(store: StatementRef, place: ExpressionId) {
+        design();
+    }
+}
+
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    /** [lld] Set by the store while its value is written, for the exact match with Event.giveTo. Null everywhere else. */
+    growing: Growing | null;
     /** [lld] Independent record required before this routine can be sealed. */
     emission: Emission;
     /** [lld] Output tree of the selected module. */
