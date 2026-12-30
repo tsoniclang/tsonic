@@ -4,7 +4,11 @@
  * Excludes: choosing the file, runtime values
  * Compare the recursive input kinds, normalize the two sets of predicates under the same arbitrary
  * inputs, then require implication in the promised direction. No separate scalar mask comparison or
- * parameter lookup.
+ * parameter lookup. Pair by signature before considering the residual demands.
+ * A corresponding premise is already enough. For each unmatched demand project
+ * its binder onto the common file's arbitrary parameters and ask the same
+ * proof entry used for an application. Never use the target file's premises.
+ * Complete this work before accepting a common, device or native match.
  */
 
 import { design } from "../../design.js";
@@ -34,6 +38,12 @@ export class Forms {
         design();
     }
 
+    // [lld] Release the read view of the two signatures before forming the projections.
+    // [lld] Return the first implementation whose domain excludes a promised input.
+    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): DeclarationId | null {
+        design();
+    }
+
     device(this: mut<Forms>, sides: Sides, method: DeclarationId, body: DeclarationId, place: boolean): boolean {
         design();
     }
@@ -59,6 +69,6 @@ export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, repo
     design();
 }
 
-export function compareForms(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
+export function compareForms(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     design();
 }
