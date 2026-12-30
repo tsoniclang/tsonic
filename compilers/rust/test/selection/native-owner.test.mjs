@@ -208,7 +208,9 @@ function refusesRetained(source, at, options) {
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_LINK");
     assert.equal(diagnostic.message, "Deque: Rust Drop cannot perform the planned release of a retained item");
-    assert.deepEqual(diagnostic.site, { instance: "app", source: "entry", start: source.indexOf(at) });
+    const { end, ...site } = diagnostic.site;
+    assert.deepEqual(site, { instance: "app", source: "entry", start: source.indexOf(at) });
+    assert.ok(end > site.start && end <= source.length);
 }
 
 test("native drop cannot run the hooks of the two items remaining after a pop", () => {
