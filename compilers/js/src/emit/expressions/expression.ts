@@ -157,8 +157,14 @@ function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: bool
     if (source.program.types.kind(child.type).same(kindTask)) {
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = child.kind;
         if (is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask) {
-            const watched = frame.link.invoke1(runtimeObserved, value.value);
-            return observedUse(frame, source, use, new Stored(watched, null), passLocation);
+            const signature = kind.target.signature;
+            const mode = is<CallSignature>(signature)
+                ? signature.content.local()
+                : source.program.types.resultBinding(signature).access;
+            if (mode.value()) {
+                const watched = frame.link.invoke1(runtimeObserved, value.value);
+                return observedUse(frame, source, use, new Stored(watched, null), passLocation);
+            }
         }
     }
     return observedUse(frame, source, use, value, passLocation);
