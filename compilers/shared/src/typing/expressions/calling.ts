@@ -303,7 +303,9 @@ export class Calls {
         const direct = context.bindings.named(site);
         if (direct || !is<Member>(form)) {
             const name = direct ? context.bindings.value(site) : null;
-            if (!is<Family | CoreDeclaration | BinderValue>(name)) {
+            const binder = is<BinderValue>(name) ? context.headers.typeAt(name.site) : null;
+            const typeHead = binder !== null && context.headers.types().staticDomain(binder) === null;
+            if (!is<Family | CoreDeclaration>(name) && !typeHead) {
                 this.stack.push(new Through(invocation, callee));
                 this.stack.push(new Request(callee, null, false));
                 return;
