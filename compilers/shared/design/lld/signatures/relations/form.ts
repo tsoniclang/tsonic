@@ -5,6 +5,10 @@
  * Compare the recursive input kinds, normalize the two sets of predicates under the same arbitrary
  * inputs, then require implication in the promised direction. No separate scalar mask comparison or
  * parameter lookup. Pair by signature before considering the residual demands.
+ * Compare structural demands one required field at a time. Use the ordinary
+ * guaranteed field of the common subject, comparing its type through the
+ * declaration correspondence of these files. Grouping fields in separate
+ * conjuncts does not alter the promise. Leave residual demands to proof.
  * A corresponding premise is already enough. For each unmatched demand project
  * its binder onto the common file's arbitrary parameters and ask the same
  * proof entry used for an application. Never use the target file's premises.
