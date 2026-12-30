@@ -1,4 +1,7 @@
 import { Read } from "@core/bodies/expressions";
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import type { Types } from "@types/formation/formation";
+import { quiet } from "../cleanup/entries.js";
 import { payload } from "../cleanup/groups.js";
 import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
@@ -14,14 +17,17 @@ import { eventAt } from "../frame/events.js";
 import { declare, storeSlot } from "../frame/declarations.js";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
-import { load } from "./result.js";
+import { enclosed, load } from "./result.js";
 import {
     CopyValue,
     Deref,
+    type Event,
+    type ItemDelivery,
     Lend,
     type Location,
     MoveValue,
     SelectOnly,
+    type Suspension,
     type Use,
 } from "@program/targets/control/events";
 import {
@@ -40,9 +46,11 @@ import type { Source } from "../frame/source.js";
 import { Address, Stored } from "../frame/address.js";
 import { content, passedKey, placeAddress } from "../values/place.js";
 
-// How a consumer takes an operand whole: its value, or for a copy also the original.
+// How a consumer takes an operand whole: its value, or also the original of a copy and a loan
+// that ends with the consumer, or the place itself.
 export const takesValue: uint32 = 1;
 export const takesOriginal: uint32 = 2;
+export const takesPlace: uint32 = 3;
 
 export function takes(frame: Frame, use: Use, what: uint32): boolean {
     const found = frame.direct.lookup(use.expression.position, 0);
@@ -116,6 +124,9 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stor
     }
     if (passLocation && is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
         const address = selectPlace(frame, source, use, value);
+        if (address.key === null && address.known === null && takes(frame, use, takesPlace)) {
+            return new Stored(address.base, null);
+        }
         return keyedLoan(frame, source, use, address);
     }
     const result =
@@ -194,11 +205,45 @@ function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): S
 
 // The consumer uses the operand at once, and nothing else reads its home.
 function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
+    const home = source.body.binding(id);
+    const types: borrow<Types> = source.program.types;
+    if (is<Lend>(use.access) && (cell(types, home) || replaceable(types, home.type, use.mode.local()))) {
+        return false;
+    }
     return (
-        !is<Lend>(use.access) &&
-        takes(frame, use, is<SelectOnly>(use.access) ? takesOriginal : takesValue) &&
-        (!source.layout.releasing.has(source.body.binding(id).type) || !source.ends(id))
+        takes(frame, use, is<Lend | SelectOnly>(use.access) ? takesOriginal : takesValue) &&
+        (!source.layout.releasing.has(home.type) || !source.ends(id))
     );
+}
+
+// The local of the declaration that takes the operand, if the operation itself can declare it.
+export function declaredBy(frame: Frame, source: Source, use: Use, event: Event): BindingRef | null {
+    const id = frame.declaring;
+    if (id === null || frame.armDepth !== 0 || is<CopyValue>(use.access)) {
+        return null;
+    }
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(id).kind;
+    if (!is<Declare<Use>>(kind)) {
+        return null;
+    }
+    const initial: borrow<Use | null> = kind.initial;
+    if (initial === null || initial.expression.position !== use.expression.position) {
+        return null;
+    }
+    const local = kind.binding;
+    const home = source.body.binding(local);
+    if (
+        !home.mode.owned() ||
+        home.mutable ||
+        cell(source.program.types, home) ||
+        frame.homes.key(local) !== null ||
+        home.type.position !== source.body.expression(use.expression).type.position
+    ) {
+        return null;
+    }
+    const saved = use.save;
+    const passes = saved === null || (frame.homes.unnamed(saved) && taken(frame, source, use, saved));
+    return passes && quiet(frame, source, use.observe) && !enclosed(frame, source, event) ? local : null;
 }
 
 // Whether a value that can be repeated is as good as a declaration of the home.
@@ -209,11 +254,11 @@ function standsFor(frame: Frame, source: Source, use: Use, id: BindingRef, value
     if (!tree.repeatable(value.value) || (key !== null && !tree.repeatable(key))) {
         return false;
     }
-    if (pendingOperand(frame, source, use, id) || (frame.homes.key(id) === null) !== (key === null)) {
+    if (pendingOperand(frame, source, use, id) || (key !== null && frame.homes.key(id) === null)) {
         return false;
     }
     if (!home.mode.owned()) {
-        return is<Lend>(use.access);
+        return true;
     }
     return !home.mutable && (!is<MoveValue>(use.access) || !tree.isName(value.value));
 }

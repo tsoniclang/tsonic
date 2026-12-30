@@ -598,9 +598,9 @@ export class Code {
     }
 
     private variable(this: mut<Code>, row: Variable): void {
-        this.out.text("let ");
-        this.name(row.binding);
         const value = row.value;
+        this.out.text(value !== null && this.tree.neverAssigned(row.binding) ? "const " : "let ");
+        this.name(row.binding);
         if (value !== null) {
             this.out.text(" = ");
             this.expression(value, assignmentStrength);

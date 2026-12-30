@@ -37,7 +37,7 @@ import {
     Use,
 } from "@program/targets/control/events";
 import { declare } from "../frame/declarations.js";
-import { ListAction, MachineTarget, SliceAction, Storage } from "@core/operations/machine";
+import { ListAction, MachineTarget, ReplaceValue, SliceAction, Storage } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { kindNever, kindString, kindTask, kindVoid } from "@types/domains/domains";
@@ -108,8 +108,18 @@ import { handoff, holdInputs, invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
 import { checkReads } from "./bounds.js";
-import { inputAt, original } from "./inputs.js";
-import { establish, observe, represented, save, takes, takesOriginal, takesValue, wholeBinding } from "./places.js";
+import { inputAt, original, passing } from "./inputs.js";
+import {
+    establish,
+    observe,
+    represented,
+    save,
+    takes,
+    takesOriginal,
+    takesPlace,
+    takesValue,
+    wholeBinding,
+} from "./places.js";
 import { storedInput } from "./machine.js";
 import { zeros } from "@base/identity/uint32-vector";
 
@@ -935,10 +945,12 @@ function callInput(frame: mut<Frame>, source: Source, node: Call<Use, Invocation
     const invocation: borrow<Invocation> = node.target;
     const use = inputAt(node, index);
     const check = node.bounds;
-    if (check === null || !checkReads(source, eventAt(source.body, check), use)) {
-        frame.direct.insert(use.expression.position, 0, original(source, node, index) ? takesOriginal : takesValue);
-    }
     const target: borrow<Target> = invocation.target;
+    if (check === null || !checkReads(source, eventAt(source.body, check), use)) {
+        const place = index === 0 && is<MachineTarget>(target) && is<ReplaceValue>(target.operation);
+        const whole = original(source, node, index) || passing(source, node, index);
+        frame.direct.insert(use.expression.position, 0, place ? takesPlace : whole ? takesOriginal : takesValue);
+    }
     if (is<MachineTarget>(target)) {
         const direct = is<Storage>(target.operation) || (index === 0 && is<ListAction | SliceAction>(target.operation));
         const item = operand(frame, source, use, !direct);

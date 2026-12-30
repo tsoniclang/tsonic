@@ -11,8 +11,10 @@ import {
 import { nativeStep, canFail, checkResults, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
-import { AsyncSequence, Task } from "@program/targets/control/bodies";
-import { copied } from "../values/copy.js";
+import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { AsyncSequence, type Invocation, Task } from "@program/targets/control/bodies";
+import type { Types } from "@types/formation/formation";
+import { copied, same } from "../values/copy.js";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -127,6 +129,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         if (unset !== null) {
             frame.unset = unset;
         }
+        nameParts(frame, source, node, i);
         writeStatement(frame, source, child);
         if (i + 1 < rowCount(node.children) && source.body.statement(rowAt(node.children, i + 1)).reachable) {
             const statement = source.body.statement(child);
@@ -145,6 +148,69 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         }
     }
     closeEnds(frame, source, node.scope);
+}
+
+// The locals that the declarations after a decomposition give to its unnamed parts.
+function nameParts(frame: mut<Frame>, source: Source, node: Sequence, position: uint32): void {
+    const row = source.body.statement(rowAt(node.children, position));
+    if (!row.reachable || !is<Destructure<Use>>(row.kind) || frame.armDepth !== 0) {
+        return;
+    }
+    const types: borrow<Types> = source.program.types;
+    for (let i = position + 1; i < rowCount(node.children); i += 1) {
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(
+            rowAt(node.children, i),
+        ).kind;
+        if (!is<Declare<Use>>(kind)) {
+            return;
+        }
+        const initial: borrow<Use | null> = kind.initial;
+        if (initial === null) {
+            return;
+        }
+        const taken = source.body.expression(initial.expression);
+        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = taken.kind;
+        if (!is<Read>(read)) {
+            return;
+        }
+        const slot = read.root;
+        const local = source.body.binding(kind.binding);
+        if (
+            is<BindingRef>(slot) &&
+            initial.save === null &&
+            initial.convert === null &&
+            quiet(frame, source, initial.observe) &&
+            frame.homes.unnamed(slot) &&
+            frame.homes.key(slot) === null &&
+            frame.homes.key(kind.binding) === null &&
+            !cell(types, local) &&
+            source.body.binding(slot).type.position === local.type.position &&
+            same(source.layout, local.type)
+        ) {
+            frame.partNames.insert(slot.position, 0, kind.binding.position);
+        }
+    }
+}
+
+// The home that a decomposition declares for a part.
+function partHome(frame: Frame, source: Source, slot: BindingRef): BindingRef {
+    const local = frame.partNames.lookup(slot.position, 0);
+    return local === null ? slot : new BindingRef(source.body.owner, local);
+}
+
+// The names that the decomposition declared stand for its parts.
+function standForParts(frame: mut<Frame>, source: Source, node: Destructure<Use>): void {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const slot = rowAt(node.parts, i).binding;
+        if (slot === null) {
+            continue;
+        }
+        const local = partHome(frame, source, slot);
+        if (local.position !== slot.position) {
+            const value = frame.homes.value(local);
+            frame.homes.alias(slot, value, null, value);
+        }
+    }
 }
 
 // The local of a declaration without a value, if the next statement stores the whole of it.
@@ -199,8 +265,11 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             declare(frame, source, node.binding, null);
         }
     } else {
+        const outer = frame.declaring;
+        frame.declaring = id;
         const observed = writeWhole(frame, source, initial);
         const input = writeAs(frame, source, initial, source.body.binding(node.binding).type, observed);
+        frame.declaring = outer;
         declare(frame, source, node.binding, input);
     }
     complete(frame, source, node.complete);
@@ -223,7 +292,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
     let names = new IdList<Binding>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
-        const slot = part.binding;
+        const slot = part.binding === null ? null : partHome(frame, source, part.binding);
         if (
             (part.field !== null && part.field !== i) ||
             part.selector !== null ||
@@ -253,7 +322,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             const position = select === null ? integer(frame.link.tree, i) : writeUse(frame, source, select).value;
             const index = select === null ? position : frame.keep(position, "index");
             const field = part.field;
-            const slot = part.binding;
+            const slot = part.binding === null ? null : partHome(frame, source, part.binding);
             if (slot !== null) {
                 let value: ExpressionId;
                 if (field !== null && !is<ArrayShape>(shape) && !is<ListShape>(shape)) {
@@ -287,6 +356,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             declare(frame, source, skipped, new Stored(items, null));
         }
     }
+    standForParts(frame, source, node);
     // Taking the source installs the staged owners as a group.
     complete(frame, source, node.source.handoff);
     complete(frame, source, node.complete);

@@ -68,6 +68,8 @@ import { Address, Stored } from "../frame/address.js";
 import { content } from "../values/place.js";
 import { Whole, countOf, sliceOf } from "../values/slice.js";
 import { inUnion } from "../values/union.js";
+import { declare } from "../frame/declarations.js";
+import { declaredBy } from "./places.js";
 import { remove } from "./list.js";
 import { arrayKind, instruction } from "./instruction.js";
 import type { Types } from "@types/formation/formation";
@@ -335,11 +337,17 @@ export function emitMachine(
         // occupant without running a replacement end on the returned owner.
         const place = rowAt(inputs, 0);
         const key = place.key;
-        if (key === null) {
-            throw new Error("Whole exchange requires a prepared location");
+        // A local without a cell is its own place.
+        const destination =
+            key === null ? place.value : content(frame.link.tree, new Address(place.value, key, null, null));
+        const local = used ? declaredBy(frame, source, use, event) : null;
+        let before = nothing(frame.link.tree);
+        if (local !== null) {
+            declare(frame, source, local, new Stored(destination, null));
+            before = frame.homes.value(local);
+        } else if (used) {
+            before = frame.keep(destination, "previous");
         }
-        const destination = content(frame.link.tree, new Address(place.value, key, null, null));
-        const before = used ? frame.keep(destination, "previous") : nothing(frame.link.tree);
         const replacement = load(frame, rowAt(inputs, 1));
         const write = frame.link.tree.addExpression(new Assign(destination, replacement));
         frame.effect(write);

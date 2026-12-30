@@ -32,6 +32,9 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
         return;
     }
     const settled = frame.link.tree.settled(name);
+    if (local.name === null && !settled) {
+        frame.link.tree.declareOnce(name);
+    }
     frame.statement(settled ? new Constant(name, input.value) : new Variable(name, input.value));
     const key = frame.homes.key(id);
     const given = input.key;

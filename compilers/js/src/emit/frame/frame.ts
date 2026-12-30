@@ -55,6 +55,10 @@ export class Frame {
     emission: Emission;
     active: StatementRef | null;
     storing: StatementRef | null;
+    // The declaration whose initial value is written now.
+    declaring: StatementRef | null;
+    // The local that a following declaration gives to an unnamed part of a decomposition.
+    partNames: PairIndex;
     prefix: Id<Binding> | null;
     prefixType: TypeId | null;
     handlers: Uint32Vector;
@@ -93,6 +97,8 @@ export class Frame {
         this.emission = move(emission);
         this.active = null;
         this.storing = null;
+        this.declaring = null;
+        this.partNames = new PairIndex();
         this.prefix = null;
         this.prefixType = null;
         this.handlers = new Uint32Vector(0xffff_ffff);

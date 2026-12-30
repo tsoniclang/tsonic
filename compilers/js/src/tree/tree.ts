@@ -1,5 +1,5 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Reference } from "./expression.js";
+import { Assign, Reference } from "./expression.js";
 import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
@@ -19,6 +19,9 @@ const referenceBit: uint32 = 1;
 const repeatBit: uint32 = 2;
 const inertBit: uint32 = 4;
 
+const onceBit: uint32 = 1;
+const assignedBit: uint32 = 2;
+
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     readonly home: string;
@@ -29,6 +32,7 @@ export class Tree {
     expressions: Rows<Expression>;
     private nativeValues: Uint32Vector;
     private fixed: Uint32Vector;
+    private writes: Uint32Vector;
     fields: Rows<FieldValue>;
     cases: Rows<Case>;
     private statements: Rows<Statement>;
@@ -51,6 +55,7 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.nativeValues = new Uint32Vector(0xffff_ffff);
         this.fixed = new Uint32Vector(0xffff_ffff);
+        this.writes = new Uint32Vector(0xffff_ffff);
         this.fields = new Rows<FieldValue>();
         this.cases = new Rows<Case>();
         this.statements = new Rows<Statement>();
@@ -72,6 +77,22 @@ export class Tree {
         return binding.position < this.fixed.count() && this.fixed.at(binding.position) !== 0;
     }
 
+    private note(this: mut<Tree>, binding: Id<Binding>, bit: uint32): void {
+        this.writes.extend(binding.position + 1);
+        const before = this.writes.at(binding.position);
+        this.writes.replace(binding.position, before | bit);
+    }
+
+    // The declaration has the value, so the binding is a constant unless an assignment targets it.
+    declareOnce(this: mut<Tree>, binding: Id<Binding>): void {
+        this.note(binding, onceBit);
+    }
+
+    // Only the printer asks, when every assignment is in the tree.
+    neverAssigned(binding: Id<Binding>): boolean {
+        return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
+    }
+
     // The writer records native properties at allocation. Only the printer
     // reads a completed expression, including a deferred function body.
     addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
@@ -91,6 +112,11 @@ export class Tree {
             is<TruthLiteral>(expression)
         ) {
             flags = repeatBit | inertBit;
+        } else if (is<Assign>(expression) && this.isName(expression.target)) {
+            const target = this.expressions.at(expression.target);
+            if (is<Reference>(target)) {
+                this.note(target.binding, assignedBit);
+            }
         }
         this.nativeValues.append(flags);
         return this.expressions.add(expression);
