@@ -7,7 +7,7 @@
  * constructor-wide supplier demand distinct from proof of the result on one applied type.
  */
 
-import type { Answer, Question as ProofQuestion } from "../../signatures/relations/conditions.js";
+import type { TypeRange } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -86,9 +86,20 @@ export class BoundPattern implements ImplicitlyCopyable {
     }
 }
 
-// [lld] Discharge the same question on behalf of inference or a completed call.
-// [lld] A trial controls its own diagnostic mark and the lifetime of its evidence.
-export function checkInput(context: mut<Context>, request: ProofQuestion, reports: mut<Reports>): Answer {
+// [lld] Keep proof operations in the input layer. Inference receives only
+// [lld] the bindings of this projection, in the requested order.
+export class Projection implements ImplicitlyCopyable {
+    readonly subject: TypeId;
+    readonly predicate: TypeId;
+    readonly captures: TypeRange;
+    readonly site: NodeId;
+
+    constructor(subject: TypeId, predicate: TypeId, captures: TypeRange, site: NodeId) {
+        design();
+    }
+}
+
+export function checkInput(context: mut<Context>, request: Projection, reports: mut<Reports>): TypeRange | null {
     design();
 }
 
