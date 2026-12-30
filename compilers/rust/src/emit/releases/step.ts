@@ -53,13 +53,16 @@ export function schedule(
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const at = order.at(group === null ? i : order.count() - 1 - i);
         const field = program.field(program.at(fields, at));
-        const end = field.content.owned() && layout.ends(field.type);
+        if (!field.content.owned() || !layout.ends(field.type)) {
+            // Rust drops what stays in the value. It needs no step.
+            continue;
+        }
         const fails = layout.releasing.throws(field.type);
-        const executor = end && layout.releaseExecutor(field.type) !== null;
+        const executor = layout.releaseExecutor(field.type) !== null;
         if (group !== null) {
             const child = layout.releasing.group(field.type);
             const visit = child !== null && child === group;
-            const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
+            const method = visit ? "visit" : fails ? "attempt" : "release";
             const fieldType = contentType(tree, new Forms(program, layout), field.type, field.content, false);
             if (fieldType === null) {
                 return false;
@@ -69,7 +72,7 @@ export function schedule(
             const item = job(tree, queue, fieldType, action);
             const name = fieldName(program, layout.fields, type, at);
             out.append(tree.addStatement(new Defer(name, item), 0));
-        } else if (end) {
+        } else {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(
                 tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor), 0),

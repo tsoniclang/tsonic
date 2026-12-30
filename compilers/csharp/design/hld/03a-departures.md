@@ -91,10 +91,9 @@ At `Guarded` branch on the sampled guard. At `Action` apply `before`
 once and execute `work` at `site`. Success follows `success`, a failed
 end takes its own `failure` departure including residual work. A null
 ordinary successor on an action or either guard arm completes this
-entry at `Entry.success`. Address a shared continuation by its projected
-plan and position. For multiple predecessors place a single native label
-at a legal common block, passing only differing typed payloads and a
-destination selector if needed. Never jump into a protected region,
+entry at `Entry.success`. Write a guard as `if` and `else`. Both arms end
+at `Guarded.join`, whose steps follow once after the `if`. Never jump
+into a protected region,
 across a declaration needed by its target or out of a finally. Use a
 local dispatch outside the protected block for incompatible transfers.
 

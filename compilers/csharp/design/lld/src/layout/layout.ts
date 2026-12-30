@@ -10,7 +10,6 @@ import { Type } from "../tree/type.js";
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
     readonly releasing: Releasing;
-    readonly sourceRoot: string;
     readonly test: boolean;
     requests: Requirements;
     /** [lld] Constant ids with reserved storage. Both module and lent constants register here when their cell is made. */
@@ -33,7 +32,7 @@ export class Layout {
     widths: Set<uint32>;
     rawAddress: boolean;
 
-    constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
+    constructor(shapes: Shapes, test: boolean) {
         design();
     }
 

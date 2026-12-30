@@ -1,5 +1,6 @@
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
+import { concat } from "../../platform/format.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
@@ -57,14 +58,27 @@ export function queueName(group: uint32 | null): string {
     return groupName(group);
 }
 
+// What implements the step of a group. The rows of a tied group share one lifetime.
+export class StepOwner implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetime: boolean;
+    readonly tied: boolean;
+    constructor(name: string, lifetime: boolean, tied: boolean) {
+        this.name = name;
+        this.lifetime = lifetime;
+        this.tied = tied;
+    }
+}
+
 export function header(
     out: mut<Writer>,
-    name: string,
+    owner: StepOwner,
     fails: boolean,
     executor: string | null,
     group: uint32 | null,
 ): void {
-    const queue = queueName(group);
+    const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
+    const name = owner.lifetime ? concat(owner.name, "<'_>") : owner.name;
     releaseHeader(out, name, fails, executor, false);
     out.text(executor === null ? " tsonic_runtime::release_steps(self" : " tsonic_runtime::release_steps_with(self");
     endTail(out, executor !== null);
@@ -74,14 +88,14 @@ export function header(
     out.text(" } }");
     out.endExecutor();
     out.line();
-    out.text("impl tsonic_runtime::Step<");
+    out.text(owner.tied ? "impl<'a> tsonic_runtime::Step<" : "impl tsonic_runtime::Step<");
     out.text(queue);
     if (executor !== null) {
         out.text(", &");
         out.text(executor);
     }
     out.text("> for ");
-    out.text(name);
+    out.text(owner.tied && owner.lifetime ? concat(owner.name, "<'a>") : name);
     out.text(" { fn step(#[allow(unused_mut)] mut self, steps: &mut tsonic_runtime::Steps<");
     out.text(queue);
     if (executor !== null) {

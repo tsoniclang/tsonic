@@ -32,7 +32,6 @@ import {
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
     readonly releasing: Releasing;
-    readonly sourceRoot: string;
     readonly test: boolean;
     private done: Set<uint32>;
     private active: Set<uint32>;
@@ -53,10 +52,9 @@ export class Layout {
     widths: Set<uint32>;
     rawAddress: boolean;
 
-    constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
+    constructor(shapes: Shapes, test: boolean) {
         this.shapes = shapes;
         const program: borrow<Program> = shapes.program;
-        this.sourceRoot = sourceRoot;
         this.test = test;
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

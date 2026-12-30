@@ -1,5 +1,7 @@
-import { Evaluate, Assign } from "../tree/statement.js";
-import type { Case, Statement, Reader } from "../tree/statement.js";
+import { Declare, Evaluate, Assign, ReleaseValue, Yield } from "../tree/statement.js";
+import type { Case, Line, Statement, Reader } from "../tree/statement.js";
+import { Literal, Reference, TextLiteral } from "../tree/expression.js";
+import { quoted } from "./machine/words.js";
 import type { Tree } from "../tree/tree.js";
 import { typeName } from "./types.js";
 import {
@@ -23,6 +25,88 @@ import { GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
 import type { Routine, Block } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
+// A move or a constant cannot fail and calls nothing.
+function works(row: Routine, value: uint32 | null): boolean {
+    return value !== null && !is<Literal | Reference | TextLiteral>(row.expressions[value]);
+}
+
+// Whether a debugger or a stack trace can stop at the statement.
+function mapped(row: Routine, value: Statement): boolean {
+    if (is<Declare>(value)) {
+        return works(row, value.initial);
+    }
+    if (is<Evaluate | Assign>(value)) {
+        return works(row, value.value);
+    }
+    if (is<Return | Yield>(value)) {
+        return works(row, value.value);
+    }
+    if (is<Raise>(value)) {
+        return value.failure !== null;
+    }
+    return is<If | While | For | ForEach | Switch | ReleaseValue>(value);
+}
+
+function directive(path: string): boolean {
+    for (const character of path) {
+        const code = character.code;
+        if (code < 32 || code === 34 || code === 0x85 || code === 0x2028 || code === 0x2029) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// C# counts on after each printed line. A directive stands only where the count or the file is wrong.
+class Mapping {
+    readonly root: string;
+    // The source file in force. Null before the first directive, empty while the lines are hidden.
+    path: string | null;
+    line: uint32;
+    at: uint32;
+
+    constructor(root: string) {
+        this.root = root;
+        this.path = null;
+        this.line = 0;
+        this.at = 0;
+    }
+
+    place(this: mut<Mapping>, lines: mut<string[]>, site: Line): void {
+        if (this.root.isEmpty()) {
+            return;
+        }
+        const current = this.path;
+        const path = site.path.startsWith("/") ? site.path : this.root + site.path;
+        if (site.hidden || site.line > 16707565 || !directive(path)) {
+            if (current === null || current !== "") {
+                lines.push("#line hidden");
+                this.path = "";
+            }
+            if (!site.hidden) {
+                lines.push(`// source ${site.line} ${quoted(site.path)}`);
+            }
+            return;
+        }
+        if (current === null || path !== current) {
+            lines.push(`#line ${site.line} "${path}"`);
+            this.path = path;
+        } else if (this.line + (lines.len() - this.at) !== site.line) {
+            lines.push(`#line ${site.line}`);
+        } else {
+            return;
+        }
+        this.line = site.line;
+        this.at = lines.len();
+    }
+
+    end(lines: mut<string[]>): void {
+        if (this.path !== null) {
+            lines.push("#line default");
+        }
+    }
+}
+
 export function control(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
@@ -41,17 +125,21 @@ export function control(
     }
     let stack: Piece[] = [];
     pushNodes(stack, row, indent, 0);
-    render(symbols, lines, row, stack, tree);
+    let map = new Mapping(symbols.sourceRoot);
+    render(symbols, lines, map, stack, new Origin(row, tree));
+    map.end(lines);
 }
 
 export function actions(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     const nodes: borrow<uint32[]> = row.blocks[0].nodes;
+    let map = new Mapping(symbols.sourceRoot);
     for (let i: uint32 = 0; i < nodes.len(); i += 1) {
         lines.push(`            case ${i}:`);
         let stack: Piece[] = [new Piece("                ", "", nodes[i])];
-        render(symbols, lines, row, stack, null);
+        render(symbols, lines, map, stack, new Origin(row, null));
         lines.push("                break;");
     }
+    map.end(lines);
 }
 
 function fitsLine(line: string): boolean {
@@ -65,13 +153,25 @@ function fitsLine(line: string): boolean {
     return true;
 }
 
+// The method that a render begins with, and the tree that has the methods nested in it.
+class Origin {
+    readonly row: borrow<Routine, row>;
+    readonly tree: borrow<Tree | null, tree>;
+    constructor(row: Routine, tree: Tree | null) {
+        this.row = row;
+        this.tree = tree;
+    }
+}
+
 function render(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
-    origin: Routine,
+    map: mut<Mapping>,
     stack: mut<Piece[]>,
-    tree: Tree | null,
+    from: Origin,
 ): void {
+    const origin: borrow<Routine> = from.row;
+    const tree: borrow<Tree | null> = from.tree;
     let current = origin.method;
     while (stack.len() !== 0) {
         const next = stack.pop();
@@ -81,6 +181,10 @@ function render(
         const id = next.node;
         const prefix = next.indent;
         if (id === null) {
+            const site = next.site;
+            if (site !== null) {
+                map.place(lines, site);
+            }
             lines.push(prefix + next.text);
             continue;
         }
@@ -120,9 +224,13 @@ function render(
         }
         const compact = is<Try>(value) ? simpleBlock(symbols, row, value.body) : null;
         const inlineBody = compact !== null && fitsLine(prefix + "try " + compact);
-        if (compact !== null && inlineBody) {
+        if (compact !== null && inlineBody && is<Try>(value)) {
+            map.place(lines, firstSite(row, value.body));
             lines.push(prefix + "try " + compact);
         } else {
+            if (mapped(row, value)) {
+                map.place(lines, row.sites[id]);
+            }
             lines.push(prefix + statement(symbols, row, value));
         }
         if (is<If>(value)) {
@@ -134,7 +242,9 @@ function render(
             braces(stack, row, prefix, value.yes);
         } else if (is<While>(value)) {
             if (value.after) {
-                stack.push(new Piece(prefix, `while (${childCode(symbols, row, value.condition)});`, null));
+                let test = new Piece(prefix, `while (${childCode(symbols, row, value.condition)});`, null);
+                test.site = row.sites[id];
+                stack.push(move(test));
             }
             braces(stack, row, prefix, value.body);
         } else if (is<For | ForEach>(value)) {
@@ -144,7 +254,9 @@ function render(
             if (last !== null) {
                 const tail = simpleBlock(symbols, row, last);
                 if (tail !== null && fitsLine(prefix + "finally " + tail)) {
-                    stack.push(new Piece(prefix, "finally " + tail, null));
+                    let short = new Piece(prefix, "finally " + tail, null);
+                    short.site = firstSite(row, last);
+                    stack.push(move(short));
                 } else {
                     braces(stack, row, prefix, last);
                     stack.push(new Piece(prefix, "finally", null));
@@ -160,16 +272,23 @@ function render(
     }
 }
 
+function firstSite(row: Routine, block: uint32): Line {
+    return row.sites[row.blocks[block].nodes[0]];
+}
+
 class Piece {
     readonly indent: string;
     readonly text: string;
     readonly node: uint32 | null;
     owner: uint32 | null;
+    // Where the statement within a literal text comes from.
+    site: Line | null;
     constructor(indent: string, text: string, node: uint32 | null) {
         this.indent = indent;
         this.text = text;
         this.node = node;
         this.owner = null;
+        this.site = null;
     }
 }
 
@@ -270,7 +389,9 @@ export function unopened(
     lines.push("        {");
     let stack: Piece[] = [];
     pushNodes(stack, row, "            ", block);
-    render(symbols, lines, row, stack, tree);
+    let map = new Mapping(symbols.sourceRoot);
+    render(symbols, lines, map, stack, new Origin(row, tree));
+    map.end(lines);
     lines.push("        }");
 }
 
@@ -378,7 +499,9 @@ function catches(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: st
         const brief = fault === null ? simpleBlock(symbols, row, caught) : null;
         const header = `catch (${symbols.support("Fault")}) `;
         if (brief !== null && fitsLine(prefix + header + brief)) {
-            stack.push(new Piece(prefix, header + brief, null));
+            let short = new Piece(prefix, header + brief, null);
+            short.site = firstSite(row, caught);
+            stack.push(move(short));
         } else {
             stack.push(new Piece(prefix, "}", null));
             pushNodes(stack, row, prefix + "    ", caught);

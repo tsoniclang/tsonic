@@ -53,12 +53,16 @@ export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
     design();
 }
 
-/** [lld] Give each supplied continuation one legal labelled destination. Follow the exact guard, action, residual failure and installation edges. Never compare suffixes. Keep one label per reachable StepRef, including Guarded.join. Schedule successors by identity without copying a common tail. */
+/** [lld]
+ * Write the supplied steps from start up to stop as nested ifs. Follow the exact guard, action, residual failure and installation edges.
+ * Both arms of a guard end at its join, which follows after the if, so each reachable step is written once and nothing jumps.
+ */
 export function writeGeneral(
     frame: mut<Frame>,
     source: Source,
-    start: StepRef,
+    start: StepRef | null,
     installation: uint32 | ContentCall | null,
+    stop: StepRef | null,
 ): void {
     design();
 }

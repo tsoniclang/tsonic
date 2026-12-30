@@ -115,7 +115,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (is<Refusal>(exports)) {
         return refused(exports);
     }
-    let layout = new Layout(shapes, options.test, options.sourceRoot);
+    let layout = new Layout(shapes, options.test);
     const driver = selected.facts.driver.executor;
     let executor = "";
     if (driver !== null) {
@@ -189,6 +189,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.push(messages());
     }
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0);
+    symbols.sourceRoot = options.sourceRoot;
     if (!storage(project, layout, types, tree, used.pointerIdentity)) {
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }

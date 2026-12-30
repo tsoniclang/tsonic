@@ -10,6 +10,8 @@ export class Symbols {
     readonly executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
+    // From the folder of a generated file to the folder of the project. Empty without sources on disk.
+    sourceRoot: string;
     readonly hidden: Set<string>;
     scope: Set<string>;
     nullable: Set<uint32>;
@@ -38,6 +40,7 @@ export class Symbols {
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
         this.runtime = runtime;
+        this.sourceRoot = "";
         this.hidden = conflicts(tree, types);
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();

@@ -111,8 +111,8 @@ export class Frame {
     }
 }
 
-/** [lld] Map the supplied module and half-open range to the native source mark. */
-export function mark(program: Program, root: string, site: SourceSite): Line {
+/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. */
+export function mark(program: Program, site: SourceSite): Line {
     design();
 }
 

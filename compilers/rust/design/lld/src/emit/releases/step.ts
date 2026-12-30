@@ -12,6 +12,10 @@ import type { TypeId } from "@types/rows/type-rows";
 import { type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 
+/** [lld]
+ * Write the end of each field, the parts of the language first. A field of a group goes on the work stack of that group. A loan and a
+ * field without an end of its own get no step: Rust drops what stays in the value.
+ */
 export function schedule(
     tree: mut<Tree>,
     program: Program,

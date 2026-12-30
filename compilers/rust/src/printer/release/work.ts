@@ -1,9 +1,10 @@
 import { type mut, type uint32 } from "@platform/core";
-import { decimal } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Queue, Work } from "../../tree/work.js";
+import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
-import { printType } from "../types.js";
+import { renderType } from "../types.js";
 import { endCall } from "./header.js";
 
 export function queues(out: mut<Writer>, tree: Tree): void {
@@ -12,11 +13,35 @@ export function queues(out: mut<Writer>, tree: Tree): void {
     }
 }
 
+function carriesLifetime(tree: Tree, type: Type): boolean {
+    const inner = type.inner;
+    const second = type.second;
+    return (
+        type.lifetime ||
+        type.name === "&" ||
+        type.name === "&mut" ||
+        (inner !== null && carriesLifetime(tree, tree.types.at(inner))) ||
+        (second !== null && carriesLifetime(tree, tree.types.at(second)))
+    );
+}
+
+// Whether a value on the work stack of the group holds a loan.
+export function tied(tree: Tree, name: string): boolean {
+    for (let i: uint32 = 0; i < tree.queues.work.count(); i += 1) {
+        const row = tree.queues.work.row(i);
+        if (row.queue.name === name && carriesLifetime(tree, row.type)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
     const executor = group.executor;
     out.text("pub enum ");
     out.text(group.name);
-    out.text(" {");
+    const loans = tied(tree, group.name);
+    out.text(loans ? "<'a> {" : " {");
     out.depth += 1;
     for (let i: uint32 = 0; i < tree.queues.work.count(); i += 1) {
         const row = tree.queues.work.row(i);
@@ -30,7 +55,7 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
         if (row.action === "range") {
             out.text("<");
         }
-        printType(out, tree, row.type);
+        renderType(out, tree, row.type, loans);
         if (row.action === "range") {
             out.text(" as IntoIterator>::IntoIter");
         }
@@ -47,7 +72,7 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
         out.text(">");
     }
     out.text(" for ");
-    out.text(group.name);
+    out.text(loans ? concat(group.name, "<'_>") : group.name);
     out.text(entersSteps(tree, group.name) ? " { fn resume(self, steps" : " { fn resume(self, _");
     out.text(": &mut tsonic_runtime::Steps<Self");
     if (executor !== null) {

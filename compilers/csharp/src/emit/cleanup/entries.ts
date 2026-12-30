@@ -26,13 +26,13 @@ import {
     type Event,
     FinalizeAt,
 } from "@program/targets/control/events";
-import { ContentCall, jump } from "./general.js";
+import { ContentCall } from "./general.js";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { replace } from "lang:storage";
 import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Type } from "../../tree/type.js";
-import { Declare, Label, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
-import { Syntax, Reference } from "../../tree/expression.js";
+import { Declare, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
+import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
 import { type Point, BindingRef } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
@@ -85,7 +85,7 @@ export function enterCleanup(
                 writeOrdered(frame, source, entry, region.form);
             }
         } else if (is<StepRef>(work)) {
-            writeGeneral(frame, source, work, installation);
+            writeGeneral(frame, source, work, installation, null);
         }
         frame.samples = move(previous);
         const next = entry.success;
@@ -200,54 +200,46 @@ export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
     }
 }
 
+function sameStep(left: StepRef, right: StepRef | null): boolean {
+    return right !== null && left.position === right.position && left.plan.position === right.plan.position;
+}
+
+// The steps from start up to stop. Both arms of a guard end at its join, so each step is written once.
 export function writeGeneral(
     frame: mut<Frame>,
     source: Source,
-    start: StepRef,
+    start: StepRef | null,
     installation: uint32 | ContentCall | null,
+    stop: StepRef | null,
 ): void {
-    const rows = rowAt(source.cleanup.generals, start.plan.position);
-    let first = start;
-    while (true) {
-        const step = rowAt(rows.steps, first.position);
-        if (is<Guarded>(step)) {
-            break;
-        }
-        action(frame, source, step, installation);
-        const next = step.success;
-        if (next === null) {
-            return;
-        }
-        first = next;
-    }
-    const base = frame.nextLabel;
-    const finish = base + rowCount(rows.steps);
-    frame.nextLabel = finish + 1;
-    let pending: uint32[] = [first.position];
-    let written = new Set<uint32>();
-    const origin = frame.line;
-    for (let i: uint32 = 0; i < pending.len(); i += 1) {
-        const at = pending[i];
-        if (!written.insert(at)) {
+    let next = start;
+    while (next !== null && !sameStep(next, stop)) {
+        const step = rowAt(rowAt(source.cleanup.generals, next.plan.position).steps, next.position);
+        if (!is<Guarded>(step)) {
+            action(frame, source, step, installation);
+            next = step.success;
             continue;
         }
-        frame.emit(new Label(base + at));
-        const row = rowAt(rows.steps, at);
-        if (is<Guarded>(row)) {
-            const test = flag(frame, row.sample, true);
-            const yes = frame.routine.child();
-            frame.routine.enter(yes);
-            jump(frame, pending, row.yes, base, finish);
-            frame.routine.leave();
-            frame.emit(new If(test, yes, null));
-            jump(frame, pending, row.no, base, finish);
-            continue;
+        const join = step.join;
+        const end = join === null ? stop : join;
+        const yes = frame.routine.child();
+        frame.routine.enter(yes);
+        writeGeneral(frame, source, step.yes, installation, end);
+        frame.routine.leave();
+        const no = frame.routine.child();
+        frame.routine.enter(no);
+        writeGeneral(frame, source, step.no, installation, end);
+        frame.routine.leave();
+        const empty = frame.routine.blocks[no].nodes.len() === 0;
+        const test = flag(frame, step.sample, true);
+        if (frame.routine.blocks[yes].nodes.len() !== 0) {
+            frame.emit(new If(test, yes, empty ? null : no));
+        } else if (!empty) {
+            const other = frame.add(new Negated(new Child(test)));
+            frame.emit(new If(other, no, null));
         }
-        action(frame, source, row, installation);
-        jump(frame, pending, row.success, base, finish);
+        next = join;
     }
-    frame.emit(new Label(finish));
-    frame.line = origin;
 }
 
 function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
@@ -255,7 +247,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
     const failure: borrow<Departure | null> = row.failure;
     const block = frame.routine.child();
     frame.routine.enter(block);
-    frame.line = mark(source.program, source.layout.sourceRoot, row.site);
+    frame.line = mark(source.program, row.site);
     applyChanges(frame, source, row.before);
     const work: borrow<Work> = row.work;
     if (is<EndRange>(work) && is<ContentCall>(installation)) {
