@@ -11,7 +11,8 @@ thread_local! {
 // lazy statics before measuring, and retain that allocation on drain.
 pub fn prepare() { NOTES.with_borrow_mut(|items| items.reserve(256)); }
 pub fn record(value: i32) { NOTES.with_borrow_mut(|items| items.push(value)); }
-pub fn notes() -> Vec<i32> { NOTES.with_borrow_mut(|items| items.drain(..).collect()) }
+// A long run leaves no storage behind that a later measurement would count.
+pub fn notes() -> Vec<i32> { NOTES.with_borrow_mut(|items| std::mem::replace(items, Vec::with_capacity(256))) }
 pub fn drain() -> i32 { notes().into_iter().fold(0, i32::wrapping_add) }
 pub fn fail_close() -> Result<(), Failure> {
     record(1);

@@ -10,7 +10,7 @@ import {
     signalLeft,
 } from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
-import { BindingRef, Point, StatementRef, samePoint } from "@core/bodies/structure";
+import { Point, StatementRef, samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { arithmetic, checked, logicalRight } from "../values/number.js";
 import {
@@ -134,7 +134,7 @@ import { operand, writeExpression, writeKeys, writeUse } from "../expressions/ex
 import { assembleReceiver } from "../expressions/construction.js";
 import { enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
-import { bindValue, ownerValue, save, moduleConstant } from "../expressions/places.js";
+import { bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -543,25 +543,13 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     frame.statement(choice);
 }
 
-// A named constant stays its own pattern. Text has no constant that a pattern could name.
-function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId | null {
-    const source = page.body.expression(key.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    if (!is<Read>(kind) || is<BindingRef>(kind.root) || !page.program.types.kind(source.type).numeric()) {
-        return null;
-    }
-    if (page.layout.selection.constantLoanEscapes(kind.root)) {
-        return null;
-    }
-    return moduleConstant(frame, page, kind.root);
-}
-
 function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
     if (initial !== null) {
         writeStatement(frame, page, initial);
     }
     if (!starts(page, node)) {
+        point(frame, page, node.onContinue);
         return;
     }
     const label = id.position;

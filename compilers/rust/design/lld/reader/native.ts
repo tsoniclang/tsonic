@@ -42,9 +42,10 @@ export class Declared {
 
 /** [lld]
  * The first difference between a declared function and the Rust function that it names, with both signatures.
- * The text is empty when the types agree. The origins of a returned loan belong to the declaration.
+ * The text is empty when the types agree. The origins of a returned loan belong to the declaration. The conversion of the
+ * call decides `owned` and `once`, the adapter adds the executor to a callback, and Rust resolves an input `impl Trait`.
  */
-export function compareFunction(link: Link, declared: Declared): string {
+export function compareFunction(link: Link, declared: Declared, executor: string): string {
     design();
 }
 

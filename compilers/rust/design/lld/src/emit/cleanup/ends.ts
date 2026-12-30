@@ -18,7 +18,7 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
     design();
 }
 
-/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. */
+/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. A structure of any depth ends by the loop of its own release, not by one nested drop for each level. */
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     design();
 }

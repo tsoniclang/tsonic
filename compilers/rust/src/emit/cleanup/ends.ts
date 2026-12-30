@@ -111,7 +111,11 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             return;
         }
         const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
-        frame.statement(new Destroy(value, true, false));
+        // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
+        const type = page.body.binding(end.binding).type;
+        const own = page.layout.ends(type) && !page.layout.drops(page.program, type);
+        const executor = own && page.layout.releaseExecutor(type) !== null;
+        frame.statement(new Destroy(value, !own, executor));
     }
 }
 

@@ -173,6 +173,37 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     return frame.add(new Reference(index));
 }
 
+// C# has no lambda over a member of a struct, or over an input that is a reference. A loan that is stored
+// there leaves its holder first, and the lambda takes the copy: `var value = this.guard;`.
+export function outsideHolder(frame: mut<Frame>, source: Source, place: Location, value: uint32): uint32 {
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return value;
+    }
+    const index = frame.homes.local(root);
+    const holder = frame.routine.variables[index];
+    const member = frame.routine.receiver !== null && frame.routine.receiver === index && holder.type.storage();
+    if (holder.type.address || (holder.mode.isEmpty() && !member)) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = holder.type;
+    let result = frame.add(new Reference(index));
+    let owner = source.body.binding(root).type;
+    let left = false;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        result = projection(frame, source, part, result, owner);
+        owner = part.type;
+        if (!left && frame.routine.expressionTypes[result].address) {
+            result = frame.keep(result);
+            left = true;
+        }
+    }
+    frame.type = outer;
+    return left ? result : value;
+}
+
 export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
     const root = place.root;
     if (is<BindingRef>(root)) {
@@ -289,6 +320,11 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
             frame.type = outer;
             return loan;
         }
+    }
+    if (whole !== null) {
+        selected = outsideHolder(frame, source, whole, selected);
+    } else if (place !== null) {
+        selected = outsideHolder(frame, source, place, selected);
     }
     const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [selected]));
     frame.type = outer;
