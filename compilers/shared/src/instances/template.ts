@@ -15,7 +15,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import { kindBoolean } from "../types/domains/domains.js";
+import { Choose } from "../core/operations/control.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import type { Scalar } from "../types/domains/value.js";
@@ -177,18 +177,19 @@ export class Template {
     readonly undecided: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {
-        let open = false;
+        let hasStatic = false;
         for (let i: uint32 = 0; i < whole.references.constants.count(); i += 1) {
-            const row = constants.at(whole.references.constants.at(i));
-            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) {
-                open = true;
+            if (is<StaticConstant>(constants.at(whole.references.constants.at(i)))) {
+                hasStatic = true;
+                break;
             }
         }
+        let open = false;
         for (let i: uint32 = 0; !open && i < whole.count(); i += 1) {
             const rows: borrow<BodyRows> = whole.body(i).rows;
             for (let j: uint32 = 0; !open && j < rows.operations.count(); j += 1) {
                 const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-                if (is<Test>(op) && asks(types, rows, op)) {
+                if ((hasStatic && is<Choose>(op)) || (is<Test>(op) && asks(types, rows, op))) {
                     open = true;
                 }
             }

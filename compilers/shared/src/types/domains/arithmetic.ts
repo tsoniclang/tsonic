@@ -1,6 +1,10 @@
 import { domainBFloat16, domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
 import { floating } from "./domains.js";
 import {
+    type Relation,
+    orderOf,
+    relationEqual,
+    relationNotEqual,
     type NumericOperation,
     modeTarget,
     type Fault,
@@ -197,6 +201,19 @@ export class Calculation {
             return new NumericBits(0, 0, 0, negative ? 0xff80_0000 : 0x7f80_0000);
         }
         throw new Error("Fixed integer exceeds float64 range");
+    }
+
+    relates(
+        this: mut<Calculation>,
+        relation: Relation,
+        domain: NumericDomain,
+        left: NumericBits,
+        right: NumericBits,
+    ): boolean {
+        if (relation.same(relationEqual) || relation.same(relationNotEqual)) {
+            return this.equal(left, right, domain) === relation.same(relationEqual);
+        }
+        return this.compare(orderOf(relation), domain, left, right);
     }
 
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean {

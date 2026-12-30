@@ -214,6 +214,22 @@ test("a retained dependent addition must fit the selected width", () => {
     assert.deepEqual(selectedArm(false, "int16").result, { accepted: ["run"] });
 });
 
+test("a static numeric comparison chooses an arm before checking dependent arithmetic", () => {
+    function checked(guard, n) {
+        const source = `function f<N extends comptime<uint32>>(): uint32 {
+            const small = ${guard};
+            return small ? 0 : N - 1;
+        }
+        export function run(): uint32 { return f<${n}>(); }`;
+        return current.check(projectOf({ source, library: true, ambient: { app: ["lang:all"] } }));
+    }
+    for (const guard of ["N === 0", "0 >= N", "N < 1", "N + 1 === 1", "!(N !== 0)"]) {
+        assert.deepEqual(checked(guard, 0), { accepted: ["run"] }, guard);
+        assert.deepEqual(checked(guard, 2), { accepted: ["run"] }, guard);
+    }
+    assert.equal(checked("N > 0", 0).refused[0].code, "CONST03");
+});
+
 test("wrapping arithmetic infers a literal from either peer and requires an integer", () => {
     const declaration = 'import { wrappingAdd as sum, wrappingPower as pow } from "lang:arithmetic";';
     assert.equal(check("uint8", "sum(1,uint8(255))", declaration), "UInt8");

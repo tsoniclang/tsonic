@@ -9,13 +9,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { Calculation as Arithmetic, IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
-import {
-    orderOf,
-    type NumericOperation,
-    platformPower,
-    relationEqual,
-    relationNotEqual,
-} from "../../types/domains/operators.js";
+import { type NumericOperation, platformPower, relationEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import {
     MadeBody,
@@ -76,10 +70,7 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
     } else if (is<Scalar>(right)) {
         if (is<NumericDomain>(subject)) {
             let arithmetic = new Arithmetic();
-            if (!relation.same(relationEqual) && !relation.same(relationNotEqual)) {
-                return truth(arithmetic.compare(orderOf(relation), subject, left.bits, right.bits));
-            }
-            equal = arithmetic.equal(left.bits, right.bits, subject);
+            return truth(arithmetic.relates(relation, subject, left.bits, right.bits));
         } else {
             equal = left.bits.word3 === right.bits.word3;
         }

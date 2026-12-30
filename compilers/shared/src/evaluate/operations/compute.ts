@@ -17,7 +17,6 @@ import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
 import {
     NumericOperation,
-    orderOf,
     compareIdentity,
     compareText,
     type Fault,
@@ -147,10 +146,7 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     }
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
-    if (equality) {
-        return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);
-    }
-    return machine.calculation.compare(orderOf(relation), subject, left, right);
+    return machine.calculation.relates(relation, subject, left, right);
 }
 
 function bound(machine: Machine, source: Source, code: Verified, bound: Bound): Fault | null {
