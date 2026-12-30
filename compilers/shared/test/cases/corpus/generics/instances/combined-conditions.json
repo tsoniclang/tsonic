@@ -27,10 +27,16 @@
           "refused": [
             {
               "code": "BOUND01",
-              "at": "Width<sum<A, B>>",
-              "start": 1124,
-              "end": 1140,
-              "related": []
+              "at": "initial<Result<Money, string>, 2, 3>()",
+              "start": 1397,
+              "end": 1435,
+              "related": [
+                {
+                  "at": "Width<sum<A, B>>",
+                  "start": 1124,
+                  "end": 1140
+                }
+              ]
             }
           ]
         }
@@ -83,8 +89,8 @@
             {
               "code": "BOUND01",
               "at": "Five",
-              "start": 425,
-              "end": 429,
+              "start": 415,
+              "end": 419,
               "related": [
                 {
                   "at": "Width<sum<A, 2>>",
@@ -100,7 +106,7 @@
           "library": true,
           "refused": [
             {
-              "code": "BIND03",
+              "code": "KIND01",
               "at": "size<T>",
               "start": 101,
               "end": 108,

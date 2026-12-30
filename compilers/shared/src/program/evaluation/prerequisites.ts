@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { issueCONST03, issueKIND03 } from "../../diagnostics/codes.js";
+import { issueCONST03, issueKIND01, issueKIND03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
@@ -25,6 +25,7 @@ import {
     NeedConstant,
     NeedExpression,
     NeedHeader,
+    Pending,
     PrerequisiteAnswer,
 } from "../../signatures/inputs/inputs.js";
 import type { Span } from "../../source/span.js";
@@ -61,6 +62,7 @@ import { followMember, headersOf, unread, Walk } from "../search/walk.js";
 const typing: uint32 = 0;
 const asking: uint32 = 1;
 const calculating: uint32 = 2;
+const reading: uint32 = 3;
 
 // Gives every source what it needs before its types are checked. A step reads its state again after its needs.
 export class Order {
@@ -151,7 +153,7 @@ export class Order {
     private blocked(
         this: mut<Order>,
         bindings: Bindings,
-        id: DeclarationId,
+        id: DeclarationId | Pending,
         first: uint32,
         reports: mut<Reports>,
     ): boolean {
@@ -166,6 +168,10 @@ export class Order {
             }
             const entry: Entry = this.path.at(spare);
             return this.giveUp(entry);
+        }
+        if (is<Pending>(id)) {
+            reports.report(Finding.plain(issueKIND01, bindings.syntax().span(id.site()), null));
+            return false;
         }
         return this.path.cycle(bindings, id, first, createList<Span>(), reports);
     }
@@ -643,6 +649,7 @@ export class Order {
         bindings: Bindings,
         tasks: mut<HeaderTasks>,
         id: HeaderId,
+        entering: boolean,
         reports: mut<Reports>,
     ): boolean {
         const state = tasks.state(id);
@@ -650,7 +657,16 @@ export class Order {
             return false;
         }
         if (is<Finished>(state)) {
+            if (!entering) {
+                this.active.pop();
+            }
             return this.done();
+        }
+        if (entering) {
+            const first = this.active.insert(id.position, reading, this.path.count());
+            if (first !== null) {
+                return this.blocked(bindings, state, first, reports);
+            }
         }
         const need = state.input;
         let answer: HeaderId | ConstantAnswer | null = null;
@@ -715,16 +731,18 @@ export class Order {
     ): boolean {
         if (is<NeedExpression>(next)) {
             popRow(this.work);
+            this.path.leave();
             appendRow<Step>(this.work, new Question(next.site, next.owner, true, null));
             return true;
         }
         if (is<NeedCalculation>(next)) {
             popRow(this.work);
+            this.path.leave();
             appendRow<Step>(this.work, Question.required(bindings, next.request));
             return true;
         }
         if (is<NeedHeader>(next)) {
-            return this.header(bindings, tasks, next.header, reports);
+            return this.header(bindings, tasks, next.header, entering, reports);
         }
         if (is<NeedResult>(next)) {
             return this.result(bindings, tasks, next, entering, reports);
