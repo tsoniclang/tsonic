@@ -117,7 +117,7 @@ Use complete for the projected completion of a handoff, installation, scalar upd
 
 Keep each call operand in native argument order while it can remain an expression. A plain callee name in a call such as `add(7)` is read by JS before the arguments even when the name is mutable. Before placing a later child's prefix statements, materialize the earlier outstanding operands from left to right. Do the same before a handoff with changes or an invocation with its own failure handler. A dispatch receiver used twice, a property used as a standalone function, machine operands and substituted kernel launches require prepared values. No argument failure may enter an invocation-only handler. This happens while writing the call, before building its invocation.
 
-Dispatch `ReplaceValue` before interpreting any carrier. It is an exchange even if the value itself is a carrier. Its first prepared input holds the checked location, its second the complete replacement. After both evaluations read the old occupant once, store the prepared value immediately and return the old owner. An exchange has no old-value end.
+Dispatch `ReplaceValue` before interpreting any carrier. It is an exchange even if the value itself is a carrier. Its first prepared input holds the checked location, its second the complete replacement. After both evaluations read the old occupant once if required, store the prepared value immediately and return the displaced owner when used. A discarded exchange without a save or native release still writes the selected location. It does not load the old value. An exchange has no old-value end.
 
 For construction keep a single receiver. Staged objects and plain constructor receivers create an own data slot in the initial literal for a declared JavaScript setter key such as `__proto__`. Use the existing computed literal key spelling. This reserves native storage only. The first selected install still writes the value at its own event. Use literals when acquisitions, marks, checks and failure work stay at the right instants. A direct list item requires silent observation, acquisition, Literal.install and Use.convert wherever present. For a non-silent step use staged construction so no prefix moves ahead of an earlier element or spread. A field group binds one source through declare, then the writer visits each selected initializer once. A source already saved in the group binding has no second declaration. An array range reads `Event.giveTo` at its own install. Require identity with the enclosing store, private native storage and the supplied active arm before extending the original at replacement. Until then keep the old list intact, prepare only the authorized suffix and retain its failure work. With no permission use the specified copy. A zero Fill has no operands and creates independent mutable elements.
 
@@ -133,7 +133,7 @@ While writing one Store value, Frame keeps the destination StatementRef. Open a 
 
 Use the fifth NativeSlots argument to request the selected async end permission described in [Ending an async sequence](#ending-an-async-sequence).
 
-At a machine call read the invocation point and result type from the expression of its Use. For a list removal with Use.discarded, no Use.save and no native release for the result, keep the evaluated arguments, bounds check and splice. Omit the result selection at index zero. Preserve that selection for a saved, released or observed value. Packed storage keeps its helper. Never infer demand by walking outward from the call.
+At a machine call read the invocation point and result type from the expression of its Use. The same result rule applies to exchange and removal. Use.discarded, no Use.save and no native release together permit omitting the old value. Keep the evaluated arguments and bounds check. For a list removal keep the splice. Omit the result selection at index zero. Preserve that selection for a saved, released or observed value. Packed storage keeps its helper. Never infer demand by walking outward from the call.
 
 For a lent literal the JavaScript activation or the object itself keeps the value alive across suspension, including when Use.literalLoanEscapes is true. No temporary native pointer to literal storage escapes. Use the selected constantLoanEscapes for named constants, including a binding retained over a wait.
 
@@ -344,6 +344,8 @@ The layer order for types, selection, emission, the native tree, printer and pro
 The printer sees the JS tree, native bindings and marks. It has no access to selected bodies. See the [field choices](answers.md) and [worked emissions](readings.md).
 
 ## Testing the writer through selected inputs
+
+For replacement, observe reads and writes separately at an incoming object field and an indexed element. An unused scalar result writes once with no read. A used result reads the same place once before writing. An out-of-bounds destination fails before any write. Keep the old owner for an end even when the expression statement discards its result.
 
 In the layout test client ask request.selection.facts.hasDuty for the named input type. Keep the fixture that names types outside the selected entries. For array inputs exercise traversal, unpacking and spread with a throwing iterator to distinguish indexing from iteration.
 

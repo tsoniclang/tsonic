@@ -13,8 +13,8 @@ export function directMachine(source: Source, target: MachineTarget, result: Typ
     design();
 }
 
-/** [lld] Read the invocation event from the selected call at use.expression. Pass the use of a removed element to remove as unused only for a discarded, unsaved result without a native end. */
-/** [lld] Storage works on the block value in every position, including both transfer operands. Handle ReplaceValue before carrier dispatch. After both inputs are ready, read the selected address once, install the replacement and yield the displaced owner without an end. Emit the matching intrinsic, typed array operation or runtime call. Honor width, ordering, failure location and replacement. Diagnose unsupported devices or cross-agent storage at the supplied site. */
+/** [lld] Read the invocation event from the selected call at use.expression. For exchange and removal omit the displaced value only for a discarded, unsaved result without a native end. */
+/** [lld] Storage works on the block value in every position, including both transfer operands. Handle ReplaceValue before carrier dispatch. After both inputs are ready, load the selected place once if its old value is needed. Always install the replacement and leave the displaced owner to its selected consumer. Emit the matching intrinsic, typed array operation or runtime call. Honor width, ordering, failure location and replacement. Diagnose unsupported devices or cross-agent storage at the supplied site. */
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
