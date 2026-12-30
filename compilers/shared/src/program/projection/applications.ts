@@ -284,8 +284,8 @@ export class Methods implements Projection {
         if (!is<CallableHeader>(header)) {
             throw new Error("Missing supplier header");
         }
-        const owner = header.receiver === null ? null : receiver;
-        const applied = new Application(method, owner).bind(this.headers, actuals, this.site, reports);
-        return applied === null ? null : new InstanceKey(method, owner, applied.actuals(), null);
+        const supplierOwner = header.receiver === null ? null : receiver;
+        const applied = new Application(method, supplierOwner).bind(this.headers, actuals, this.site, reports);
+        return applied === null ? null : new InstanceKey(method, supplierOwner, applied.actuals(), null);
     }
 }
