@@ -661,6 +661,44 @@ export function callableLinks(api) {
     }
 }
 
+export function closureEnds(api) {
+    for (const [action, expected] of [
+        ["", false],
+        ["f();", false],
+        ["let held = new Resource(); f = move((): void => { held = new Resource(); });", true],
+    ]) {
+        const source = `
+            class Resource { @drop end(this: mut<Resource>): void { throw new Error("release"); } }
+            function apply(f: mut<() => void>): void { ${action} }
+            export function run(n: int32): int32 {
+                let total = n;
+                let add = (): void => { total += 3; };
+                apply(add);
+                return total;
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const slot = body.bindings.findIndex(b => b.name === "add");
+        assert.notEqual(slot, -1);
+        assert.equal(body.bindings[slot].storage.directCallOnly, false);
+        const cleanup = api.textFullCleanup(body);
+        const steps = cleanup.generals.flatMap(plan => plan.steps);
+        const actions = steps.filter(step => api.variantStep(step) === "Action").map(step => step.value);
+        const released = [...actions, ...orderedEnds(api, cleanup)].some(
+            ({ work }) => api.variantWork(work) === "EndValue" && work.value.value.root.value.position === slot,
+        );
+        assert.equal(released, expected, action);
+        if (!action) assert.equal(body.signature.fails, false);
+        if (!expected) {
+            assert.equal(
+                steps.some(step => api.variantStep(step) === "Guarded"),
+                false,
+            );
+        }
+    }
+}
+
 export function closureUses(api) {
     const fn = "const f = (n: int32): int32 => n + 1;";
     const bump = "let n: int32 = 0; let bump = (): void => { n += 1; }; bump(); bump(); return n;";

@@ -46,6 +46,7 @@ import {
     callableLinks,
     presentConversions,
     switchSubjects,
+    closureEnds,
     closureUses,
     closureExecutors,
     compileBodyClient,
@@ -189,6 +190,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("publish each selected interface widening once in supplier order", () => interfacePairs(api));
+    await context.test("end a lent closure only when its supplier requires it", () => closureEnds(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
