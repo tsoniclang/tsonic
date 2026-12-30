@@ -1,6 +1,5 @@
 import { start, end, slice } from "./positions";
-import { scalarText } from "./units";
-import { utf8Width } from "./utf8";
+import { scalarText, utf8Length } from "./units";
 
 export function isEmpty(this: string): boolean {
     return this === "";
@@ -15,11 +14,7 @@ export function characterCount(this: string): uint32 {
 }
 
 export function byteCount(this: string): uint32 {
-    let count: uint32 = 0;
-    for (const c of this) {
-        count += utf8Width(c.code);
-    }
-    return count;
+    return utf8Length(this);
 }
 
 export function fromCode(code: uint32): string | null {

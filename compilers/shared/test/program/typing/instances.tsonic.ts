@@ -23,7 +23,7 @@ import { move, type uint32 } from "../../../src/platform/core.js";
 import { settled } from "../../../src/program/types/declarations.js";
 import { kindInt32, kindString } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
-import { noArguments, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { noArguments, Quotes, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function identities(): boolean {
     let types = new Types();
@@ -57,13 +57,16 @@ export function identities(): boolean {
     keys.intern(new InstanceKey(first, null, a.actuals, null));
     keys.intern(new InstanceKey(first, integer, noArguments, null));
     keys.intern(new InstanceKey(first, integer, c.actuals, null));
-    // The place of an arrow makes a key of its own.
-    const place = new Id<Node>(3);
+    // The complete quotation group determines identity. Source offsets do not.
+    const place = new Quotes(3, 1, 0);
     const quoted = keys.intern(new InstanceKey(first, integer, a.actuals, place));
-    if (quoted.same(selected) || !keys.intern(new InstanceKey(first, integer, b.actuals, place)).same(quoted)) {
+    if (
+        quoted.same(selected) ||
+        !keys.intern(new InstanceKey(first, integer, b.actuals, new Quotes(3, 1, 12))).same(quoted)
+    ) {
         return false;
     }
-    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Id<Node>(4))).same(quoted)) {
+    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Quotes(4, 1, 0))).same(quoted)) {
         return false;
     }
     if (keys.count() !== 8 || keys.at(5).actuals.domain !== c.domain) {

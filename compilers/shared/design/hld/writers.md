@@ -195,7 +195,7 @@ remains reusable when its full key still matches.
    replacements, failed ends, close and residual work. Preserve the same
    exits and first-fault locations through native representation choices.
 
-Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `callableCount()`, `supplierType(i)` and `seenType(i)` for the distinct direct widening pairs. Shared owns dispatch node numbers. Use `facts.kernels.additionalHosts()` for the extra host numbers, `facts.contents.owned()` to propagate native storage requirements through ownership, and `Supply.at` and `Supply.repeated` to match selected external demands to supplied links.
+Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `callableCount()`, `supplierType(i)` and `seenType(i)` for the distinct direct callable widening pairs. Use `interfaceCount()`, `interfaceSupplier(i)` and `interfaceSeen(i)` for the corresponding pairs of interface views. A change of view introduces no new concrete supplier. Shared owns dispatch node numbers. Use `facts.kernels.additionalHosts()` for the extra host numbers, `facts.contents.owned()` to propagate native storage requirements through ownership, and `Supply.at` and `Supply.repeated` to match selected external demands to supplied links.
 
 ## Common writer outline
 

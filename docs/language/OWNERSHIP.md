@@ -147,8 +147,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   `replace(this.state, next(this.state))`, but not change, move or replace it
   or anything in it. Then both change places in one step that cannot fail.
   So the old value is still there, unchanged, if the place or the value fails.
-  Nothing is released. The place has to have a value. What the old value
-  holds goes into the result, and what the new one holds into the place.
+  Nothing is released. The place has to have a value. The result contains
+  the old value. For [loan checking](#how-long-a-stored-loan-lasts) the
+  two occurrences of the input type and the result share the same origins.
   **Reason:** behind a loan nothing can be moved out, because the place would
   be empty between two steps.
 
@@ -369,6 +370,71 @@ function edit(left: mut<Camera>, right: mut<Camera>): void {
 Legal as written. Move the write to `left` before the last use of `selected`
 and it fails. Taking another child from `selected` extends the restriction
 as far as the child, not just the variable spelling `selected`.
+
+### How long a stored loan lasts
+
+The rule is that a loan stays as long as the variable that may hold it is used.
+A release that reads a loan is also a use. A whole assignment ends the old
+value after the new value is ready and the old release has run. Calls follow
+the origins in their signatures.
+
+**Exchange.** Suppose a `View` holds a loan of its box. The place, input and
+result of `replace<T>` share one type `T`. Each output can hold the loans of
+either input. Discarding the result alone does not free `one`.
+
+```ts
+let v = new View(one);
+{ const old = replace(v, new View(two)); }
+one.n = 5;                       // refused while v is used below
+return v.box.n;
+```
+
+Use `v = new View(two)` to end the old loan when the old value is unwanted.
+
+**Emptying a collection.** A method can release every element while the
+variable still has the same origins. Here `D` stores a changing loan.
+
+```ts
+let m: D[] = [];
+m.push(new D(x));
+m.clear();
+x = 2;                          // refused while m is used below
+return m.len();
+```
+
+Use `m = []` to give the variable a new value with no loans.
+
+**Storing a loan in a borrowed value.** A caller can take its value back
+and move it. Do not make one part depend on a loan taken from another part
+of that same borrowed value. The relevant owner is the nearest borrowed
+container reached on each path.
+
+```ts
+// xs is a changing loan of a list of pairs.
+xs[0].b = new Many(xs[0].a.n);   // refused
+```
+
+Use a value from outside, for example `xs[0].b = new Many(other)`, with an
+origin the caller permits for that field.
+
+**Projecting through a shared loan.** Taking a field through a shared loan
+keeps the original loan live. A test can remove the null alternative while
+the remaining choice still borrows all of `k`.
+
+```ts
+const c: borrow<P | null> = flag ? x : k;
+if (c === null) return 0;
+const a: borrow<A> = c.a;
+k.n = 3;                        // refused while a uses the loan of k
+return a.n;
+```
+
+Take the fields directly. Where `x` may be null, first handle
+`flag && x === null` by returning zero. With a present `x`,
+`const a: borrow<A> = flag ? x.a : k.a` leaves the disjoint field `k.n`
+available. A holder with independent loans likewise keeps only the needed
+loan when the remaining uses touch a disjoint field and no release needs
+the other loan.
 
 ## Views and generic storage
 

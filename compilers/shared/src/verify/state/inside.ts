@@ -172,7 +172,7 @@ class Search {
         if (through.same(prior.way.through) && needs.same(prior.way.needs)) {
             return;
         }
-        const way = new Way(through, needs, reached.way.view);
+        const way = new Way(through, needs, reached.way.view, reached.way.extent);
         exchangeRow(this.rows, known, new Reached(reached.region, way));
         this.pending.append(known);
     }
@@ -215,7 +215,12 @@ class Search {
                     }
                     const through = supports.cells.union(from.way.through, entry.way.through);
                     const needs = supports.cells.union(from.way.needs, entry.way.needs);
-                    const way = new Way(supports.cells.add(through, cell), supports.cells.add(needs, cell), null);
+                    const way = new Way(
+                        supports.cells.add(through, cell),
+                        supports.cells.add(needs, cell),
+                        null,
+                        entry.way.extent,
+                    );
                     const id = supports.entryId(support, at);
                     this.add(supports, cell, id.position, new Reached(storage.around(entry.region), way));
                 }

@@ -32,7 +32,8 @@ import { BodyCheck, leftOut, parameterCount, waits, written } from "../closures/
 import { Argument, Inferred, type BoundPattern, type PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
 import { Equations, Slot, Slots, InputEquation } from "./equations.js";
-import type { Selected } from "../rows/targets.js";
+import type { TypedRows } from "../rows/body.js";
+import { DirectInput, InferredApplication, Selected } from "../rows/targets.js";
 import { free, Remainder, remainder } from "./unions.js";
 
 const unnamed =
@@ -605,7 +606,35 @@ export class Inference {
         );
     }
 
-    complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
+    private supplied(context: Context, rows: mut<TypedRows>, inferred: List<Inferred>, selected: Selected): Selected {
+        const first = rowCount(rows.directInputs);
+        const types = context.headers.types();
+        const receiver = selected.header.receiver !== null;
+        for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
+            const index = this.slots.variable(types, this.inputs.at(i));
+            if (index === null || index < this.call.written) {
+                continue;
+            }
+            const origin: Inferred = rowAt(inferred, index - this.call.written);
+            const scope = origin.scope;
+            if (scope === null || (context.scope !== null && scope.same(context.scope))) {
+                continue;
+            }
+            const parameter = types.parameterAt(selected.declaration, index);
+            if (parameter === null || rowCount(types.bounds.conditions(parameter)) === 0) {
+                continue;
+            }
+            appendRow(rows.directInputs, new DirectInput(index, receiver ? i + 1 : i));
+        }
+        const count = rowCount(rows.directInputs) - first;
+        if (count === 0) {
+            return selected;
+        }
+        const use = new InferredApplication(selected.actuals, first, count);
+        return new Selected(selected.declaration, selected.owner, use, selected.header, selected.bound);
+    }
+
+    complete(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): Selected | null {
         const declaration = this.call.callee.declaration;
         const list = typeParameters(context.bindings.syntax(), context.bindings.definition(declaration));
         if (list === null) {
@@ -641,6 +670,7 @@ export class Inference {
                 return null;
             }
         }
-        return this.call.callee.apply(context, node, actuals, inferred, reports);
+        const selected = this.call.callee.apply(context, node, actuals, inferred, reports);
+        return selected === null ? null : this.supplied(context, rows, inferred, selected);
     }
 }

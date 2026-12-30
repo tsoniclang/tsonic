@@ -7,7 +7,7 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, elementUse, EvaluationTarget } from "../../core/operations/call.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { isLocal, Slot, type SlotId } from "../../core/storage/slot.js";
 import { FunctionEnd, FunctionEnds } from "../../core/bodies/verified.js";
 import { Write } from "../../core/operations/transfer.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -226,11 +226,16 @@ export class Fallible {
         return move(ends);
     }
 
-    private owner(this: mut<Fallible>, records: Records, step: OwnerStep): boolean {
+    private owner(this: mut<Fallible>, records: Records, step: OwnerStep): uint32 {
         const root = records.subjects.root(step.subject);
-        return records.subjects.slot(root).same(step.subject)
-            ? this.slot(root)
-            : this.type(records.subjects.type(step.subject));
+        const type = records.subjects.type(step.subject);
+        if (!records.subjects.slot(root).same(step.subject)) {
+            return this.type(type) ? this.reasons.type(type) : 0;
+        }
+        if (!this.slot(root)) {
+            return 0;
+        }
+        return isLocal(this.course.body.rows.slots.at(root)) ? this.reasons.local(root) : this.reasons.type(type);
     }
 
     // Every list references earlier lists. Process each row once, including
@@ -251,7 +256,7 @@ export class Fallible {
             return this.reasons.either(this.lists.at(step.first.position), this.lists.at(step.second.position));
         }
         if (is<OwnerStep>(step)) {
-            return this.owner(records, step) ? this.reasons.type(records.subjects.type(step.subject)) : 0;
+            return this.owner(records, step);
         }
         const type = records.body.rows.places.at(step.place).type;
         return this.type(type) ? this.reasons.type(type) : 0;

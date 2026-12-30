@@ -1,6 +1,7 @@
 import type { Span } from "../../source/span.js";
 import { fit, FitSite } from "../../types/formation/static.js";
-import { Ranges } from "./ranges.js";
+import { Ranges, reserveAlias } from "./ranges.js";
+import { ConstructorHead } from "./named-types.js";
 import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
@@ -28,7 +29,7 @@ import {
     type TypeRow,
     type TypeList,
 } from "../../types/rows/type-rows.js";
-import { typeSource } from "../../names/declarations/symbol.js";
+import { DeclaredType, typeSource } from "../../names/declarations/symbol.js";
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { assumes } from "../../types/relations/relations.js";
 import { plainStorage } from "../../names/declarations/standard.js";
@@ -58,7 +59,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Application, binaryResult, declareBound, Kinds, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
-import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -80,29 +80,8 @@ class SignatureWork {
     }
 }
 
-export class InspectedHeaders {
-    substitutions: Substitutions | null;
-    rows: Declarations | null;
-
-    constructor() {
-        this.substitutions = null;
-        this.rows = null;
-    }
-
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
-        const fresh = new Substitutions(null);
-        let finished = move(formation);
-        const projections = move(finished.substitutions);
-        finished.substitutions = move(fresh);
-        this.substitutions = move(projections);
-        this.rows = move(rows);
-    }
-}
-
-// At a declaration the written facts already belong to its own formals.
-// Add only unconditional reverse equalities to a child. In a trial put the
-// projected premises and their reverse equalities in that child. A trial
-// cannot change a declaration's layout or publish caller obligations.
+// Declarations add only unconditional reverse equalities to a child. Trials
+// keep all projected premises local and never change the caller's obligations or layout.
 export class Premises {
     private plan: Scope;
     private trial: boolean;
@@ -194,6 +173,13 @@ export class SignatureFormation {
         this.substitutions = new Substitutions(new ValueRequirements());
         this.annotations = new Annotations(nodes);
         this.pending = new SignatureWork();
+    }
+
+    takeSubstitutions(this: owned<SignatureFormation>): Substitutions {
+        const empty = new Substitutions(null);
+        const checked = move(this.substitutions);
+        this.substitutions = move(empty);
+        return move(checked);
     }
 
     // Store all the fields before projecting the origins of a callable over this or another class.
@@ -392,6 +378,24 @@ export class SignatureFormation {
         return this.resume(bindings, types, range, reports) && before === reports.findingCount();
     }
 
+    constructorType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        types: mut<Types>,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const syntax = bindings.syntax();
+        const target = new DeclaredType(owner, bindings.definition(owner));
+        const template = this.annotations.get(target.site);
+        if (template === null || typeParameterCount(syntax, target.site) === 0) {
+            return null;
+        }
+        const head = new ConstructorHead(syntax, target, template);
+        return head.abstract(types, this.substitutions, null, reports, syntax.span(written));
+    }
+
     binders(
         this: mut<SignatureFormation>,
         bindings: Bindings,
@@ -400,6 +404,7 @@ export class SignatureFormation {
         reports: mut<Reports>,
     ): boolean {
         const syntax = bindings.syntax();
+        reserveAlias(bindings, id, types, this.annotations);
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) {
             return true;
@@ -756,9 +761,8 @@ export class SignatureFormation {
         return null;
     }
 
-    // Seal the root environment and establish lexical reverse
-    // evidence for unconditional equalities. Do not publish entry premises to the enclosing
-    // declaration. No reverse fact becomes an extra caller obligation.
+    // Seal the root with unconditional reverse facts. Entry premises stay local
+    // and reverse facts add no caller obligations.
     sealConditions(
         this: mut<SignatureFormation>,
         bindings: Bindings,

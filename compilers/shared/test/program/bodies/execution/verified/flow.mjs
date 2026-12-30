@@ -329,13 +329,15 @@ class VerifiedFlow {
                 }
                 this.slots.set(op.result.position, answer);
             } else if (op.operator) {
-                assert.equal(op.policy.label, "Wrapping");
+                assert.equal(op.policy.label, "Target");
                 assert.ok(["Add", "Subtract"].includes(op.operator.label));
                 const operand = value =>
                     this.api.proofConstant(value) ? this.literal(value.value) : this.place(value.value);
                 const a = operand(op.left),
                     b = operand(op.right);
-                this.slots.set(op.result.position, (op.operator.label === "Add" ? a + b : a - b) | 0);
+                const value = op.operator.label === "Add" ? a + b : a - b;
+                assert.equal(value, value | 0, "fixture must not rely on target overflow");
+                this.slots.set(op.result.position, value);
             } else if (op.comparison) {
                 if (!this.script.check(this.place(op.index.value), this.place(op.length.value))) {
                     return { raised: "The index is out of range" };

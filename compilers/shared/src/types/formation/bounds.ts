@@ -208,6 +208,21 @@ export class TypeBounds {
         return null;
     }
 
+    covering(left: SubjectId, right: SubjectId): SubjectId | null {
+        const a = this.subject(left);
+        const b = this.subject(right);
+        if (!subjectType(a).same(subjectType(b))) {
+            return null;
+        }
+        const first = subjectScope(a);
+        const second = subjectScope(b);
+        const parent = region(this.common(first, second));
+        if (region(first) === parent) {
+            return left;
+        }
+        return region(second) === parent ? right : null;
+    }
+
     join(
         this: mut<TypeBounds>,
         left: SubjectId,

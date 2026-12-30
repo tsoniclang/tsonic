@@ -96,7 +96,7 @@ export function pair(): string {
 }
 ```
 
-Defaults use names visible at the declaration. They must satisfy their bounds for every permitted earlier argument. A later parameter cannot supply an earlier default. Functions, methods and type constructor parameters have no defaults.
+Defaults use names visible at the declaration. They must satisfy their bounds for every permitted earlier argument. A later parameter cannot supply an earlier default. Functions and methods have no defaults.
 
 ## Omit a type and a size
 

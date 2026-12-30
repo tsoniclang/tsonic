@@ -1,3 +1,4 @@
+import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
@@ -15,6 +16,7 @@ import { rootScope } from "../../core/storage/marks.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import {
     Facts,
+    type FieldCut,
     ReachingWrite,
     neverFails,
     type Outcome,
@@ -138,17 +140,21 @@ function checkLoans(
     suppliers: Suppliers,
     handover: mut<Handover>,
     reports: mut<Reports>,
-): boolean {
+): Arena<FieldCut> | null {
     if (!lends(course.body, course.evidence)) {
-        return true;
+        return new Arena<FieldCut>();
     }
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions, false);
     if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) {
-        return false;
+        return null;
+    }
+    const cuts = rule.separations(reports);
+    if (cuts === null || !clean(rule.blame.journal, reports)) {
+        return null;
     }
     move(rule).finish();
-    return true;
+    return move(cuts);
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
@@ -417,9 +423,11 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     checkComparisons(course, rule.records);
     rule.records.indexWaits();
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) {
+    const cuts = checkLoans(course, rule, suppliers, handover, reports);
+    if (cuts === null || !owned) {
         return null;
     }
+    facts.cuts = move(cuts);
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) {
         return null;

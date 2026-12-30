@@ -40,6 +40,7 @@ import {
     listLen,
     ListAction,
     MachineTarget,
+    ReplaceValue,
     slicePart,
     listPop,
     listPush,
@@ -62,10 +63,10 @@ import {
 import type { ResultBinding } from "../../../types/rows/origins.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { valueType } from "./dispatch.js";
-import type { LoanFlow } from "../../loans/flow.js";
+import type { LoanFlow, LoanScope } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
 import type { Program } from "../../rows/program.js";
-import type { Facts } from "./facts.js";
+import type { Dispatch } from "./dispatch.js";
 
 // Part 24 §3. Only a proved list position can have an empty set of needs.
 const list: uint32 = 1;
@@ -75,6 +76,18 @@ const capacity: uint32 = 8;
 const removal: uint32 = 16;
 const readProjection: uint32 = 32;
 const changeProjection: uint32 = 64;
+
+export class StorageScope {
+    readonly scope: borrow<LoanScope, scope>;
+    readonly loans: borrow<LoanFlow, loans>;
+    readonly dispatch: borrow<Dispatch, dispatch>;
+
+    constructor(scope: LoanScope, loans: LoanFlow, dispatch: Dispatch) {
+        this.scope = scope;
+        this.loans = loans;
+        this.dispatch = dispatch;
+    }
+}
 
 export class StorageNeeds implements ImplicitlyCopyable {
     readonly lengthChange: boolean;
@@ -313,12 +326,16 @@ function storedOrigins(program: Program, type: TypeId, nodes: LoanNodes, stored:
 }
 
 // Outside is a shared sink. Keep each effect on the callable input.
-function boundaryEffects(program: Program, selected: Facts, stored: mut<Uint32Vector>): Uint32Vector {
+function boundaryEffects(program: Program, selected: StorageScope, stored: mut<Uint32Vector>): Uint32Vector {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let writes = zeros(nodes.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (!selected.outside.gives(type) || program.types.open(type) || !program.types.kind(type).same(kindCallable)) {
+        if (
+            !selected.scope.outside.gives(type) ||
+            program.types.open(type) ||
+            !program.types.kind(type).same(kindCallable)
+        ) {
             continue;
         }
         storedOrigins(program, type, nodes, stored);
@@ -329,8 +346,8 @@ function boundaryEffects(program: Program, selected: Facts, stored: mut<Uint32Ve
             }
         }
     }
-    for (let i: uint32 = 0; i < selected.index.constantCount(); i += 1) {
-        const id = selected.index.constantAt(i);
+    for (let i: uint32 = 0; i < selected.scope.index.constantCount(); i += 1) {
+        const id = selected.scope.index.constantAt(i);
         const value = program.value(id);
         if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) {
             storedOrigins(program, value.type, nodes, stored);
@@ -369,7 +386,7 @@ class Referents {
 
     readonly boundary: Uint32Vector;
 
-    constructor(program: Program, selected: Facts) {
+    constructor(program: Program, selected: StorageScope) {
         const loans: borrow<LoanFlow> = selected.loans;
         const count = loans.nodes.count();
         let stored = zeros(count);
@@ -439,15 +456,15 @@ class Referents {
 
 class Lists {
     private readonly program: borrow<Program, program>;
-    private readonly selected: borrow<Facts, selected>;
+    private readonly selected: borrow<StorageScope, selected>;
     private readonly number: uint32;
     private readonly code: borrow<Verified, program>;
 
-    constructor(program: Program, selected: Facts, number: uint32) {
+    constructor(program: Program, selected: StorageScope, number: uint32) {
         this.program = program;
         this.selected = selected;
         this.number = number;
-        this.code = selected.bodies.code(program, number);
+        this.code = selected.scope.bodies.code(program, number);
     }
 
     private node(slot: Taken): uint32 | null {
@@ -504,7 +521,13 @@ class Lists {
     }
 
     private parameter(called: uint32, position: uint32): uint32 {
-        return this.selected.loans.nodes.slots.listed(this.program, this.selected.bodies, called, false, position);
+        return this.selected.loans.nodes.slots.listed(
+            this.program,
+            this.selected.scope.bodies,
+            called,
+            false,
+            position,
+        );
     }
 
     private mayReplace(call: Call, position: uint32, slot: Id<Slot>, referents: Referents): boolean {
@@ -525,7 +548,7 @@ class Lists {
             const receiver = body.taken(body.at(call.inputs, 0));
             const type = valueType(this.program, body, receiver);
             return (
-                (type === null || this.selected.outside.gives(type)) &&
+                (type === null || this.selected.scope.outside.gives(type)) &&
                 !this.program.types.kind(body.slot(slot).type).same(kindSlice)
             );
         }
@@ -560,19 +583,23 @@ class Lists {
                 if (is<Id<InstanceKey>>(target)) {
                     const type = storedType(this.program.value(value));
                     if (type !== null && this.program.types.kind(type).same(kindList)) {
-                        groups.mark(this.parameter(this.selected.bodies.instance(target), i), unknown);
+                        groups.mark(this.parameter(this.selected.scope.bodies.instance(target), i), unknown);
                     }
                 }
                 continue;
             }
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
-                const boundary =
-                    external !== null || is<SlotTarget>(target) || (is<ValueTarget>(target) && target.known === null);
-                referents.requireAddress(
-                    node,
-                    boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
-                );
+                if (i !== 0 || !is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) {
+                    const boundary =
+                        external !== null ||
+                        is<SlotTarget>(target) ||
+                        (is<ValueTarget>(target) && target.known === null);
+                    referents.requireAddress(
+                        node,
+                        boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
+                    );
+                }
                 if (this.mayReplace(call, i, value, referents)) {
                     referents.replaced.replace(node, 1);
                 }
@@ -592,10 +619,10 @@ class Lists {
             if (is<MachineTarget>(target) && i === 0) {
                 groups.mark(actual, receiver(target));
             } else if (is<Id<InstanceKey>>(target)) {
-                const called = this.selected.bodies.instance(target);
+                const called = this.selected.scope.bodies.instance(target);
                 const parameter = this.parameter(called, i);
                 const content = body.slot(value).content;
-                const form = this.selected.bodies.form(this.program, called);
+                const form = this.selected.scope.bodies.form(this.program, called);
                 if (!content.owned() && (form.waits || form.yields)) {
                     groups.mark(actual, unknown);
                     groups.mark(parameter, unknown);
@@ -658,28 +685,37 @@ class Lists {
 
     // A view may outlive this evaluation even when it has no local name.
     // Seed actual frame occupants, not every read inside a suspending body.
-    private surviving(place: PlaceId, lasting: mut<Uint32Vector>): void {
-        const root = this.code.body.place(place).root;
-        if (is<Id<Slot>>(root)) {
-            lasting.replace(this.selected.loans.nodes.slot(this.number, root), 1);
+    private occupant(root: Id<Slot>, lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
+        const node = this.selected.loans.nodes.slot(this.number, root);
+        lasting.replace(node, 1);
+        const slot = this.code.body.slot(root);
+        if (!slot.content.owned()) {
+            stored.replace(node, keyed(this.program, slot.type));
         }
     }
 
-    private frames(lasting: mut<Uint32Vector>): void {
+    private surviving(place: PlaceId, lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
+        const root = this.code.body.place(place).root;
+        if (is<Id<Slot>>(root)) {
+            this.occupant(root, lasting, stored);
+        }
+    }
+
+    private frames(lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
         const code: borrow<Verified> = this.code;
         for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
             const frame = code.frameRow(new Id<Frame>(i));
             const outstanding = frame.outstanding;
             if (outstanding !== null) {
-                lasting.replace(this.selected.loans.nodes.slot(this.number, outstanding), 1);
+                this.occupant(outstanding, lasting, stored);
             }
             for (let j: uint32 = 0; j < frame.live.count; j += 1) {
                 const item = code.livePlace(code.at(frame.live, j));
                 if (!item.owner || item.stableAddress) {
-                    this.surviving(item.place, lasting);
+                    this.surviving(item.place, lasting, stored);
                 }
                 for (let k: uint32 = 0; k < item.supports.count; k += 1) {
-                    this.surviving(code.support(code.at(item.supports, k)).backing, lasting);
+                    this.surviving(code.support(code.at(item.supports, k)).backing, lasting, stored);
                 }
             }
         }
@@ -722,7 +758,7 @@ class Lists {
                 groups.mark(node, list);
             }
         }
-        this.frames(lasting);
+        this.frames(lasting, referents.stored);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             let known = true;
@@ -733,7 +769,7 @@ class Lists {
             } else if (is<Write>(op)) {
                 this.transfer(groups, op.place, op.value, true);
             } else if (is<Call>(op)) {
-                this.call(groups, this.selected.index.call(this.number, id, op), lasting, referents);
+                this.call(groups, this.selected.scope.index.call(this.number, id, op), lasting, referents);
             } else if (is<InterfaceBuild>(op)) {
                 // The borrowed object supplies the view. Using the same
                 // interface elsewhere does not connect unrelated loans.
@@ -759,7 +795,7 @@ class Lists {
     }
 }
 
-export function storage(program: Program, selected: Facts): StorageUses {
+export function storage(program: Program, selected: StorageScope): StorageUses {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let parents = zeros(nodes.count());
     let marks = zeros(nodes.count());
@@ -767,12 +803,12 @@ export function storage(program: Program, selected: Facts): StorageUses {
     let referents = new Referents(program, selected);
     let locations = zeros(nodes.count());
     let lasting = zeros(nodes.count());
-    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (selected.index.body(i)) {
-            const entry = i < selected.bodies.instances && selected.index.entry(new Id<InstanceKey>(i));
+    for (let i: uint32 = 0; i < selected.scope.bodies.count; i += 1) {
+        if (selected.scope.index.body(i)) {
+            const entry = i < selected.scope.bodies.instances && selected.scope.index.entry(new Id<InstanceKey>(i));
             new Lists(program, selected, i).scan(
                 groups,
-                entry || selected.indirectCaller(i),
+                entry || selected.dispatch.indirectCaller(i),
                 lasting,
                 locations,
                 referents,
@@ -783,11 +819,11 @@ export function storage(program: Program, selected: Facts): StorageUses {
     // Input membership is local to a body even for an owner shared with a
     // different body. Inspect the final partition after every union.
     let inputs = new PairIndex();
-    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (!selected.index.body(i)) {
+    for (let i: uint32 = 0; i < selected.scope.bodies.count; i += 1) {
+        if (!selected.scope.index.body(i)) {
             continue;
         }
-        const body: borrow<Body> = selected.bodies.code(program, i).body;
+        const body: borrow<Body> = selected.scope.bodies.code(program, i).body;
         for (let j: uint32 = 0; j < body.inputs.count; j += 1) {
             const slot = body.at(body.inputs, j);
             const formal = body.slot(slot);
@@ -797,11 +833,12 @@ export function storage(program: Program, selected: Facts): StorageUses {
         }
     }
     // Slots beyond the local space include fields and unknown external
-    // consumers. Retain the incoming origin even for an open list group.
+    // consumers. A release borrows only for the duration of the hook.
+    // Keep its edges in the walk from actual consumers of the receiver.
     const loans: borrow<LoanFlow> = selected.loans;
     for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
         const edge = loans.edge(i);
-        if (edge.to >= nodes.outside) {
+        if (edge.to >= nodes.outside && !nodes.isRelease(edge.to)) {
             lasting.replace(edge.from, 1);
         }
         if (edge.to > nodes.outside) {

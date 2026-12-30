@@ -1,4 +1,4 @@
-import type { Body } from "../../../core/bodies/body.js";
+import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -142,7 +142,7 @@ class Storage {
     }
 }
 
-function required(program: Program, code: Verified, work: Work, omitted: boolean, selected: Facts | null): boolean {
+function required(program: Program, code: Verified, work: Work, omitted: boolean, scope: ActionScope | null): boolean {
     if (is<Install>(work)) {
         return true;
     }
@@ -162,20 +162,22 @@ function required(program: Program, code: Verified, work: Work, omitted: boolean
         if (closure === null) {
             return false;
         }
-        if (selected === null || selected.contents.hasExplicitHook(step.type)) {
+        if (scope === null || scope.selected.contents.hasExplicitHook(step.type)) {
             return true;
         }
-        const body: borrow<Body> = program.closure(closure).code.body;
-        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
-            const captured = body.slot(body.at(body.captures, i));
-            if (captured.content.owned() && selected.ends.visible(captured.type)) {
-                return true;
-            }
-        }
-        return false;
+        return scope.selected.ends.captures(program, closure);
     }
     const type = ended(code, work);
     return type !== null && is<Cleanup>(program.cleanup(type));
+}
+
+export class ActionScope {
+    readonly selected: borrow<Facts, selected>;
+    readonly number: uint32;
+    constructor(selected: Facts, number: uint32) {
+        this.selected = selected;
+        this.number = number;
+    }
 }
 
 // One graph propagates demand for native work, the effects of each
@@ -187,7 +189,7 @@ export class Actions {
     private requiredWork: Uint32Vector;
     private n: uint32;
 
-    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Facts | null) {
+    constructor(program: Program, code: Verified, kept: List<Retained>, scope: ActionScope | null) {
         const n = code.facts.actions.count();
         this.n = n;
         this.needed = zeros(n + n + code.facts.flags.count());
@@ -198,18 +200,25 @@ export class Actions {
         for (let i: uint32 = 0; i < n; i += 1) {
             const id = new Id<Action>(i);
             const action = code.facts.actions.at(id);
-            const type = selected === null ? null : ended(code, action.work);
+            const type = scope === null ? null : ended(code, action.work);
+            const work = action.work;
+            const slot = is<RunEnd>(work) ? wholeSlot(code.body, code.facts.releases.at(work.step).place) : null;
+            const empty = scope !== null && slot !== null && scope.selected.ends.emptyLocal(scope.number, slot);
             const omitted =
-                selected !== null && type !== null && selected.contents.visible(type) && !selected.ends.visible(type);
+                empty ||
+                (scope !== null &&
+                    type !== null &&
+                    scope.selected.contents.visible(type) &&
+                    !scope.selected.ends.visible(type));
             const total =
-                selected !== null &&
+                scope !== null &&
                 type !== null &&
-                selected.contents.throws(type) &&
-                !selected.failures.release(type);
-            if (is<Possible>(action.failure) && !total) {
+                scope.selected.contents.throws(type) &&
+                !scope.selected.failures.release(type);
+            if (is<Possible>(action.failure) && !empty && !total) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || required(program, code, action.work, omitted, selected)) {
+            if (this.fails(id) || required(program, code, action.work, omitted, scope)) {
                 this.requiredWork.replace(i, 1);
             }
             if (this.semantic(id) || storage.retained(code, id, action.work)) {

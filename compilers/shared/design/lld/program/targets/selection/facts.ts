@@ -19,6 +19,7 @@ import { Outside } from "../../types/outside.js";
 import { TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import type { Demand, DemandIndex } from "../../rows/demand.js";
+import type { StorageUses } from "./storage.js";
 import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
@@ -112,6 +113,8 @@ export class Facts {
     readonly outside: Outside;
     /** [lld] Selected implementations for each reachable receiver. */
     readonly dispatch: Dispatch;
+    /** [lld] Close storage once after loan flow and before selection of ends and failure paths. */
+    readonly storage: StorageUses;
     /** [lld] Local and escaping failure answers. */
     readonly failures: Failures;
     /** [lld] Observable end effects under this demand. */

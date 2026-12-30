@@ -1,6 +1,8 @@
 // The portable form is used in evaluation. Its offsets are UTF-16 source units.
 import { width16 } from "./utf16";
 
+export { utf8Length } from "./width";
+
 export function usesUtf16(): boolean {
     return true;
 }

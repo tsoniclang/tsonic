@@ -553,8 +553,9 @@ export class Storage {
      */
     readonly replacesInput: boolean;
     /** [lld]
-     * True for a loan binding that supplies a field or closure environment,
-     * directly or through selected calls, results and projections. Include
+     * True for a loan binding that supplies a field, closure environment
+     * or wait frame, directly or through selected calls, results and
+     * projections. Include
      * a saved base when a derived loan is stored. Preserve its identity
      * for the stored lifetime. This implies neither whole replacement
      * nor capture or escape of this binding. False for owning bindings.
@@ -571,7 +572,7 @@ export class Storage {
     readonly interfaceLoan: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
-    /** [lld] A selected closure captures this binding. */
+    /** [lld] A selected closure holds a loan of this binding. Taking an owned value into a capture gives it independent storage. */
     readonly captured: boolean;
     /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
     readonly changedAfterCapture: boolean;

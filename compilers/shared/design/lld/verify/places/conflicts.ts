@@ -21,6 +21,10 @@ export function part(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, ke
     design();
 }
 
+/** [lld]
+ * During final observation record the affected holder cell and breaking
+ * operation at the same decision that actually invalidates a grant.
+ */
 export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
     design();
 }

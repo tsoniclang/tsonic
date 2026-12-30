@@ -296,12 +296,11 @@ export class TypeWriter<S extends TypeSource> {
     }
 
     private abstraction(this: mut<TypeWriter<S>>, source: S, head: ConstructorType): void {
-        this.text(source.nameOf(head.declaration));
-        const types = source.types();
-        if (!types.applied(head.template)) {
-            return;
+        if (source.types().applied(head.template)) {
+            this.type(source, head.template);
+        } else {
+            this.text(source.nameOf(head.declaration));
         }
-        this.argumentsOf(source, head.template);
     }
 
     // `int32[2][]` is an array of two lists. The outer brackets come first.

@@ -308,11 +308,12 @@ function declared(input: mut<Input>, mode: uint32): boolean {
     let rows = new Declarations(bindings.count());
     let formation = new SignatureFormation(bindings.syntax().count());
     const owner = bindings.declarationAt(0);
-    const definition = bindings.definition(owner);
     if (input.reports.hasErrors()) {
         throw new Error("Names rejected the declaration");
     }
-    formation.binders(bindings.syntax(), definition, owner, types);
+    if (!formation.binders(bindings, owner, types, input.reports)) {
+        throw new Error("Rejected binder formation");
+    }
     if (!formation.declareKinds(bindings, owner, types, input.reports) || input.reports.hasErrors()) {
         throw new Error("Rejected binder kinds");
     }

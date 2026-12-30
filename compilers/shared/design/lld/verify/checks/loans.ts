@@ -3,6 +3,11 @@
  * At a possible wait for an AsyncSequence end use the same crossing as
  * the release check. Check live grants and support through the remaining
  * work and continuation on each path, including cleanup-only uses.
+ * The two inputs of an exchange and both outputs have the same type.
+ * Combine their loan positions once and give that support to both outputs.
+ * Preserve release observations before any change. Clearing a collection
+ * leaves its possible origins in place until the last demand on it.
+ * An assignment installs fresh support on the successful path only.
  * Excludes: The state of owners
  */
 
@@ -16,6 +21,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Merge } from "../../flow/paths.js";
 import type { Region } from "../../flow/regions.js";
 import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Arena } from "../../base/identity/arena.js";
+import type { FieldCut } from "../../core/bodies/verified.js";
 import { Blame } from "../obligations/blame.js";
 import { type Course } from "../effects/course.js";
 import type { Fallible } from "../obligations/fallible.js";
@@ -119,6 +126,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     enter(this: mut<Loans>, held: mut<Lending>, choice: OperationId, taken: boolean): void {
+        design();
+    }
+
+    /** [lld] Resolve recorded field conflicts after the walk. Charge work and use the existing loan journal for refusals. */
+    separations(this: mut<Loans>, reports: mut<Reports>): Arena<FieldCut> | null {
         design();
     }
 

@@ -480,7 +480,7 @@ export class Order {
                 return this.blocked(bindings, id, first, reports);
             }
             if (this.inputs.refused(id)) {
-                return is<Useful>(step) && this.done();
+                return is<Useful>(step) && this.inputs.has(id) && this.done();
             }
             this.begin();
             this.active.insert(id.position, asking, this.path.count());

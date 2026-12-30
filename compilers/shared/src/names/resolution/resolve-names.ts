@@ -4,7 +4,16 @@ import { issueBIND01, issueBIND04, issueSIG10 } from "../../diagnostics/codes.js
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, move, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
+import {
+    is,
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type origins,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { ComputedFunction, Constructor, Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import {
@@ -69,6 +78,18 @@ import {
     type ValueBinding,
 } from "../declarations/symbol.js";
 
+// A type argument can be a value. A callable candidate retains the whole
+// application so its nested names keep their own formal roles.
+class DeferredName implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly family: Family | null;
+
+    constructor(site: NodeId, family: Family | null) {
+        this.site = site;
+        this.family = family;
+    }
+}
+
 // The cursor visits each node once in preorder. Only the resolution tables
 // outlive this walk. A later pass cannot mutate a scope or observe the cursor.
 export class Resolver {
@@ -78,7 +99,7 @@ export class Resolver {
     >;
     private scopes: TypeScopes;
     private arrows: NodeList;
-    private missing: NodeList;
+    private deferred: List<DeferredName>;
     private next: uint32;
     private pendingArrow: NodeId | null;
     private inlineCall: NodeId | null;
@@ -97,7 +118,7 @@ export class Resolver {
         this.names = new VisibleNames(syntax, declared, links, rows, reports);
         this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
-        this.missing = new IdList<Node>();
+        this.deferred = createList<DeferredName>();
         this.next = 0;
         this.pendingArrow = null;
         this.inlineCall = null;
@@ -309,24 +330,25 @@ export class Resolver {
                         this.names.syntax.definition(value.first.position),
                     );
                     this.argumentsOf(owner, use, formals, 1);
-                    if (
-                        this.names.rows.inputs.extent(use) ||
-                        this.names.rows.inputs.staticInput(this.names.syntax, use) !== null
-                    ) {
+                    if (this.names.rows.inputs.extent(use)) {
                         this.names.rows.behind(site, value);
                         this.names.rows.inputs.expression(this.names.syntax, use);
                         return true;
                     }
+                    appendRow(this.deferred, new DeferredName(use, value));
                     if (this.names.typeMeaning(owner, site) === null) {
-                        this.missing.append(use);
                         return true;
                     }
                 }
             }
         }
         if (this.names.rows.inputs.computed(site)) {
-            const base = this.names.rows.inputs.source(this.names.syntax, site);
-            this.names.rows.behind(site, base);
+            if (this.names.rows.inputs.pending(site)) {
+                appendRow(this.deferred, new DeferredName(site, null));
+            } else {
+                const base = this.names.rows.inputs.source(this.names.syntax, site);
+                this.names.rows.behind(site, base);
+            }
             return true;
         }
         if (site.position < this.patternEnd && label === "_") {
@@ -365,7 +387,7 @@ export class Resolver {
         }
         if (target === null) {
             if (this.names.rows.inputs.pending(site)) {
-                this.missing.append(site);
+                appendRow(this.deferred, new DeferredName(site, null));
             } else if (this.names.rows.inputs.source(this.names.syntax, site) === null) {
                 return this.unknown(site);
             }
@@ -768,6 +790,7 @@ export class Resolver {
 
     // The source of the language comes last, and only if a name of the program leads there.
     run(this: mut<Resolver>): boolean {
+        const first = this.names.rows.inputs.required.count();
         const language = this.names.syntax.language();
         const count = this.names.syntax.count();
         const end = language === null ? count : this.names.syntax.file(language).start;
@@ -784,31 +807,43 @@ export class Resolver {
                 return false;
             }
         }
-        return this.unknowns();
+        return this.settle(first);
     }
 
     // The nodes and the definitions of a text of `code`, from these on.
     late(this: mut<Resolver>, node: uint32, definition: uint32): boolean {
         this.next = definition;
         const end = this.names.syntax.count();
-        return this.nodes(node, end) && this.unknowns();
+        const first = this.names.rows.inputs.required.count();
+        return this.nodes(node, end) && this.settle(first);
     }
 
-    private unknowns(this: mut<Resolver>): boolean {
-        for (let index: uint32 = 0; index < this.missing.count(); index += 1) {
-            const site = this.missing.at(index);
-            if (this.names.rows.inputs.staticInput(this.names.syntax, site) === null) {
-                const data = this.names.syntax.production(site);
-                if (!this.unknown(is<TypeApplication>(data) ? data.head.of(site) : site)) {
-                    return false;
+    // The head of a later formal's bound now has its lexical identity.
+    // Publish the value and the dependency together, before header formation.
+    private settle(this: mut<Resolver>, first: uint32): boolean {
+        for (let index: uint32 = 0; index < rowCount(this.deferred); index += 1) {
+            const candidate: DeferredName = rowAt(this.deferred, index);
+            const site = candidate.site;
+            const family = candidate.family;
+            const name = family === null ? site : this.names.syntax.child(site, 0);
+            if (this.names.rows.inputs.staticInput(this.names.syntax, site) !== null) {
+                if (family !== null) {
+                    this.names.rows.inputs.types.exchange(name, null);
+                    this.names.rows.behind(name, family);
+                    this.names.rows.inputs.expression(this.names.syntax, site);
+                } else if (this.names.rows.inputs.computed(site)) {
+                    const base = this.names.rows.inputs.source(this.names.syntax, site);
+                    this.names.rows.behind(site, base);
                 }
+            } else if (this.names.rows.inputs.types.at(name) === null && !this.unknown(name)) {
+                return false;
             }
         }
+        this.names.rows.dependencies(this.names.syntax, first);
         return true;
     }
 
     private nodes(this: mut<Resolver>, start: uint32, end: uint32): boolean {
-        const first = this.names.rows.inputs.required.count();
         let owner: DeclarationId | null = null;
         for (let position = start; position < end; position += 1) {
             const site = new Id<Node>(position);
@@ -838,7 +873,6 @@ export class Resolver {
                 return false;
             }
         }
-        this.names.rows.dependencies(this.names.syntax, first);
         return true;
     }
 }

@@ -4,6 +4,7 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
+import { Slot } from "../../../core/storage/slot.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { type FailurePaths, type FailureStep, type Verified } from "../../../core/bodies/verified.js";
 import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
@@ -141,33 +142,40 @@ class Premises {
     at(number: uint32, id: OperationId): uint32 {
         return this.calls.lookup(number, id.position) ?? this.nodes.native;
     }
-}
-
-function trace(premises: Premises, number: uint32, code: Verified, base: uint32, proof: mut<Implications>): void {
-    const paths: borrow<FailurePaths | null> = code.facts.paths;
-    if (paths === null) {
-        return;
-    }
-    proof.mark(base);
-    for (let i: uint32 = 0; i < paths.steps.count(); i += 1) {
-        const step = paths.steps.at(new Id<FailureStep>(i));
-        const other = step.also;
-        if (is<Id<TypeRow>>(other)) {
-            proof.imply(base + step.from, premises.nodes.release(other), base + step.to);
-            continue;
+    trace(ends: SelectedEnds, number: uint32, code: Verified, base: uint32, proof: mut<Implications>): void {
+        const paths: borrow<FailurePaths | null> = code.facts.paths;
+        if (paths === null) {
+            return;
         }
-        const also = other === null ? null : is<Id<OperationRow>>(other) ? premises.at(number, other) : base + other;
-        proof.imply(base + step.from, also, base + step.to);
+        proof.mark(base);
+        for (let i: uint32 = 0; i < paths.steps.count(); i += 1) {
+            const step = paths.steps.at(new Id<FailureStep>(i));
+            const other = step.also;
+            if (is<Id<Slot>>(other)) {
+                if (!ends.emptyLocal(number, other)) {
+                    proof.imply(base + step.from, this.nodes.release(code.body.slot(other).type), base + step.to);
+                }
+                continue;
+            }
+            if (is<Id<TypeRow>>(other)) {
+                proof.imply(base + step.from, this.nodes.release(other), base + step.to);
+                continue;
+            }
+            const also = other === null ? null : is<Id<OperationRow>>(other) ? this.at(number, other) : base + other;
+            proof.imply(base + step.from, also, base + step.to);
+        }
     }
 }
 
 function bodiesOf(
-    program: Program,
+    context: Context,
     premises: mut<Premises>,
-    bodies: BodyList,
+    ends: SelectedEnds,
     index: DemandIndex,
     proof: mut<Implications>,
 ): void {
+    const program: borrow<Program> = context.program;
+    const bodies: borrow<BodyList> = context.bodies;
     let base = premises.nodes.count;
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
         if (!index.body(i)) {
@@ -187,7 +195,7 @@ function bodiesOf(
         if (paths === null) {
             proof.mark(i);
         } else {
-            trace(premises, i, code, base, proof);
+            premises.trace(ends, i, code, base, proof);
             proof.imply(base + 1, null, i);
             base += paths.count;
         }
@@ -275,7 +283,7 @@ export class Failures {
         suppliers(program, dispatch, outside, proof);
         releases(program, nodes, context.contents, ends, proof);
         let premises = new Premises(nodes);
-        bodiesOf(program, premises, bodies, index, proof);
+        bodiesOf(context, premises, ends, index, proof);
         this.premises = move(premises);
         this.marks = move(proof).solve(nodes.count);
     }

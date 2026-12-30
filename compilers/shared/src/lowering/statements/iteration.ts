@@ -315,7 +315,7 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
     }
     const argument = frame.builder.rows.taken.add(input);
     const run = frame.builder.rows.pool.single(argument);
-    const answer = directed(frame, row, call, run);
+    const answer = directed(frame, rows, row, call, run);
     const result = answer.result;
     if (result === null) {
         throw new Error("Missing cursor method result");

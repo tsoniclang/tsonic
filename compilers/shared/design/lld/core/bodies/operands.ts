@@ -141,10 +141,12 @@ export class OperandSources {
      * the walk. A Prefix passes on the value of its result child only.
      * Follow that edge through nested prefixes while retaining the
      * caller's handoff. On a folded arm the Prefix can own the
-     * installation of its result literal. Check the unique whole-slot
-     * write at the prefix's Install before that result's Complete,
-     * and the exact constant of the forwarded result. No earlier effect
-     * or different arm can supply the result.
+     * installation of its result, including a decision operand. The
+     * unique whole-slot write at Install precedes the result's Complete.
+     * This is a producer, separate from the caller's conversion. Continue
+     * through the assigned value, advancing to a strictly inner result
+     * on each such write. Require the exact producer or literal there.
+     * No earlier effect or different arm can supply the result.
      * Reject another child’s producer even when types agree.
      */
     accepts(code: Verified, edge: Child, parent: Occurrence | null, use: Use): boolean {

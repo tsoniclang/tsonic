@@ -410,6 +410,19 @@
       "rule": "One method reached through aliases of two applications has one result when its projected signatures agree.",
       "cases": [
         {
+          "name": "distinct-application-aliases",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        },
+        {
           "name": "distinct-applications",
           "library": true,
           "accepted": []

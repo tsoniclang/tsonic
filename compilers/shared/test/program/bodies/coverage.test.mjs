@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
+import { transferPaths, transferReads, transferExits } from "./readings/transfers.mjs";
+import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -19,6 +22,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import {
     inputReplacement,
     captureWrites,
+    captureSharing,
     narrowedAddress,
     mutableAddresses,
     indirectAddresses,
@@ -42,10 +46,9 @@ import {
     emptyArms,
     retainedPart,
     callableLinks,
-    callablePairs,
     presentConversions,
     switchSubjects,
-    closureUses,
+    closureEnds,
     closureExecutors,
     compileBodyClient,
     entryReachability,
@@ -59,7 +62,14 @@ import { taskPrefixes, prefixCases } from "./readings/task-prefix.mjs";
 import { failureHomes } from "./readings/homes.mjs";
 import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.mjs";
 import { missingDeparture } from "./readings/outcomes.mjs";
-import { directOperands, lentOperand, preservedOperand, strictArguments } from "./readings/operands.mjs";
+import {
+    directOperands,
+    separatedFields,
+    earlierOperand,
+    lentOperand,
+    preservedOperand,
+    strictArguments,
+} from "./readings/operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import {
     constantLoans,
@@ -72,6 +82,7 @@ import {
     savedBase,
     sliceBacking,
     storedExternal,
+    suspendedCallResults,
     storedFields,
     storedOrigins,
     storedProjection,
@@ -151,6 +162,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     );
     await context.test("earlier operands name the saved value live at the next wait", () => waitingOperands(api));
     await context.test("a range retains the installed list instead of its earlier elements", () => waitingRanges(api));
+    await context.test("separate independent fields at the common boundary", () => separatedFields(api));
+    await context.test("save each earlier operand before a later write to its place", () => earlierOperand(api));
     await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
     await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
     await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
@@ -177,17 +190,24 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
     await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));
+    await context.test("repeated narrowed calls select exactly one body at the surviving type", () =>
+        inferredCalls(api),
+    );
+    await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
+    await context.test("publish each selected interface widening once in supplier order", () => interfacePairs(api));
+    await context.test("end a lent closure only when its supplier requires it", () => closureEnds(api));
     await context.test("prove every value use of a local closure is a direct call", () => closureUses(api));
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
     await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
     await context.test("reuse a branch test slot without a replacement", () => repeatedTest(api));
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
+    await context.test("share only the bindings a closure borrows", () => captureSharing(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
@@ -203,12 +223,18 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("preserve the supplying loan for a borrowed interface delivery", () => interfaceLoans(api));
     await context.test("publish the whole loan support of a saved projection base", () => savedBase(api));
     await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));
+    await context.test("waiting preserves borrowed locations through their supplying calls", () =>
+        suspendedCallResults(api),
+    );
     await context.test("distinguish storing a loan from replacing a referent", () => storedFields(api));
     await context.test("keep separate external origins through stored and returned loans", () => storedExternal(api));
     await context.test("trace stored loans through results, receivers and indirect calls", () => storedOrigins(api));
     await context.test("follow whole replacements through a retained loan field", () => retainedAddresses(api));
     await context.test("keep returned loan backing separate from replacement", () => returnedAddresses(api));
     await context.test("track open and closed callback inputs through widening", () => indirectAddresses(api));
+    await context.test("transfer only if all paths release the old value", () => transferPaths(api));
+    await context.test("lend through stable reads and keep independent fields", () => transferReads(api));
+    await context.test("preserve old values through handlers and finalizers", () => transferExits(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("resume a traversal with its source and position and end the right producer", () =>

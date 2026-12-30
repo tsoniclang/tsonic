@@ -83,7 +83,9 @@ or GC reachability test decides a language end.
   contents. A host resource with an observable end requires an explicit
   release contract.
 * Text.cs exposes UTF-16 length, scalar-at-offset, exact unit slices and
-  scalar construction. Interior and end offsets yield absence. Reject
+  scalar construction. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
+  including replacement of an unpaired surrogate. Counts beyond Int32.MaxValue
+  bytes exceed the supported platform size. Interior and end offsets yield absence. Reject
   non-scalar boundaries. Search, traversal and case policy stay in ets.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.

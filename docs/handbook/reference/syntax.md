@@ -62,6 +62,9 @@ export function total(): int32 {
 | Type default | `type Pair<A, B = A> = { left: A, right: B }` | [Defaults](../generics/inference.md) fill trailing arguments |
 | Static input | `N extends comptime<uint32>` | [Values as arguments](../generics/values.md) such as `Row<4>` |
 | Type constructor | `F extends typefn<[Priced & Clone, _]>` | [Bounds by argument](../generics/constructor-bounds.md) |
+| Open argument | `Entry<string, _>` | [One position left open](../generics/type-constructors.md#supply-an-alias) |
+| Conditional alias | `type Item<X> = X extends Box<infer T> ? T : X` | [Choose a type](../generics/conditional-types.md) by a condition |
+| Computed size | `int32[sum<A, B>]` | [A call without inputs](../compile-time/static.md#ask-for-a-size) in a type |
 | Union | `type Id = \| int32 \| string` | [Alternatives](../types/unions.md), with an optional first bar |
 | Array or list | `int32[3]`, `string[]` | [Fixed arrays](../collections/arrays.md) and [lists](../collections/lists.md) |
 | Record | `{ size: int32, name: string }` | [Fields](../types/records.md) separated by commas or semicolons |
@@ -78,6 +81,9 @@ Parentheses can group types. For example, `(int32 | string)[]` stores a choice i
 | Inferred result | `function twice(n: int32) { return n * 2 }` | Local helper with a result inferred from returns |
 | Bound | `T extends Named & Priced` | [Require both interfaces](../generics/bounds.md) |
 | Field bound | `T extends { cost: int32 }` | [Require a public field](../generics/fields.md) |
+| Alternatives in a bound | `T extends Circle \| Square` | [One of them holds](../generics/conditions.md) |
+| Static requirement | `interface Zero { zero(this: void): this; }` | [A method without an object](../generics/static-requirements.md) |
+| Determined parameter | `interface Source<out T> { next(): T; }` | [The class fixes it](../generics/conditional-types.md#read-the-result-type-of-a-class) |
 | Remaining arguments | `...items: Slice<string>` | [Last input](../functions/rest.md) |
 | Input pattern | `function width({ size }: Box): int32 { return size }` | [Destructuring](../functions/destructuring.md) |
 | Class | `class Box<T> implements Named, Priced` | [Classes](../types/classes.md) with explicit claims |
@@ -214,4 +220,4 @@ After a line break, a name, literal or template can start a new expression. So c
 
 A guard uses an ordinary `let` binding. The guard releases its lock when the block ends. See [Locks](../concurrency/locks.md).
 
-The underscore is an ordinary name except in a type pattern or an unrestricted slot of a [type constructor bound](../generics/constructor-bounds.md). For syntax outside the language, see [forms left out and what to write instead](../start/restrictions.md).
+The underscore is an ordinary name except in a type pattern, an unrestricted slot of a [type constructor bound](../generics/constructor-bounds.md) and an [open type argument](../generics/type-constructors.md#supply-an-alias). For syntax outside the language, see [forms left out and what to write instead](../start/restrictions.md).

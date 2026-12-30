@@ -17,6 +17,18 @@ import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 
+import type { Substitutions } from "../../types/relations/substitution.js";
+
+// [lld] Keep only published declarations and the corresponding receiver projections.
+export class InspectedHeaders {
+    // [lld] Retain the checked projections only for an inspection.
+    substitutions: Substitutions | null;
+    rows: Declarations | null;
+    constructor() {
+        design();
+    }
+}
+
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
     readonly receiver: PassingMode | null;

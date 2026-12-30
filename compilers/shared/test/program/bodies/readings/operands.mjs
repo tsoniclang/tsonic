@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readCases } from "../../../cases/read.mjs";
 import { selection } from "../readings.mjs";
 
 function statement(api, body, index) {
@@ -52,6 +53,48 @@ export function directOperands(api) {
         assert.equal(api.variantExpression(call.kind), "Call");
         assert.equal(operand.save, null);
         assert.deepEqual(operand.handoff, compute);
+    }
+}
+
+export async function earlierOperand(api) {
+    const cases = await readCases(["functions/arguments/operand-order"]);
+    const shapes = {
+        addition: "Scalar",
+        comparison: "Compare",
+        text: "Interpolate",
+        call: "Call",
+        record: "Construct",
+        array: "Construct",
+    };
+    const checked = new Set();
+    for (const { name, content } of cases) {
+        const [place, operation] = name.split(":")[1].split("-");
+        const selected = selection(api, content, "run");
+        const loan = place === "loan";
+        const body = api.textBody(selected, loan ? "observe" : "run", null);
+        const parent = statement(api, body, loan ? 0 : 1).kind.value;
+        const child = shapes[operation] === "Construct" ? parent.initial : parent.value;
+        const row = api.textExpression(body, child.expression).kind;
+        assert.equal(api.variantExpression(row), shapes[operation], name);
+        const value = row.value;
+        const first =
+            operation === "call"
+                ? value.inputs[0]
+                : operation === "text"
+                  ? value.parts[0]
+                  : shapes[operation] === "Construct"
+                    ? value.parts[0].value.value
+                    : value.left;
+        assert.equal(api.variantAccess(first.access), "CopyValue", name);
+        assert.ok(first.save, name);
+        assert.notDeepEqual(first.save, first.place.root.value, name);
+        assert.notDeepEqual(first.observe, first.handoff, name);
+        checked.add(place + "-" + operation);
+    }
+    for (const place of ["local", "field", "element", "loan"]) {
+        for (const operation of Object.keys(shapes)) {
+            assert.ok(checked.has(place + "-" + operation));
+        }
     }
 }
 
@@ -113,4 +156,54 @@ export function preservedOperand(api) {
     const [owner, other] = result(api, body).value.inputs;
     assert.equal(api.textExpression(body, other.expression).kind.value.target.fails, true);
     assert.ok(owner.save, "failure of the next argument must end the first");
+}
+
+export async function separatedFields(api) {
+    const cases = await readCases(["loans/access/changed-fields", "ownership/transfers/backing"]);
+    const wanted = new Map([
+        ["tag-after-arms", [1]],
+        ["tag-after-loop", [1]],
+        ["rule-40a-l14", [0]],
+        ["keyed-view-written-key-names-list", [1, 2]],
+        ["keyed-view-out-of-order-fields", [1, 2]],
+    ]);
+    for (const { name, content } of cases) {
+        const id = name.split(":")[1];
+        if (!wanted.has(id)) {
+            continue;
+        }
+        const body = api.textBody(selection(api, content, "run"), "run", null);
+        const sequence = api.textStatement(body, body.root).kind.value;
+        const result = api.textStatement(body, sequence.children.at(-1)).kind.value.value;
+        const kind = api.textExpression(body, result.expression).kind;
+        const uses = id.startsWith("tag-")
+            ? [kind.value.left]
+            : id.startsWith("keyed-")
+              ? [kind.value.parts[6], kind.value.parts[8]]
+              : [result];
+        const fields = wanted.get(id);
+        assert.equal(uses.length, fields.length, name);
+        for (const [n, child] of uses.entries()) {
+            const cut = child.separated;
+            assert.ok(cut, name);
+            assert.equal(cut.index, n, name);
+            assert.deepEqual(cut.point, uses[0].separated.point, name);
+            const node = cut.point.node;
+            const row =
+                api.variantOccurrence(node) === "StatementRef"
+                    ? api.textStatement(body, node.value)
+                    : api.textExpression(body, node.value);
+            const event = row.events[cut.point.phase];
+            assert.deepEqual(event.point, cut.point, name);
+            assert.ok(event.reachable, name);
+            assert.equal(event.separations.length, fields.length, name);
+            const path = event.separations[cut.index];
+            assert.equal(path.path.length, 1, name);
+            assert.equal(api.variantComponent(path.path[0]), "FieldPath", name);
+            assert.equal(path.path[0].value.index, fields[n], name);
+            assert.notDeepEqual(child.observe, cut.point, name);
+        }
+        wanted.delete(id);
+    }
+    assert.equal(wanted.size, 0);
 }

@@ -9,7 +9,11 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
-import type { Outside } from "../../types/outside.js";
+import type { StorageScope, StorageUses } from "./storage.js";
+import type { Body } from "../../../core/bodies/body.js";
+import type { ClosureId, ClosureKey } from "../../../core/storage/key.js";
+import type { Slot, SlotId } from "../../../core/storage/slot.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
 import { CapturePart, copiedHandle, ImplementationPart } from "../../types/type-contents.js";
 import type { Context } from "./cycles.js";
 import type { Dispatch } from "./dispatch.js";
@@ -70,13 +74,46 @@ function parts(context: Context, index: DemandIndex, dispatch: Dispatch, known: 
     return move(selected);
 }
 
+function captured(program: Program, closure: ClosureId, work: Uint32Vector): boolean {
+    const body: borrow<Body> = program.closure(closure).code.body;
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        const slot = body.slot(body.at(body.captures, i));
+        if (slot.content.owned() && work.at(slot.type.position) !== 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function emptyLocals(context: Context, scope: StorageScope, storage: StorageUses, work: Uint32Vector): PairIndex {
+    const locals: borrow<PairIndex> = scope.dispatch.locals;
+    let empty = new PairIndex();
+    for (let i: uint32 = 0; i < locals.count(); i += 1) {
+        const number = locals.leftAt(i);
+        const slot = new Id<Slot>(locals.rightAt(i));
+        if (storage.replaces(scope.loans.nodes.slot(number, slot))) {
+            continue;
+        }
+        const code = context.bodies.code(context.program, number);
+        const type = code.body.slot(slot).type;
+        const closure = new Id<ClosureKey>(locals.valueAt(i));
+        if (!context.contents.hasExplicitHook(type) && !captured(context.program, closure, work)) {
+            empty.insert(number, slot.position, 1);
+        }
+    }
+    return move(empty);
+}
+
 export class SelectedEnds {
     private readonly owners: Graph;
+    private readonly locals: PairIndex;
     private readonly internal: Uint32Vector;
     private readonly empty: Uint32Vector;
     private readonly work: Uint32Vector;
 
-    constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside) {
+    constructor(context: Context, scope: StorageScope, storage: StorageUses) {
+        const index: borrow<DemandIndex> = scope.scope.index;
+        const dispatch: borrow<Dispatch> = scope.dispatch;
         const program: borrow<Program> = context.program;
         let selected = suppliers(program, context.bodies, dispatch);
         const edges = parts(context, index, dispatch, selected);
@@ -94,7 +131,7 @@ export class SelectedEnds {
                 empty.replace(i, 1);
                 continue;
             }
-            if ((kind.same(kindCallable) || kind.same(kindInterface)) && !outside.gives(type)) {
+            if ((kind.same(kindCallable) || kind.same(kindInterface)) && !scope.scope.outside.gives(type)) {
                 const known = selected.at(dispatch.nodes.value(type));
                 const plan = program.rows.cleanup(type);
                 if ((known === noEnvironment || known === internalParts) && (plan === null || plan.hook === null)) {
@@ -113,7 +150,16 @@ export class SelectedEnds {
         this.owners = move(edges);
         this.internal = move(internal);
         this.empty = move(empty);
+        this.locals = emptyLocals(context, scope, storage, work);
         this.work = move(work);
+    }
+
+    captures(program: Program, closure: ClosureId): boolean {
+        return captured(program, closure, this.work);
+    }
+
+    emptyLocal(body: uint32, slot: SlotId): boolean {
+        return this.locals.lookup(body, slot.position) !== null;
     }
 
     owned(): borrow<Graph, this> {

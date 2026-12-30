@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Cells, entries and supports, each stored once
+ * Include the extent of a shared origin in each entry key. Preserve
+ * distinct alternatives when required cells and projection are equal.
  * Excludes: What an operation does
  */
 

@@ -130,7 +130,7 @@ export function run(): int32 {
     ]);
 });
 
-test("an argument that is a type constructor has its declared name", () => {
+test("constructor arguments show normalized templates and share forwarding aliases", () => {
     const assembly = compile({
         "entry.ts": `
 class Box<T> {}
@@ -149,12 +149,11 @@ export function run(a: Box<boolean>, b: Pair<string, Never>, c: Deep<int32>, d: 
     });
     const program = assembly.program;
     assert.deepEqual(names(program), [
-        "Holder<Box>.size<Pair>",
-        "Holder<Fixed>.size<Pair>",
-        "probe<Box, boolean, 3>",
-        "probe<Deep, int32, 1>",
-        "probe<Fixed, string, 1>",
-        "probe<Wrap, boolean, 3>",
+        "Holder<Box<_>>.size<Pair<_, _>>",
+        "Holder<Pair<_, Never>>.size<Pair<_, _>>",
+        "probe<Box<Pair<_, Box<Never>>>, int32, 1>",
+        "probe<Box<_>, boolean, 3>",
+        "probe<Pair<_, Never>, string, 1>",
         "run",
     ]);
 });

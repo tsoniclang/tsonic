@@ -41,7 +41,7 @@ import {
     type InstanceId,
     InstanceKey,
 } from "../core/storage/key.js";
-import type { OperationRow } from "../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../core/operations/operation.js";
 import type { Origin } from "../core/storage/origin.js";
 import { type MemberField, type Place, type Step, stepType } from "../core/storage/place.js";
 import type { Run, DirectRows } from "../core/storage/run.js";
@@ -68,22 +68,23 @@ import type { Question } from "./question.js";
 import { PredicateLiterals, tidy } from "./tidy.js";
 import { Uses } from "./retention/uses.js";
 
-// What a body calls, and where. The place is null for a function that is used as a value.
-export class BodyUse implements ImplicitlyCopyable {
-    readonly target: InstanceId;
-    readonly origin: Origin | null;
-
-    constructor(target: InstanceId, origin: Origin | null) {
-        this.target = target;
-        this.origin = origin;
+export class CallSite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    constructor(body: uint32, operation: OperationId) {
+        this.body = body;
+        this.operation = operation;
     }
 }
 
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly target: ExternalId;
+// What a body calls, and where. The place is null for a function that is used as a value.
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
     readonly origin: Origin | null;
 
-    constructor(target: ExternalId, origin: Origin | null) {
+    readonly observed: CallSite | null;
+    constructor(target: InstanceId | ExternalId, origin: Origin | null, observed: CallSite | null) {
+        this.observed = observed;
         this.target = target;
         this.origin = origin;
     }
@@ -117,9 +118,8 @@ export class References {
     types: IdList<TypeRow>;
     // The types that only a question of verify names. The type of the place has a layout with all of their members.
     asked: IdList<TypeRow>;
-    calls: List<BodyUse>;
+    calls: List<DeclaredUse>;
     copies: List<CopyUse>;
-    externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
@@ -130,9 +130,8 @@ export class References {
     constructor() {
         this.types = new IdList<TypeRow>();
         this.asked = new IdList<TypeRow>();
-        this.calls = createList<BodyUse>();
+        this.calls = createList<DeclaredUse>();
         this.copies = createList<CopyUse>();
-        this.externals = createList<ExternalUse>();
         this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
         this.requirements = createList<RequirementUse>();
@@ -146,14 +145,22 @@ export class References {
         }
     }
 
-    private operation(this: mut<References>, rows: BodyRows, row: OperationRow): void {
+    private operation(this: mut<References>, rows: BodyRows, id: OperationId, position: uint32): void {
+        const row = rows.operations.at(id);
         const op = row.operation;
         if (is<Call>(op)) {
             const target = op.target;
-            if (is<Id<InstanceKey>>(target)) {
-                appendRow(this.calls, new BodyUse(target, row.origin));
-            } else if (is<Id<ExternalKey>>(target)) {
-                appendRow(this.externals, new ExternalUse(target, row.origin));
+            let observed: CallSite | null = null;
+            if (rows.hasSupplies()) {
+                for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+                    if (rows.binder(rows.pool.at(op.inputs, i)) !== null) {
+                        observed = new CallSite(position, id);
+                        break;
+                    }
+                }
+            }
+            if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
+                appendRow(this.calls, new DeclaredUse(target, row.origin, observed));
             } else if (is<MachineTarget>(target)) {
                 this.type(target.type);
                 const action = target.operation;
@@ -162,7 +169,7 @@ export class References {
                 }
                 const clone = cloneOf(target.operation);
                 if (clone !== null) {
-                    appendRow(this.calls, new BodyUse(clone, row.origin));
+                    appendRow(this.calls, new DeclaredUse(clone, row.origin, null));
                 }
                 if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
                     appendRow(this.copies, new CopyUse(target.type, true, row.origin));
@@ -253,16 +260,14 @@ export class References {
                 this.type(op.operation.type);
             } else if (is<FunctionValue<Child>>(op)) {
                 const key = op.functionId;
-                if (is<Id<InstanceKey>>(key)) {
-                    appendRow(this.calls, new BodyUse(key, row.site.origin));
-                } else if (is<Id<ExternalKey>>(key)) {
-                    appendRow(this.externals, new ExternalUse(key, row.site.origin));
+                if (is<Id<InstanceKey> | Id<ExternalKey>>(key)) {
+                    appendRow(this.calls, new DeclaredUse(key, row.site.origin, null));
                 }
             }
         }
     }
 
-    collect(this: mut<References>, body: Body): void {
+    collect(this: mut<References>, body: Body, position: uint32): void {
         const rows: borrow<BodyRows> = body.rows;
         this.structure(body);
         // A body that never returns has no slot of its result type.
@@ -283,7 +288,7 @@ export class References {
             this.type(rows.places.at(new Id<Place>(i)).type);
         }
         for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
-            this.operation(rows, rows.operations.at(new Id<OperationRow>(i)));
+            this.operation(rows, new Id<OperationRow>(i), position);
         }
     }
 
@@ -305,9 +310,9 @@ export class References {
             this.type(row.type);
             const target = row.target;
             if (is<Id<InstanceKey>>(target)) {
-                appendRow(this.calls, new BodyUse(target, null));
+                appendRow(this.calls, new DeclaredUse(target, null, null));
             } else {
-                appendRow(this.externals, new ExternalUse(target, null));
+                appendRow(this.calls, new DeclaredUse(target, null, null));
             }
         } else if (!is<TextConstant>(row)) {
             throw new Error("Aggregate constant requires an evaluation result");
@@ -416,7 +421,7 @@ export class Selection {
             }
             literals.require(row.uses, constants, range, marks);
             const body = tidy(codes.body(i), row.kept, row.uses, stamps, literals);
-            references.collect(body);
+            references.collect(body, rowCount(left));
             let ways = new Ways();
             row.kept.project(codes.ways(i), ways);
             for (let j: uint32 = 0; j < row.uses.constants.count(); j += 1) {

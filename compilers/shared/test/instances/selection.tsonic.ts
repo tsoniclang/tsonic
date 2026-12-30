@@ -40,9 +40,9 @@ import { Ways } from "../../src/core/bodies/ways.js";
 import { Copy, Write } from "../../src/core/operations/transfer.js";
 import type { Target } from "../../src/core/operations/call.js";
 import { SlotName } from "../../src/core/storage/slot.js";
-import { below, Bound, type Test } from "../../src/core/operations/compute.js";
+import { below, Bound } from "../../src/core/operations/compute.js";
 import { Choose, Handler as Catch, Finalizer, Protect } from "../../src/core/operations/control.js";
-import type { OperationRow } from "../../src/core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../src/core/operations/operation.js";
 import { Block } from "../../src/core/storage/block.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/storage/constant.js";
 import type { ClosureKey } from "../../src/core/storage/key.js";
@@ -72,13 +72,13 @@ class LiteralOnly implements Question {
     test(
         this: mut<LiteralOnly>,
         _rows: BodyRows,
-        _row: Test,
+        _id: OperationId,
         _left: TypeId | null,
         _reports: mut<Reports>,
     ): Division | null {
         return null;
     }
-    term(this: mut<LiteralOnly>, _term: TypeId, _reports: mut<Reports>): Scalar | null {
+    term(this: mut<LiteralOnly>, _term: TypeId, _reports: mut<Reports>): Scalar | string | null {
         return null;
     }
     field(_type: TypeId, _position: uint32): string {

@@ -5,6 +5,10 @@ import type { Subject, ScopeId } from "../../types/formation/bounds.js";
  * Only a call may defer missing arguments to inference. Complete a class application with the signature substitutions.
  * Reduce projected conditions before deriving an omitted argument by equality.
  * Keep the selected declaration's template independent of this occurrence.
+ * A completed substitution that fails a premise can still supply its
+ * parameter types for grading in a ranking trial. Keep the finding in
+ * the trial so the candidate cannot win. A committed call requires
+ * every premise, and stopped work never supplies a signature.
  * Discover result claims from the projected promise of an applied constructor.
  * Apply an unapplied constructor to its arbitrary entries for discovery and
  * signature projection. Exclude entry-dependent signatures before ranking.

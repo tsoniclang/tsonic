@@ -2,12 +2,14 @@
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
+ * Publish the name of every declaration printed by a closed type, including
+ * the callee of a static calculation even when evaluation erased the call.
  * Publish source origins only for files represented by program sites.
  * Comparison files and type-only language modules can name declarations
  * without making their source positions part of the emitted program.
  */
 
-import type { InspectedHeaders } from "../../signatures/types/annotations.js";
+import type { InspectedHeaders } from "../../signatures/types/publication.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";

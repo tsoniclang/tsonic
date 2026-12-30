@@ -642,6 +642,7 @@ export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Cal
         const direct = frame.link.tree.isName(name.value);
         appendRow(args, direct ? name : held(frame, name));
     }
+    const target: borrow<Target> = node.target.target;
     const receiver: borrow<Use | null> = node.receiver;
     const skip: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < rowCount(node.inputs) + skip; i += 1) {
@@ -655,6 +656,10 @@ export function writeCall(frame: mut<Frame>, source: Source, use: Use, node: Cal
             }
         }
         appendRow(args, item);
+        if (i === 0 && item.key === null && is<MachineTarget>(target) && is<ReplaceValue>(target.operation)) {
+            // The place is the local itself. A name for it would take the store in its stead.
+            first = 1;
+        }
     }
     handoff(frame, source, node, args, first);
     const event = eventAt(source.body, node.invoke);

@@ -130,6 +130,14 @@ export class TypeBounds {
         design();
     }
 
+    /** [lld]
+     * For equal types return the input whose scope contains the other.
+     * An inner sealed view can add facts. It cannot remove inherited ones.
+     */
+    covering(left: SubjectId, right: SubjectId): SubjectId | null {
+        design();
+    }
+
     // [lld] Preserve common facts for alternatives, both sets for simultaneous
     // [lld] knowledge. Only a join of control flow for one place may also carry
     // [lld] a disjunction of what each edge established. Keep it local to this

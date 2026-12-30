@@ -23,7 +23,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Scope, ScopeId, Assumption } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
-import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
 
@@ -37,25 +36,12 @@ class SignatureWork {
     }
 }
 
-// [lld] Keep only published declarations and the corresponding receiver projections.
-export class InspectedHeaders {
-    // [lld] Retain the checked projections only for an inspection.
-    substitutions: Substitutions | null;
-    rows: Declarations | null;
-    constructor() {
-        design();
-    }
-
-    // [lld] Consume formation after the last body and retain its checked cache.
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
-        design();
-    }
-}
-
-// [lld] At a declaration the written facts already belong to its own formals.
-// Add only unconditional reverse equalities to a child. In a trial put the
-// projected premises and their reverse equalities in that child. A trial
-// cannot change a declaration's layout or publish caller obligations.
+/** [lld]
+ * At a declaration the written facts already belong to its own formals.
+ * Add only unconditional reverse equalities to a child. In a trial put the
+ * projected premises and their reverse equalities in that child. A trial
+ * cannot change a declaration's layout or publish caller obligations.
+ */
 export class Premises {
     constructor(scope: Scope, trial: boolean) {
         design();
@@ -82,6 +68,15 @@ export class SignatureFormation {
     annotations: Annotations;
 
     constructor(nodes: uint32) {
+        design();
+    }
+
+    /** [lld]
+     * At the end of header inspection, transfer the checked substitutions
+     * and their value requirements to the inspection result. Keep annotation
+     * work and the formation object out of the published declarations.
+     */
+    takeSubstitutions(this: owned<SignatureFormation>): Substitutions {
         design();
     }
 
@@ -174,6 +169,25 @@ export class SignatureFormation {
         design();
     }
 
+    /** [lld]
+     * Resolve a known declaration's unapplied constructor through the same
+     * abstraction as a written type. Never infer a constructor by inverting its result.
+     */
+    constructorType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        types: mut<Types>,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
+    /** [lld]
+     * Reserve the head of a conditional alias here, even for an empty binder list,
+     * before preparing any alias results. The header scheduler never interprets a range.
+     */
     binders(
         this: mut<SignatureFormation>,
         bindings: Bindings,
@@ -251,9 +265,11 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] Seal the root environment and establish lexical reverse
-    // evidence for unconditional equalities. Do not publish entry premises to the enclosing
-    // declaration. No reverse fact becomes an extra caller obligation.
+    /** [lld]
+     * Seal the root environment and establish lexical reverse
+     * evidence for unconditional equalities. Do not publish entry premises to the enclosing
+     * declaration. No reverse fact becomes an extra caller obligation.
+     */
     sealConditions(
         this: mut<SignatureFormation>,
         bindings: Bindings,

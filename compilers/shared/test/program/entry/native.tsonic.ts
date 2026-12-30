@@ -57,7 +57,7 @@ import {
     type Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
-import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
+import type { StorageNeeds, StorageUses } from "../../../src/program/targets/selection/storage.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
@@ -99,8 +99,8 @@ export function refused(program: Program, body: uint32): Refusal {
 export function nodeCount(program: Program): uint32 {
     return new Nodes(program, new BodyList(program)).count;
 }
-export function rowCounts(program: Program): uint32 {
-    return program.rows.constants.count() + program.rows.externals.count();
+export function externalRows(program: Program): uint32 {
+    return program.rows.externals.count();
 }
 export function startsTask(program: Program): Reached {
     const scope = new BodyList(program);
@@ -419,8 +419,8 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     return program.types.binding(signature.origins).at(0).parameter;
 }
 
-export function listGroups(program: Program, selected: Selection): StorageUses {
-    return storage(program, selected.facts);
+export function listGroups(_program: Program, selected: Selection): borrow<StorageUses, selected> {
+    return selected.facts.storage;
 }
 
 export function listNode(program: Program, selected: Selection, body: uint32, name: string): uint32 {

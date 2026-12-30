@@ -543,7 +543,8 @@ export class Callee implements ImplicitlyCopyable {
             const before = reports.findingCount();
             if (
                 !checkArgument(context.bindings, context.headers, filled, node, reports) ||
-                reports.findingCount() !== before
+                reports.stopped() ||
+                (!context.trials.ranking && reports.findingCount() !== before)
             ) {
                 return false;
             }

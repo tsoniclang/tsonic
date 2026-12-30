@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: The operations of a body that are left, and what each block then contains
  * Excludes: Deciding what is kept
+ * Replace a prepared input’s live type on each walk, including a return to the full type. Carry the final answer with its renumbered input.
+ * Record the narrower result type when a call needs a normal edge result conversion. Keep the original failure and cleanup edges on the invocation.
  */
 
 import { design } from "../../design.js";
@@ -19,6 +21,13 @@ export class Kept {
     count: uint32;
 
     constructor(operations: uint32) {
+        design();
+    }
+
+    supply(this: mut<Kept>, position: uint32, type: TypeId | null, count: uint32): void {
+        design();
+    }
+    supplied(position: uint32): TypeId | null {
         design();
     }
 
@@ -63,6 +72,12 @@ export class Kept {
         design();
     }
 
+    widen(this: mut<Kept>, id: OperationId, from: TypeId): void {
+        design();
+    }
+    result(id: OperationId): TypeId | null {
+        design();
+    }
     width(id: OperationId): uint32 {
         design();
     }

@@ -134,6 +134,7 @@ const schema = {
     Callable: { known: "?Function" },
     Start: { task: "Use" },
     Wait: { task: "Use", waiting: "Suspension" },
+    Separation: { point: "Point" },
     Use: {
         expression: "ExpressionRef",
         access: "?Access",
@@ -143,6 +144,7 @@ const schema = {
         save: "BindingRef",
         selectors: "BindingRef",
         support: "Support",
+        separated: "Separation",
         wholeBacking: "Location",
         activation: "?Activation",
         handoff: "Point",
@@ -155,6 +157,7 @@ const schema = {
         phase: "Phase",
         check: "?Check",
         outcomes: "?Contexts",
+        separations: "Location",
         giveTo: "StatementRef",
     },
     MeasuredLength: { base: "ExpressionRef", at: "Point", binding: "BindingRef" },

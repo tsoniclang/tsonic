@@ -95,16 +95,17 @@ class Hooks implements ImplicitlyCopyable {
 function resolve(
     context: mut<Context>,
     callee: Callee,
-    node: NodeId,
+    rows: mut<TypedRows>,
     receiver: ExpressionId,
     reports: mut<Reports>,
 ): Selected | null {
+    const node = rows.expressions.at(receiver).node;
     const result = callee.select(context, node, receiver, reports);
     if (!is<PartialCall>(result)) {
         return result;
     }
     const inference = new Inference(context.headers.types(), result, new IdList<TypeRow>());
-    return inference.complete(context, node, reports);
+    return inference.complete(context, rows, node, reports);
 }
 
 function call(context: Context, rows: mut<TypedRows>, receiver: ExpressionId, target: Selected): ExpressionId {
@@ -131,12 +132,12 @@ class Pair implements ImplicitlyCopyable {
         reports: mut<Reports>,
     ): CursorCalls | null {
         const node = rows.expressions.at(source).node;
-        const first = resolve(context, this.iterate, node, source, reports);
+        const first = resolve(context, this.iterate, rows, source, reports);
         if (first === null) {
             return null;
         }
         const cursor = call(context, rows, source, first);
-        const second = resolve(context, this.next, node, cursor, reports);
+        const second = resolve(context, this.next, rows, cursor, reports);
         if (second === null) {
             return null;
         }
@@ -166,7 +167,7 @@ function select(context: mut<Context>, rows: mut<TypedRows>, source: ExpressionI
     for (let i: uint32 = 0; i < rowCount(constructors) && !reports.stopped(); i += 1) {
         const make = rowAt(constructors, i);
         const trial = new Attempt(context, rows, reports);
-        const target = resolve(context, make, node, source, reports);
+        const target = resolve(context, make, rows, source, reports);
         if (!trial.discard(context, rows, reports) || target === null) {
             continue;
         }

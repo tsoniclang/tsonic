@@ -427,6 +427,27 @@ export class OperandSources {
         );
     }
 
+    // The prefix chain was bounded and checked on entry to supplies.
+    // Consume each installation at most once, from outer to inner.
+    private installed(code: Verified, first: ExpressionRef, last: ExpressionRef, point: Point): ExpressionRef | null {
+        const tree = code.body.structure();
+        let cursor = first;
+        while (!sameNode(cursor, last)) {
+            const prefix = rowAt(tree.expressions, cursor.position);
+            if (!is<Prefix<Child>>(prefix.kind)) {
+                return null;
+            }
+            const result = prefix.kind.result;
+            if (sameNode(point.node, cursor)) {
+                return point.phase < result.take.phase && is<Install>(rowAt(prefix.site.phases, point.phase))
+                    ? result.expression
+                    : null;
+            }
+            cursor = result.expression;
+        }
+        return null;
+    }
+
     // An operand can name a temporary instead of the expression's original
     // place. Follow the consuming parent's conversions only to this exact child.
     private supplies(code: Verified, edge: Child, slot: SlotId, loan: boolean): boolean {
@@ -473,6 +494,7 @@ export class OperandSources {
         const row = rowAt(tree.expressions, expression.position);
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         let before = edge.take.phase;
+        let prefix = edge.expression;
         let at: Taken = slot;
         while (is<Id<Slot>>(at)) {
             if (!isTemporary(code.body.slot(at))) {
@@ -505,26 +527,16 @@ export class OperandSources {
                     !is<Literal>(kind) || (is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value))
                 );
             }
-            // A folded conditional keeps the selected arm's write on
-            // the prefix. Only its result path can own this installation.
-            if (is<Literal>(kind) && is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value)) {
-                let cursor = edge.expression;
-                while (cursor.position !== expression.position) {
-                    const prefix = rowAt(tree.expressions, cursor.position);
-                    if (!is<Prefix<Child>>(prefix.kind)) {
+            if (is<Write>(op) && !sameNode(prefix, expression)) {
+                const next = this.installed(code, prefix, expression, point);
+                if (next !== null) {
+                    const target = wholeSlot(code.body, op.place);
+                    if (target === null || !at.same(target) || !code.body.slot(at).content.owned()) {
                         return false;
                     }
-                    const result = prefix.kind.result;
-                    if (sameNode(point.node, cursor)) {
-                        const target = wholeSlot(code.body, op.place);
-                        return (
-                            target !== null &&
-                            at.same(target) &&
-                            point.phase < result.take.phase &&
-                            is<Install>(rowAt(prefix.site.phases, point.phase))
-                        );
-                    }
-                    cursor = result.expression;
+                    prefix = next;
+                    at = op.value;
+                    continue;
                 }
             }
             if (!loan || !is<ExpressionRef>(owner) || !sameNode(point.node, owner)) {
@@ -578,6 +590,12 @@ export class OperandSources {
             if (is<Write>(work)) {
                 if (!isTemporary(code.body.slot(slot)) || row.origin.role.same(roleArgument)) {
                     break;
+                }
+                if (expected === null && sameNode(point.node, edge.expression)) {
+                    const expression = rowAt(code.body.structure().expressions, edge.expression.position);
+                    if (is<Prefix<Child>>(expression.kind) && is<Install>(rowAt(expression.site.phases, point.phase))) {
+                        return this.supplies(code, edge, slot, false);
+                    }
                 }
             } else if (!is<Widen>(work)) {
                 break;

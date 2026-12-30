@@ -6,6 +6,10 @@ attr(native({ binds: Text.unitLength, thread: "any", requires: "nothing", fails:
     text: native({ escapes: "no" }),
 });
 export declare function unitLength(text: string): uint32;
+attr(native({ binds: Text.utf8Length, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+    text: native({ escapes: "no" }),
+});
+export declare function utf8Length(text: string): uint32;
 attr(native({ binds: Text.scalarAt, thread: "any", requires: "nothing", fails: false, reenters: false }), {
     text: native({ escapes: "no" }),
     offset: native({ escapes: "no" }),

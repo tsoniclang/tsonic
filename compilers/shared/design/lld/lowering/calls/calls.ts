@@ -6,6 +6,7 @@
  * evaluate an operand again or encode a place, proof or source position in the instance key.
  */
 
+import type { TypedRows } from "../../typing/rows/body.js";
 import { design } from "../../design.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -41,6 +42,7 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
 /** [lld] Keep the receiver separate from ordered inputs of the selected direct call. */
 export function invoke(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
@@ -54,6 +56,7 @@ export function invoke(
  */
 export function directed(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,

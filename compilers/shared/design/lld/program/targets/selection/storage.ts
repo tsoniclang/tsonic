@@ -7,8 +7,8 @@
  * A loan into a producer needs general storage on both sides. Inputs exposed
  * through entries, function values or interface slots, and inputs supplied
  * without a storage slot, cannot assume a private caller representation.
- * For a stored loan use the selected graph's field and environment
- * destinations. Carry the mark towards origins, including projection
+ * For a stored loan use the selected graph's field, environment
+ * and wait-frame destinations. Carry the mark towards origins, including projection
  * and result paths. Isolate the outside node in both directions. At
  * external calls connect each returned loan only to its declared
  * sources. A loan carried in the returned value already has storage.
@@ -19,9 +19,24 @@
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
-import type { Facts } from "./facts.js";
+import type { LoanFlow, LoanScope } from "../../loans/flow.js";
+import type { Dispatch } from "./dispatch.js";
+
+/** [lld]
+ * The closed call and loan graphs suffice to determine storage. In
+ * particular whole replacements are known before end and failure selection.
+ */
+export class StorageScope {
+    readonly scope: borrow<LoanScope, scope>;
+    readonly loans: borrow<LoanFlow, loans>;
+    readonly dispatch: borrow<Dispatch, dispatch>;
+
+    constructor(scope: LoanScope, loans: LoanFlow, dispatch: Dispatch) {
+        design();
+    }
+}
 
 const lengthChange: uint32 = 4;
 const capacity: uint32 = 8;
@@ -131,6 +146,10 @@ export class StorageUses {
  * edges even when no replacement occurs. Do not infer a write or retention.
  * A closed direct call alone adds no such requirement.
  *
+ * Input zero of ReplaceValue exchanges the value at its original place.
+ * Retain the whole replacement fact, but the operation creates no address
+ * requirement. Preserve any address required by a separate use.
+ *
  * Close replacement first. Require an address where a mutable loan can
  * replace its whole referent across a call (both actual and formal),
  * a return or storage in a local or field. Include a named owner lent
@@ -144,7 +163,9 @@ export class StorageUses {
  * A write through a projected loan does not replace its containing binding.
  *
  * Mark loans stored in fields or closure environments, even when the
- * holder is local. Follow the selected loan flow back to supplying
+ * holder is local. At a wait, mark each non-owning root kept by a live
+ * place, its supporting places or the outstanding slot. Apply the same
+ * keyed location requirement as for a field. Leave other locals alone. Follow the selected loan flow back to supplying
  * loans through transfers, reborrows, constructors, receivers and
  * direct or indirect calls. Keep the mark at each intermediate node,
  * including a saved result behind a stored projection. Include retention
@@ -180,7 +201,9 @@ export class StorageUses {
  * supplies even when only a subview survives. Retain backing on uncertainty.
  * A read confined to the call alone does not require it. No target
  * representation enters this pass.
+ * Lending to a release node alone never retains the operand. Keep the
+ * edges to and through it so retention by the hook still reaches the source.
  */
-export function storage(program: Program, selected: Facts): StorageUses {
+export function storage(program: Program, selected: StorageScope): StorageUses {
     design();
 }

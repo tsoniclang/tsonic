@@ -1,7 +1,7 @@
 import type { Facts } from "../../../src/program/targets/selection/facts.js";
 import { Construct, Initializer } from "../../../src/core/bodies/expressions.js";
 import { Sequence, Store } from "../../../src/core/bodies/statements.js";
-import { BindingRef, ExpressionRef, Install, StatementRef } from "../../../src/core/bodies/structure.js";
+import { BindingRef, Complete, ExpressionRef, samePoint, StatementRef } from "../../../src/core/bodies/structure.js";
 import { Error, is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { ConstructorBody, Host } from "../../../src/program/targets/control/bodies.js";
@@ -22,10 +22,10 @@ export function fields(sample: Sample, at: uint32): List<uint32> {
         }
         const event = rowAt(row.events, part.install.phase);
         const node = part.install.node;
-        if (!is<Install>(event.phase) || !is<ExpressionRef>(node) || node.position !== at) {
+        if (!is<Complete>(event.phase) || !is<ExpressionRef>(node) || node.position !== at) {
             throw new Error("Initializer belongs to a different construction");
         }
-        if (part.install.phase >= row.kind.complete.phase || part.value.handoff.phase !== part.install.phase) {
+        if (!samePoint(part.install, row.kind.complete) || !samePoint(part.value.handoff, part.install)) {
             throw new Error("Field installed outside its handoff");
         }
         appendRow(positions, part.position);

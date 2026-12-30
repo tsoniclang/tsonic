@@ -661,52 +661,48 @@ export function callableLinks(api) {
     }
 }
 
-export function callablePairs(api) {
-    const source = `
-        function use(f: () => int32): int32 { return f(); }
-        function flag(f: () => boolean): boolean { return f(); }
-        export function run(f: (() => int32) & Send): int32 { return use(f) + use(f); }
-        export function other(f: (() => boolean) & Send): boolean { return flag(f); }
-        export function ordinary(f: () => int32): int32 { return use(f); }
-    `;
-    for (const [root, target] of [
-        ["run", "use"],
-        ["other", "flag"],
-        ["ordinary", "use"],
-    ]) {
-        const selected = selection(api, { library: true, source }, root);
-        function parameter(name) {
-            const body = api.textBody(selected, name, null);
-            return api.textBinding(body, body.signature.parameters[0].position).type.position;
-        }
-        const expected = root === "ordinary" ? [] : [parameter(root), parameter(target)];
-        assert.deepEqual(api.callablePairs(selected), expected, root);
-    }
-}
-
-export function closureUses(api) {
-    const fn = "const f = (n: int32): int32 => n + 1;";
-    const bump = "let n: int32 = 0; let bump = (): void => { n += 1; }; bump(); bump(); return n;";
-    for (const [code, names] of [
-        [bump, ["bump"]],
-        [fn + "return f(f(1));", ["f"]],
-        [fn + "return 1;", []],
-        [fn + "return f(1) + use(f);", []],
-        [fn + "const alias = move(f); return alias(1);", []],
-        [fn + "const g = (): int32 => f(1); return g();", ["g"]],
+export function closureEnds(api) {
+    for (const [action, expected] of [
+        ["", false],
+        ["f();", false],
+        ["const held = new Resource(); f = move((): void => { observe(held); });", true],
     ]) {
         const source = `
-            function use(action: (n: int32) => int32): int32 { return action(1); }
-            export function run(): int32 { ${code} }
+            class Resource {
+                n: int32;
+                constructor() { this.n = 1; }
+                @drop end(this: mut<Resource>): void { this.n = 0; }
+            }
+            function observe(value: Resource): int32 { return value.n; }
+            function apply(f: mut<() => void>): void { ${action} }
+            export function run(n: int32): int32 {
+                let total = n;
+                let add = (): void => { total += 3; };
+                apply(add);
+                return total;
+            }
         `;
         const selected = selection(api, { library: true, source }, "run");
         const body = api.textBody(selected, "run", null);
-        const direct = body.bindings.filter(binding => binding.storage.directCallOnly);
-        assert.deepEqual(
-            direct.map(binding => binding.name),
-            names,
-            code,
+        const slot = body.bindings.findIndex(b => b.name === "add");
+        assert.notEqual(slot, -1);
+        assert.equal(body.bindings[slot].storage.directCallOnly, false);
+        const cleanup = api.textFullCleanup(body);
+        const steps = cleanup.generals.flatMap(plan => plan.steps);
+        const actions = steps.filter(step => api.variantStep(step) === "Action").map(step => step.value);
+        const released = [...actions, ...orderedEnds(api, cleanup)].some(
+            ({ work }) => api.variantWork(work) === "EndValue" && work.value.value.root.value.position === slot,
         );
+        assert.equal(released, expected, action);
+        if (!action) {
+            assert.equal(body.signature.fails, false);
+        }
+        if (!expected) {
+            assert.equal(
+                steps.some(step => api.variantStep(step) === "Guarded"),
+                false,
+            );
+        }
     }
 }
 
@@ -1001,7 +997,19 @@ export async function conditionalStorage(api) {
     const source = await readFile("test/cases/corpus/unions/narrow-loans/narrow-loans-to-scalars.ts", "utf8");
     const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
     const kinds = new Set();
-    for (const plan of api.textFullCleanup(body).generals) {
+    const cleanup = api.textFullCleanup(body);
+    const guarded = work => {
+        const kind = api.variantWork(work);
+        const ref = kind === "EndValue" ? work.value.value.root.value : work.value.binding;
+        assert.equal(api.textBinding(body, ref.position).storage.conditional, true);
+        kinds.add(kind);
+    };
+    for (const end of orderedEnds(api, cleanup)) {
+        if (end.condition !== null) {
+            guarded(end.work);
+        }
+    }
+    for (const plan of cleanup.generals) {
         for (const step of plan.steps) {
             if (api.variantStep(step) !== "Guarded" || !step.value.yes) {
                 continue;
@@ -1009,14 +1017,10 @@ export async function conditionalStorage(api) {
             const action = plan.steps[step.value.yes.position].value;
             assert.deepEqual(step.value.join, step.value.no);
             assert.deepEqual(step.value.join, action.success);
-            const end = action.work;
-            const kind = api.variantWork(end);
-            const ref = kind === "EndValue" ? end.value.value.root.value : end.value.binding;
-            assert.equal(api.textBinding(body, ref.position).storage.conditional, true);
-            kinds.add(kind);
+            guarded(action.work);
         }
     }
-    assert.deepEqual(kinds, new Set(["EndValue", "ReleaseStorage"]));
+    assert.ok(kinds.has("ReleaseStorage"));
 
     for (const test of ["flag && ", ""]) {
         const example = `
@@ -1030,5 +1034,9 @@ export async function conditionalStorage(api) {
         const ref = ends[0].work.value.value.root.value;
         assert.equal(ends[0].condition !== null, test !== "");
         assert.equal(api.textBinding(one, ref.position).storage.conditional, test !== "");
+        if (ends[0].condition !== null) {
+            kinds.add(api.variantWork(ends[0].work));
+        }
     }
+    assert.deepEqual(kinds, new Set(["EndValue", "ReleaseStorage"]));
 }

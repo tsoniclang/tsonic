@@ -389,9 +389,10 @@ installedResults(compile, () => api);
 
 stagedBindings(compile, () => api);
 
-function directRead(body, use, next, handoff) {
+function savedRead(body, use, next, handoff) {
     assert.equal(api.variantAccess(use.access), "CopyValue");
-    assert.equal(use.save, null);
+    assert.ok(use.save);
+    assert.notDeepEqual(use.save, use.place.root.value);
     assert.deepEqual(use.observe.node.value, use.expression);
     assert.ok(body.event(use.observe).reachable);
     assert.ok(body.expression(use).row.site.end <= body.expression(next).row.site.start);
@@ -412,7 +413,7 @@ export function run(input: int32): int32 {
     assert.notDeepEqual(first.observe, second.observe);
     assert.equal(body.expression(first).name, "read");
     assert.equal(first.last, false);
-    directRead(body, first, second, call.value.handoff);
+    savedRead(body, first, second, call.value.handoff);
     assert.notDeepEqual(first.observe, first.handoff);
 });
 
@@ -427,7 +428,7 @@ export function field(x: mut<Box>): int32 { return x.n + change(x.n); }`);
         const body = select(name);
         const row = name === "run" ? body.named("store")[0] : body.named("return")[0];
         const { left, right, compute } = body.expression(row.value.value).value;
-        directRead(body, left, right, compute);
+        savedRead(body, left, right, compute);
         assert.deepEqual(right.handoff, compute);
         assert.equal(body.expression(right).name, "call");
         assert.equal(right.save, null);
@@ -446,9 +447,10 @@ export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)()
     const call = body.expression(body.named("return")[0].value.value);
     const [a, b, c] = call.value.inputs;
     assert.deepEqual(calls(body, call), ["change(x)", "three(x, x, change(x))"]);
-    directRead(body, a, b, call.value.handoff);
-    directRead(body, b, c, call.value.handoff);
+    savedRead(body, a, b, call.value.handoff);
+    savedRead(body, b, c, call.value.handoff);
     assert.deepEqual(a.place.root, b.place.root);
+    assert.notDeepEqual(a.save, b.save);
     assert.notDeepEqual(a.observe, b.observe);
     assert.equal(c.save, null);
 });
@@ -816,7 +818,7 @@ test("an unchanged present payload names the acquisition on the coalescence", ()
     assert.notDeepEqual(value.acquire, value.fallback.take);
 });
 
-test("the result of a nested coalescence is saved separately from the payload it takes", () => {
+test("nested coalescence takes each present payload once and ends only the surviving owner", () => {
     const body = compile(`
         class Mark {
             n: int32;
@@ -836,9 +838,16 @@ test("the result of a nested coalescence is saved separately from the payload it
     const inner = body.expression(use).value;
     assert.ok(inner.acquire);
     assert.ok(outer.value.acquire);
-    assert.ok(use.save);
-    assert.ok(inner.left.save);
-    assert.notDeepEqual(use.save, inner.left.save);
+    assert.notDeepEqual(inner.acquire, outer.value.acquire);
+    for (const row of joins) {
+        decision(body, row.value.left);
+        assert.equal(row.value.acquire.node.value.position, row.position);
+        assert.equal(api.phaseName(body.event(row.value.acquire).phase), "Acquire");
+        assert.equal(row.value.left.save, null);
+    }
+    const [declaration] = body.named("declare");
+    const owner = declaration.value.binding;
+    assert.equal(api.bindingAt(body.sample, owner).name, "got");
     for (const keep of [false, true]) {
         const cleanup = api.cleanupOf(body.sample, keep);
         const ends = [
@@ -848,7 +857,10 @@ test("the result of a nested coalescence is saved separately from the payload it
                 .filter(step => api.variantStep(step) === "Action")
                 .map(step => step.value),
         ].filter(end => api.variantWork(end.work) === "EndValue");
-        assert.ok(ends.some(end => end.work.value.value.root.value.position === use.save.position));
+        assert.deepEqual(
+            ends.map(end => end.work.value.value.root.value),
+            [owner],
+        );
     }
 });
 

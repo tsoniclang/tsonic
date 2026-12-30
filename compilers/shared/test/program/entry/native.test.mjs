@@ -538,7 +538,7 @@ export function main(): void {
     assert.equal(requirements, 129);
     assert.equal(
         api.nodeCount(program),
-        api.bodyCount(program) + 2 * api.typeCount(program) + api.rowCounts(program) + requirements + 1,
+        api.bodyCount(program) + 2 * api.typeCount(program) + api.externalRows(program) + requirements + 1,
     );
 });
 

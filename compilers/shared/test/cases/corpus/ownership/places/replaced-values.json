@@ -15,9 +15,13 @@
       ]
     },
     {
-      "rule": "The loans of the old value go to the result, and those of the new one into the place.",
+      "rule": "The place and result of replace can hold loans from either input. A fresh assignment ends the old loan.",
       "cases": [
-        { "name": "the-old-loan-is-gone-from-the-place", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        { "name": "fresh-assignment-ends-the-old-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
+        {
+          "name": "the-old-loan-is-gone-from-the-place", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v.box.n", "start": 296, "end": 303, "related": [{ "at": "let v = new View(one);", "start": 212, "end": 234 }] }]
+        },
         {
           "name": "the-result-holds-the-old-loan", "library": true,
           "refused": [{ "code": "LOAN02", "at": "old.box.n", "start": 292, "end": 301, "related": [{ "at": "const old = replace(v, new View(two));", "start": 235, "end": 273 }] }]
@@ -26,7 +30,10 @@
           "name": "the-place-holds-the-new-loan", "library": true,
           "refused": [{ "code": "LOAN02", "at": "v.box.n", "start": 280, "end": 287, "related": [{ "at": "let v = new View(one);", "start": 212, "end": 234 }] }]
         },
-        { "name": "the-result-does-not-hold-the-new-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 15 }] },
+        {
+          "name": "the-result-does-not-hold-the-new-loan", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "old.box.n", "start": 292, "end": 301, "related": [{ "at": "const old = replace(v, new View(two));", "start": 235, "end": 273 }] }]
+        },
         {
           "name": "a-local-value-into-a-place-of-the-caller", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "new View(b)", "start": 210, "end": 221, "related": [{ "at": "const b = new Box(1);", "start": 177, "end": 198 }] }]

@@ -4,14 +4,15 @@
  */
 
 import { design } from "../../design.js";
+import { IdList } from "../../base/identity/list.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Body } from "./body.js";
 import type { ClosureId } from "../storage/key.js";
-import type { PlaceId } from "../storage/place.js";
+import type { FieldStep, PlaceId } from "../storage/place.js";
 import type { SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -216,6 +217,22 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * The verifier chooses a boundary for one independent field, before the
+ * access of that operation. Each listed read uses this field from there.
+ * The root, position and read operations belong to this body only.
+ */
+export class FieldCut {
+    readonly boundary: OperationId;
+    readonly root: SlotId;
+    readonly field: FieldStep;
+    readonly reads: IdList<OperationRow>;
+
+    constructor(boundary: OperationId, root: SlotId, field: FieldStep, reads: owned<IdList<OperationRow>>) {
+        design();
+    }
+}
+
 // The last installation at a read of storage that can change. A null write
 // denotes the original value. A field store itself reads the other fields.
 export class ReachingWrite implements ImplicitlyCopyable {
@@ -250,12 +267,16 @@ export class FunctionEnds {
     }
 }
 
+/** [lld] A slot premise denotes the end of that whole local in this body.
+ * A type premise denotes an end without a unique whole local, including
+ * a component. Selection may discharge a slot premise only for this slot.
+ */
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
-    readonly also: uint32 | OperationId | TypeId | null;
+    readonly also: uint32 | OperationId | TypeId | SlotId | null;
     readonly to: uint32;
 
-    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | SlotId | null, to: uint32) {
         design();
     }
 }
@@ -275,6 +296,7 @@ export class Facts {
     readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
+    cuts: Arena<FieldCut>;
     writes: Arena<ReachingWrite>;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -557,6 +579,16 @@ export class Verified {
     }
 
     nextReached(start: uint32): OperationId | null {
+        design();
+    }
+
+    /** [lld] Count fields taken out of holders in this body. */
+    cutCount(): uint32 {
+        design();
+    }
+
+    /** [lld] Return a verified boundary and the exact reads of the field. */
+    cut(position: uint32): borrow<FieldCut, this> {
         design();
     }
 

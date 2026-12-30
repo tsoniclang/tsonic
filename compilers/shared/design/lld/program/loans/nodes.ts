@@ -47,6 +47,10 @@ export class LoanNodes {
     view(seen: TypeId): uint32 | null {
         design();
     }
+    // Recognize a destination registered for cleanup without assumptions about the numbering of nodes.
+    isRelease(node: uint32): boolean {
+        design();
+    }
     released(type: TypeId): uint32 | null {
         design();
     }

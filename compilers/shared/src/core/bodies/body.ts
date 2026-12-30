@@ -12,7 +12,7 @@ import { Sequence } from "./statements.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, type List, editRow, popRow, rowAt, rowCount } from "../../platform/list.js";
-import type { Id } from "../../base/identity/id.js";
+import { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { IdList } from "../../base/identity/list.js";
 import {
@@ -34,7 +34,7 @@ import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
 // Family-local positions can coincide. Keep separate keys without packing
 // either the position or the phase into fewer than 32 bits.
@@ -99,6 +99,7 @@ export class BodyRows {
     steps: Arena<Step>;
     members: Arena<MemberField>;
     places: Arena<Place>;
+    private inferred: PairIndex;
     taken: Arena<Taken>;
     captures: Arena<Capture>;
     elements: Arena<NamedElement>;
@@ -116,6 +117,7 @@ export class BodyRows {
         this.steps = new Arena<Step>();
         this.members = new Arena<MemberField>();
         this.places = new Arena<Place>();
+        this.inferred = new PairIndex();
         this.taken = new Arena<Taken>();
         this.captures = new Arena<Capture>();
         this.elements = new Arena<NamedElement>();
@@ -134,6 +136,25 @@ export class BodyRows {
         } else if (node.owner.serial !== this.owner.serial) {
             throw new Error("Foreign expression point");
         }
+    }
+
+    supply(this: mut<BodyRows>, input: Id<Taken>, binder: uint32, live: TypeId | null): void {
+        if (this.inferred.insert(input.position, 0, binder) !== null) {
+            throw new Error("Duplicate inferred input");
+        }
+        if (live !== null) {
+            this.inferred.insert(input.position, 1, live.position);
+        }
+    }
+    binder(input: Id<Taken>): uint32 | null {
+        return this.inferred.lookup(input.position, 0);
+    }
+    live(input: Id<Taken>): TypeId | null {
+        const value = this.inferred.lookup(input.position, 1);
+        return value === null ? null : new Id<TypeRow>(value);
+    }
+    hasSupplies(): boolean {
+        return this.inferred.count() !== 0;
     }
 
     nextOrdinal(point: Point): uint32 {

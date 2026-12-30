@@ -16,19 +16,25 @@ import { PointUses } from "../../../src/core/bodies/uses.js";
 import { useChange, useLend, usePut, useRead, useTake, type Verified } from "../../../src/core/bodies/verified.js";
 import type { Target } from "../../../src/core/operations/call.js";
 import { Background } from "../../../src/core/operations/control.js";
-import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../../src/core/operations/transfer.js";
-import type { Slot } from "../../../src/core/storage/slot.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { FieldStep } from "../../../src/core/storage/place.js";
+import { Cleanup } from "../../../src/core/storage/layout.js";
+import { roleImplicitCopy } from "../../../src/core/storage/origin.js";
+import { CaptureSlot, isTemporary, Slot } from "../../../src/core/storage/slot.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import { Outline } from "../../../src/program/rows/outline.js";
+import { Transfers } from "../../../src/program/targets/selection/transfers.js";
+import { kindBoolean, kindChar } from "../../../src/types/domains/domains.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Device, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
 import type { Event } from "../../../src/program/targets/control/events.js";
 import type { Facts } from "../../../src/program/targets/selection/facts.js";
 
-// The expected answer has no dependency on selection, writer decisions or
-// the access recorded on a published Use. A take of a copy's result transfers
-// the temporary, leaving the original place intact.
+// Recover the actual read from the verified operations, independently of
+// the published Use. For implicit copies check the transfer decision's
+// preconditions here before comparing it to the published access.
 class Load {
     readonly expression: uint32;
     readonly statement: boolean;
@@ -60,7 +66,49 @@ class Launch {
     }
 }
 
-function sourceAccess(program: Program, code: Verified, points: PointUses, makers: Fillers, child: Child): string {
+function copied(program: Program, code: Verified, transfers: Transfers, id: OperationId, op: Copy): string {
+    const lends = transfers.lends(id);
+    const moves = transfers.moves(id);
+    if (!moves && !lends) {
+        return "CopyValue";
+    }
+    const place = code.body.place(op.place);
+    const type = place.type;
+    const kind = program.types.kind(type);
+    if (
+        !code.body.row(id).origin.role.same(roleImplicitCopy) ||
+        !program.implicit(type) ||
+        kind.numeric() ||
+        kind.same(kindChar) ||
+        kind.same(kindBoolean) ||
+        (moves && lends)
+    ) {
+        throw new Error("Invalid transfer of an explicit or scalar copy");
+    }
+    if (lends) {
+        if (!isTemporary(code.body.slot(op.result))) {
+            throw new Error("Borrowed copy has an independent destination");
+        }
+        return "Lend";
+    }
+    const root = place.root;
+    if (!is<Id<Slot>>(root)) {
+        throw new Error("Moved from a constant");
+    }
+    const slot = code.body.slot(root);
+    if (!slot.content.owned() || is<CaptureSlot>(slot.role) || is<Cleanup>(program.cleanup(slot.type))) {
+        throw new Error("Moved out of retained storage");
+    }
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        if (!is<FieldStep>(code.body.step(code.body.at(place.steps, i)))) {
+            throw new Error("Moved from a dependent path");
+        }
+    }
+    return "MoveValue";
+}
+
+function sourceAccess(program: Program, code: Verified, proof: InputProof, child: Child): string {
+    const points: borrow<PointUses> = proof.points;
     const ref = child.expression;
     const row = rowAt(code.body.structure().expressions, ref.position);
     const at = points.observed(ref);
@@ -76,9 +124,10 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
         }
         const point = new Point(ref, i);
         for (let j: uint32 = 0; j < points.count(point); j += 1) {
-            const op = code.body.row(points.operation(point, j)).operation;
+            const id = points.operation(point, j);
+            const op = code.body.row(id).operation;
             if (is<Copy>(op)) {
-                return "CopyValue";
+                return copied(program, code, proof.transfers, id, op);
             } else if (is<Move>(op)) {
                 return "MoveValue";
             } else if (is<Borrow>(op)) {
@@ -98,8 +147,16 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
     }
     const use = code.use(uses.at(0));
     const source = use.subject;
-    if (is<Id<Slot>>(source) && is<Copy>(makers.only(source))) {
-        return "CopyValue";
+    if (is<Id<Slot>>(source)) {
+        const id = proof.makers.source(source);
+        if (id !== null) {
+            const op = code.body.row(id).operation;
+            if (is<Copy>(op)) {
+                return isTemporary(code.body.slot(source))
+                    ? copied(program, code, proof.transfers, id, op)
+                    : "CopyValue";
+            }
+        }
     }
     if (use.action.same(usePut) || use.action.same(useChange)) {
         return "SelectOnly";
@@ -118,14 +175,16 @@ function sourceAccess(program: Program, code: Verified, points: PointUses, maker
 
 class InputProof {
     readonly points: PointUses;
-    private readonly makers: Fillers;
+    readonly makers: origins<Fillers, code>;
+    readonly transfers: origins<Transfers, code>;
 
-    constructor(code: Verified) {
+    constructor(program: Program, code: Verified) {
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
+        this.transfers = new Transfers(program, code, new Outline(code.body), points);
         this.points = move(points);
         this.makers = move(makers);
     }
@@ -143,7 +202,7 @@ class InputProof {
                 const select = is<StatementRef>(node)
                     ? is<SelectPlace>(rowAt(rowAt(tree.statements, node.position).site.phases, child.take.phase))
                     : is<SelectPlace>(rowAt(rowAt(tree.expressions, node.position).site.phases, child.take.phase));
-                const access = select ? "SelectOnly" : sourceAccess(program, code, points, this.makers, child);
+                const access = select ? "SelectOnly" : sourceAccess(program, code, this, child);
                 appendRow(loads, new Load(child, points.parent(child.expression), access));
             }
         }
@@ -220,7 +279,7 @@ export class AccessProof {
     constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
         const owner = body.owner;
         const tree = code.body.structure();
-        const inputs = new InputProof(code);
+        const inputs = new InputProof(program, code);
         const points: borrow<PointUses> = inputs.points;
         let statements = createList<StatementRef>();
         let expressions = createList<ExpressionRef>();

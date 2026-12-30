@@ -525,7 +525,7 @@ export function selectContext(second: uint32, wanted: uint32, single: boolean, e
     let rows = createList<Outcomes>();
     appendRow(rows, answer(0));
     appendRow(rows, answer(second));
-    const event = new Event(siteOf, null, single ? answer(0) : move(rows), null);
+    const event = new Event(siteOf, null, single ? answer(0) : move(rows), createList<Location>(), null);
     const index = explicit ? wanted : event.index(active(wanted));
     const selected = event.at(index);
     return explicit ? rowCount(selected.context.waiting) : index;

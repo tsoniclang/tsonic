@@ -51,7 +51,8 @@
             {
               "call": "run",
               "with": [],
-              "gives": 98
+              "gives": 98,
+              "evaluation": "CONST03"
             }
           ]
         }
