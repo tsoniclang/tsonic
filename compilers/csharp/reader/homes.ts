@@ -2,7 +2,7 @@ import type { Document } from "./packages/document";
 import { scalar, taskProjection } from "./forms";
 import { fieldType, Signature, Type } from "./packages/signatures";
 import { targetFramework } from "./packages/sdk";
-import { base, providerOwner, valueType } from "./interfaces";
+import { base, ownership, providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
 import { Spellings } from "./packages/identity";
@@ -70,6 +70,7 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
         item.text = "export declare class " + local + suffix;
         item.whole("category", "owner");
         item.whole("release", "platform");
+        item.link.result = ownership(source.doc, row);
         for (let i: uint32 = 0; i < arity; i += 1) {
             item.facts.push(new Fact("type", i, "takes", "any", ""));
         }

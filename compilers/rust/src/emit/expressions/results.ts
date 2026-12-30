@@ -10,7 +10,7 @@ import {
 import { type Departure, type Outcome, Path, Raise } from "@program/targets/control/events";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { Excluded, Fallible, Instruction, TailValue, Truth } from "../../tree/expression.js";
+import { Excluded, Fallible, Instruction, TailValue, Truth, Builtin, type Expression } from "../../tree/expression.js";
 import { Growth } from "../../tree/instruction.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
@@ -19,6 +19,7 @@ import type { Source } from "../frame/source.js";
 import { continues, depart, directFinish, proceed, splitSignal } from "../statements/exits.js";
 import { separate } from "./separate.js";
 import { eventAt, handled, nativeReplacement, outcomesAt, written } from "../frame/events.js";
+import { IdList } from "@base/identity/list";
 
 // The value of an expression and the exits that its last operation takes.
 export function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId, at: Point | null): ExpressionId {
@@ -119,4 +120,12 @@ export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, ins
     const result = afterValue(frame, page, literal, install);
     const block = frame.end();
     return block.count === 0 ? result : frame.expression(new TailValue(block, result));
+}
+
+export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(left);
+    inputs.append(right);
+    const run = frame.tree.expressions.run(inputs);
+    return frame.expression(new Builtin("core::ptr::eq", run, false));
 }

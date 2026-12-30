@@ -15,9 +15,16 @@ import { qualified } from "../src/layout/platform";
 import { Supplier, type OutputNames } from "../src/selection/names";
 import type { CSharpSelection } from "../src/selection/modules";
 
+function ownership(link: Link, id: string, names: mut<OutputNames>): void {
+    if (link.result === "owner" || link.result === "value owner") {
+        names.declarations.markOwner(id, link.result === "value owner");
+    }
+}
+
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
     if (row.type) {
         names.declarations.set(row.id, row.link.owner);
+        ownership(row.link, row.id, names);
         return;
     }
     if (row.link.sites !== 0 || !known.insert(row.id)) {
@@ -96,6 +103,7 @@ function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set
     for (const binding of module.bindings) {
         if (binding.owner === null) {
             names.declarations.set(binding.id, binding.link.owner);
+            ownership(binding.link, binding.id, names);
             names.sourceStorage.set(binding.id, binding.link.unmanaged);
             for (const field of binding.fields) {
                 names.sourceFields.set(binding.id + "\u0000" + field.key, field.value);

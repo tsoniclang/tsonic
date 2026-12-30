@@ -140,12 +140,7 @@ function output(
             continue;
         }
         const value = clrField(program, layout, member.type, ownedPassing);
-        if (
-            value === null ||
-            value.type.block ||
-            value.type.runner !== "" ||
-            value.scalar.keyword === "global::Tsonic.Runtime.Foreign"
-        ) {
+        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.foreign()) {
             return null;
         }
         return new OutputSlot(value, position, i, name === "returned");
@@ -340,7 +335,7 @@ function inputsOf(
         let value =
             errorInput(program, layout, input.type, input.content) ??
             clrField(program, layout, input.type, input.content);
-        if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
+        if (value === null || value.scalar.foreign()) {
             return false;
         }
         const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;

@@ -20,8 +20,8 @@ const approved = [
     [
         "platform/csharp/src/native/Diagnostics.cs",
         113,
-        "7813a55a9e3855f6ba7644376e7cbcfe0da928edf4c3c3bbfd042e821dd88f0d",
-        "Claude and Ada, 29 December 2026, host failure interface",
+        "a82ff556c669c361b9e09882e8d2b667105f3b23a20b92e7318c2dc896f6f7d5",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Hash.cs",
@@ -32,20 +32,20 @@ const approved = [
     [
         "platform/csharp/src/native/Interop.cs",
         15,
-        "9708e24d2c337d8ba3e708e379960e864f93a73936344d7b5803b8b35e3ec7dd",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "dfaca9d62c5ae0dc5c804ff82e53b13933dd4ec6de22c6348eb5c6aa69748977",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Io.cs",
         132,
-        "3f904ef0b48543dba8f0d8d7a64e594fa35b831d89f20f1e9608f8e3637926bd",
-        "Claude and Ada, 29 December 2026, A-2895. The two borrowed handles are static functions of the lease.",
+        "39b5ee3ab9247a4025d4a6fa371eb7e577a91a62b62f470a5a5ba10049c468f7",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Loop.cs",
-        233,
-        "51f2d52098eebaeced7eb33d255631a5c332c6393256f74586e0faccf04fb32d",
-        "Claude and Ada, 29 December 2026, 523, executor last.",
+        236,
+        "2215bf031fd0a427d2156ff7ab0d3f800050ad5b26ce4442bc78606694e1c205",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Pointers.cs",
@@ -68,8 +68,8 @@ const approved = [
     [
         "platform/csharp/src/native/Threads.cs",
         211,
-        "1b3d295f5f2e8e02622e424747b90e712f69cfc10f3a4b84899524335eab878b",
-        "Claude and Ada, 29 December 2026, A-2735 and B-2259, 9f1f61a0. Platform C# LLD §16, scope failures after joins.",
+        "f1fe32bd39fb9e17da6cb2b52de9265a50f3adb951d11415eaa2ac7c671a386f",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/WordAccess.cs",

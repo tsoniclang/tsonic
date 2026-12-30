@@ -6,10 +6,7 @@ namespace Tsonic.Native;
 
 // LLD 6. The SDK inspects this source with the provider before the rest of
 // the application exists. The generated assembly compiles the same file.
-public abstract class Owner : IDisposable
-{
-    public abstract void Dispose();
-}
+public interface Owner : IDisposable { }
 
 public interface IHostFailure
 {
@@ -21,7 +18,7 @@ public interface IHostFailure
 
 // Copies still refer to the one claim on the caller's stack. Only managed
 // environments, never these references, are handed to a worker.
-public readonly ref struct ScopeBody<T> where T : Owner
+public readonly ref struct ScopeBody<T> where T : class, Owner
 {
     private readonly ref Action<T>? invoke;
     internal ScopeBody(ref Action<T>? invoke) => this.invoke = ref invoke;

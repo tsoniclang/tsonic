@@ -429,13 +429,14 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
 function ownCircle(page: Source, callee: uint32): boolean {
     const own = page.body.id;
     const selection: borrow<Selection> = page.layout.selection;
-    const index = is<Id<InstanceKey>>(own)
-        ? selection.facts.bodies.instance(own)
-        : is<Id<ClosureKey>>(own)
-          ? selection.facts.bodies.closure(own)
-          : null;
-    const circle = index === null ? null : selection.frameCircle(index);
-    return circle !== null && circle === selection.frameCircle(callee);
+    let circle: uint32 | null = null;
+    if (is<Id<InstanceKey>>(own)) {
+        circle = selection.frameCircle(selection.facts.bodies.instance(own));
+    } else if (is<Id<ClosureKey>>(own)) {
+        circle = selection.frameCircle(selection.facts.bodies.closure(own));
+    }
+    const other = selection.frameCircle(callee);
+    return circle !== null && other !== null && circle === other;
 }
 
 function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {

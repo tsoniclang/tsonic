@@ -64,8 +64,8 @@ export function converted(input: Transport, name: string): string {
     if (keyword === "global::Tsonic.Runtime.Managed" && input.armIndex === 0) {
         return `((${input.spelling})${name}.Value!)`;
     }
-    if (keyword === "global::Tsonic.Runtime.Foreign" && input.armIndex === 0) {
-        return `${name}.As<${input.native}>()`;
+    if (input.scalar.foreign() && input.armIndex === 0) {
+        return input.scalar.foreignValue ? `${name}.Value` : `${name}.As<${input.native}>()`;
     }
     if (input.type.view && input.conversion === "TextArrays") {
         return `global::Tsonic.Runtime.TextArrays.Export(${name})`;
@@ -89,8 +89,9 @@ export function converted(input: Transport, name: string): string {
     if (keyword === "global::Tsonic.Runtime.Managed") {
         return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
     }
-    if (keyword === "global::Tsonic.Runtime.Foreign") {
-        return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
+    if (input.scalar.foreign()) {
+        const owned = input.scalar.foreignValue ? `(${input.native}?)${arm}.Value` : `${arm}.As<${input.native}>()`;
+        return `(${name}.Tag == 0 ? null : ${owned})`;
     }
     const present =
         keyword === "global::Tsonic.Runtime.Text"
@@ -148,7 +149,7 @@ export function returned(output: Transport, call: string): string {
         return `${output.type.keyword}.Import(${call})`;
     }
     if (output.conversion === "Owners") {
-        return `${output.type.keyword}.ImportOwners(${call}, static x => global::Tsonic.Runtime.Foreign.Create(x))`;
+        return `${output.type.keyword}.ImportOwners(${call}, static x => ${output.scalar.keyword}.Create(x))`;
     }
     if (output.type.block) {
         const extent = output.extent;
@@ -170,11 +171,11 @@ export function returned(output: Transport, call: string): string {
         }
         return `${output.type.keyword}.From(global::Tsonic.Runtime.Managed.Optional(${call}))`;
     }
-    if (output.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
+    if (output.scalar.foreign()) {
         if (output.armIndex === 0) {
-            return `global::Tsonic.Runtime.Foreign.Create(${call})`;
+            return `${output.scalar.keyword}.Create(${call})`;
         }
-        return `${output.type.keyword}.From(global::Tsonic.Runtime.Foreign.Optional(${call}))`;
+        return `${output.type.keyword}.From(${output.scalar.keyword}.Optional(${call}))`;
     }
     const text = output.scalar.keyword === "global::Tsonic.Runtime.Text";
     if (output.armIndex === 0) {
@@ -186,11 +187,7 @@ export function returned(output: Transport, call: string): string {
 // Do all potentially failing argument conversions before releasing a
 // provider handle. From that point the callee owns it, even on failure.
 function transfer(input: Transport): boolean {
-    return (
-        input.scalar.keyword === "global::Tsonic.Runtime.Foreign" &&
-        input.mode === "" &&
-        input.type.keyword !== "global::Tsonic.Runtime.UnionLoan"
-    );
+    return input.scalar.foreign() && input.mode === "" && input.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
 }
 
 function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {
@@ -306,6 +303,11 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             const prefix = own ? "" : "using ";
             before.push(`${prefix}var cb${i} = new Callback${callback}(${caller}${binding}, ${own});`);
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
+            continue;
+        }
+        if (input.scalar.foreignValue && input.mode !== "") {
+            const place = `a${i}.${input.mode === "ref " ? "Value" : "Read"}`;
+            inputs.push(i === 0 && row.access.startsWith("instance") ? place : input.mode + place);
             continue;
         }
         const expression = argument(symbols, row, input, `a${i}`);

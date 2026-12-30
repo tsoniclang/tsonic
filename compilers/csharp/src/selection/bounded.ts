@@ -15,6 +15,7 @@ import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
+import { structOwner } from "../layout/shape.js";
 
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     for (const form of link.forms) {
@@ -219,7 +220,8 @@ function parameter(
         slot.native = owner.spelling;
         slot.mode = input.content.read() ? "in " : input.content.mutable() ? "ref " : "";
         adapter.inputs.push(move(slot));
-        return owner.signature;
+        // A lent struct needs a parameter by reference. By value the callee would hold a second owner.
+        return (type.foreignValue && !input.content.owned() ? "&" : "") + owner.signature;
     }
     const scalar = transport(program, id);
     if (isReceiver || input.content.mutable() || scalar === null || !scalar.scalar) {
@@ -246,7 +248,7 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
             return null;
         }
         const source = program.input(program.at(sig.inputs, position));
-        if (!source.content.read() || !platformOwner(program, source.type)) {
+        if (!source.content.read() || !platformOwner(program, source.type) || structOwner(layout.shapes, source.type)) {
             return null;
         }
         const handle = clrField(program, layout, id, sig.content);
@@ -275,6 +277,18 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     return new Transport(type, value, part.same(id) ? 0 : armTag(program, part), owner.signature);
 }
 
+// A method that is not readonly changes the struct in its place.
+function exclusiveOwner(program: Program, layout: Layout, row: External, owner: TypeId | null): boolean {
+    const inputs = row.signature.inputs;
+    return (
+        owner !== null &&
+        structOwner(layout.shapes, owner) &&
+        row.signature.receiver &&
+        inputs.count !== 0 &&
+        program.input(program.at(inputs, 0)).content.mutable()
+    );
+}
+
 export function providerAdapter(
     program: Program,
     layout: mut<Layout>,
@@ -289,7 +303,6 @@ export function providerAdapter(
         link.id !== row.rules.id ||
         (link.access !== "method" && !ctor) ||
         row.constructs() !== ctor ||
-        link.exclusive ||
         link.omitted !== 0 ||
         link.fixed.len() !== 0 ||
         link.outputs.len() !== 0
@@ -297,6 +310,9 @@ export function providerAdapter(
         return null;
     }
     const owner = ctor ? row.signature.result : row.application.owner;
+    if (link.exclusive && !exclusiveOwner(program, layout, row, owner)) {
+        return null;
+    }
     const declared = owner === null ? null : definition(program, layout, owner);
     if ((link.instance || ctor) && (declared === null || declared !== link.owner)) {
         return null;

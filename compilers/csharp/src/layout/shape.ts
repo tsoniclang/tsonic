@@ -1,7 +1,7 @@
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
-import { qualified } from "./platform.js";
+import { qualified, type Declarations } from "./platform.js";
 import { distinct, reserveStorage } from "../tree/item.js";
 import { reserveRuntime } from "../tree/names.js";
 import { whole } from "@types/domains/integers";
@@ -182,7 +182,7 @@ export function prepareShapes(
     program: Program,
     selected: Selection,
     owners: Map<uint32, string>,
-    declarations: Map<string, string>,
+    declarations: Declarations,
 ): ShapeTable {
     let table = new ShapeTable(program, selected);
     let indices = zeros(program.types.count());
@@ -400,8 +400,38 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
     return ownStruct(program, id) && type.copyMethod() && !type.indirect;
 }
 
-export function foreignType(): Type {
-    let type = new Type("global::Tsonic.Runtime.Foreign");
+export function structOwner(shapes: Shapes, type: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = shapes.program.classLayout(type);
+    const key = row === null ? null : row.form.external;
+    return key !== null && platformOwner(shapes.program, type) && shapes.declarations.value(key);
+}
+
+function structName(shapes: Shapes, type: TypeId): string {
+    const program: borrow<Program> = shapes.program;
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    const key = row === null ? null : row.form.external;
+    const linked = key === null ? null : shapes.declarations.get(key);
+    const path = linked === null ? null : qualified(linked.split("\u0060")[0]);
+    if (path === null) {
+        throw new Error("A struct owner without its CLR name");
+    }
+    let args: string[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        const part = elementType(shapes, program.types.argument(type, i));
+        if (part === null) {
+            throw new Error("A struct owner needs closed arguments");
+        }
+        args.push(part.keyword);
+    }
+    return "global::" + path + (args.len() === 0 ? "" : "<" + args.join(", ") + ">");
+}
+
+export function foreignType(shapes: Shapes, owner: TypeId): Type {
+    const inline = structOwner(shapes, owner);
+    let type = new Type(
+        inline ? `global::Tsonic.Runtime.ForeignValue<${structName(shapes, owner)}>` : "global::Tsonic.Runtime.Foreign",
+    );
+    type.foreignValue = inline;
     type.moveOnly = true;
     type.retained = true;
     return type;
@@ -450,7 +480,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
         taskType(shapes, type) ??
         sequenceType(shapes, type);
     if (part === null && platformOwner(program, type)) {
-        part = foreignType();
+        part = foreignType(shapes, type);
     }
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) {
@@ -585,7 +615,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
 export function armType(shapes: Shapes, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     if (platformOwner(program, arm)) {
-        return foreignType();
+        return foreignType(shapes, arm);
     }
     const plain = selectedPlain(shapes, arm) ?? elementCarrier(shapes, arm) ?? handleValue(shapes, arm);
     if (plain !== null) {

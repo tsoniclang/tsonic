@@ -149,10 +149,14 @@ function unbound(shapes: Shapes, type: Id<TypeRow>, origin: Origin): Refusal | n
         return null;
     }
     const key = row.form.external;
-    if (
-        (key !== null && shapes.declarations.containsKey(key)) ||
-        shapes.owners.containsKey(program.site(row.origin).module.position)
-    ) {
+    if (key !== null && shapes.declarations.containsKey(key)) {
+        if (shapes.declarations.owner(key)) {
+            return null;
+        }
+        const missing = row.name + " has an end, and its native type does not name Tsonic.Native.Owner.";
+        return new Refusal("CSHARP_LINK", missing, siteOf(program, origin));
+    }
+    if (shapes.owners.containsKey(program.site(row.origin).module.position)) {
         return null;
     }
     const detail = "No native binding for " + row.name + ". Import its class from the .cs file explicitly.";
@@ -327,7 +331,7 @@ export function buildAdapters(
                     binding.site,
                 );
             }
-            if (part.keyword === "global::Tsonic.Runtime.Foreign") {
+            if (part.foreign()) {
                 return new Refusal(
                     "CSHARP_LINK",
                     external.rules.effects.closeMayFail

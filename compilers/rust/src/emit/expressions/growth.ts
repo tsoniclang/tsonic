@@ -10,7 +10,7 @@ import {
 } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { Location, Use, Suspension } from "@program/targets/control/events";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, type Kind, floating, numeric } from "@types/domains/domains";
 import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -254,4 +254,16 @@ export function rangeCall(page: Source, range: AppendRange<Use>): string {
     }
     const kind = page.program.types.kind(page.body.expression(range.source.expression).type);
     return kind.same(kindArray) ? "tsonic_runtime::list::spread_array" : spreadList;
+}
+
+// The text of a floating number follows the language. Every other part prints itself.
+export function shownNumber(frame: mut<Frame>, kind: Kind, value: ExpressionId): ExpressionId {
+    const domain = numeric(kind);
+    if (domain === null || !floating(domain)) {
+        return value;
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    const args = frame.tree.expressions.run(inputs);
+    return frame.expression(new Builtin("tsonic_runtime::number_text::show", args, false));
 }

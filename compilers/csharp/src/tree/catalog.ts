@@ -30,6 +30,7 @@ export class Runtime {
     managed: boolean;
     place: boolean;
     foreign: boolean;
+    foreignValue: boolean;
     managedArrays: boolean;
     arrays: boolean;
     textArrays: boolean;
@@ -64,6 +65,7 @@ export class Runtime {
         this.managed = false;
         this.place = false;
         this.foreign = false;
+        this.foreignValue = false;
         this.managedArrays = false;
         this.arrays = false;
         this.textArrays = false;
@@ -106,7 +108,10 @@ export class Runtime {
         if (type.keyword === "global::Tsonic.Runtime.Managed") {
             this.managed = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.Foreign") {
+        if (type.foreignValue) {
+            this.foreignValue = true;
+            this.boundary = true;
+        } else if (type.foreign()) {
             this.foreign = true;
             this.boundary = true;
             this.addresses = true;

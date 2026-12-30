@@ -20,7 +20,6 @@ import {
     Address,
     FunctionValue as Arrow,
     Binary,
-    Builtin,
     Captured,
     Cloned,
     Excluded,
@@ -45,16 +44,7 @@ import {
 } from "../../tree/expression.js";
 import { type Source, callerLoan } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import {
-    floating,
-    kindArray,
-    kindList,
-    kindNever,
-    kindUnion,
-    kindVoid,
-    numeric,
-    kindString,
-} from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindUnion, kindVoid, numeric, kindString } from "@types/domains/domains";
 import {
     AppendRange,
     ArmValue,
@@ -144,7 +134,7 @@ import {
     moduleConstant,
 } from "./places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { afterValue, checkedValue, decisiveArm, neverBuilt } from "./results.js";
+import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject } from "./results.js";
 import { fieldPlace } from "../values/storage.js";
 import {
     growsAt,
@@ -156,6 +146,7 @@ import {
     growText,
     growsText,
     textPart,
+    shownNumber,
 } from "./growth.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
@@ -506,11 +497,9 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
 
 function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
     if (identity(page.program, page.body.expression(node.left.expression).type)) {
-        let args = new IdList<Expression>();
-        args.append(operand(frame, page, node.left));
-        args.append(operand(frame, page, node.right));
-        const inputs = frame.tree.expressions.run(args);
-        const equal = frame.expression(new Builtin("core::ptr::eq", inputs, false));
+        const first = operand(frame, page, node.left);
+        const second = operand(frame, page, node.right);
+        const equal = sameObject(frame, first, second);
         return node.relation.same(relationEqual) ? equal : frame.expression(new Negated(equal));
     }
     const left = comparisonOperand(frame, page, node.left);
@@ -564,8 +553,9 @@ function writeConditional(
     if (yesRuns !== page.body.expression(node.no.expression).reachable) {
         // The test is settled, so there is no choice to write.
         frame.discard(test);
-        const only = yesRuns ? node.yes : node.no;
-        const value = armValue(frame, page, only, yesRuns ? node.installs.yes : node.installs.no, id);
+        const value = yesRuns
+            ? armValue(frame, page, node.yes, node.installs.yes, id)
+            : armValue(frame, page, node.no, node.installs.no, id);
         return afterValue(frame, page, value, at);
     }
     frame.openChoice();
@@ -773,13 +763,7 @@ function writeInterpolate(
         let value = operand(frame, page, child);
         const type = page.body.expression(child.expression).type;
         const kind = page.program.types.kind(type);
-        const domain = numeric(kind);
-        if (domain !== null && floating(domain)) {
-            let inputs = new IdList<Expression>();
-            inputs.append(value);
-            const args = frame.tree.expressions.run(inputs);
-            value = frame.expression(new Builtin("tsonic_runtime::number_text::show", args, false));
-        }
+        value = shownNumber(frame, kind, value);
         if (grows !== growsNot) {
             added.append(textPart(frame, value, kind.same(kindString), i + 1 === rowCount(node.parts)));
             continue;

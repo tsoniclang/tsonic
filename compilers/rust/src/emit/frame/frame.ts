@@ -271,7 +271,8 @@ export class Frame {
         this.arms = new HeldArms();
         this.separated = new SeparatedFields();
         this.settled = new Uint32Vector(0xffff_ffff);
-        this.settled.append(tree.expressions.count());
+        const written = this.tree.expressions.count();
+        this.settled.append(written);
         this.growing = null;
         this.environment = null;
         this.blocks.append(0);
@@ -379,7 +380,9 @@ export class Frame {
             }
         }
         this.pending.append(this.tree.addStatement(value, depth));
-        this.settled.replace(this.settled.count() - 1, this.tree.expressions.count());
+        const last = this.settled.count() - 1;
+        const written = this.tree.expressions.count();
+        this.settled.replace(last, written);
     }
     // A name for the field, which every later use in this block starts at.
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {

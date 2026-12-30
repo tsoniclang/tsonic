@@ -7,11 +7,11 @@ const none: uint32 = 0;
 
 // The fields that have left their holder in the open native blocks.
 export class SeparatedFields {
-    private readonly roots: Uint32Vector;
+    private roots: Uint32Vector;
     // The position of the field plus one. Zero stands for every field of a holder that was stored anew.
-    private readonly fields: Uint32Vector;
-    private readonly names: Uint32Vector;
-    private readonly blocks: Uint32Vector;
+    private fields: Uint32Vector;
+    private names: Uint32Vector;
+    private blocks: Uint32Vector;
 
     constructor() {
         this.roots = new Uint32Vector(0xffff_ffff);

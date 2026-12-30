@@ -147,7 +147,7 @@ export class Layout {
             return carrierValue(this.shapes, carrier);
         }
         if (platformOwner(program, type)) {
-            return foreignType();
+            return foreignType(this.shapes, type);
         }
         const localHandle = handleValue(this.shapes, type);
         if (localHandle !== null) {

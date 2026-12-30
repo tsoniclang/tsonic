@@ -6,9 +6,18 @@ export function base(doc: Document, type: uint32): string {
     return named(doc, doc.get(2, type, 3));
 }
 
-// Both the class and its base must be defined in the inspected source image.
+// The type names the interface itself, and the inspected source image defines the interface.
 export function providerOwner(doc: Document, row: uint32): boolean {
-    return row !== 0 && (doc.get(2, row, 3) & 3) === 0 && base(doc, row) === "Tsonic.Native.Owner";
+    if (row === 0) {
+        return false;
+    }
+    for (let i: uint32 = 1; i <= doc.count(9); i += 1) {
+        const contract = doc.get(9, i, 1);
+        if (doc.get(9, i, 0) === row && (contract & 3) === 0 && named(doc, contract) === "Tsonic.Native.Owner") {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function contracts(doc: Document, type: uint32): string[] {
@@ -29,4 +38,9 @@ export function valueType(doc: Document, type: uint32): boolean {
     const parent = base(doc, type);
     // Enum itself is an abstract reference class. Its derived enums are values.
     return parent === "System.Enum" || (parent === "System.ValueType" && qualified(doc, 2, type) !== "System.Enum");
+}
+
+// How the writer stores a value of the type: an owner on the heap, an owner in place, or no owner.
+export function ownership(doc: Document, row: uint32): string {
+    return !providerOwner(doc, row) ? "" : valueType(doc, row) ? "value owner" : "owner";
 }

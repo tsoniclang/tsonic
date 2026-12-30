@@ -98,7 +98,7 @@ public sealed class Group : Owner
         pending.Add(job.Start());
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         var pending = joins;
         if (pending is null) return;
@@ -140,7 +140,7 @@ public sealed class Lock : Owner
     }
 
     public void leave() => gate.Exit();
-    public override void Dispose() { }
+    public void Dispose() { }
 }
 
 // Enrollment and notification share a monitor independent of the grant.
@@ -174,7 +174,7 @@ public sealed class WaitSet : Owner
 
     public void notifyOne() { lock (queue) System.Threading.Monitor.Pulse(queue); }
     public void notifyAll() { lock (queue) System.Threading.Monitor.PulseAll(queue); }
-    public override void Dispose() { }
+    public void Dispose() { }
 }
 
 // The completion value belongs to the ets job. A handle retains only
@@ -207,5 +207,5 @@ public sealed class ThreadHandle : Owner
         failure?.Throw();
     }
 
-    public override void Dispose() => System.Threading.Interlocked.Exchange(ref worker, null);
+    public void Dispose() => System.Threading.Interlocked.Exchange(ref worker, null);
 }

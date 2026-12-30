@@ -72,7 +72,7 @@ public sealed class ProcessReservation<H, T> : Owner
         pending = null;
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         if (pending == null) return;
         ProcessSlots.Complete(pending, null);
@@ -161,7 +161,7 @@ public sealed class Reservation<H, T> : Owner
         registry = null;
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         registry?.Rollback(entry!);
         registry = null;
@@ -232,5 +232,5 @@ public sealed class Executor : Owner
         slots.Close(this);
     }
 
-    public override void Dispose() => close();
+    public void Dispose() => close();
 }

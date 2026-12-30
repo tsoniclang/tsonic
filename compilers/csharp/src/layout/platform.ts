@@ -62,3 +62,36 @@ export function qualified(name: string): string | null {
     }
     return pieces.join(".");
 }
+
+// The CLR name of each linked class by its external id, and which of them have an end. A struct with an end stays inline.
+export class Declarations {
+    private names: Map<string, string>;
+    private owners: Set<string>;
+    private values: Set<string>;
+    constructor() {
+        this.names = new Map<string, string>();
+        this.owners = new Set<string>();
+        this.values = new Set<string>();
+    }
+    get(key: string): string | null {
+        return this.names.get(key);
+    }
+    containsKey(key: string): boolean {
+        return this.names.containsKey(key);
+    }
+    set(this: mut<Declarations>, key: string, name: string): void {
+        this.names.set(key, name);
+    }
+    markOwner(this: mut<Declarations>, key: string, value: boolean): void {
+        this.owners.insert(key);
+        if (value) {
+            this.values.insert(key);
+        }
+    }
+    owner(key: string): boolean {
+        return this.owners.contains(key);
+    }
+    value(key: string): boolean {
+        return this.values.contains(key);
+    }
+}

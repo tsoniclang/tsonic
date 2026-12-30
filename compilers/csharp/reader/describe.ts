@@ -8,7 +8,7 @@ import { Item, Link, SourceBinding } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
-import { base, contracts, valueType } from "./interfaces";
+import { base, contracts, ownership, valueType } from "./interfaces";
 import { fieldType } from "./packages/signatures";
 import { fieldItem } from "./signatures";
 import { locate, Scope } from "./find";
@@ -84,6 +84,7 @@ export class Library {
             const name = scope.names.name(path);
             let link = new Link(source.id, path, "", 0);
             link.unmanaged = scope.names.unmanaged(path);
+            link.result = ownership(source.doc, row);
             let definition = new SourceBinding(null, name, "class", 0, move(link));
             const stop = source.doc.limit(2, row, 4, 4);
             for (let i = source.doc.get(2, row, 4); i < stop; i += 1) {

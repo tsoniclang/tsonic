@@ -123,7 +123,7 @@ using System;
 using System.Threading;
 namespace Tsonic.Runtime;
 static class Probe {
-    sealed class Token : global::Tsonic.Native.Owner { public override void Dispose() {} }
+    sealed class Token : global::Tsonic.Native.Owner { public void Dispose() {} }
 
     static void Main() {
         int calls = 0;

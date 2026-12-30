@@ -9,6 +9,7 @@ import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Type } from "../tree/type.js";
+import type { Declarations } from "./platform.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -244,14 +245,14 @@ export class Shapes {
     readonly program: borrow<Program, program>;
     readonly table: borrow<ShapeTable, table>;
     readonly selected: borrow<Selection, selected>;
-    readonly declarations: borrow<Map<string, string>, declarations>;
+    readonly declarations: borrow<Declarations, declarations>;
     readonly owners: borrow<Map<uint32, string>, owners>;
     constructor(
         program: Program,
         table: ShapeTable,
         selected: Selection,
         owners: Map<uint32, string>,
-        declarations: Map<string, string>,
+        declarations: Declarations,
     ) {
         this.declarations = declarations;
         this.owners = owners;

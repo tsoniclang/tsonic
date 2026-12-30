@@ -39,6 +39,9 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.foreign) {
         files.push("storage/Foreign.cs");
     }
+    if (used.foreignValue) {
+        files.push("storage/ForeignValue.cs");
+    }
     arrays(used, files);
     tasks(used, files);
     const faults = needsFault(used);

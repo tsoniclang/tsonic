@@ -133,6 +133,7 @@ export class Parameters {
             if (
                 (token.definition & 3) !== 0 ||
                 token.args.len() !== 0 ||
+                token.value ||
                 !providerOwner(scope.source.doc, token.definition >> 2)
             ) {
                 throw new Error("Expected a local scope owner");
@@ -201,7 +202,9 @@ export class Parameters {
               ? "owned<" + part + "[]>"
               : write
                 ? "mut<" + form.text + ">"
-                : form.text;
+                : structOwned(source, type)
+                  ? "owned<" + form.text + ">"
+                  : form.text;
         const label = `arg${slot}`;
         this.text.push(label + ": " + text);
         this.forms.push(text);
@@ -304,13 +307,14 @@ function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
     if (
         !scope.source.project ||
         type.reference ||
-        type.value ||
         (type.definition & 3) !== 0 ||
         !providerOwner(scope.source.doc, type.definition >> 2)
     ) {
         return annotated(type, true, flags, true, scope.names);
     }
-    if (flags.next() !== 1) {
+    // A struct cannot be null. The compiler records a flag for it only when it has type arguments.
+    const present = (type.value && type.args.len() === 0) || flags.next() === 1 || type.value;
+    if (!present) {
         throw new Error("A provider owner must have a non-null return guarantee");
     }
     let args: string[] = [];
@@ -322,6 +326,17 @@ function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
     }
     const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
     return new Form(scope.names.local(type.name) + suffix, "owner", false);
+}
+
+// A struct owner that a method takes by value moves into the method.
+function structOwned(source: Assembly, type: Type): boolean {
+    return (
+        source.project &&
+        type.value &&
+        !type.reference &&
+        (type.definition & 3) === 0 &&
+        providerOwner(source.doc, type.definition >> 2)
+    );
 }
 
 export function methodItem(
@@ -420,18 +435,27 @@ export function methodItem(
     return move(item);
 }
 
+function changesReceiver(source: Assembly, declaring: uint32, method: uint32): boolean {
+    return (
+        valueType(source.doc, declaring) &&
+        !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") &&
+        !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")
+    );
+}
+
+// A method of a struct owner that is not readonly.
+export function changesOwner(source: Assembly, method: uint32): boolean {
+    const declaring = source.members.parents.get(method) ?? 0;
+    return providerOwner(source.doc, declaring) && changesReceiver(source, declaring, method);
+}
+
 function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {
     const source: borrow<Assembly> = scope.source;
     const method = item.link.method;
     const owner = item.link.owner;
     const declaring = source.members.parents.get(method) ?? 0;
     let receiver = "";
-    if (
-        item.link.instance &&
-        !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") &&
-        valueType(source.doc, declaring) &&
-        !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")
-    ) {
+    if (item.link.instance && changesReceiver(source, declaring, method)) {
         let types: string[] = [];
         const parts = owner.split("\u0060");
         const count: uint32 = parts.len() > 1 ? (parseUint32(parts[1]) ?? 0) : 0;
