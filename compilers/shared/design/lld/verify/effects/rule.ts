@@ -19,7 +19,10 @@ export interface Rule<K, V> {
     take(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     give(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     enter(this: mut<this>, facts: mut<Facts<K, V>>, choice: OperationId, taken: boolean): void;
-    leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
+    /** [lld] Carry crossings made by ordered releases into both the continuation and a failed release.
+     * Scope removal still belongs to quit or forget.
+     */
+    leave(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     spills(scope: ScopeId | null, operation: OperationId): boolean;
     end(key: Id<K>): OperationId | null;
     quit(

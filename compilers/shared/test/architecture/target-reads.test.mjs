@@ -666,7 +666,7 @@ test("a writer uses the native slot convention through its receiver and key quer
         import type { Types } from "@types/formation/formation";
         import type { TypeId } from "@types/rows/type-rows";
         import type { ResultMode } from "@types/rows/origins";
-        const slots = new NativeSlots(true, false, true, true);
+        const slots = new NativeSlots(true, false, true, true, true);
     `;
     check(
         source +

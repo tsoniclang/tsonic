@@ -168,12 +168,20 @@ export class EndValue {
     readonly hook: InstanceId | ExternalId | null;
 
     readonly storageOnly: boolean;
+    readonly mayWait: boolean;
 
-    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null, storageOnly: boolean) {
+    constructor(
+        value: owned<Location>,
+        type: TypeId,
+        hook: InstanceId | ExternalId | null,
+        storageOnly: boolean,
+        mayWait: boolean,
+    ) {
         this.value = move(value);
         this.type = type;
         this.hook = hook;
         this.storageOnly = storageOnly;
+        this.mayWait = mayWait;
     }
 }
 
@@ -507,6 +515,7 @@ function sameWork(a: Work, b: Work): boolean {
         if (
             !is<EndValue>(b) ||
             a.storageOnly !== b.storageOnly ||
+            a.mayWait !== b.mayWait ||
             !a.type.same(b.type) ||
             !sameLocation(a.value, b.value)
         ) {

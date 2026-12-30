@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Occurrence entry, reached phase coverage and crossed finalizers in selected control.
+ * Owns: Occurrence entry, reached phase coverage, eager task boundaries and crossed finalizers in selected control.
  * Excludes: Computing operation outcomes, individual departures and native layout.
  */
 import { design } from "../../../design.js";
@@ -95,5 +95,25 @@ export function coversSignals(code: Verified): boolean {
 
 /** [lld] A protected body finishes at its after point. Other operations finish at their linked point. */
 export function completionPoint(code: Verified, id: OperationId): Point {
+    design();
+}
+
+/** [lld]
+ * For a suspending Task publish the last straight boundary that every
+ * continuing activation reaches before it can suspend. Follow evaluation
+ * order through scopes and operands. Pass a complete control statement
+ * or decision when no reached operation inside can suspend. Include all
+ * its reached branches, loop rounds, handlers and finalizers in the
+ * input-use proof. Stop before the first possible wait on the straight
+ * path or the first control region or decision enclosing a possible
+ * suspension. Do not split a loop at a particular iteration.
+ * In f(g(p), await h(), k()) run g(p) and h() before the boundary. In
+ * const n = p.x followed by if (flag) await h(), stop after n, before
+ * the branch. Never take a boundary from one arm alone. Check remaining
+ * verified uses including through backing places. An independent copy
+ * does not extend the input loan. Leave the boundary absent if the
+ * continuation still requires any non-static input.
+ */
+export function taskPrefix(view: Observations): StatementRef | Point | null {
     design();
 }

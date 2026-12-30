@@ -167,6 +167,9 @@ class Answers implements Evidence {
     errorType(): TypeId {
         return new Id<TypeRow>(0);
     }
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
+        return false;
+    }
     delayed(type: TypeId): boolean {
         return false;
     }

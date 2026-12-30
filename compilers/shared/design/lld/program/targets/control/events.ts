@@ -182,7 +182,9 @@ export class Operand implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     /** [lld] Supply `Use.last` at construction. */
     readonly last: boolean;
-    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean) {
+    /** [lld] Supply `Use.discarded` at construction. */
+    readonly discarded: boolean;
+    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean, discarded: boolean) {
         design();
     }
 }
@@ -277,12 +279,29 @@ export class Use {
     readonly activation: Activation | null;
     /** [lld] No later access, end, suspension or supported loan needs this input on any path. Grants no new move. */
     readonly last: boolean;
+    /** [lld]
+     * This operand lends a literal whose backing can outlive the current
+     * step. Choose lasting storage at this occurrence, independently of
+     * equal literals or module constants. False for every other operand.
+     */
+    readonly literalLoanEscapes: boolean;
+    /** [lld]
+     * Nobody reads this result. Still evaluate the operand, preserve
+     * its effects and follow all checked cleanup and failure edges.
+     */
+    readonly discarded: boolean;
     /** [lld] Event where responsibility transfers to the parent, even if its invocation subsequently fails. */
     readonly handoff: Point;
     /** [lld] Read yes and no directly at this child's test. Null for an untested input. */
     readonly decision: Point | null;
 
-    constructor(operand: Operand, points: UsePoints, backing: owned<Backing>, activation: owned<Activation | null>) {
+    constructor(
+        operand: Operand,
+        points: UsePoints,
+        backing: owned<Backing>,
+        activation: owned<Activation | null>,
+        literalLoanEscapes: boolean,
+    ) {
         design();
     }
 }

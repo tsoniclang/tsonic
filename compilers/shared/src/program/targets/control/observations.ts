@@ -6,6 +6,7 @@ import {
     Cast,
     Element as AtIndex,
     type ExpressionKind,
+    Literal,
     Member,
     Prefix,
     Projection,
@@ -274,7 +275,7 @@ export class Observations {
         }
         this.unresolved = unresolved;
         this.modes = move(modes);
-        this.homes = new Homes(code, selected, number, points, makers);
+        this.homes = new Homes(program, selected, number, points, makers);
         this.subjects = directSubjects(code, points, this.homes.consumers);
         this.points = move(points);
         this.makers = move(makers);
@@ -469,6 +470,7 @@ export class Observations {
                 state.suspended,
                 state.escapes,
                 this.selected.dispatch.directCallOnly(this.number, slot),
+                state.readOnlyInput,
             );
             const required = new Storage(
                 sharing,
@@ -498,6 +500,7 @@ export class Observations {
             const lifetime = new Lifetime(
                 new Occupancy(false, false, false),
                 this.code.frameRowCount() !== 0,
+                false,
                 false,
                 false,
             );
@@ -666,8 +669,8 @@ export class Observations {
         }
     }
 
-    private observation(ref: ExpressionRef, saved: BindingRef | null): Point {
-        if (saved !== null && this.discarded(ref)) {
+    private observation(ref: ExpressionRef, saved: BindingRef | null, discarded: boolean): Point {
+        if (saved !== null && discarded) {
             const slot = new Id<Slot>(this.homes.slots.at(saved.position));
             const maker = this.makers.source(slot);
             if (maker !== null && this.homes.required(slot.position) && this.code.reached(maker)) {
@@ -864,6 +867,20 @@ export class Observations {
         return createList<Support>();
     }
 
+    private literalEscapes(ref: ExpressionRef, action: Access): boolean {
+        if (!is<Lend>(action) || !is<Literal>(rowAt(this.code.body.structure().expressions, ref.position).kind)) {
+            return false;
+        }
+        const keys = this.points.takes(ref);
+        for (let i: uint32 = 0; i < keys.count(); i += 1) {
+            const slot = slotOf(this.code, this.code.use(keys.at(i)).subject);
+            if (slot === null || this.selected.lifetimes.escapes(this.selected.loans.nodes.slot(this.number, slot))) {
+                return true;
+            }
+        }
+        return keys.count() === 0;
+    }
+
     use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
@@ -965,7 +982,8 @@ export class Observations {
             support = this.baseSupport(ref, saved);
             last = last && rowCount(support) === 0;
         }
-        const observed = this.point(this.observation(ref, saved));
+        const discarded = this.discarded(ref);
+        const observed = this.point(this.observation(ref, saved, discarded));
         const test = child.decision;
         const times = new UsePoints(
             observed,
@@ -980,8 +998,8 @@ export class Observations {
             move(support),
             backing === null ? null : this.location(backing),
         );
-        const input = new Operand(this.local(ref), action, mode, last);
-        return new ChildUse(input, times, move(locations), move(activation));
+        const input = new Operand(this.local(ref), action, mode, last, discarded);
+        return new ChildUse(input, times, move(locations), move(activation), this.literalEscapes(ref, action));
     }
 
     item(deliver: Point): ItemDelivery {

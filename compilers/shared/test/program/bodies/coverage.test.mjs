@@ -53,6 +53,7 @@ import {
     nestedReading,
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./readings/counts.mjs";
+import { inputTransfers, readInputs } from "./readings/read-inputs.mjs";
 import { taskPrefixes, prefixCases } from "./readings/task-prefix.mjs";
 import { joinedText, waitingOperands, waitingRanges } from "./readings/grouped.mjs";
 import { missingDeparture } from "./readings/outcomes.mjs";
@@ -60,6 +61,8 @@ import { directOperands, lentOperand, preservedOperand, strictArguments } from "
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import {
     constantLoans,
+    suspendedLoans,
+    lentLiterals,
     interfaceLoans,
     indirectResults,
     localLoans,
@@ -183,6 +186,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("publish escaping module constants for each selection", () => constantLoans(api));
+    await context.test("keep constant loans alive in task and generator frames", () => suspendedLoans(api));
+    await context.test("distinguish lent literal lifetimes by occurrence", () => lentLiterals(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
     await context.test("share borrowed result demands between indirect calls and all suppliers", () =>
         indirectResults(api),
@@ -210,6 +215,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));
     await context.test("split eager tasks after input loans and before suspension", () => taskPrefixes(api));
     await context.test("locate the first suspension of the borrowed prefix cases", () => prefixCases(api));
+    await context.test("prove read-only formals independently of argument saves", () => readInputs(api));
+    await context.test("distinguish scalar observations from transferred inputs", () => inputTransfers(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
     await context.test("await takes fresh tasks with both owned and scalar results", () => awaitedAccess(api));
     await context.test("call order and replacement failures", () => compareCalls(api));
