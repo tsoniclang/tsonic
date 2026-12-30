@@ -145,7 +145,9 @@ export class Question implements ImplicitlyCopyable {
         design();
     }
 
-    record(headers: mut<Headers>, term: TypeId): void {
+    // [lld] An initializer evaluates in its declared domain. Check the fit
+    // [lld] against the requested domain at its written use before supplying it.
+    record(bindings: Bindings, headers: mut<Headers>, term: TypeId, reports: mut<Reports>): boolean {
         design();
     }
 

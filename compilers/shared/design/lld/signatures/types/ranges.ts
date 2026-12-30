@@ -4,6 +4,8 @@
  * how the current term is formed, never the meaning of an ordinary argument inside
  * it. A standalone predicate alias has condition kind. Preserve callable and
  * interface thread qualifications in value positions.
+ * The type input of has is a condition. The type input of is keeps its
+ * pattern role. Bind each before forming the written argument.
  * Reserve a conditional alias before reading the results of any alias.
  * Bind each capture once per pattern, after the owner's ordinary and hidden
  * inputs. A nested choice gets its own head over the enclosing parameters and
