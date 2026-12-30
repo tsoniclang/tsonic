@@ -6,7 +6,7 @@ import {
     Initializer,
 } from "../../core/bodies/expressions.js";
 import type { Child } from "../../core/bodies/links.js";
-import { Enter, Install, ProofOnly } from "../../core/bodies/structure.js";
+import { Enter, Install, type Point, ProofOnly } from "../../core/bodies/structure.js";
 import { Complete as CompletePhase, Invoke as InvokePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -89,9 +89,8 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
 }
 
 // These fixed inputs install together after the last argument has arrived.
-function initial(frame: mut<Frame>, count: uint32, parts: mut<List<ConstructionPart<Child>>>): void {
+function initial(frame: mut<Frame>, count: uint32, parts: mut<List<ConstructionPart<Child>>>, install: Point): void {
     for (let i: uint32 = 0; i < count; i += 1) {
-        const install = frame.builder.point(new Install());
         const child = frame.occurrences.child(install);
         appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(i, child, install));
     }
@@ -112,8 +111,8 @@ export function buildArray(
         return new ZeroFill();
     }
     let parts = createList<ConstructionPart<Child>>();
-    initial(frame, array.count, parts);
     const complete = frame.builder.point(new CompletePhase());
+    initial(frame, array.count, parts, complete);
     if (inputs !== null) {
         frame.emitAt(site, new ArrayBuild(result, row.type, inputs), complete);
     }
@@ -175,9 +174,10 @@ export class Fill implements ImplicitlyCopyable {
             if (inputs === null) {
                 throw new Error("Incomplete leading list elements");
             }
-            initial(frame, this.count, parts);
+            const enter = frame.builder.point(new Enter());
+            initial(frame, this.count, parts, enter);
             const result = frame.temporary(row.type);
-            frame.emit(new Origin(row.node, roleWritten), new ArrayBuild(result, row.type, inputs), new Enter());
+            frame.emitAt(new Origin(row.node, roleWritten), new ArrayBuild(result, row.type, inputs), enter);
             return result;
         }
         const value = popRow(values);

@@ -82,6 +82,7 @@ import {
     StatementRef,
     Test,
     sameNode,
+    samePoint,
 } from "./structure.js";
 import { Value } from "./ways.js";
 import { Destructure, Offer, PatternCheck, ReturnValue, Store, Update, type StatementKind } from "./statements.js";
@@ -292,7 +293,7 @@ class PhaseUses {
 }
 
 // A proof operation can consume an ordered prefix in one step. Each child
-// still names its own handoff, including the individual element installs.
+// names its handoff, which can differ from the proof consumer at a call or join.
 class OperandGroup implements ImplicitlyCopyable {
     readonly point: Point;
     readonly count: uint32;
@@ -761,7 +762,12 @@ class PhaseIndex {
                         if (is<AppendRange<Child>>(part)) {
                             break;
                         }
-                        if (!is<Initializer<Child>>(part) || part.position !== count) {
+                        if (
+                            !is<Initializer<Child>>(part) ||
+                            part.position !== count ||
+                            !samePoint(part.install, tree.link(id).point) ||
+                            !samePoint(part.value.take, part.install)
+                        ) {
                             return false;
                         }
                         count += 1;

@@ -13,7 +13,6 @@ import {
     Acquire as AcquirePhase,
     Complete as CompletePhase,
     Enter as EnterPhase,
-    Install as InstallPhase,
 } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -48,8 +47,13 @@ class Filled implements ImplicitlyCopyable {
     }
 }
 
-function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | null): Initializer<Child> {
-    const install = frame.builder.point(new InstallPhase());
+function fill(
+    frame: mut<Frame>,
+    result: SlotId,
+    field: Filled,
+    value: Taken | null,
+    install: Point,
+): Initializer<Child> {
     const child = frame.occurrences.child(install);
     if (value !== null) {
         const step = frame.builder.rows.steps.add(new FieldStep(field.place, field.type));
@@ -163,6 +167,9 @@ export function buildRecord(
     if (reached) {
         frame.emit(origin, new Begin(result, row.type), new EnterPhase());
     }
+    // No field has changed hands while another initializer can still fail.
+    // Each proof write has its own ordinal at this one assembly.
+    const complete = frame.builder.point(new CompletePhase());
     let parts = createList<ConstructionPart<Child>>();
     let next = first;
     let group = start;
@@ -183,7 +190,7 @@ export function buildRecord(
                 if (to !== null) {
                     const install = new Filled(input.node, to, field.to);
                     const value: Taken | null = reached ? rowAt(values, next) : null;
-                    appendRow(fields, fill(frame, result, install, value));
+                    appendRow(fields, fill(frame, result, install, value, complete));
                     next += 1;
                 }
             }
@@ -202,7 +209,7 @@ export function buildRecord(
         } else if (place !== null) {
             const install = new Filled(input.node, place, part.type);
             const value: Taken | null = reached ? rowAt(values, next) : null;
-            appendRow<ConstructionPart<Child>>(parts, fill(frame, result, install, value));
+            appendRow<ConstructionPart<Child>>(parts, fill(frame, result, install, value, complete));
             next += 1;
         }
     }
@@ -213,7 +220,6 @@ export function buildRecord(
         popRow(spreads);
     }
     appendRow<Taken | null>(values, reached ? result : null);
-    const complete = frame.builder.point(new CompletePhase());
     if (reached) {
         frame.emitAt(origin, new Complete(result), complete);
     }

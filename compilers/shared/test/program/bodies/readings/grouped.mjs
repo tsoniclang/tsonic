@@ -81,13 +81,18 @@ export function waitingOperands(api) {
         const last = value.parts.at(-1).value;
         assert.deepEqual(first.value.handoff, first.install);
         assert.deepEqual(last.value.handoff, last.install);
-        assert.ok(first.install.phase < last.install.phase);
+        assert.deepEqual(first.install, value.complete);
+        assert.deepEqual(last.install, value.complete);
         kept(api, body, first.value, last.value);
     }
     const { body, value } = asyncResult(api, "R", "{ ...await record(), b: await n() }", "Construct");
     const [group, last] = value.parts;
     assert.equal(api.variantConstruction(group), "FieldGroup");
-    kept(api, body, group.value.fields[0].value, last.value.value);
+    const field = group.value.fields[0];
+    assert.deepEqual(field.value.handoff, value.complete);
+    assert.deepEqual(field.install, value.complete);
+    assert.deepEqual(last.value.install, value.complete);
+    kept(api, body, field.value, last.value.value);
 }
 
 export function waitingRanges(api) {
@@ -99,6 +104,12 @@ export function waitingRanges(api) {
     );
     const [first, second, range, item, tail] = value.parts;
     kept(api, body, first.value.value, second.value.value);
+    const enter = first.value.install;
+    assert.deepEqual(first.value.value.handoff, enter);
+    assert.deepEqual(second.value.install, enter);
+    assert.deepEqual(second.value.value.handoff, enter);
+    assert.equal(api.phaseName(api.textExpression(body, enter.node.value).events[enter.phase].phase), "Enter");
+    let previous = enter;
     assert.deepEqual(
         value.parts.map(part => api.variantConstruction(part)),
         ["Initializer", "Initializer", "AppendRange", "Initializer", "AppendRange"],
@@ -106,6 +117,8 @@ export function waitingRanges(api) {
     for (const part of [range.value, item.value, tail.value]) {
         const use = part.source ?? part.value;
         assert.deepEqual(use.handoff, part.install);
+        assert.ok(part.install.phase > previous.phase);
+        previous = part.install;
         for (const { live } of waitCases(api, body, use)) {
             assert.ok(live.some(slot => slot.position === value.receiver.position));
             assert.ok(live.every(slot => slot.position !== first.value.value.save.position));

@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ListAction, MachineTarget, listAppend, listAppendOwned, listPush } from "../operations/machine.js";
-import { ArrayBuild, Join } from "../operations/build.js";
+import { ArrayBuild, Complete, Join } from "../operations/build.js";
 import { Call, type Target, ValueTarget } from "../operations/call.js";
 import type { OperationId, OperationRow } from "../operations/operation.js";
 import { Copy, Write } from "../operations/transfer.js";
@@ -265,6 +265,10 @@ export function bindOperands(
             continue;
         }
         const operation = code.body.row(id).operation;
+        if (is<Complete>(operation)) {
+            // The receiver changes state after the field writes. It is not another input.
+            continue;
+        }
         let ids = operandIds(code, id);
         if (is<Join | ArrayBuild>(operation)) {
             if (cursor !== 0 || ids.count() !== count) {

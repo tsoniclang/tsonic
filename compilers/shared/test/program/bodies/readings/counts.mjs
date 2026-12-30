@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkHomes } from "./homes.mjs";
 import { checkAccess } from "./access.mjs";
 import { checkNamedOutcomes } from "./outcomes.mjs";
 
@@ -80,6 +81,7 @@ export function measure(api, assembly, library) {
             stamps.add(stamp);
             const body = api.readingBody(selection, number, device);
             checkAccess(api, body, proof);
+            checkHomes(api, body, proof);
             checkNamedOutcomes(api, body, proof);
             result[domain]++;
             const { none, all } = projections;
