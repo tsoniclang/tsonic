@@ -284,7 +284,8 @@ function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): vo
     // Only program modules, the language body and generated text own
     // sites. Type-only modules and comparison forms contribute names.
     const file = syntax.unitOf(node);
-    const published = file < syntax.modules || file === syntax.language() || syntax.computed(node);
+    const body = syntax.language();
+    const published = file < syntax.modules || (body !== null && file === body) || syntax.computed(node);
     rows.addName(id, spelling(syntax, node), published ? new Origin(node, roleWritten) : null);
 }
 

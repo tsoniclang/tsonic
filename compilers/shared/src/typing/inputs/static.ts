@@ -2,7 +2,8 @@ import { Request as CalculationRequest } from "../../types/rows/environments.js"
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { appendRow, createList } from "../../platform/list.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
+import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { fit } from "../../types/formation/static.js";
 import { Id } from "../../base/identity/id.js";
@@ -99,7 +100,7 @@ function selection(
 ): ScalarForm | null {
     let fields = new Uint32Vector(rows.expressions.count());
     let current = root;
-    let name = "";
+    let path = createList<string>();
     while (true) {
         const meaning = rows.expressions.at(current).meaning;
         if (is<Projection>(meaning)) {
@@ -107,7 +108,7 @@ function selection(
             if (!context.headers.types().kind(type).same(kindRecord)) {
                 return null;
             }
-            name = "." + context.headers.types().fieldName(type, meaning.position) + name;
+            appendRow(path, context.headers.types().fieldName(type, meaning.position));
             fields.append(meaning.position);
             current = meaning.base;
         } else if (is<Read>(meaning)) {
@@ -129,7 +130,12 @@ function selection(
             current = value;
             if (fields.count() === 0) {
                 operands.append(current);
-                return new ScalarForm(name);
+                let text = createText();
+                while (rowCount(path) !== 0) {
+                    appendText(text, ".");
+                    appendText(text, popRow(path));
+                }
+                return new ScalarForm(finishText(text));
             }
         } else {
             return null;
@@ -145,13 +151,14 @@ function selectedPart(
 ): ExpressionId | null {
     for (let i: uint32 = 0; i < record.count; i += 1) {
         const part = rows.part(record, i);
-        if (part.place === position) {
+        if (part.place !== null && part.place === position) {
             return part.value;
         }
         const spread = rows.expressions.at(part.value).meaning;
         if (is<RecordSource>(spread)) {
             for (let j: uint32 = 0; j < spread.count; j += 1) {
-                if (rows.sourceField(spread, j).place === position) {
+                const to = rows.sourceField(spread, j).place;
+                if (to !== null && to === position) {
                     fields.append(j);
                     return spread.value;
                 }
@@ -238,7 +245,8 @@ class CalculationTerms {
         }
         if (is<ShortCircuit>(meaning)) {
             operands.append(meaning.left);
-            if (rows.known.test(rows.expressions, meaning.left) !== meaning.decisive) {
+            const test = rows.known.test(rows.expressions, meaning.left);
+            if (test === null || test !== meaning.decisive) {
                 operands.append(meaning.right);
                 return new ScalarForm(meaning.decisive ? "||" : "&&");
             }
