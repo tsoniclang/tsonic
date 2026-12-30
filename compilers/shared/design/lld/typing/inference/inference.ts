@@ -1,4 +1,8 @@
 /** [lld]
+ * If a pending equation has a directly written class application
+ * with more inputs than the missing constructor takes, use its actual
+ * spelling to illustrate a partial application with independent holes.
+ * Point to the callee. A suggestion never fills a slot.
  * Use the same equality projection as written applications before proposing a missing call input.
  * Owns: The solution of one call: functions that wait, unions and defaults, in their order
  * Excludes: Checking a contextual body

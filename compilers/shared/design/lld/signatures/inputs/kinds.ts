@@ -1,4 +1,7 @@
 /** [lld]
+ * A kind declaration must be the whole bound. Reject a kind inside
+ * a conjunction or disjunction at the kind itself and do not turn
+ * its contents into separate value or capability requirements.
  * A pending static domain is still a kind declaration. Do not interpret it as an equality.
  * Intern a parameter sequence using its distinct input domains, exact static types and nested
  * constructor shapes. The result domain distinguishes constructors with identical entries.
