@@ -194,6 +194,16 @@ the type checker and no change to the target-read allow list are necessary.
 Preserve native strings as values where supported. Run closed source, output
 and execution checks, including collisions, through all four writers.
 
+## Execution checks after specialization and emission
+
+- [ ] Verify that all four import routes in `members/arithmetic/one-add` resolve
+  to one declaration and one implementation of `Add`.
+- [ ] Run `twice` at the integer overflow boundary on each target. Compare its
+  result or failure with the same ordinary addition on that target.
+- [ ] Compile a project that uses none of the five arithmetic interfaces on
+  each target. Verify that its output contains no declaration, dispatch table
+  or implementation for those interfaces.
+
 ## Gates
 
 Compile after a layer and run the focused groups together. At the first

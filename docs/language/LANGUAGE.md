@@ -514,9 +514,9 @@ parameter `this: void` on an interface requirement is a receiver marker.
 
 | Accepted | Refused | Finding |
 | --- | --- | --- |
-| `type Head<X> = X extends Box<infer T> ? T : never` | `type Head<X> = infer T` | KIND01 outside a pattern |
+| `type Head<X> = X extends Box<infer T> ? T : never` | `type Head<X> = infer T` | SYN03 at `infer` outside a pattern |
 | `type Use<F extends typefn<[T: Shape]>, X extends Shape> = F<X>` | `typefn<[T?: Shape]>` | SYN03, optional entry |
-| `class App<F extends typefn<1> = Box> {}` | `function f<F extends typefn<1> = Box>(): void {}` | KIND01, routine default |
+| `class App<F extends typefn<1> = Box> {}` | `function f<F extends typefn<1> = Box>(): void {}` | SYN03, routine default |
 | `interface Zero { zero(this: void): this; }` | `interface Zero { static zero(): this; }` | SYN03, class modifier |
 | `has<Clone>(x)` for an unconstrained T | `has<Box<int32>>(x)` | SHAPE02, use `is` for identity |
 | `Result<_, E>` where a unary constructor is expected | `let x: Result<_, E>` | KIND01, incomplete value type |

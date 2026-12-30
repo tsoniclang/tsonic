@@ -441,11 +441,10 @@ class TypeParser {
         if (token.same(tokenLBrace)) {
             return this.record(depth);
         }
-        if (this.pattern && keyword(this.scanner, "infer")) {
-            const next = this.scanner.followingWord();
-            if (next !== null && next.terminal.same(tokenWord)) {
-                return this.capture(depth);
-            }
+        if (introducesName(this.scanner, "infer")) {
+            return this.pattern
+                ? this.capture(depth)
+                : failure(this.scanner, this.reports, this.expected, this.production);
         }
         if (token.same(tokenLParen)) {
             return this.parentheses(depth);
@@ -768,9 +767,9 @@ export function readBound(
     return parser.bound(depth);
 }
 
-// The word out alone still names a parameter, including out extends P.
-function outputModifier(scanner: mut<Scanner>): boolean {
-    if (!keyword(scanner, "out")) {
+// An isolated out or infer is still a name, including before extends.
+function introducesName(scanner: mut<Scanner>, modifierName: string): boolean {
+    if (!keyword(scanner, modifierName)) {
         return false;
     }
     const saved = scanner.bookmark();
@@ -793,7 +792,7 @@ export function typeParameters(
     }
     while (true) {
         const begin = scanner.start();
-        const output = outputModifier(scanner);
+        const output = introducesName(scanner, "out");
         if (output && !scanner.scan(reports)) {
             return false;
         }
