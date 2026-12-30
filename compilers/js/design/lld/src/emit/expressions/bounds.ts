@@ -1,4 +1,3 @@
-import type { Point } from "@core/bodies/structure";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Use the exact comparison and the named fault at the element or pattern point. */
 import { design } from "../../../design.js";
@@ -15,10 +14,5 @@ export function checkBound(
     event: Event,
     base: ExpressionId | null,
 ): void {
-    design();
-}
-
-/** [lld] Emit the required bound check at its selected reachable point using the supplied site. */
-export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
     design();
 }

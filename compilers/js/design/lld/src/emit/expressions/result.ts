@@ -61,3 +61,8 @@ export function decision(
 ): Stored {
     design();
 }
+
+/** [lld] Emit the required bound check at its selected reachable point using the supplied site. */
+export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
+    design();
+}

@@ -9,6 +9,10 @@ The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861
 3. Native layout uses types, field positions, selected contents, external exposure, the binding’s storage, suppliers and loan facts. Use private JS classes only where ordinary construction, all admitted copies, deliveries and calling conventions preserve the required representation. Otherwise use plain values and free functions. Keep field names and key companions collision free. A missing optional optimization permits ordinary copying. A missing required program fact prevents emission.
 4. Schedule each selected definition by domain and number. A closure has its own signature, bindings and body. Its creation expression visits only the named captures. Validate the requested device capability before emission. JavaScript has no device code generator. Never substitute host semantics for a device access.
 
+### Private receivers
+
+Select unique private constructors, excluding plain, exposed and copied data before placing methods. For mutable input zero read the same directArgument decision used in the call. The method body uses this only for an object passed directly. A replaced or addressed receiver needs its explicit base and key. A private end hook follows the same rule. Keep callable bindings independent. Exercise a private method and a forwarded replacement on one class. For a class copied by value check independence of the copies and free calls on plain data, including a method named then. See [private classes](02-values.md#private-classes).
+
 ### Closed interface receivers
 
 Classes chooses the representation once per closed interface from selected deliveries, as in HLD 04 §7. The first compatible delivery supplies a slot map. Require private interfaces and receivers, no dynamic end, and the same read receiver, argument and result conventions without an address adaptation. Keep an explicit receiver function for a link, a callable constant or a slot needed by more than one closed interface. A sole compatible implementation may call this function directly. With several implementations every slot must resolve to a native method of the same final property name on each selected class. Compare the names after collision handling. One disagreement retains tables for that entire interface. Remove any table supplier from the class method list before emission.
@@ -67,7 +71,7 @@ At a published entry, observe owned tasks and validate incoming int128 and uint1
 
 ## Evaluation and representation
 
-Follow the [common writer outline](../../../shared/design/hld/writers.md#common-writer-outline). In expressions, keep the recursive `installGroup` with `writeConstruct`. Each projected initializer can itself construct a value. In calls, `handoff` finishes pending evaluations, checks any bound and completes the transfer before `invoke`. Projections, patterns and calls share the same bounds operation in bounds.ts.
+Follow the [common writer outline](../../../shared/design/hld/writers.md#common-writer-outline). In expressions, keep the recursive `installGroup` with `writeConstruct`. Each projected initializer can itself construct a value. In calls, `handoff` finishes pending evaluations, checks any bound and completes the transfer before `invoke`. Projections, patterns and calls share the bounds event reader in result.ts. It passes the selected check to the private bounds.ts writer. Statements use the public result module.
 
 In iteration.ts, `request` opens the body region and emits the protocol through delivery. Return the native header to `writeTraversal`, which visits the body before choosing the labels, emitting the loop and handling continuation, exhaustion and close. The protocol never calls back into the statement dispatcher.
 
