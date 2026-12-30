@@ -114,6 +114,7 @@ export const {
     isLeft,
     isUint32,
     issueSYN03,
+    kindAbsence,
     kindBoolean,
     kindList,
     kindInt16,
