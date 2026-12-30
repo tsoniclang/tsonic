@@ -69,6 +69,15 @@ export class SignatureFormation {
         design();
     }
 
+    /** [lld]
+     * At the end of header inspection, transfer the checked substitutions
+     * and their value requirements to the inspection result. Keep annotation
+     * work and the formation object out of the published declarations.
+     */
+    takeSubstitutions(this: mut<SignatureFormation>): Substitutions {
+        design();
+    }
+
     components(
         this: mut<SignatureFormation>,
         bindings: Bindings,

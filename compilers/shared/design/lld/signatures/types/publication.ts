@@ -17,7 +17,6 @@ import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 
-import type { SignatureFormation } from "./annotations.js";
 import type { Substitutions } from "../../types/relations/substitution.js";
 
 // [lld] Keep only published declarations and the corresponding receiver projections.
@@ -26,14 +25,6 @@ export class InspectedHeaders {
     substitutions: Substitutions | null;
     rows: Declarations | null;
     constructor() {
-        design();
-    }
-
-    /** [lld]
-     * Keep the declarations together with the projections checked for them.
-     * Consume the finished formation, retaining only its checked substitutions.
-     */
-    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: owned<SignatureFormation>): void {
         design();
     }
 }
