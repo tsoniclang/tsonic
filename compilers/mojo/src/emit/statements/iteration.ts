@@ -228,7 +228,7 @@ export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use
     const exit: borrow<Outcome | null> = edges.left;
     if (exit !== null) {
         if (is<Path>(exit)) {
-            enterCleanup(reading, frame, exit.transfer, null);
+            enterCleanup(reading, frame, exit.transfer, null, null);
         }
         handled(reading, frame, event, signalLeft, disposition(exit));
     } else {

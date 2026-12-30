@@ -65,10 +65,12 @@ import {
     method0,
     reference,
     typeValue,
+    text,
 } from "../frame/expression.js";
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, loopParameter, valueType } from "./typing.js";
+import { damaged } from "../adapters/runtime.js";
 
 function own(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.addExpression(receiver);
@@ -284,8 +286,10 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
 }
 
 // def release(deinit self) or def __deinit__(deinit self): the end of the arm that is there.
-function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
+// def leave(deinit self): the plan has ended every arm that needs it, and another arm ends here.
+function endingArm(link: mut<Link>, type: TypeId, name: string): Method {
     let inputs = new IdList<Parameter>();
+    const planned = name === "release";
     const loop = planned && link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
     let statements = new IdList<Statement>();
     let chain: If | null = null;
@@ -296,7 +300,11 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
         }
         const words = own(link, "words");
         let end: Statement = new Evaluate(words, false);
-        if (link.layout.releasing.has(arm)) {
+        if (name === "leave" && link.layout.releasing.requiresPlan(arm)) {
+            const reason = text(link.tree, "a defect of the compiler: a value that is not released");
+            const failure = damaged(link, reason);
+            end = new Evaluate(failure, true);
+        } else if (link.layout.releasing.has(arm)) {
             const inside = armType(link, arm);
             const value = applied(link, runtimeUnpackarm, inside, words);
             end = ending(link, arm, value, loop);
@@ -313,7 +321,7 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
     }
     const error = planned && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
     const written = routine(link, inputs, new Outcome(null, error), statements);
-    return new Method(planned ? "release" : "__deinit__", conventionEnd, null, written);
+    return new Method(name, conventionEnd, null, written);
 }
 
 // The struct of a union with a tag: the words of the largest arm, and which arm is there.
@@ -384,8 +392,12 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
     }
     const planned = link.layout.releasing.requiresPlan(type);
     if (!bits && (!planned || link.layout.demand.release(type)) && link.layout.steps.at(type) === null) {
-        const end = endingArm(link, type, planned);
+        const end = endingArm(link, type, planned ? "release" : "__deinit__");
         methods.append(link.tree.methods.add(end));
+    }
+    if (planned && !device) {
+        const leave = endingArm(link, type, "leave");
+        methods.append(link.tree.methods.add(leave));
     }
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);

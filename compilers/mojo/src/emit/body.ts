@@ -54,7 +54,7 @@ export function writeBody(
     writeStatement(reading, frame, body.root);
     frame.emission.check();
     const code = frame.end();
-    if (is<Task>(body.form) && body.signature.fails) {
+    if (is<Task>(body.form) && (body.signature.fails || frame.raises)) {
         const failure = frame.link.tree.bindings.add(new Binding("failure"));
         frame.begin();
         const value = reference(frame.link.tree, failure);

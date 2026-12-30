@@ -264,6 +264,7 @@ function writeLiteral(
     const actual = reading.body.expression(id).type;
     if (
         use !== null &&
+        backingOwner(reading, use) === null &&
         (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
@@ -311,11 +312,7 @@ function writeProjection(
     if (is<Field>(part)) {
         const value = projectField(frame, type, part.position, base);
         const kind = reading.program.types.kind(type);
-        if (
-            kind.same(kindList) ||
-            kind.same(kindArray) ||
-            (use !== null && use.place !== null && is<SelectOnly>(use.access))
-        ) {
+        if (kind.same(kindList) || kind.same(kindArray)) {
             return value;
         }
         const field = fieldAt(reading.program, type, part.position);
@@ -446,11 +443,12 @@ function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     return unary(frame.link.tree, operatorNot, value);
 }
 
-function compared(reading: Reading, frame: mut<Frame>, use: Use, direct: boolean): ExpressionId {
-    if (direct && use.save === null && is<CopyValue>(use.access) && use.place !== null) {
+// An operand that the operation only reads. It gets no copy of its own.
+function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
+    if (use.save === null && is<CopyValue>(use.access) && use.place !== null) {
         const value = writeExpression(reading, frame, use.expression, use);
         if (value === null) {
-            throw new Error("Missing comparison operand");
+            throw new Error("Missing operand");
         }
         complete(reading, frame, use.observe);
         return value;
@@ -459,10 +457,8 @@ function compared(reading: Reading, frame: mut<Frame>, use: Use, direct: boolean
 }
 
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
-    const rightNode = reading.body.expression(node.right.expression);
-    const simple = is<Literal>(rightNode.kind) || is<Read>(rightNode.kind);
-    const left = compared(reading, frame, node.left, simple);
-    const right = compared(reading, frame, node.right, true);
+    const left = inspected(reading, frame, node.left);
+    const right = inspected(reading, frame, node.right);
     const op = relation(node.relation);
     const subject = node.subject;
     if (is<NumericDomain>(subject)) {
@@ -594,8 +590,23 @@ function writeCoalesce(
             inner = movedOut(frame.link, type, value);
         }
     }
-    if (payload !== null && needsPayload) {
-        inner = transfer ? armOut(frame.link, type, payload, inner) : method0(frame.link.tree, value, "value");
+    if (payload !== null && needsPayload && transfer) {
+        inner = armOut(frame.link, type, payload, inner);
+    } else if (payload !== null && needsPayload) {
+        inner = method0(frame.link.tree, value, "value");
+        const arm = loanForm(reading.program, payload, false);
+        if (deliveredRead(reading, node.left) && !arm.whole) {
+            inner = load(frame.link.tree, inner, false);
+        }
+        if (hasFallback && node.fallback.mode.owned() && !plainType(reading.program, payload)) {
+            inner = method0(frame.link.tree, inner, "copy");
+        }
+    } else if (!target.same(type)) {
+        inner = widen(frame, type, target, transfer, inner);
+        const lent = loanForm(reading.program, target, false);
+        if (hasFallback && !transfer && node.fallback.mode.owned() && !lent.same(loanValue)) {
+            inner = copiedArm(frame.link, target, lent, inner);
+        }
     }
     if (!hasFallback) {
         if (node.acquire !== null) {
@@ -750,7 +761,7 @@ function writeInterpolate(
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const type = reading.body.expression(part.expression).type;
-        const value = required(reading, frame, part);
+        const value = inspected(reading, frame, part);
         items.append(showPart(frame, type, value));
     }
     return join(frame, items);

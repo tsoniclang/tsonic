@@ -115,3 +115,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
 function plainItem(frame: Frame, source: Source, loop: Walk): boolean {
     design();
 }
+
+/** [lld] Open an iterable of a library once and give the iterator to the owner of the traversal. When the collection stood for that owner without a declaration, restore the owner and declare it with the iterator. Otherwise assign the iterator to its home. */
+function opened(frame: mut<Frame>, source: Source, loop: Walk, iterable: ExpressionId): ExpressionId {
+    design();
+}

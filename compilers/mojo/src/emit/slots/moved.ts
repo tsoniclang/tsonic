@@ -1,12 +1,13 @@
-import type { mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
 import { runtimeForget, runtimeTakefrom } from "../../runtime/catalog.js";
+import { Take } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, take, temporaryName } from "../frame/expression.js";
+import { type ExpressionId, method0, take, temporaryName } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
@@ -22,6 +23,13 @@ export function still(program: Program, type: TypeId): boolean {
 // `x^`, or the value out of a place that Mojo does not follow. The moves of a few types are not written.
 export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): ExpressionId {
     if (still(link.program, type)) {
+        return place;
+    }
+    const home = link.tree.keptIn(place);
+    if (home !== null) {
+        return method0(link.tree, home, "take");
+    }
+    if (is<Take>(link.tree.expressions.at(place))) {
         return place;
     }
     return followed(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);

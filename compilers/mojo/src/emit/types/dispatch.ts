@@ -525,7 +525,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
 function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
     const binding = link.common(edge.name);
     const trait = link.library(edge.trait.module, edge.trait.name);
-    const end = edge.owned ? new StructEnd(null, null) : null;
+    const end = edge.owned ? new StructEnd(null, null, null) : null;
     const borrowed = borrowsExecutor(link, type, edge.owned);
     const form = new StructForm(borrowed || readsLoans(link, type), changesLoans(link, type), copyNever, end, trait);
     let fields = new IdList<StructField>();

@@ -78,7 +78,7 @@ export function backingOwner(reading: Reading, use: Use): BindingRef | null {
     design();
 }
 
-/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. A direct Read names its root even when the selected base of a consuming ArmValue has no separate Location. Use that root to take a guarded owner from Keep itself before consuming its arm. Taking through at() would leave a second occupied slot. Only a whole binding, never a field of that binding, can vacate the enclosing home. */
+/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. A direct Read names its root even when the selected base of a consuming ArmValue has no separate Location. Use that root to take a guarded owner from Keep itself before consuming its arm. Taking through at() would leave a second occupied slot. A field that leaves a Keep of a type that Mojo ends by itself is recorded once in Tree.hole. Only a whole binding, never a field of that binding, can vacate the enclosing home. */
 export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

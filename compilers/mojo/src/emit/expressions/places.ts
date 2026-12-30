@@ -39,10 +39,8 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar } from "../../layout/union.js";
 import { Reference, Subscript } from "../../tree/expression.js";
-import { runtimeBox, runtimeKeep } from "../../runtime/catalog.js";
-import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
-import { movedOut, onward } from "../slots/moved.js";
+import { movedOut, onward, still } from "../slots/moved.js";
 import {
     reference,
     integer,
@@ -52,10 +50,10 @@ import {
     method1,
     typeValue,
     invoke0,
-    invoke1,
     type ExpressionId,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
+import { storageType } from "../frame/bindings.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     const root = place.root;
@@ -122,13 +120,14 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<SelectOnly>(access) || is<Lend>(access)) {
         return value;
     }
-    if (node.place === null) {
+    const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use);
+    if (node.place === null && !(lent && is<CopyValue>(access))) {
         return onward(frame.link, type, value);
     }
     if (is<MoveValue>(access)) {
         return takeOwner(reading, frame, use, value);
     }
-    if (reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use)) {
+    if (lent) {
         const form = loanForm(reading.program, type, false);
         if (!form.same(loanValue)) {
             return copiedArm(frame.link, type, form, value);
@@ -149,14 +148,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         return value;
     }
     const held = heldAs(frame.link, binding.type, binding.mode);
-    let given = holding(frame.link, value, held);
-    if (binding.storage.sharedCell) {
-        const raw = contentType(frame.link, binding.type, binding.mode);
-        const box = frame.link.runtime(runtimeBox);
-        const container = frame.link.typeOf1(box, raw);
-        const make = typeValue(frame.link.tree, container);
-        given = invoke1(frame.link.tree, make, given);
-    }
+    const given = holding(frame.link, value, held);
     const field = form.field;
     if (
         field === null &&
@@ -174,7 +166,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
-        if (!held.same(heldValue) && !binding.storage.sharedCell) {
+        if (!held.same(heldValue)) {
             frame.statement(new Inferred(name, given, false));
         } else {
             frame.statement(new Variable(name, type, given));
@@ -347,13 +339,13 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     }
     let container = type;
     if (!guarded) {
-        const keep = frame.link.runtime(runtimeKeep);
-        container = frame.link.typeOf1(keep, type);
+        const binding = frame.body.binding(root);
+        container = storageType(frame.link, binding, true);
     }
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
-    if (frame.body.canSuspend || guarded) {
+    if (frame.body.canSuspend || guarded || rowCount(frame.catching) !== 0) {
         frame.prepend(root, new Variable(name, container, empty));
     } else {
         frame.statement(new Variable(name, container, empty));
@@ -405,6 +397,18 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     if (root !== null && frame.kept(root)) {
         const home = frame.home(root);
         return method0(frame.link.tree, home, "take");
+    }
+    if (
+        place !== null &&
+        rowCount(place.path) !== 0 &&
+        is<BindingRef>(place.root) &&
+        frame.kept(place.root) &&
+        !frame.link.layout.releasing.requiresPlan(node.type) &&
+        !still(frame.link.program, node.type) &&
+        frame.link.tree.hole === null
+    ) {
+        // A later write cannot tell whether the old value is still there.
+        frame.link.tree.hole = node.site;
     }
     return movedOut(frame.link, node.type, value);
 }

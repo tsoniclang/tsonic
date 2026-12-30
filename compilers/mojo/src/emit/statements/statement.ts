@@ -1,27 +1,7 @@
-import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
-import {
-    checkedOperation,
-    returnScalar,
-    follow,
-    checkSplit,
-    complete,
-    leaving,
-    openLoop,
-    finishLoop,
-    loopJump,
-} from "./exits.js";
-import { sameNode, samePoint, type Point, type StatementRef } from "@core/bodies/structure";
+import { returnScalar, follow, complete, openLoop, finishLoop, crossesHandler, finishExits } from "./exits.js";
+import { sameNode, samePoint, type StatementRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
-import {
-    signalLeft,
-    signalCompleted,
-    signalFailed,
-    impossibleSignal,
-    Ordinary,
-    Task,
-    ConstructorBody,
-    type Invocation,
-} from "@program/targets/control/bodies";
+import { signalLeft, signalCompleted, Ordinary, Task, ConstructorBody } from "@program/targets/control/bodies";
 import {
     holdsResult,
     reserveWaiting,
@@ -29,22 +9,12 @@ import {
     restore,
     finishWaiting,
     nativeSelector,
+    alwaysLeaves,
+    waitsFor,
 } from "../values/guard.js";
-import { movedOut } from "../slots/moved.js";
-import { kindSlice, kindNever, kindVoid } from "@types/domains/domains";
-import { runtimeUnreached, runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
-import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import {
-    take,
-    invoke0,
-    reference,
-    method0,
-    type ExpressionId,
-    integer,
-    binary,
-    unary,
-    truth,
-} from "../frame/expression.js";
+import { kindVoid } from "@types/domains/domains";
+import { runtimeUnreached } from "../../runtime/catalog.js";
+import { take, invoke0, reference, type ExpressionId, integer, binary, unary, truth } from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -88,14 +58,13 @@ import {
     Evaluate as Discard,
     If,
     While,
-    Raise,
-    Return,
     Variable,
     Handler,
     Protect,
+    type Statement,
     jumpBreak,
 } from "../../tree/statement.js";
-import { ActiveRow, FinalRoute, ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
+import { ActiveRow, FinalRoute, type Frame, CatchBoundary, ReturnSlot } from "../frame/frame.js";
 import {
     advanceStep,
     branch,
@@ -107,30 +76,33 @@ import {
     offer,
 } from "../suspension/resume.js";
 import { unionInput } from "../values/union.js";
-import { counted } from "../adapters/view.js";
 import { Binding } from "../../tree/binding.js";
-import { scalar } from "../../layout/union.js";
-import { valueType } from "../types/typing.js";
 import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
-import { plainType } from "../../layout/shape.js";
-import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
-import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
+import { Read } from "@core/bodies/expressions";
 import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
+import { operatorOr, operatorEqual, operatorNot } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount, appendRow, popRow } from "@platform/list";
-import { constantOperand } from "../values/constant.js";
 import type { Reading } from "../frame/source.js";
-import { deviceSplit } from "../adapters/slice.js";
 import { needsFrame } from "../../selection/frames.js";
 import type { Block } from "../../tree/block.js";
-import { absent } from "../../tree/literal.js";
-import { arithmetic } from "../values/number.js";
 import { request } from "./iteration.js";
+import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
+import {
+    testLoop,
+    returnSlot,
+    writeReturnValue,
+    writeThrowValue,
+    writeBreakLoop,
+    writeContinueLoop,
+    writeCloseBody,
+} from "./leaving.js";
 import { constantChoice, discard, labelTest, lastDecision, settled } from "./choices.js";
+import { IdList } from "@base/identity/list";
+import { movedOut } from "../slots/moved.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -222,18 +194,6 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     if (exit.reachable) {
         const answers = outcomesAt(exit, frame.contextAt(exit));
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
-        if (
-            root &&
-            edge === null &&
-            is<Ordinary>(reading.body.form) &&
-            !reading.program.types.kind(reading.body.signature.result.type).same(kindVoid) &&
-            frame.trailingIf()
-        ) {
-            const binding = frame.link.runtime(runtimeUnreached);
-            const callee = reference(frame.link.tree, binding);
-            const stop = invoke0(frame.link.tree, callee);
-            frame.statement(new Discard(stop, true));
-        }
         const depth = rowCount(frame.nativeRoutes);
         const grouped =
             depth !== 0 && sameNode(rowAt(frame.nativeRoutes, depth - 1).target, id) && answers.left === null;
@@ -251,7 +211,7 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
             is<ReturnResult>(edge.transfer.pending.reason) &&
             (edge.transfer.pending.payload === null || is<ConstructorBody>(reading.body.form))
         ) {
-            enterCleanup(reading, frame, edge.transfer, null);
+            enterCleanup(reading, frame, edge.transfer, null, null);
         } else {
             follow(reading, frame, edge);
         }
@@ -268,6 +228,18 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         endIntervals(reading, frame, node.scope);
         frame.terminal = null;
     }
+    if (root && answers(reading) && frame.passes()) {
+        frame.unreached();
+    }
+}
+
+// Whether the native function has a result, so that Mojo asks for a return on every way.
+function answers(reading: Reading): boolean {
+    const form = reading.body.form;
+    if (needsFrame(reading.body) || is<Task>(form)) {
+        return true;
+    }
+    return is<Ordinary>(form) && !reading.program.types.kind(reading.body.signature.result.type).same(kindVoid);
 }
 
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
@@ -308,153 +280,6 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         }
     }
     complete(reading, frame, node.complete);
-}
-
-function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
-    const value = required(reading, frame, node.source);
-    const base = node.source.save !== null ? value : frame.temporary(value, !node.source.mode.owned());
-    const count = node.count;
-    if (count !== null) {
-        const size = counted(frame.link, base);
-        save(reading, frame, count, size);
-    }
-    const skipped = node.skipped;
-    if (skipped !== null && node.source.mode.owned()) {
-        splitOwner(reading, frame, node, base, skipped);
-        complete(reading, frame, node.complete);
-        return;
-    }
-    bindParts(reading, frame, node, base);
-    complete(reading, frame, node.complete);
-}
-
-function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef, node: PatternCheck<Use>): void {
-    const count = required(reading, frame, node.limit);
-    const index = integer(frame.link.tree, node.index);
-    const event = eventAt(reading.body, node.check);
-    const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
-    if (failed !== null && is<Impossible>(failed)) {
-        handled(reading, frame, event, signalFailed, impossibleSignal);
-    } else {
-        const site = frame.link.place(event.site);
-        const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);
-        checkedOperation(reading, frame, event, check, null);
-    }
-    complete(reading, frame, node.check);
-    const delivery = node.delivery;
-    if (delivery !== null) {
-        const input = frame.local(delivery.staged);
-        const union = reading.body.binding(delivery.staged).type;
-        const target = reading.body.binding(delivery.binding).type;
-        const taken = movedOut(frame.link, union, input);
-        const value = union.same(target) ? taken : armOut(frame.link, union, target, taken);
-        save(reading, frame, delivery.binding, value);
-        complete(reading, frame, delivery.acquire);
-    }
-}
-
-function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
-    let place = required(reading, frame, node.place);
-    const previous = node.previous;
-    const packed = frame.packed(place) !== null;
-    if (previous !== null) {
-        if (!packed) {
-            place = frame.temporary(place, true);
-        }
-        const row = reading.body.binding(previous.saved);
-        const copy = row.mode.owned() && !plainType(reading.program, row.type);
-        const old = copy ? method0(frame.link.tree, place, "copy") : place;
-        save(reading, frame, previous.saved, old);
-        complete(reading, frame, previous.old);
-    }
-    const condition = node.condition;
-    if (condition === null) {
-        const observed = writeUse(reading, frame, node.value);
-        if (observed === null) {
-            return;
-        }
-        const value = storeInput(reading, frame, node, observed);
-        if (!replace(reading, frame, node, place, value)) {
-            complete(reading, frame, node.install);
-        }
-        return;
-    }
-    const old = frame.temporary(place, !packed);
-    complete(reading, frame, condition.old);
-    let test = old;
-    if (condition.presence) {
-        const none = frame.link.tree.addExpression(absent);
-        test = binary(frame.link.tree, operatorIsNot, old, none);
-    }
-    if (!condition.when) {
-        test = unary(frame.link.tree, operatorNot, test);
-    }
-    decide(reading, frame, condition.decision);
-    frame.begin();
-    const observed = writeUse(reading, frame, node.value);
-    if (observed !== null) {
-        const value = storeInput(reading, frame, node, observed);
-        if (!replace(reading, frame, node, packed ? place : old, value)) {
-            complete(reading, frame, node.install);
-        }
-    }
-    const body = frame.end();
-    frame.statement(new If(test, body, null));
-    complete(reading, frame, condition.decision);
-}
-
-function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
-    const place = required(reading, frame, node.place);
-    const base = reading.body.expression(node.place.expression);
-    const projection: borrow<ExpressionKind<Use, Invocation, Suspension>> = base.kind;
-    let direct = is<Read>(projection);
-    if (is<Projection<Use>>(projection)) {
-        direct =
-            (is<Field>(projection.part) || is<SharedField>(projection.part)) &&
-            is<Read>(reading.body.expression(projection.base.expression).kind);
-    }
-    const simple =
-        is<Literal>(reading.body.expression(node.right.expression).kind) ||
-        is<Read>(reading.body.expression(node.right.expression).kind);
-    const packed = frame.packed(place) !== null;
-    const target = direct || packed ? place : frame.temporary(place, true);
-    const saved = node.saved;
-    let left = target;
-    if (saved !== null) {
-        left = save(reading, frame, saved, target);
-    } else if (packed || !simple) {
-        left = frame.temporary(target, false);
-    }
-    complete(reading, frame, node.old);
-    const right = required(reading, frame, node.right);
-    const event = eventAt(reading.body, node.compute);
-    const site = event.check === null ? null : frame.link.place(event.site);
-    const computed = arithmetic(frame.link, node.operation, left, right, site);
-    const type = reading.body.expression(node.place.expression).type;
-    const value = checkedOperation(reading, frame, event, computed, type);
-    complete(reading, frame, node.compute);
-    if (!replace(reading, frame, node, target, value)) {
-        complete(reading, frame, node.install);
-    }
-}
-
-function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Split<Use>): void {
-    const source = required(reading, frame, node.source);
-    const type = reading.body.expression(node.source.expression).type;
-    const base = frame.temporary(source, !reading.program.types.kind(type).same(kindSlice));
-    const at = required(reading, frame, node.at);
-    const point = frame.temporary(at, false);
-    if (frame.link.inDevice()) {
-        deviceSplit(reading, frame, node, base, point);
-        complete(reading, frame, node.end);
-        return;
-    }
-    checkSplit(reading, frame, node.begin, base, point);
-    const left = runtimeCall2(frame.link, runtimeFirstpart, base, point);
-    save(reading, frame, node.left, left);
-    const right = runtimeCall2(frame.link, runtimeSecondpart, base, point);
-    save(reading, frame, node.right, right);
-    complete(reading, frame, node.end);
 }
 
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
@@ -670,36 +495,6 @@ function writeTraversal(
     complete(reading, frame, node.onBreak);
 }
 
-// Mojo 1.3 can crash lowering a return through a throwing finally.
-// End a terminal scalar suite locally and deliver its result beyond finally.
-function returnSlot(reading: Reading, frame: mut<Frame>, id: StatementRef, body: StatementRef): ReturnSlot | null {
-    const result = reading.body.signature.result;
-    if (!is<Ordinary>(reading.body.form) || !result.mode.owned() || !scalar(reading.program.types.kind(result.type))) {
-        return null;
-    }
-    const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(body).kind;
-    if (!is<Sequence>(suite) || rowCount(suite.children) === 0) {
-        return null;
-    }
-    const count = rowCount(suite.children);
-    const statement = reading.body.statement(rowAt(suite.children, count - 1));
-    const last: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
-    if (!statement.reachable || !is<ReturnValue<Use>>(last)) {
-        return null;
-    }
-    const operand: borrow<Use | null> = last.value;
-    if (
-        operand === null ||
-        reading.program.types.kind(reading.body.expression(operand.expression).type).same(kindNever)
-    ) {
-        return null;
-    }
-    const name = frame.link.tree.bindings.add(new Binding(null));
-    const type = valueType(frame.link, result.type);
-    frame.statement(new Variable(name, type, null));
-    return new ReturnSlot(reference(frame.link.tree, name), count === 1 ? null : id);
-}
-
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     const choice = node.handler;
     const finalizer = node.finalizer;
@@ -710,113 +505,135 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         complete(reading, frame, node.after);
         return;
     }
-    if (reading.body.canSuspend || (finishes && finalizer !== null && holdsResult(reading, frame, finalizer))) {
+    const replaces = finishes && finalizer !== null && alwaysLeaves(reading, finalizer);
+    if (
+        reading.body.canSuspend ||
+        (finishes && finalizer !== null && !replaces && holdsResult(reading, frame, finalizer))
+    ) {
         protectedStep(reading, frame, id, node);
         complete(reading, frame, node.after);
         return;
     }
+    const boundary = choice !== null && catches ? catchBoundary(reading, frame, id, node.body, choice.body) : null;
+    if (boundary === null) {
+        writeTry(reading, frame, id, node);
+        complete(reading, frame, node.after);
+        return;
+    }
+    appendRow(frame.catching, boundary);
+    openLoop(frame, id);
+    frame.begin();
+    writeTry(reading, frame, id, node);
+    if (frame.passes()) {
+        frame.statement(jumpBreak);
+    }
+    const round = frame.end();
+    frame.statement(new While(null, round));
+    finishLoop(frame);
+    const after = eventAt(reading.body, node.after).reachable;
+    const finished = popRow(frame.catching);
+    finishExits(reading, frame, finished, !after);
+    complete(reading, frame, node.after);
+}
+
+// try, except and finally of Mojo for a body without a wait.
+function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
+    const choice = node.handler;
+    const finalizer = node.finalizer;
+    const catches = choice !== null && reading.body.statement(choice.body).reachable;
+    const finishes = finalizer !== null && reading.body.statement(finalizer).reachable;
+    const replaces = finishes && finalizer !== null && alwaysLeaves(reading, finalizer);
     const native = finalizer !== null && finishes ? nativeSelector(reading, frame, id, finalizer) : null;
     if (native !== null) {
         appendRow(frame.nativeRoutes, native);
     }
     const outer = frame.pendingReturn;
-    const slot = finishes && !catches ? returnSlot(reading, frame, id, node.body) : null;
+    let slot = finishes && !catches && !replaces ? returnSlot(reading, frame, id, node.body) : null;
+    if (replaces && finalizer !== null && waitsFor(reading, finalizer, true)) {
+        slot = new ReturnSlot(null, id);
+    }
     frame.pendingReturn = slot ?? outer;
-    let code: Block;
-    if (slot !== null && slot.boundary !== null) {
+    const loops = slot !== null && slot.boundary !== null;
+    if (loops) {
         frame.begin();
         openLoop(frame, id);
-        const body = inside(reading, frame, node.body);
-        frame.statement(new While(null, body));
-        finishLoop(frame);
-        code = frame.end();
-    } else {
-        code = inside(reading, frame, node.body);
     }
-    frame.pendingReturn = outer;
-    let handler: Handler | null = null;
+    const boundary = catches ? rowCount(frame.catching) : 0;
+    let code = inside(reading, frame, node.body);
+    // The handler itself stands outside of its own boundary.
+    const own = boundary !== 0 && rowAt(frame.catching, boundary - 1).loop.position === id.position;
+    const suspended = own ? popRow(frame.catching) : null;
     if (choice !== null && catches) {
         const error = choice.error;
         const name = error === null ? null : frame.name(error);
         const body = inside(reading, frame, choice.body);
-        handler = new Handler(name, body);
+        const handler = new Handler(name, body);
+        frame.begin();
+        frame.statement(new Protect(code, handler, null));
+        code = frame.end();
     }
-    const final = finalizer !== null && finishes ? inside(reading, frame, finalizer) : null;
+    if (suspended !== null) {
+        appendRow(frame.catching, suspended);
+    }
+    frame.pendingReturn = outer;
+    if (loops) {
+        frame.begin();
+        for (let i: uint32 = 0; i < code.count; i += 1) {
+            const part = frame.link.tree.statement(code, i);
+            frame.statement(part);
+        }
+        if (frame.passes()) {
+            frame.statement(jumpBreak);
+        }
+        const round = frame.end();
+        frame.statement(new While(null, round));
+        finishLoop(frame);
+        code = frame.end();
+    }
+    if (finalizer === null || !finishes) {
+        for (let i: uint32 = 0; i < code.count; i += 1) {
+            const part = frame.link.tree.statement(code, i);
+            frame.statement(part);
+        }
+        return;
+    }
+    const final = inside(reading, frame, finalizer);
     if (native !== null) {
         popRow(frame.nativeRoutes);
     }
+    let handler: Handler | null = null;
+    if (replaces && waitsFor(reading, finalizer, false)) {
+        const nothing = new IdList<Statement>();
+        handler = new Handler(null, frame.link.tree.block(nothing));
+    }
     frame.statement(new Protect(code, handler, final));
-    if (slot !== null) {
-        returnScalar(frame, slot.value);
-    }
-    complete(reading, frame, node.after);
-}
-
-function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
-    const result: borrow<Use | null> = node.value;
-    let value: ExpressionId | null = null;
-    if (result !== null) {
-        const kind = reading.program.types.kind(reading.body.expression(result.expression).type);
-        if (kind.same(kindNever) || kind.same(kindVoid)) {
-            const returned = writeUse(reading, frame, result);
-            if (returned !== null) {
-                frame.statement(new Discard(returned, true));
-            }
-            if (kind.same(kindNever)) {
-                return;
-            }
-        } else {
-            const observed = writeUse(reading, frame, result);
-            if (observed === null) {
-                return;
-            }
-            const output = reading.body.signature.result;
-            const source = deliveredType(reading, result);
-            const loan = !output.mode.owned() && !output.mode.mutable();
-            const operand = loan ? readInput(reading, frame, result, observed) : observed;
-            const given = is<Ordinary>(reading.body.form)
-                ? unionInput(frame, source, output.type, output.mode.owned(), operand)
-                : observed;
-            const held = heldAs(frame.link, output.type, output.mode);
-            value = holding(frame.link, given, held);
-        }
-    }
-    if (!leaving(reading, frame, node.leave, node.install, value)) {
-        if (needsFrame(reading.body)) {
-            finishStep(frame, value, false);
-        } else {
-            frame.statement(new Return(value));
-        }
+    const value = slot === null ? null : slot.value;
+    if (value !== null) {
+        const result = movedOut(frame.link, reading.body.signature.result.type, value);
+        returnScalar(frame, result);
     }
 }
 
-function writeThrowValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ThrowValue<Use>): void {
-    const failure = required(reading, frame, node.error);
-    if (!leaving(reading, frame, node.leave, null, failure)) {
-        frame.statement(new Raise(failure));
+// The loop around a `try` whose exits still have failing releases of outer scopes to run.
+function catchBoundary(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: StatementRef,
+    body: StatementRef,
+    handler: StatementRef,
+): CatchBoundary | null {
+    const inside: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(body).kind;
+    const after: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(handler).kind;
+    if (!is<Sequence>(inside) || !is<Sequence>(after)) {
+        return null;
     }
-}
-
-function writeBreakLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: BreakLoop): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
-        loopJump(frame, node.loop, false);
+    const inner = inside.scope.position;
+    if (!crossesHandler(reading, inner, after.scope.position)) {
+        return null;
     }
-}
-
-function writeContinueLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ContinueLoop): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
-        loopJump(frame, node.loop, true);
-    }
-}
-
-function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, node: CloseBody): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
-        if (needsFrame(reading.body)) {
-            finishStep(frame, null, true);
-        } else {
-            frame.statement(new Return(null));
-        }
-    }
+    const zero = integer(frame.link.tree, 0);
+    const selector = frame.temporary(zero, false);
+    return new CatchBoundary(id, inner, selector);
 }
 
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
@@ -829,33 +646,6 @@ function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     frame.begin();
     writeStatement(reading, frame, id);
     return frame.end();
-}
-function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
-    if (!reading.body.expression(test.expression).reachable) {
-        return;
-    }
-    const value = required(reading, frame, test);
-    if (exhausted === null) {
-        throw new Error("Missing exit for a tested loop");
-    }
-    decide(reading, frame, test.decision);
-    const stop = unary(frame.link.tree, operatorNot, value);
-    const event = eventAt(reading.body, exhausted);
-    frame.begin();
-    if (event.reachable) {
-        const exit: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).left;
-        if (exit !== null) {
-            handled(reading, frame, event, signalLeft, disposition(exit));
-            follow(reading, frame, exit);
-        }
-        if (exit === null || !is<Path>(exit)) {
-            frame.statement(jumpBreak);
-        }
-    } else {
-        frame.statement(jumpBreak);
-    }
-    const leave = frame.end();
-    frame.statement(new If(stop, leave, null));
 }
 
 function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {

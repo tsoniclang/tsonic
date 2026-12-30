@@ -24,6 +24,7 @@ import {
     runtimeAsyncSequence,
     runtimeBox,
     runtimeKeep,
+    runtimeKeepMaybe,
     RuntimeName,
     runtimeReturned,
     runtimeSpace,
@@ -69,6 +70,16 @@ const formChange: uint32 = 2;
 function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
     const binding = link.runtime(name);
     return link.typeOf1(binding, first);
+}
+
+// The type of a variable that knows whether an owned value is in it.
+export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
+    const arm = onlyArm(link.program, type);
+    if (arm === null || !link.layout.releasing.requiresPlan(type)) {
+        return runtime1(link, runtimeKeep, inside);
+    }
+    const payload = armType(link, arm);
+    return runtime1(link, runtimeKeepMaybe, payload);
 }
 
 // The type of a variable that is empty on some ways: one that knows whether something is in it, or one for which the plan knows it.

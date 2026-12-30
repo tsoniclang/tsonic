@@ -1,6 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Load } from "./expression.js";
 import { design } from "../../design.js";
+import type { SourceSite } from "@program/rows/program";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -40,6 +41,14 @@ export class Tree {
     addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
         design();
     }
+    /** [lld] Record the Keep whose content this expression shows, at the creation of the expression. */
+    markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
+        design();
+    }
+    /** [lld] The Keep behind this expression, or null. A move takes the value out of the Keep and never out of the place that it shows. */
+    keptIn(content: Id<Expression>): Id<Expression> | null {
+        design();
+    }
     /** [lld] The creation-time form of this value. */
     form(id: Id<Expression>): NativeForm {
         design();
@@ -56,6 +65,8 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitSelected` refuses the program there with MOJO_MOVE. */
+    hole: SourceSite | null;
     /** True as soon as an emitted import requests the project identity. */
     usesIdentity: boolean;
     items: Rows<Item>;

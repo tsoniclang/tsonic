@@ -187,6 +187,8 @@ export const runtimeAtomicExchange = new RuntimeName(placeFile, "atomicexchange"
 export const runtimeAtomicAdd = new RuntimeName(placeFile, "atomicadd", false);
 
 export const runtimeKeep = new RuntimeName(frameFile, "Keep", false);
+export const runtimeKeepMaybe = new RuntimeName(frameFile, "KeepMaybe", false);
+export const runtimeLeaving = new RuntimeName(frameFile, "Leaving", false);
 export const runtimeBase = new RuntimeName(frameFile, "Base", false);
 export const runtimeStep = new RuntimeName(frameFile, "Step", false);
 export const runtimeStepwaits = new RuntimeName(frameFile, "stepwaits", false);

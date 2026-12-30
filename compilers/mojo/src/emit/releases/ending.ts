@@ -5,7 +5,7 @@ import type { InstanceId } from "@core/storage/key";
 import { carrierUnsafeCell } from "@types/rows/carrier";
 import { Error, move, type mut, type uint32 } from "@platform/core";
 import { closeFrames, closeInline } from "../types/frames.js";
-import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
+import { kindArray, kindList, kindSequence, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
@@ -14,6 +14,7 @@ import { concat, decimal } from "../../platform/format.js";
 import {
     runtimeEndvalue,
     runtimeFailure,
+    runtimeLeaving,
     type RuntimeName,
     runtimePlanned,
     runtimeReleasearray,
@@ -341,7 +342,8 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
         const plain = planned(link, type);
         const trait = plain ? link.runtime(runtimePlanned) : null;
         const error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
-        end = new StructEnd(trait, error);
+        const leaves = link.program.types.kind(type).same(kindUnion) ? link.runtime(runtimeLeaving) : null;
+        end = new StructEnd(trait, error, leaves);
     }
     // A sequence has only the address of its frame.
     if (link.program.types.kind(type).same(kindSequence)) {

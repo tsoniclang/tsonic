@@ -420,3 +420,13 @@ use the checked index and the original element access, including
 for an immutable loan. Never add a copy operation to a ticket.
 
 **Two direct loans.** Follow the supplied simultaneous activation and supports in either an owned or borrowed collection. A saved loan gets no new permission.
+
+## Results and names that nobody reads
+
+- A variable that nobody reads is not declared. Write `_ = value` for a value with an effect, and nothing for a literal or an absent value. A block that becomes empty contains `pass`.
+- A call without a result is a statement. A result of the type `NoneType` or `Never` gets no name.
+- A handler that does not read its error is written `except:`.
+- Behind a call that never returns, and at the end of a function or a frame step that no way reaches, write `unreached()` where Mojo asks for a result. The last arm of a chain that takes the rest is an `else`.
+- An input with the name of an argument convention, such as `read`, is written in backticks and with its convention: ``imm `read`: T``.
+- Two mutable places of one array or list in one call are both lent with `lendmut` before the call.
+- Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.

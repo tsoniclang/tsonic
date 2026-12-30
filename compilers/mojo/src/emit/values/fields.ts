@@ -103,6 +103,12 @@ export function insertField(
     let value = item;
     if (read && !loanForm(link.program, arm, false).whole) {
         value = readItem(link, arm, item);
+    } else if (read && !absence(link.program, arm) && !plainType(link.program, arm)) {
+        // A loan with its own origin and the place in the union are two conversions.
+        const optional = link.library("std.collections", "Optional");
+        const inner = loanType(link, arm, false);
+        const make = typeValue(link.tree, link.typeOf1(optional, inner));
+        value = invoke1(link.tree, make, item);
     } else if (!read && link.layout.boxes.has(arm)) {
         const type = boxedType(link, union, arm);
         const make = typeValue(link.tree, type);

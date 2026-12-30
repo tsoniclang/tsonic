@@ -41,7 +41,18 @@ import {
 import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
 import { inGroup, preserve } from "../values/guard.js";
-import { ActiveRow, LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
+import {
+    ActiveRow,
+    LoopBoundary,
+    Crossing,
+    heldAs,
+    exposed,
+    holding,
+    type Frame,
+    type CatchBoundary,
+    DeferredExit,
+    type ReturnSlot,
+} from "../frame/frame.js";
 import { appendRow, editRow, popRow, rowAt, rowCount } from "@platform/list";
 import {
     If,
@@ -65,7 +76,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { OrderedStart, EnterCleanup, PassOn, Handler as NativeHandler } from "@program/targets/control/cleanup";
 import { eagerAnswer, finishStep } from "../suspension/resume.js";
 import { counted } from "../adapters/view.js";
-import { save } from "../expressions/places.js";
+import { reserveHome, save } from "../expressions/places.js";
 import type { Installation } from "../statements/stores.js";
 import { followed, movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
@@ -89,10 +100,101 @@ export function depart(
     failure: ExpressionId | null,
 ): void {
     const outer = frame.context;
-    const pending = exit.pending;
-    enterCleanup(reading, frame, exit, installation);
-    arrive(reading, frame, exit.arrival, pending, failure);
+    const rest = failure === null ? outside(reading, frame, exit) : null;
+    enterCleanup(reading, frame, exit, installation, rest);
+    if (rest !== null) {
+        frame.context = outer;
+        defer(frame, new DeferredExit(rest, exit.pending, exit.arrival, outer));
+        return;
+    }
+    if (is<Raise>(exit.pending.reason) && is<Finish>(exit.arrival)) {
+        frame.raises = true;
+    }
+    arrive(reading, frame, exit.arrival, exit.pending, failure);
     frame.context = outer;
+}
+
+// The first release of an exit that stands outside of the native handler around it and can fail.
+function outside(reading: Reading, frame: Frame, exit: Departure): EntryKey | null {
+    const failure = rowAt(reading.cleanup.entries, exit.entry.position).failure;
+    return beyond(reading, frame, is<EnterCleanup>(failure) ? failure.entry : exit.entry);
+}
+
+function beyond(reading: Reading, frame: Frame, start: EntryKey): EntryKey | null {
+    const count = rowCount(frame.catching);
+    if (count === 0) {
+        return null;
+    }
+    const inner = rowAt(frame.catching, count - 1).inner;
+    let next = reading.cleanup.first(start);
+    while (is<EntryKey>(next)) {
+        const entry = rowAt(reading.cleanup.entries, next.position);
+        const scope = entry.scope;
+        if (scope !== null && scope.position < inner && entry.onFailure !== null) {
+            return next;
+        }
+        next = entry.success;
+    }
+    return null;
+}
+
+function defer(frame: mut<Frame>, exit: DeferredExit): void {
+    let boundary: mut<CatchBoundary> = editRow(frame.catching, rowCount(frame.catching) - 1);
+    appendRow(boundary.exits, exit);
+    const number = integer(frame.link.tree, rowCount(boundary.exits));
+    const selector = boundary.selector;
+    const loop = boundary.loop;
+    frame.statement(new Assign(selector, number));
+    loopJump(frame, loop, false);
+}
+
+// Whether an exit of the protected body `[inner, end)` has a failing release outside of it.
+export function crossesHandler(reading: Reading, inner: uint32, end: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.entries); i += 1) {
+        const start = rowAt(reading.cleanup.entries, i);
+        const scope = start.scope;
+        if (scope === null || scope.position < inner || scope.position >= end) {
+            continue;
+        }
+        let next = start.success;
+        while (is<EntryKey>(next)) {
+            const entry = rowAt(reading.cleanup.entries, next.position);
+            const outer = entry.scope;
+            if (outer !== null && outer.position < inner && entry.onFailure !== null) {
+                return true;
+            }
+            next = entry.success;
+        }
+    }
+    return false;
+}
+
+// Runs the rest of each exit that left the `try` of this boundary.
+export function finishExits(reading: Reading, frame: mut<Frame>, boundary: CatchBoundary, only: boolean): void {
+    const outer = frame.context;
+    const count = rowCount(boundary.exits);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const exit = rowAt(boundary.exits, i);
+        const single = only && i + 1 === count;
+        const number = integer(frame.link.tree, i + 1);
+        const test = binary(frame.link.tree, operatorEqual, boundary.selector, number);
+        if (!single) {
+            frame.begin();
+        }
+        frame.context = exit.context;
+        const rest = beyond(reading, frame, exit.entry);
+        entryBlock(reading, frame, exit.entry, null, rest);
+        if (rest === null) {
+            arrive(reading, frame, exit.arrival, exit.pending, null);
+        } else {
+            defer(frame, new DeferredExit(rest, exit.pending, exit.arrival, exit.context));
+        }
+        frame.context = outer;
+        if (!single) {
+            const body = frame.end();
+            frame.statement(new If(test, body, null));
+        }
+    }
 }
 
 export function arrive(
@@ -109,7 +211,10 @@ export function arrive(
     const payload = pending.payload;
     if (is<ReturnResult>(reason)) {
         if (payload === null) {
-            if (needsFrame(reading.body)) {
+            const slot = frame.pendingReturn;
+            if (slot !== null && slot.value === null && is<FinalizeAt>(arrival)) {
+                leaveSlot(frame, slot);
+            } else if (needsFrame(reading.body)) {
                 finishStep(frame, null, false);
             } else if (is<Task>(reading.body.form)) {
                 const answer = eagerAnswer(frame, null, false);
@@ -129,7 +234,10 @@ export function arrive(
             given = movedOut(frame.link, type, value);
         }
         const slot = frame.pendingReturn;
-        if (slot !== null && is<FinalizeAt>(arrival)) {
+        if (slot !== null && slot.value === null && is<FinalizeAt>(arrival)) {
+            frame.statement(new Evaluate(given, false));
+            leaveSlot(frame, slot);
+        } else if (slot !== null && is<FinalizeAt>(arrival)) {
             returnScalar(frame, given);
         } else if (needsFrame(reading.body)) {
             finishStep(frame, given, false);
@@ -212,7 +320,11 @@ export function leaving(
     if (transfer !== null && is<Path>(transfer)) {
         const payload = transfer.transfer.pending.payload;
         if (payload !== null && value !== null) {
-            const direct = !many && passThrough(reading, frame, transfer.transfer);
+            const defers = !many && outside(reading, frame, transfer.transfer) !== null;
+            if (defers) {
+                reserveHome(frame, payload);
+            }
+            const direct = !many && !defers && passThrough(reading, frame, transfer.transfer);
             const kept = frame.kept(payload);
             const stored = kept || rowAt(frame.storage, payload.position).field !== null;
             if ((frame.route !== null && stored) || (!direct && kept)) {
@@ -357,7 +469,7 @@ export function callResult(
         result = frame.temporary(result, false);
     }
     if (replacement !== null) {
-        entryBlock(reading, frame, replacement, null);
+        entryBlock(reading, frame, replacement, null, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         frame.removed = null;
     }
@@ -515,11 +627,16 @@ export function finishLoop(frame: mut<Frame>): void {
 
 export function returnScalar(frame: mut<Frame>, value: ExpressionId): void {
     const slot = frame.pendingReturn;
-    if (slot === null) {
+    const place = slot === null ? null : slot.value;
+    if (slot === null || place === null) {
         frame.statement(new Return(value));
         return;
     }
-    frame.statement(new Assign(slot.value, value));
+    frame.statement(new Assign(place, value));
+    leaveSlot(frame, slot);
+}
+
+function leaveSlot(frame: mut<Frame>, slot: ReturnSlot): void {
     const boundary = slot.boundary;
     if (boundary !== null) {
         loopJump(frame, boundary, false);
@@ -603,7 +720,7 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
             frame.emission.handle(event, group, signal, disposition(edge));
             if (is<Path>(edge)) {
                 if (outcome.resumes) {
-                    enterCleanup(reading, frame, edge.transfer, null);
+                    enterCleanup(reading, frame, edge.transfer, null, null);
                 } else {
                     depart(reading, frame, edge.transfer, null, outcome.failure);
                 }

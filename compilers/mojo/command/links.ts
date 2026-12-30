@@ -102,7 +102,10 @@ function classes(
     }
     let linked = new Set<string>();
     for (let i: uint32 = 0; i < order.types.count(); i += 1) {
-        const layout = program.classLayout(new Id<TypeRow>(order.types.at(i)));
+        if (order.types.at(i) === 0) {
+            continue;
+        }
+        const layout = program.classLayout(new Id<TypeRow>(i));
         if (layout === null) {
             continue;
         }

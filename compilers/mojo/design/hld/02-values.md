@@ -181,6 +181,8 @@ failed later operand, append to self and a field of a receiver.
 
 For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
 
+**Operands that an operation only reads.** A sum of texts, an interpolation and a comparison read their operands. Write the place itself and never a copy of it, also when shared marks the use as a copied value: `s + x` prints `String(s, x)`. Shared gives a use its own saved value when a later operand can change the place.
+
 **Numeric text.** Format interpolation in `number_text`. Use the exact interval of the closed width for the shortest decimal. Preserve sign and negative zero. Never print a half through an already rounded decimal of another format.
 
 ## 8. Source classes
@@ -285,3 +287,9 @@ values with unchanged neighboring bytes.
 An ordinary bound has two saved operands, index and length. Run the source check at that operation. Emit the native subscript only at the read, write, move or loan of the element. Use the original index slot. The bound has no other result. On device keep the published condition and guard the actual access. An acknowledged access follows §6.
 
 Do not inspect the following operation to construct an address at the check. A scalar read needs neither a pointer variable nor a type parameter for its lifetime. If a later call actually borrows the element, use its place and the original owner. Follow a local reference binding back to that owner for assignment order. There is no auxiliary table of checked pointers. Test neighboring accesses with different acknowledgement, index expressions that count calls, a handler, a store whose right operand can fail and an access into a fixed array.
+
+## Values without a copy
+
+A text made of parts reads its parts. Pass each part as it stands, never as `part.copy()`. The same holds for each operand that an operation only reads. A comparison with a union reads it through `ref` and does not copy it. A module constant is lent, and copied only where the program needs an owner.
+
+An owned rest of an object or an array contains only the parts that no other name took. A part without a name is ended when it has something to end, and otherwise left out.
