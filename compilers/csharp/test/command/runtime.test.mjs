@@ -80,7 +80,6 @@ export function main(): void {
     const h = File.OpenHandle("src/main.ts", FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.None);
     const file = adopt(h);
     hold(file);
-    close(file);
     if (!h.IsClosed()) { throw new Error("lost close"); }
 }
 `;
@@ -264,9 +263,12 @@ export function main(): void { check(null); }`,
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     if (sdkTargets(cwd).length) {
-        assert.doesNotMatch(
-            readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8"),
-            /RawStorage\.cs|AllowUnsafeBlocks/,
+        // The raw file of the platform package is the only unit of the storage assembly.
+        const targets = readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8");
+        assert.doesNotMatch(targets, /generated\/RawStorage\.cs/);
+        assert.deepEqual(
+            [...targets.matchAll(/<_TsonicUnit Include="[^"]*\/([^"/]+)"/g)].map(match => match[1]),
+            ["Pointers.cs"],
         );
     }
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);

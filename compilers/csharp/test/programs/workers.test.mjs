@@ -63,10 +63,10 @@ test("consuming calls and both worker roles transfer one outcome", () => {
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
-    assert.match(code, /Dedicated<int, .*?>\.Start\(/);
-    assert.match(code, /\.Queue\);/);
-    assert.match(code, /int seed\(\)/);
-    assert.doesNotMatch(code, /Job<int, [^\n]+> seed\(/);
+    // Threads and the pool come from the platform package (common:threads).
+    assert.match(code, /@Threads\.@start\(/);
+    assert.match(code, /@Threads\.@submit\(/);
+    assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
     execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,

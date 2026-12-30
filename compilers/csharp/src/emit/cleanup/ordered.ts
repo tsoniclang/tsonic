@@ -1,6 +1,7 @@
 import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Departure, EntryKey, type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
+import { type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
+import { type Departure, EntryKey } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
 import { Try, If } from "../../tree/statement.js";
 import { flag, applyChanges, writeEnd } from "./ends.js";

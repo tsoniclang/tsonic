@@ -10,6 +10,7 @@ import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
 import {
     type Expression,
+    Invoke,
     Reference,
     Invoke,
     Await,
@@ -261,6 +262,14 @@ export function discard(frame: mut<Frame>, value: uint32): void {
     } else {
         const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
         frame.emit(new Evaluate(ignored));
+    }
+}
+
+// A range of raw memory that stays in its statement, or in a local that is a ref struct, needs no memory manager.
+export function callOnly(frame: mut<Frame>, value: uint32): void {
+    let row: mut<Expression> = frame.routine.expressions[value];
+    if (is<Invoke>(row)) {
+        row.callOnly = true;
     }
 }
 

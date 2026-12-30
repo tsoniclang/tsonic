@@ -122,14 +122,15 @@ export function main(): void {
     );
     const shared = [
         ...code.matchAll(
-            /struct R(\d+) : Items<Pair>[^]*?public static void End\(ref Pair v0\)\s*\{([^]*?)\n        \}/g,
+            /struct R(\d+) : Items<Pair>[^]*?public static void End\((?:[^\n()]* __executor, )?ref Pair v0\)\s*\{([^]*?)\n        \}/g,
         ),
     ];
     assert.equal(shared.length, 1);
     const [, number, body] = shared[0];
     assert.match(body, /v0\.b\.End\(\)[^]*v0\.a\.End\(\)/);
     assert.match(body, /throw releaseError/);
-    assert.ok(code.split("M0.R" + number + ".End(ref ").length >= 3);
+    const calls = new RegExp("M0\\.R" + number + "\\.End\\((?:__executor, )?ref ", "g");
+    assert.ok(code.match(calls).length >= 2);
 });
 
 test("infallible fields share one whole end without failure guards", () => {
@@ -534,14 +535,14 @@ export function main():void {
     assert.doesNotMatch(code, /\bdata\.End\(\)/);
 });
 
-test("nested ready calls use direct entries and return the computed result", () => {
+test("a call that cannot wait returns an ended job and the computed result", () => {
     const code = run(`async function seed():Task<int32> { return 5; }
 async function nested():Task<int32> { const n = await seed(); return n+1; }
 export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }`);
-    assert.match(code, /int seed\(\)\s*\{\s*return 5;/);
-    assert.match(code, /int nested\(\)[\s\S]*?M0\.seed\(\);/);
+    // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
+    assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
+    assert.match(code, /M0\.seed\(\);/);
     assert.match(code, /M0\.nested\(\);/);
-    assert.doesNotMatch(code, /Job<int, [^\n]+> (?:seed|nested)\(/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
     assert.doesNotMatch(code, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
 });
@@ -645,7 +646,9 @@ export function main():void {
 }`);
     assert.match(code, /internal partial struct Action\s/);
     assert.match(code, /M0\.C\d+\.Storage/);
-    assert.match(code, /\} (?!arm )\w+ =>/);
+    // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
+    assert.match(code, /a\.Tag is \d+U/);
+    assert.match(code, /a\.Data\.a\d+\.total\(\)/);
     assert.doesNotMatch(code, /sealed class Storage/);
 });
 

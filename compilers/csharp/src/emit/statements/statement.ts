@@ -63,7 +63,7 @@ import {
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
-import { protectedStarts, suffix } from "../cleanup/ordered.js";
+import { protectedStarts, suffix, failureEnds } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import {
     writeFallthrough,

@@ -1,11 +1,12 @@
-import { compilerImports } from "../../build/command-package.mjs";
+import { bootstrap } from "../../build/bootstrap.mjs";
+import { commandPackage } from "../../build/command-package.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assets, digest, evaluated, image, pack } from "../../reader/packages/assets.mjs";
 
 function project() {
@@ -132,7 +133,7 @@ export function main(): void {
 }
 `;
 
-test("read reference images without starting an SDK process", () => {
+test("read reference images without starting an SDK process", async () => {
     const paths = pack(
         join(process.env.DOTNET_ROOT || join(process.env.HOME, ".dotnet"), "packs"),
         "11.0.0",
@@ -152,35 +153,21 @@ test("read reference images without starting an SDK process", () => {
     const linq = paths.find(p => p.endsWith("/System.Linq.dll"));
     assert.ok(linq);
     selected.push(linq);
-    runReader(folder, selected, client);
+    await runReader(folder, selected, client);
 });
 
-function runReader(folder, selected, program) {
-    const source = join(folder, "src");
-    cpSync(fileURLToPath(new URL("../../reader", import.meta.url)), source, { recursive: true });
-    writeFileSync(join(source, "paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
-    writeFileSync(join(source, "main.ts"), program);
-    writeFileSync(
-        join(folder, "tsonic.json"),
-        JSON.stringify({ main: "src/main.ts", targets: ["js"], autoImport: compilerImports }),
-    );
-    writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
-    const packages = join(folder, "node_modules/@tsonic");
-    for (const [name, path, parts] of [
-        ["javascript", "../../../js", ["package.json", "command", "build", "reader", "dist"]],
-        ["common", "../../../../libs/common", ["package.json", "tsonic.json", "src"]],
-        ["node-js", "../../../../libs/modules/node/js", ["package.json", "tsonic.json", "src"]],
-        ["platform-js", "../../../../libs/platform/js", ["package.json", "tsonic.json", "src"]],
-    ]) {
-        for (const part of parts) {
-            cpSync(fileURLToPath(new URL(path + "/" + part, import.meta.url)), join(packages, name, part), {
-                recursive: true,
-            });
-        }
-    }
-    const start = join(packages, "javascript/dist/start.mjs");
-    execFileSync(process.execPath, [start, "build"], { cwd: folder });
-    execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
+// The reader is a part of the command. Take its sources and links from the command package.
+async function runReader(folder, selected, program) {
+    const { sources, links } = await commandPackage(false);
+    sources.set("backend/libraries/paths.ts", "export const files: string[] = " + JSON.stringify(selected) + ";\n");
+    sources.set("backend/libraries/client.ts", program);
+    const out = join(folder, "out");
+    await bootstrap("build", sources, links, { "src/backend/libraries/client.ts": ["main"] }, out);
+    const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+    const row = manifest.exports.find(item => item.name === "main");
+    assert.ok(row);
+    const { main } = await import(pathToFileURL(join(out, row.module)));
+    main();
 }
 
 function sample(features) {
@@ -228,9 +215,9 @@ public class SafeCursor : IDisposable {
     return join(folder, "bin/Debug/net11.0/app.dll");
 }
 
-test("the reader checks module rules, method and field markers and implicit iterator steps", () => {
+test("the reader checks module rules, method and field markers and implicit iterator steps", async () => {
     const { folder } = project();
-    runReader(
+    await runReader(
         folder,
         [sample(""), sample("updated-memory-safety-rules")],
         `
@@ -334,7 +321,7 @@ function nativeAssets(app, query = "") {
         `using System;
 using static backend_libraries_packages_assets;
 var query = Console.In.ReadToEnd();
-var rows = assets(args[0], "net11.0", query.Length == 0 ? evaluated(args[0], "")[8] : query);
+var rows = assets(args[0], "net11.0", query.Length == 0 ? evaluated(args[0], "")[7] : query);
 Console.Write(string.Join("\\n",rows));`,
     );
     const run = execFileSync("dotnet", ["run", "--project", file, "-c", "Release", "--", app], {
@@ -355,7 +342,7 @@ test("NativeAOT restore keeps SDK packages outside the project requirements in b
     </PropertyGroup></Project>`,
     );
     execFileSync("dotnet", ["restore", file, "-p:NuGetAudit=false"], { cwd: folder, timeout: 60000 });
-    const rows = assets(file, "net11.0", evaluated(file, "")[8]);
+    const rows = assets(file, "net11.0", evaluated(file, "")[7]);
     const { dependencies } = JSON.parse(readFileSync(rows[0], "utf8")).project.frameworks["net11.0"];
     for (const name of ["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"]) {
         assert.equal(dependencies[name].autoReferenced, true);
@@ -440,7 +427,7 @@ test("native and bootstrap hosts pass the same current and restored package requ
     assert.deepEqual(nativeAssets(app, query), expected);
 });
 
-test("socket signatures keep both IList identities and generic parameters", () => {
+test("socket signatures keep both IList identities and generic parameters", async () => {
     const paths = pack(
         join(process.env.DOTNET_ROOT || join(process.env.HOME, ".dotnet"), "packs"),
         "11.0.0",
@@ -451,7 +438,7 @@ test("socket signatures keep both IList identities and generic parameters", () =
         assert.ok(file, name);
         return file;
     });
-    runReader(
+    await runReader(
         project().folder,
         selected,
         `

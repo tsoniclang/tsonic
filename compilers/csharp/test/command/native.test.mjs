@@ -43,8 +43,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Text\.Extend\(ref v\d+, value\);/g)?.length, 2);
-    assert.doesNotMatch(code, /Text\.Extend\(ref v\d+, [\w@]+\.(?:Copy|Take)\(\)\)/);
+    assert.equal(code.match(/Text\.Extend\(ref [\w@.]+, value\);/g)?.length, 2);
+    assert.doesNotMatch(code, /Text\.Extend\(ref [\w@.]+, [\w@]+\.(?:Copy|Take)\(\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -833,7 +833,8 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
-    assert.equal(code.match(/finally \{ v\d+\.End\(\); \}/g)?.length, 3);
+    // A loop with an early exit closes its cursor only while it is open.
+    assert.equal(code.match(/\bv\d+\.End\(\);/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);

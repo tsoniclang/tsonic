@@ -14,6 +14,7 @@ import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
+import { Invoke } from "../tree/expression.js";
 import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -229,7 +230,41 @@ function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[]
     project.files.push(new CSharpFile("generated/Types0.cs", header + source));
 }
 
-function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree, compare: boolean): boolean {
+// A provider range that one of its calls keeps past the statement borrows through a memory manager.
+function retainRanges(tree: mut<Tree>): void {
+    let ranges = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
+        const row: borrow<Adapter> = tree.adapters[i];
+        if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
+            ranges.set(row.id, i);
+        }
+    }
+    if (ranges.len() === 0) {
+        return;
+    }
+    let kept = new Set<uint32>();
+    for (const method of tree.methods) {
+        for (const value of method.expressions) {
+            if (is<Invoke>(value) && value.native && !value.callOnly) {
+                const index = ranges.get(value.method);
+                if (index !== null) {
+                    kept.insert(index);
+                }
+            }
+        }
+    }
+    for (const index of kept) {
+        tree.adapters[index].retainedRange = true;
+    }
+}
+
+function storage(
+    project: mut<CSharpProject>,
+    layout: Layout,
+    types: Struct[],
+    tree: mut<Tree>,
+    compare: boolean,
+): boolean {
     if (!layout.rawAddress) {
         return true;
     }
@@ -241,6 +276,7 @@ function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], t
         return true;
     }
     project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
+    retainRanges(tree);
     const raw = rawSource(tree.adapters, rows, compare);
     if (!raw.isEmpty()) {
         project.files.push(new CSharpFile("generated/RawStorage.cs", raw));

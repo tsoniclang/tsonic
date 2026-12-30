@@ -15,8 +15,8 @@ import {
     kindUInt8,
     type Kind,
 } from "@types/domains/domains";
-import { fieldAt, fieldRun, ownStruct, identity } from "./class.js";
-import { armType } from "./shape.js";
+import { fieldAt, fieldRun, ownStruct, identity, inlineCount } from "./class.js";
+import { armType, packedLanes } from "./shape.js";
 import type { Layout } from "./layout.js";
 import { PlainRow } from "../tree/binding.js";
 import type { Placement, Struct } from "../tree/item.js";
@@ -60,6 +60,11 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
         if (layout.shapes.table.addressed.inline.contains(key) && !row.inline) {
             return null;
         }
+        row.children.push(layout.shapes.program.types.argument(id, 0).position);
+    } else if (packedLanes(layout.shapes.program, id)) {
+        row.count = inlineCount(layout.shapes.program, id);
+        row.inline = !type.inlineStorage.isEmpty();
+        row.lanes = type.viewItem;
         row.children.push(layout.shapes.program.types.argument(id, 0).position);
     } else {
         const index = indices.get(key);

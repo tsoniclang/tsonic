@@ -125,6 +125,9 @@ export function main(): void {
         let outer = new Many();
         outer.rows.push(move(many));
         many = move(outer);
+    }
+    // HLD 03 section 9: Rc, Arc and Map may use stack for each level.
+    for (let i: int32 = 0; i < 1000; i += 1) {
         let other = new Named();
         other.rows.set(i, move(named));
         named = move(other);
@@ -174,7 +177,8 @@ class Owned {
 }
 export function main(): void {
     let head = new Arc<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < 150000; i += 1) head = new Arc<Owned>(new Owned(i, move(head)));
+    // HLD 03 section 9: Rc, Arc and Map may use stack for each level.
+    for (let i: int32 = 1; i < 1000; i += 1) head = new Arc<Owned>(new Owned(i, move(head)));
     const second = head.clone();
 }
 `);

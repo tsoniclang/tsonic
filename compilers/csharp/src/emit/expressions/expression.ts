@@ -1,4 +1,4 @@
-import { type Frame, mark, discard } from "../frame/frame.js";
+import { type Frame, callOnly, discard, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
 import {
@@ -54,6 +54,8 @@ import {
     TestOnly,
     MeasuredLength,
     CopyValue,
+    Lend,
+    SelectOnly,
 } from "@program/targets/control/events";
 import {
     type Invocation,
@@ -98,7 +100,7 @@ import { conversion, binaryNumber, unaryNumber } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Raise } from "../../tree/statement.js";
-import { addressable, storedLocation } from "./places.js";
+import { addressable, requireLocation, storedLocation } from "./places.js";
 import { installField, appendRange, stageGroup, groupValue } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { growsList, growsText, growText } from "../values/growth.js";
@@ -203,6 +205,9 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const value = writeExpression(frame, source, use.expression, writable);
     frame.resultHome = previous;
     frame.storedResult = prior;
+    if (is<Lend | SelectOnly>(use.access) && (writable || !frame.routine.expressionTypes[value].scalar)) {
+        requireLocation(frame, source, use);
+    }
     return finishObservation(frame, source, use, value, stored);
 }
 
@@ -239,9 +244,6 @@ export function writeProjection(
     const receiver = is<Field | SharedField | ArmValue | Element<Use>>(part) ? loaded(frame, base) : base;
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
-        if (!node.base.mode.owned()) {
-            frame.requests.required.requireField(owner.position, part.position);
-        }
         const field = fieldAt(source.program, owner, part.position);
         const storage = fieldStorage(source.layout, field);
         frame.type = storage;
@@ -253,6 +255,7 @@ export function writeProjection(
         return value;
     }
     if (is<Element<Use>>(part)) {
+        callOnly(frame, receiver);
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
         const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -743,6 +746,9 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         }
         if (!use.mode.owned() && formal.view) {
             const original = writeUse(frame, source, use);
+            if (formal.stackOnly) {
+                callOnly(frame, original);
+            }
             return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
         }
     }

@@ -64,6 +64,8 @@ import {
     kindFloat64,
 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
+import type { Cursor, Producer } from "@core/bodies/statements";
+import type { Execution } from "../tree/routine.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
@@ -298,6 +300,12 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
         !roleSimdPacked.same(row.form.runtime) &&
         !fits(shapes, program.types.argument(id, 0), count)
     );
+}
+
+// The value of a vector: its lanes without a header, in place or behind an immutable range.
+export function packedLanes(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
+    return row !== null && roleSimdPacked.same(row.form.runtime) && inlineCount(program, id) !== null;
 }
 
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {

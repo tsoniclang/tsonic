@@ -357,12 +357,12 @@ function inputsOf(
         } else if (value.type.block) {
             return false;
         }
-        if (
-            value.mode === "ref " &&
-            value.scalar.keyword === "global::Tsonic.Runtime.Managed" &&
-            !(link.exclusive && i === 0)
-        ) {
-            return false;
+        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !link.exclusive) {
+            // A method of a CLR class changes its object. Only a struct needs its own location.
+            if (!link.instance || i !== 0) {
+                return false;
+            }
+            value.mode = "in ";
         }
         if (
             link.instance &&

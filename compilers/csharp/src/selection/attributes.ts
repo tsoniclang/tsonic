@@ -166,7 +166,9 @@ export function methodAttributes(
             continue;
         }
         let index = row.parameter;
-        if (index !== null && instance.signature.receiver) {
+        // Only a suspending method lists its receiver among the inputs.
+        const receiver = method.receiver;
+        if (index !== null && receiver !== null && method.inputs.len() !== 0 && method.inputs[0] === receiver) {
             index += 1;
         }
         const result = build(program, options, row, index);

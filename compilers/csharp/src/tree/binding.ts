@@ -150,6 +150,7 @@ export class PlainRow {
     stride: uint32;
     leaf: boolean;
     inline: boolean;
+    lanes: string;
     count: uint32 | null;
     names: string[];
     children: uint32[];
@@ -162,6 +163,7 @@ export class PlainRow {
         this.stride = 0;
         this.leaf = false;
         this.inline = false;
+        this.lanes = "";
         this.count = null;
         this.names = [];
         this.children = [];

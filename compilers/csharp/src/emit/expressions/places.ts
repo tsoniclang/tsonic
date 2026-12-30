@@ -1,4 +1,4 @@
-import { type Frame, discard, loaded, stableHome, retainLocal } from "../frame/frame.js";
+import { type Frame, callOnly, discard, loaded, stableHome, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -7,6 +7,7 @@ import {
     Lend,
     CopyValue,
     MoveValue,
+    FieldPath,
     type Suspension,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
@@ -20,6 +21,11 @@ import {
     Coalesce,
     Read,
     Projection,
+    Field,
+    type SharedField,
+    type ArmValue,
+    type Element,
+    type ThroughLoan,
     Conditional,
     Construct,
     Fill,
@@ -40,10 +46,26 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location, 
     let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const part = rowAt(place.path, i);
+        if (is<FieldPath>(part) && i + 1 !== rowCount(place.path)) {
+            frame.requests.required.requireField(owner.position, part.index);
+        }
         value = projection(frame, source, part, value, owner);
         owner = part.type;
     }
     return value;
+}
+
+// A CLR property has no location. A field that is lent, or whose own parts change, stays a CLR field.
+export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    if (!is<Projection<Use>>(node)) {
+        return;
+    }
+    const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
+    if (is<Field>(part)) {
+        const owner = source.body.expression(node.base.expression).type;
+        frame.requests.required.requireField(owner.position, part.position);
+    }
 }
 
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
@@ -115,6 +137,9 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
+    if (frame.routine.variables[index].type.stackOnly) {
+        callOnly(frame, value);
+    }
     const input = frame.routine.expressionTypes[value];
     const keepSlice = input.view && !input.stackOnly && frame.routine.variables[index].type.view;
     const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
@@ -207,7 +232,7 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
 function unnamedHolder(frame: Frame, place: Location): boolean {
     const root = place.root;
     if (!is<BindingRef>(root)) {
-        return false;
+        return true;
     }
     const index = frame.homes.local(root);
     const holder = frame.routine.variables[index];
@@ -251,6 +276,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     if (native.address) {
         return value;
     }
+    requireLocation(frame, source, use);
     const outer = frame.type;
     frame.type = native;
     frame.type.address = true;

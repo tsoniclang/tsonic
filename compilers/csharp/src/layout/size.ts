@@ -223,9 +223,10 @@ export class ShapeTable {
                 measure(program, type, flags, sizes, pending);
             }
         }
-        // Size-based indirection would break the physical stride.
+        // An indirection would break the physical stride. The elements of an addressed array stay in its
+        // bytes, whatever the locals of that type ask for.
         for (const id of this.addressed.inline) {
-            if (flags.at(id) === 2) {
+            if (flags.at(id) === 2 || program.types.kind(new Id<TypeRow>(id)).same(kindArray)) {
                 flags.replace(id, 0);
             }
         }

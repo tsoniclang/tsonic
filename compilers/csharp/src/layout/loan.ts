@@ -86,7 +86,7 @@ export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boo
     const storage: borrow<Storage> = input.storage;
     return (
         !input.mode.owned() &&
-        (retainedLoan(storage) || activation || (storage.escapes && body.signature.result.mode.owned())) &&
+        (retainedLoan(storage) || activation) &&
         !type.view &&
         !(
             input.mode.read() &&
