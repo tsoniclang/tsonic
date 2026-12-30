@@ -203,6 +203,14 @@ and a slice, with calls across a module boundary and on failure.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 - Traits of Mojo are not used, because a trait has no value that hides its type.
 
+### An object for a view
+
+The conversion of a class to an interface has two results. An owned result moves the class into an object of the heap. A read result is a view: it holds the address of the place that the caller keeps, and allocates nothing. The mode of the converted value decides, not the type of the target.
+
+### Consumed function values
+
+The call of a consumed function value ends its environment on every way out of the body, also if the body raises or if it only read its captures. A body that consumes takes its captures at the entry. Whatever is left when it raises is ended before the error goes on. An argument that fails before the call leaves the function value with the caller, who ends it.
+
 ## 8. Control flow
 
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
