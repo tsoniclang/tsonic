@@ -12,6 +12,7 @@ import {
     Raise,
     Return,
     Try,
+    Yield,
 } from "./statement.js";
 import type { Type } from "./type.js";
 
@@ -76,6 +77,9 @@ export class Routine {
     unopened: uint32 | null;
     gated: boolean;
     resumeOnClose: boolean;
+    // C# takes a body for an iterator only when it contains a yield.
+    yields: boolean;
+    nativeCalls: uint32[];
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
@@ -92,6 +96,9 @@ export class Routine {
 
     add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         const index = this.statements.len();
+        if (is<Yield>(item)) {
+            this.yields = true;
+        }
         this.statements.push(move(item));
         this.sites.push(site);
         this.blocks[this.current].nodes.push(index);
@@ -166,6 +173,8 @@ export class Routine {
         this.unopened = null;
         this.gated = false;
         this.resumeOnClose = false;
+        this.yields = false;
+        this.nativeCalls = [];
         this.attributes = [];
         this.captures = [];
         this.inputs = [];

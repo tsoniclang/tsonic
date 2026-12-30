@@ -116,7 +116,7 @@ export function writeBody(
         closeUnopened(frame, source, initial);
     }
     writeStatement(frame, source, body.root);
-    if (is<SequenceBody | AsyncSequence>(body.form) && !yields(frame.routine)) {
+    if (is<SequenceBody | AsyncSequence>(body.form) && !frame.routine.yields) {
         frame.emit(new Yield(null));
     }
     freshGuards(frame, source);
@@ -137,16 +137,6 @@ export function writeBody(
     }
     frame.routine.execution = move(form);
     return move(frame).finish(layout, program);
-}
-
-// C# takes a body for an iterator only when it contains a yield.
-function yields(routine: Routine): boolean {
-    for (const statement of routine.statements) {
-        if (is<Yield>(statement)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {

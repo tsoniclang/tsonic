@@ -267,7 +267,7 @@ function family(
             nearest === null
                 ? "Check the declared inputs and result against the supported native forms."
                 : nearest.reason;
-        return `Cannot link ${external.name}${position} in ${first.source}. ${reason}`;
+        return `Cannot link ${external.name}${position} in ${first.source.split(",")[0]}. ${reason}`;
     }
     if (!safety.isEmpty()) {
         return safety;

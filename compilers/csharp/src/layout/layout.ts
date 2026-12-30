@@ -211,7 +211,7 @@ export class Layout {
             if (plainType(program.types.kind(arg)) === null) {
                 return null;
             }
-            if (fits(this.shapes, arg, width)) {
+            if (this.shapes.table.addressed.inline.contains(type.position) || fits(this.shapes, arg, width)) {
                 this.widths.insert(width);
             }
         }

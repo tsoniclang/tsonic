@@ -14,7 +14,7 @@ import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
-import { Invoke } from "../tree/expression.js";
+import { type Expression, Invoke } from "../tree/expression.js";
 import { internal } from "../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -244,8 +244,9 @@ function retainRanges(tree: mut<Tree>): void {
     }
     let kept = new Set<uint32>();
     for (const method of tree.methods) {
-        for (const value of method.expressions) {
-            if (is<Invoke>(value) && value.native && !value.callOnly) {
+        for (const call of method.nativeCalls) {
+            const value: borrow<Expression> = method.expressions[call];
+            if (is<Invoke>(value) && !value.callOnly) {
                 const index = ranges.get(value.method);
                 if (index !== null) {
                     kept.insert(index);

@@ -83,6 +83,9 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         frame.type = owner;
         return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [item]));
     }
+    if (use.sourceUnchanged && use.mode.read()) {
+        return item;
+    }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
         return frame.add(new Syntax(["", ".Copy()"], [item]));
     }
