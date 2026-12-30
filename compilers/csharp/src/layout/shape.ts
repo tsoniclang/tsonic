@@ -64,7 +64,6 @@ import {
     kindFloat64,
 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
-import type { Cursor, Producer } from "@core/bodies/statements";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
