@@ -10,8 +10,9 @@ export class DispatchRequest {
     readonly type: uint32;
     readonly slot: uint32 | null;
     readonly site: SourceSite;
+    readonly descriptor: boolean;
 
-    constructor(type: uint32, slot: uint32 | null, site: SourceSite) {
+    constructor(type: uint32, slot: uint32 | null, site: SourceSite, descriptor: boolean) {
         design();
     }
 }
@@ -38,7 +39,8 @@ export class Requirements {
         design();
     }
 
-    record(this: mut<Requirements>, value: Expression, site: SourceSite): void {
+    /** [lld] Forward the selected descriptor bit of the native invocation result on the dispatch request. The written call and table share one result convention. The built-in executor callbacks have fixed value results. */
+    record(this: mut<Requirements>, value: Expression, site: SourceSite, descriptor: boolean): void {
         design();
     }
 }

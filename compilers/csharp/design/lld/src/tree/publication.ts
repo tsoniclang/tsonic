@@ -24,6 +24,7 @@ export class Publication {
     shapes: Projection[];
     inlineTask: boolean;
     readResult: boolean;
+    descriptorResult: boolean;
     fails: boolean;
     waits: boolean;
 

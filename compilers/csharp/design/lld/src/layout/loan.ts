@@ -1,3 +1,4 @@
+import type { Result } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
@@ -15,6 +16,11 @@ export function loan(program: Program, id: TypeId, read: boolean): boolean {
 }
 
 export function carried(program: Program, type: TypeId, read: boolean): boolean {
+    design();
+}
+
+/** [lld] Read storedLoan and interfaceLoan from the selected Result. Apply this one convention to the declaring signature, direct calls, callable invocations, slot deliveries and a permitted public copy. Only a byref needs a new carrier. */
+export function selectedResult(type: Type, result: Result): Type {
     design();
 }
 

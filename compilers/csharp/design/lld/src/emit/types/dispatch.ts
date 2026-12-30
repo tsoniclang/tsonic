@@ -26,8 +26,8 @@ function publish(
     design();
 }
 
-/** [lld] Build the CLR signature for the selected callable type. */
-function signature(program: Program, layout: mut<Layout>, index: uint32): Dispatch | null {
+/** [lld] Build the CLR signature for the selected callable type. Use the recorded request for the result carrier shared by the callable and its suppliers. */
+function signature(program: Program, layout: mut<Layout>, request: DispatchRequest): Dispatch | null {
     design();
 }
 
