@@ -8,6 +8,7 @@ export const printing = readFileSync(join(root, "console.tsonic.ts"), "utf8");
 export const applications = [
     "background",
     "deep",
+    "dispatch",
     "foreign",
     "guards",
     "holes",

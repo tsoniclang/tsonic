@@ -142,7 +142,7 @@ test("callable suppliers and widening pairs keep the dispatch node numbers priva
             const d: Dispatch = s.facts.dispatch;
             const link: CallableLink | null = d.callable(0);
             return [d.count(), link?.type, link?.supplier, d.callableCount(), d.supplierType(0), d.seenType(0),
-                d.interfaceCount(), d.interfaceSupplier(0), d.interfaceSeen(0)];
+                d.deliveryCount(), d.deliveryId(0), d.deliveryType(0), d.interfaceCount(), d.interfaceSupplier(0), d.interfaceSeen(0)];
         }
     `;
     check(reader);
