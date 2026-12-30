@@ -1,13 +1,15 @@
-import { samePoint, type Point } from "@core/bodies/structure";
-import { Use, Impossible, type Event } from "@program/targets/control/events";
+import { Wait, type ExpressionKind } from "@core/bodies/expressions";
+import { ExpressionRef, samePoint, type Point } from "@core/bodies/structure";
+import { Use, Impossible, type Event, type Suspension } from "@program/targets/control/events";
 import {
+    type Invocation,
     signalYes as onYes,
     signalNo as onNo,
     signalCompleted as completed,
     signalReplacement as replacement,
     signalFailed as failed,
 } from "@program/targets/control/bodies";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { contexts, eventAt } from "../frame/events.js";
 import { quiet, complete, writeSignal, protectedWork } from "../cleanup/entries.js";
 import { present } from "../values/union.js";
@@ -16,7 +18,7 @@ import { Address, Stored } from "../frame/address.js";
 import { If, Evaluate, type Statement, Variable } from "../../tree/statement.js";
 import { nativeStep, checkResults, explicitWork } from "../cleanup/groups.js";
 import { keywordEmpty } from "../../tree/literal.js";
-import { type Frame } from "../frame/frame.js";
+import { receipt, type Frame } from "../frame/frame.js";
 import { type Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Binding } from "../../tree/binding.js";
@@ -45,6 +47,19 @@ export function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result:
     }
 }
 
+function receives(source: Source, event: Event): boolean {
+    const id = event.point.node;
+    if (!is<ExpressionRef>(id)) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(id).kind;
+    return (
+        is<Wait<Use, Suspension>>(kind) &&
+        samePoint(event.point, kind.waiting.point) &&
+        source.layout.outside.gives(source.body.expression(kind.task.expression).type)
+    );
+}
+
 export function protectedOperation(
     frame: mut<Frame>,
     source: Source,
@@ -65,10 +80,8 @@ export function protectedOperation(
         nativeStep(frame, source, event, replacement);
     }
     const protects = explicitWork(frame, source, event, failed);
-    if (!protects) {
-        nativeStep(frame, source, event, failed);
-    }
-    if (replacing || protects) {
+    const capture = receives(source, event);
+    if (replacing || protects || capture) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
@@ -76,13 +89,22 @@ export function protectedOperation(
             result = temporary(frame, value.key !== null);
             assign(frame, items, result, value);
         }
-        const block = frame.link.tree.block(items);
+        let block = frame.link.tree.block(items);
+        if (capture) {
+            let guarded = new IdList<Statement>();
+            guarded.append(frame.link.tree.addStatement(receipt(frame.link, block)));
+            block = frame.link.tree.block(guarded);
+        }
         if (replacing) {
+            if (!protects) {
+                nativeStep(frame, source, event, failed);
+            }
             writeSignal(frame, source, event, replacement, block);
         } else {
             protectedWork(frame, source, block, event, null);
         }
     } else {
+        nativeStep(frame, source, event, failed);
         for (let i: uint32 = 0; i < items.count(); i += 1) {
             frame.include(items.at(i));
         }

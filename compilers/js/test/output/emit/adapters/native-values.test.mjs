@@ -26,8 +26,8 @@ test("native fixed halves cross as ordinary arrays and return to half storage in
         [
             { declaration: "inspect(xs: float16[2]): void", parameters: { xs: lent } },
             { declaration: "read(): float16[2]" },
-            { declaration: "nested(rows: float16[2][]): void", parameters: { rows: lent } },
-            { declaration: "readNested(): float16[2][]" },
+            { declaration: "nested(rows: float16[][2]): void", parameters: { rows: lent } },
+            { declaration: "readNested(): float16[][2]" },
             {
                 declaration: "controls(bytes: uint8[2], list: float16[]): void",
                 parameters: { bytes: lent, list: lent },

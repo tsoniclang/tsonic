@@ -186,7 +186,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
         const size = countOf(frame, source, type, base);
         declare(frame, source, count, new Stored(size, null));
     }
-    let native = dense && skipped === null && !source.layout.outside.gives(type);
+    let native = dense && count === null && skipped === null && !source.layout.outside.gives(type);
     let rest = false;
     let names = new IdList<Binding>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {

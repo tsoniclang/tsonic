@@ -1,6 +1,8 @@
 import { initialize } from "./cleanup/ends.js";
 import { emptyObject } from "./values/place.js";
 import { keywordThis, TruthLiteral } from "../tree/literal.js";
+import { widthOf } from "@types/domains/numbers";
+import { require128 } from "./values/number.js";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -132,6 +134,11 @@ function observeInputs(frame: mut<Frame>, source: Source): void {
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const id = rowAt(signature.parameters, i);
         const input = source.body.binding(id);
+        const domain = source.program.types.kind(input.type).domain();
+        if (domain !== null && widthOf(domain) === 128) {
+            const checked = require128(frame.link, domain, frame.homes.value(id));
+            frame.effect(checked);
+        }
         if (input.mode.owned() && source.program.types.kind(input.type).same(kindTask)) {
             const observed = frame.link.invoke1(runtimeObserved, frame.homes.value(id));
             frame.effect(observed);

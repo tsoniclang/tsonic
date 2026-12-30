@@ -348,7 +348,8 @@ test("a required task field in a whole owner is lost at ordinary release", () =>
         { names: ["run"], reject: /JS_ASYNC01/ },
     );
     assert.match(other.stderr, /field 'job'/);
-    assert.doesNotMatch(other.stderr, /related/);
+    assert.match(other.stderr, /main\.ts:1:85 JS_ASYNC01/);
+    assert.match(other.stderr, /related other\.ts:3:5/);
 });
 
 test("only a certain field release requires moving out the task", () => {
