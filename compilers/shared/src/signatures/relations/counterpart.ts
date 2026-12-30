@@ -26,6 +26,7 @@ import {
     conditionTerms,
     EquationHead,
     BoundEntry,
+    ScalarForm,
     SelectedCall,
     type CalculationOp,
     type TypeRange,
@@ -303,7 +304,10 @@ export class Comparison {
                 left.policy.same(right.policy)
             );
         }
-        return !is<SelectedCall | NumericOperation | NumericConversion>(right) && left.same(right);
+        if (is<ScalarForm>(left)) {
+            return is<ScalarForm>(right) && left.label === right.label;
+        }
+        return !is<SelectedCall | NumericOperation | NumericConversion | ScalarForm>(right) && left.same(right);
     }
 
     // Everything about the two types except for the types inside of them.

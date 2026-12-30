@@ -35,6 +35,7 @@ import {
     Fields,
     Either,
     Together,
+    ScalarForm,
     SelectedCall,
     type TypeRange,
     StaticCalculation,
@@ -280,6 +281,8 @@ export class TypeWriter<S extends TypeSource> {
                 this.terms(source, op.actuals, ", ");
                 this.text(">");
             }
+        } else if (is<ScalarForm>(op)) {
+            this.text(op.label);
         } else if (is<NumericOperation>(op)) {
             this.text(op.operator.label);
         } else if (is<NumericConversion>(op)) {

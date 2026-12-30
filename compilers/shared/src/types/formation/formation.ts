@@ -58,6 +58,7 @@ import {
     Fields,
     Capability,
     Together,
+    ScalarForm,
     SelectedCall,
     type Predicate,
     type CalculationOp,
@@ -390,6 +391,11 @@ export class Types {
             const to = this.word(from, op.to.position);
             const policy = this.textKey(op.policy.label);
             return this.word(to, policy);
+        }
+        if (is<ScalarForm>(op)) {
+            const start = this.word(0, 4);
+            const label = this.textKey(op.label);
+            return this.word(start, label);
         }
         const start = this.word(0, 3);
         return this.word(start, op.position);

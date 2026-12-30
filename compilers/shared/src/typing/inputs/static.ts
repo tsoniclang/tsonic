@@ -1,5 +1,5 @@
 import { Request as CalculationRequest } from "../../types/rows/environments.js";
-import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { appendRow, createList } from "../../platform/list.js";
@@ -16,11 +16,12 @@ import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.j
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindUnion, staticKind } from "../../types/domains/domains.js";
+import { kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
     StaticCalculation,
     StaticValue,
+    ScalarForm,
     SelectedCall,
     type CalculationOp,
     type TypeId,
@@ -34,6 +35,13 @@ import {
     type TypedExpression,
     Calculation,
     Choice,
+    Comparison,
+    Joining,
+    Negation,
+    Projection,
+    RecordSource,
+    RecordValue,
+    ShortCircuit,
     Conversion,
     DirectCall,
     Read,
@@ -67,6 +75,90 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     if (type === null || scalar(context.headers.types(), type)) {
         context.flow.refused.insert(node.position, 0, 0);
     }
+}
+
+// A read names the checked initializer in this body. Captured facts
+// have no such link. The flow state can invalidate a previous definition.
+function definition(context: Context, rows: TypedRows, read: Read): ExpressionId | null {
+    const local = rows.locals.at(read.local);
+    if (local.mutable) {
+        return null;
+    }
+    const fact = context.flow.staticFact(local.site);
+    return fact !== null && fact.term === null ? null : rows.known.initializer(read.local);
+}
+
+// Follow a projection through the checked record construction. A spread
+// maps the selected position back to the corresponding source position.
+// Evaluation still executes the complete initializer in source order.
+function selection(
+    context: Context,
+    rows: TypedRows,
+    root: ExpressionId,
+    operands: mut<IdList<TypedExpression>>,
+): ScalarForm | null {
+    let fields = new Uint32Vector(rows.expressions.count());
+    let current = root;
+    let name = "";
+    while (true) {
+        const meaning = rows.expressions.at(current).meaning;
+        if (is<Projection>(meaning)) {
+            const type = rows.expressions.at(meaning.base).type;
+            if (!context.headers.types().kind(type).same(kindRecord)) {
+                return null;
+            }
+            name = "." + context.headers.types().fieldName(type, meaning.position) + name;
+            fields.append(meaning.position);
+            current = meaning.base;
+        } else if (is<Read>(meaning)) {
+            const value = definition(context, rows, meaning);
+            if (value === null) {
+                return null;
+            }
+            current = value;
+        } else if (is<Transfer>(meaning)) {
+            current = meaning.operand;
+        } else if (is<Required>(meaning)) {
+            current = meaning.operand;
+        } else if (is<RecordValue>(meaning)) {
+            const position = fields.pop();
+            const value = selectedPart(rows, meaning, position, fields);
+            if (value === null) {
+                return null;
+            }
+            current = value;
+            if (fields.count() === 0) {
+                operands.append(current);
+                return new ScalarForm(name);
+            }
+        } else {
+            return null;
+        }
+    }
+}
+
+function selectedPart(
+    rows: TypedRows,
+    record: RecordValue,
+    position: uint32,
+    fields: mut<Uint32Vector>,
+): ExpressionId | null {
+    for (let i: uint32 = 0; i < record.count; i += 1) {
+        const part = rows.part(record, i);
+        if (part.place === position) {
+            return part.value;
+        }
+        const spread = rows.expressions.at(part.value).meaning;
+        if (is<RecordSource>(spread)) {
+            for (let j: uint32 = 0; j < spread.count; j += 1) {
+                if (rows.sourceField(spread, j).place === position) {
+                    fields.append(j);
+                    return spread.value;
+                }
+            }
+        }
+    }
+    return null;
 }
 
 // The expression arena is in evaluation order. Walk just the dependencies
@@ -108,7 +200,12 @@ class CalculationTerms {
         return value === null ? null : context.headers.editTypes().constant(value);
     }
 
-    private inputs(rows: TypedRows, id: ExpressionId, operands: mut<IdList<TypedExpression>>): CalculationOp | null {
+    private inputs(
+        context: Context,
+        rows: TypedRows,
+        id: ExpressionId,
+        operands: mut<IdList<TypedExpression>>,
+    ): CalculationOp | null {
         const meaning = rows.expressions.at(id).meaning;
         if (is<Calculation>(meaning)) {
             operands.append(meaning.left);
@@ -130,7 +227,34 @@ class CalculationTerms {
             }
             return new SelectedCall(call.declaration, call.owner, call.actuals, null);
         }
-        if (is<Required>(meaning)) {
+        if (is<Comparison>(meaning)) {
+            operands.append(meaning.left);
+            operands.append(meaning.right);
+            return new ScalarForm(meaning.relation.label);
+        }
+        if (is<Negation>(meaning)) {
+            operands.append(meaning.operand);
+            return new ScalarForm("!");
+        }
+        if (is<ShortCircuit>(meaning)) {
+            operands.append(meaning.left);
+            if (rows.known.test(rows.expressions, meaning.left) !== meaning.decisive) {
+                operands.append(meaning.right);
+                return new ScalarForm(meaning.decisive ? "||" : "&&");
+            }
+        } else if (is<Joining>(meaning)) {
+            for (let i: uint32 = 0; i < meaning.count; i += 1) {
+                operands.append(rows.argument(meaning.first, i));
+            }
+            return new ScalarForm("join");
+        } else if (is<Projection>(meaning)) {
+            return selection(context, rows, id, operands);
+        } else if (is<Read>(meaning)) {
+            const value = definition(context, rows, meaning);
+            if (value !== null) {
+                operands.append(value);
+            }
+        } else if (is<Required>(meaning)) {
             operands.append(meaning.operand);
         } else if (is<Transfer>(meaning)) {
             operands.append(meaning.operand);
@@ -138,6 +262,11 @@ class CalculationTerms {
             const take = rows.known.test(rows.expressions, meaning.test);
             if (take !== null) {
                 operands.append(take ? meaning.yes : meaning.no);
+            } else {
+                operands.append(meaning.test);
+                operands.append(meaning.yes);
+                operands.append(meaning.no);
+                return new ScalarForm("?:");
             }
         }
         return null;
@@ -151,7 +280,7 @@ class CalculationTerms {
                 continue;
             }
             let source = new IdList<TypedExpression>();
-            const op = this.inputs(rows, id, source);
+            const op = this.inputs(context, rows, id, source);
             let argumentsList = new IdList<TypeRow>();
             let waiting = false;
             for (let i: uint32 = 0; i < source.count(); i += 1) {

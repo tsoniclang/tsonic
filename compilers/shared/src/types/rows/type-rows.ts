@@ -313,7 +313,18 @@ export class SelectedCall implements ImplicitlyCopyable {
     }
 }
 
-export type CalculationOp = SelectedCall | NumericOperation | NumericConversion | CoreId;
+// Comparisons, boolean control, text joins and record selections
+// have their own operation. A field is identified by its name.
+// The ordered typed operands distinguish the input domains. Branch
+// identity includes both arms without demanding an unchosen arm.
+export class ScalarForm implements ImplicitlyCopyable {
+    readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+}
+
+export type CalculationOp = SelectedCall | ScalarForm | NumericOperation | NumericConversion | CoreId;
 
 // The canonical operation includes the selected declaration or primitive,
 // arithmetic policy, conversions and parameterized receiver. No request position.

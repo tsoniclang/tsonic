@@ -281,8 +281,11 @@ function build(
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
     const node = bindings.nameNode(id);
-    // Comparison-only forms have names but no sites in the emitted program.
-    rows.addName(id, spelling(syntax, node), syntax.outlined(node) ? null : new Origin(node, roleWritten));
+    // Only program modules, the language body and generated text own
+    // sites. Type-only modules and comparison forms contribute names.
+    const file = syntax.unitOf(node);
+    const published = file < syntax.modules || file === syntax.language() || syntax.computed(node);
+    rows.addName(id, spelling(syntax, node), published ? new Origin(node, roleWritten) : null);
 }
 
 // Closed types, class constants and external members can name a class without a layout.
