@@ -7,6 +7,9 @@
  * guaranteed on every incoming path. Restore on fork rewind. Invalidate overlapping places on move,
  * replacement, escape for change or exclusive borrow. Do not propagate a place fact to an unrelated
  * input of the same type.
+ * A path joined with its own refinement at the same type keeps the
+ * original fact id. Apply this absorption before building an alternative.
+ * Otherwise each trip around a loop adds a redundant nested disjunction.
  * When the arms justify a fact differently, combine their known predicates
  * with Together on an edge and Either between edges. A single closed arm
  * can give Equal when the opposite arm has a condition. An unconstrained

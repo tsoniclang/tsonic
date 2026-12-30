@@ -135,6 +135,12 @@ export class TypeBounds {
     // [lld] a disjunction of what each edge established. Keep it local to this
     // [lld] occurrence for a read of the joined type or a surviving input type.
     // [lld] Different arguments to one inferred slot have no such disjunction.
+    // For equal types return the input whose scope contains the other.
+    // An inner sealed view can add facts. It cannot remove inherited ones.
+    covering(left: SubjectId, right: SubjectId): SubjectId | null {
+        design();
+    }
+
     join(
         this: mut<TypeBounds>,
         left: SubjectId,
