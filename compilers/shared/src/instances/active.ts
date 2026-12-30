@@ -1,10 +1,11 @@
 import type { Arena } from "../base/identity/arena.js";
+import { Table } from "../base/identity/table.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Block } from "../core/storage/block.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { Widen } from "../core/operations/build.js";
-import { Not, Test } from "../core/operations/compute.js";
+import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../core/operations/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
 import {
     BreakExit,
@@ -24,7 +25,7 @@ import type { LoopId } from "../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operations/operation.js";
 import { Parts } from "../core/operations/parts.js";
 import { type Operand, type PlaceId } from "../core/storage/place.js";
-import { isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
+import { constantSlot, isTemporary, Slot, type SlotId, SlotUse } from "../core/storage/slot.js";
 import { Copy, Move, Write } from "../core/operations/transfer.js";
 import { blocksOf, suspends } from "../core/bodies/walk.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -53,6 +54,9 @@ import {
     type uint32,
 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { Calculation, IntegerOverflow } from "../types/domains/arithmetic.js";
+import { NumericOperation, PlainSubject, platformPower } from "../types/domains/operators.js";
+import { Scalar, truth } from "../types/domains/value.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Answer, type Answers, Branch, type States } from "./answers.js";
 import { Kept } from "./retention/kept.js";
@@ -108,6 +112,7 @@ class Walk<Q extends Question> {
     private readonly asks: boolean;
     private kept: Kept;
     // What each slot can hold, if it is a truth value without a name.
+    private values: Table<Slot, Scalar | null>;
     private truths: Uint32Vector;
     private members: origins<Members, rows | constants>;
     private routes: Routes<Region, TypeRow>;
@@ -131,6 +136,7 @@ class Walk<Q extends Question> {
         this.question = question;
         this.reports = reports;
         this.kept = new Kept(rows.operations.count());
+        this.values = new Table<Slot, Scalar | null>();
         this.truths = zeros(rows.slots.count());
         this.members = new Members(rows, constants);
         this.routes = new Routes<Region, TypeRow>();
@@ -161,7 +167,10 @@ class Walk<Q extends Question> {
 
     private note(this: mut<Walk<Q>>, slot: SlotId, truth: uint32): void {
         const known = this.truths.at(slot.position);
-        const joined = this.temporary(slot) ? known | truth : undecided;
+        if (known !== unwritten && slot.position < this.values.count()) {
+            this.values.exchange(slot, null);
+        }
+        const joined = this.stable(slot) ? known | truth : undecided;
         this.truths.replace(slot.position, joined);
     }
 
@@ -170,16 +179,91 @@ class Walk<Q extends Question> {
         return known === unwritten ? undecided : known;
     }
 
-    private constant(this: mut<Walk<Q>>, id: Id<Constant>): uint32 {
+    private stable(slot: SlotId): boolean {
+        const role = this.rows.slots.at(slot).role;
+        return this.temporary(slot) || (this.asks && is<SlotUse>(role) && role.same(constantSlot));
+    }
+
+    private scalar(this: mut<Walk<Q>>, id: Id<Constant>): Scalar | null {
         const row = this.constants.at(id);
         if (is<ScalarConstant>(row)) {
-            return truthOf(row.value);
+            return row.value;
         }
-        if (!is<StaticConstant>(row)) {
-            return undecided;
-        }
-        const value = this.question.term(row.term, this.reports);
+        return is<StaticConstant>(row) ? this.question.term(row.term, this.reports) : null;
+    }
+
+    private constant(this: mut<Walk<Q>>, id: Id<Constant>): uint32 {
+        const value = this.scalar(id);
         return value === null ? undecided : truthOf(value);
+    }
+
+    private saved(slot: SlotId | null): Scalar | null {
+        return slot !== null && slot.position < this.values.count() ? this.values.at(slot) : null;
+    }
+
+    private value(this: mut<Walk<Q>>, operand: Operand): Scalar | null {
+        if (is<Id<Constant>>(operand)) {
+            return this.scalar(operand);
+        }
+        return this.saved(wholeSlot(this.rows, operand));
+    }
+
+    // A second definition can come from the other arm of a dynamic choice.
+    // The truth mask joins both answers. A number needs a unique definition.
+    private save(this: mut<Walk<Q>>, slot: SlotId, value: Scalar | null): void {
+        if (!this.asks || value === null || this.truths.at(slot.position) !== unwritten || !this.stable(slot)) {
+            return;
+        }
+        while (this.values.count() <= slot.position) {
+            this.values.append(null);
+        }
+        this.values.exchange(slot, value);
+    }
+
+    private computed(this: mut<Walk<Q>>, op: Arithmetic | Unary | Convert | Compare): Scalar | null {
+        if (is<Convert>(op)) {
+            const operand = this.value(op.operand);
+            if (operand === null) {
+                return null;
+            }
+            let calculation = new Calculation();
+            const bits = calculation.convert(operand.bits, op.from, op.to);
+            return bits === null ? null : Scalar.number(op.to, bits);
+        }
+        if (is<Compare>(op)) {
+            const subject = op.subject;
+            if (is<PlainSubject>(subject)) {
+                return null;
+            }
+            const left = this.value(op.left);
+            const right = this.value(op.right);
+            if (left === null || right === null) {
+                return null;
+            }
+            let calculation = new Calculation();
+            return truth(calculation.relates(op.relation, subject, left.bits, right.bits));
+        }
+        if (is<Arithmetic>(op)) {
+            const left = this.value(op.left);
+            const right = this.value(op.right);
+            if (left === null || right === null) {
+                return null;
+            }
+            return this.numeric(new NumericOperation(op.operator, op.domain, op.policy), left, right);
+        }
+        const operand = this.value(op.operand);
+        return operand === null
+            ? null
+            : this.numeric(new NumericOperation(op.operator, op.domain, op.policy), operand, null);
+    }
+
+    private numeric(operation: NumericOperation, left: Scalar, right: Scalar | null): Scalar | null {
+        if (platformPower(operation.operator, operation.domain)) {
+            return null;
+        }
+        let calculation = new Calculation();
+        const bits = calculation.calculate(operation, left.bits, right === null ? null : right.bits);
+        return bits === null || is<IntegerOverflow>(bits) ? null : Scalar.number(operation.domain, bits);
     }
 
     private operand(this: mut<Walk<Q>>, value: Operand): uint32 {
@@ -282,6 +366,8 @@ class Walk<Q extends Question> {
     private copies(this: mut<Walk<Q>>, place: PlaceId, result: SlotId): void {
         const truth = this.operand(place);
         const from = wholeSlot(this.rows, place);
+        const value = this.saved(from);
+        this.save(result, value);
         this.pass(from, result, truth);
     }
 
@@ -349,12 +435,19 @@ class Walk<Q extends Question> {
             if (slot === null) {
                 return;
             }
-            const truth = is<Id<Slot>>(value) ? this.held(value) : this.constant(value);
-            this.pass(is<Id<Slot>>(value) ? value : null, slot, truth);
+            const scalar = is<Id<Slot>>(value) ? this.saved(value) : this.scalar(value);
+            this.save(slot, scalar);
+            const answer = is<Id<Slot>>(value) ? this.held(value) : scalar === null ? undecided : truthOf(scalar);
+            this.pass(is<Id<Slot>>(value) ? value : null, slot, answer);
         } else {
             const slot = resultOf(operation);
             if (slot !== null) {
-                this.note(slot, undecided);
+                const value =
+                    this.asks && is<Arithmetic | Unary | Convert | Compare>(operation)
+                        ? this.computed(operation)
+                        : null;
+                this.save(slot, value);
+                this.note(slot, value === null ? undecided : truthOf(value));
             }
         }
     }
@@ -658,8 +751,8 @@ class Walk<Q extends Question> {
         return !this.reports.stopped();
     }
 
-    // The slot of a decided truth value that this operation fills and does nothing else. A test also reads its place, and the
-    // verification of the instance has to see that.
+    // Only a temporary can disappear with a decided choice. A named constant keeps
+    // the installation of its initializer. A test still reads its place for verification.
     private answers(operation: Operation): SlotId | null {
         const slot = is<Not>(operation)
             ? operation.result
@@ -670,7 +763,7 @@ class Walk<Q extends Question> {
                 : is<Write>(operation)
                   ? wholeSlot(this.rows, operation.place)
                   : null;
-        if (slot === null) {
+        if (slot === null || !this.temporary(slot)) {
             return null;
         }
         const known = this.held(slot);

@@ -1,4 +1,7 @@
 /** [lld]
+ * Format finite native floats directly from their bits, keeping width and signed zero.
+ * Preserve non-finite bits and short formats with from_bits. A method receiver needs a
+ * known type before method lookup. Group a negative literal when required by precedence.
  * Owns: Numeric literals.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

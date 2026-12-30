@@ -120,7 +120,7 @@
       ]
     },
     {
-      "rule": "Normal integer arithmetic and limits apply to size requests, including wraparound and growing instantiations.",
+      "rule": "Size requests preserve explicit wrapping and impose the instance limit on growing instantiations.",
       "cases": [
         {
           "name": "static-increasing", "library": true, "limits": { "instances": 16 },

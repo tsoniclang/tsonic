@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
-import { type Fault, type NumericOperation } from "./operators.js";
+import { type Fault, type NumericOperation, type Relation } from "./operators.js";
 import { type NumericOperator } from "../../syntax/tokens/operators.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
@@ -45,6 +45,17 @@ export class Calculation {
         source: NumericDomain,
         destination: NumericDomain,
     ): NumericBits | null {
+        design();
+    }
+
+    /** [lld] Compare numeric values in their selected domain, including unordered floats. */
+    relates(
+        this: mut<Calculation>,
+        relation: Relation,
+        domain: NumericDomain,
+        left: NumericBits,
+        right: NumericBits,
+    ): boolean {
         design();
     }
 

@@ -155,13 +155,26 @@ test("both nestings of floating operations and comparisons", () => {
 
 test("literal bits survive negative zero, a decimal tie and a large integer", () => {
     const { project, diagnostic } = emit(`
+export function fraction(): float64 { return 1.5; }
+export function roundSingle(): float32 { return 0.1; }
+export function subnormal(): float64 { return 4.94e-324; }
+export function smallestSingle(): float32 { return 1.40129846e-45; }
+export function largest(): float64 { return 1.7976931348623157e308; }
 export function negative(): float64 { return -0.0; }
 export function tie(): float64 { return 1000000000000000.25; }
 export function large(): uint64 { return 18446744073709551615; }`);
     assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\b1\.5\b/);
+    assert.doesNotMatch(code, /f(?:32|64)::from_bits\(/);
     runClient(
         project,
         `fn main() {
+        assert_eq!(library::fraction().to_bits(), 1.5f64.to_bits());
+        assert_eq!(library::roundSingle().to_bits(), 0.1f32.to_bits());
+        assert_eq!(library::subnormal().to_bits(), 1);
+        assert_eq!(library::smallestSingle().to_bits(), 1);
+        assert_eq!(library::largest().to_bits(), f64::MAX.to_bits());
         assert_eq!(library::negative().to_bits(), 1u64 << 63);
         assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
         assert_eq!(library::large(), u64::MAX);

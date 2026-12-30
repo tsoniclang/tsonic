@@ -67,6 +67,24 @@ function run(output) {
     return result;
 }
 
+test("finite decimals preserve signed zero and the selected width", () => {
+    const project = compile(`function fraction(): float64 { return 1.5; }
+function negative(): float64 { return -0.0; }
+function single(): float32 { return 0.1; }
+function small(): float32 { return 1.40129846e-45; }
+function smallest(): float64 { return 4.94e-324; }
+function largest(): float64 { return 1.7976931348623157e308; }
+export function main(): void {
+    if (fraction() * 2.0 !== 3.0 || 1.0 / negative() >= 0.0) throw new Error("sign");
+    if (float64(single()) <= 0.1 || small() <= 0.0 || smallest() <= 0.0) throw new Error("rounding");
+    if (largest() / largest() !== 1.0) throw new Error("range");
+}`);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /\b1\.5\b/);
+    assert.doesNotMatch(code, /BitConverter\.UInt(?:32BitsToSingle|64BitsToDouble)/);
+    succeeds(project);
+});
+
 for (const expected of [42, 41]) {
     test(`synchronous main comparing twice(21) to ${expected} runs without a driver`, () => {
         const project = compile(`function twice(n: int32): int32 { return n + n; }
