@@ -133,6 +133,9 @@ export class HeaderTasks {
         design();
     }
 
+    // [lld] Form a member input with the member's original domain before
+    // [lld] fitting to the requested domain. Do not change arithmetic domains
+    // [lld] for a signature size. Retain the input occurrence for diagnostics.
     constantInput(this: mut<HeaderTasks>, bindings: Bindings, need: NeedConstant): TypeId | null {
         design();
     }
