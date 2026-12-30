@@ -39,7 +39,7 @@ import {
     type TypeId,
     type TypeRow,
 } from "../../src/types/rows/type-rows.js";
-import { Apart, Blocked, match, Pattern } from "../../src/types/relations/matching.js";
+import { Apart, Blocked, match, Pattern, consistent, Mapping } from "../../src/types/relations/matching.js";
 import { Substitutions } from "../../src/types/relations/substitution.js";
 import { assumes, implicitCopy, offersCopy } from "../../src/types/relations/relations.js";
 
@@ -448,5 +448,31 @@ export function residual(): boolean {
         is<TypeRange>(empty) &&
         types.kind(types.argument(empty, 0)).same(kindNever) &&
         is<Apart>(missing)
+    );
+}
+
+export function overlap(mode: uint32): boolean {
+    let types = new Types();
+    let log = reports();
+    const a = types.parameter(owner, 0);
+    const b = types.parameter(owner, 1);
+    const c = types.parameter(owner, 2);
+    const text = types.primitive(kindString);
+    const integer = types.primitive(kindInt32);
+    const left = types.nominal(other, one(a), kindNominal);
+    const right = types.nominal(other, one(mode === 1 ? c : b), kindNominal);
+    const firstKey = types.list(pair(a, a));
+    const secondKey = types.list(mode === 2 ? pair(integer, text) : pair(b, b));
+    const firstAnswer = types.list(one(left));
+    const secondAnswer = types.list(one(mode === 2 ? integer : right));
+    const result = consistent(
+        types,
+        new Mapping(firstKey, firstAnswer),
+        new Mapping(secondKey, secondAnswer),
+        site,
+        log,
+    );
+    return (
+        result !== null && result === (mode !== 1) && !log.hasErrors() && !a.same(b) && types.variable(a).position === 0
     );
 }

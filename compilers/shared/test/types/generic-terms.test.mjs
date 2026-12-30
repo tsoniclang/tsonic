@@ -53,3 +53,13 @@ test("matching repeated positions distinguishes a solution, stable apartness and
 test("the union complement can be a stored union or never and requires every fixed arm", () => {
     assert.equal(client.residual(), true);
 });
+
+test("key equations suffice to identify corresponding constructed outputs", () => {
+    assert.equal(client.overlap(0), true);
+});
+test("the output comparison cannot solve one more open input", () => {
+    assert.equal(client.overlap(1), true);
+});
+test("an inconsistent repeated key makes unequal outputs disjoint", () => {
+    assert.equal(client.overlap(2), true);
+});

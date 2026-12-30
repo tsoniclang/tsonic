@@ -141,6 +141,7 @@ class Match {
     private inputs: PairIndex;
     private captured: PairIndex;
     private trial: Trial;
+    private rigid: boolean;
 
     constructor(types: Types, captures: TypeRange) {
         this.pending = createList<Pair>();
@@ -148,6 +149,7 @@ class Match {
         this.inputs = new PairIndex();
         this.captured = new PairIndex();
         this.trial = new Trial();
+        this.rigid = false;
         for (let i: uint32 = 0; i < captures.count; i += 1) {
             this.inputs.insert(types.argument(captures, i).position, 0, i);
         }
@@ -274,11 +276,14 @@ class Match {
         }
         const a = this.trial.resolve(pair.actual);
         const b = this.trial.resolve(pair.expected);
-        if (a.same(b) || is<Wildcard>(types.at(b).shape) || is<Wildcard>(types.at(a).shape)) {
+        if (a.same(b) || (!this.rigid && (is<Wildcard>(types.at(b).shape) || is<Wildcard>(types.at(a).shape)))) {
             return true;
         }
         if (this.compared.insert(a.position, b.position, 0) !== null) {
             return true;
+        }
+        if (this.rigid) {
+            return this.project(types, new Pair(a, b), site, reports);
         }
         if (opaque(types, a)) {
             return this.trial.bind(types, new Pair(a, b), site, reports);
@@ -292,6 +297,41 @@ class Match {
         return this.project(types, new Pair(a, b), site, reports);
     }
 
+    private drain(this: mut<Match>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean | null {
+        while (rowCount(this.pending) !== 0) {
+            const pair = popRow(this.pending);
+            const answer = this.compare(types, pair, site, reports);
+            if (answer === null || !answer) {
+                return answer;
+            }
+        }
+        return true;
+    }
+
+    private rows(this: mut<Match>, types: Types, left: TypeRange, right: TypeRange): void {
+        for (let n = left.count; n > 0; n -= 1) {
+            appendRow(this.pending, new Pair(types.argument(left, n - 1), types.argument(right, n - 1)));
+        }
+    }
+
+    agrees(
+        this: mut<Match>,
+        types: mut<Types>,
+        left: Mapping,
+        right: Mapping,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean | null {
+        this.rows(types, left.inputs, right.inputs);
+        const overlap = this.drain(types, site, reports);
+        if (overlap === null || !overlap) {
+            return overlap === null ? null : true;
+        }
+        this.rigid = true;
+        this.rows(types, left.outputs, right.outputs);
+        return this.drain(types, site, reports);
+    }
+
     run(
         this: mut<Match>,
         types: mut<Types>,
@@ -300,15 +340,9 @@ class Match {
         reports: mut<Reports>,
     ): TypeRange | Apart | Blocked | null {
         appendRow(this.pending, new Pair(pattern.subject, pattern.expected));
-        while (rowCount(this.pending) !== 0) {
-            const pair = popRow(this.pending);
-            const answer = this.compare(types, pair, site, reports);
-            if (answer === null) {
-                return null;
-            }
-            if (!answer) {
-                return apart;
-            }
+        const possible = this.drain(types, site, reports);
+        if (possible === null || !possible) {
+            return possible === null ? null : apart;
         }
         const blocked = this.trial.blocked;
         if (blocked !== null) {
@@ -345,4 +379,36 @@ export function match(
     }
     let work = new Match(types, pattern.captures);
     return work.run(types, pattern, site, reports);
+}
+
+// An ordered key and its associated answers from one claim. The
+// signature layer alone selects key and output positions.
+export class Mapping implements ImplicitlyCopyable {
+    readonly inputs: TypeRange;
+    readonly outputs: TypeRange;
+
+    constructor(inputs: TypeRange, outputs: TypeRange) {
+        this.inputs = inputs;
+        this.outputs = outputs;
+    }
+}
+
+// Unify corresponding keys in one private trial. Disjoint keys agree
+// vacuously. Otherwise their answers must already be equal under exactly
+// those equations. Never bind an additional variable for an answer.
+export function consistent(
+    types: mut<Types>,
+    left: Mapping,
+    right: Mapping,
+    site: Span,
+    reports: mut<Reports>,
+): boolean | null {
+    if (left.inputs.count !== right.inputs.count || left.outputs.count !== right.outputs.count) {
+        return false;
+    }
+    if (!reports.admitWork(chargeRelation, left.inputs.count + left.outputs.count + 1, site)) {
+        return null;
+    }
+    let work = new Match(types, noArguments);
+    return work.agrees(types, left, right, site, reports);
 }
