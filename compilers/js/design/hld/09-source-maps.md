@@ -19,7 +19,7 @@ Read the supplied `SourceSite.instance`, `source`, `start` and exclusive `end` f
 
 Use `siteOf` for program origins outside a body. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
 
-Keep the statement and expression mark on each row when built. Enter a child with its mark and restore the parent on exit, also after introducing a temporary or a block. For `return f(g(x),h());` the JS return statement, f, g and h retain their own sites. A check inserted for the second operand cannot reattribute the saved first call. A selector or shared end with no unique source ends the preceding mapped range.
+Keep the statement and expression mark on each row when built. Enter a child with its mark and restore the parent on exit, also after introducing a temporary or a block. For `return f(g(x),h());` the JS return statement, f, g and h retain their own sites. A check inserted for the second operand cannot reattribute the saved first call. A shared end has the site that shared supplies, which is the declaration of the value that it ends. A selector with no unique source ends the preceding mapped range.
 
 The printer writes segments at these reportable positions. Never transfer a mark to an enclosing call merely because the child was nested.
 
