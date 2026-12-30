@@ -312,7 +312,7 @@ class TypeParser {
     private entries(this: mut<TypeParser>, depth: uint32): boolean {
         const first = this.events.count();
         const start = this.scanner.start();
-        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) {
+        if (!this.reports.checkDepth(chargeType, depth, this.scanner.span()) || !this.next()) {
             return false;
         }
         while (!this.scanner.kind().same(tokenRBracket)) {

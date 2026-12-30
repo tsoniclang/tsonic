@@ -889,26 +889,25 @@ export function groupedOperands(array: boolean, fault: uint32): boolean {
     let ops = new IdList<OperationRow>();
     const a = produced(builder, ops, first, 1);
     const b = produced(builder, ops, second, 2);
-    const left = builder.point(new Install());
-    const right = builder.point(new Install());
     const consume = builder.point(new Complete());
-    const handoff = builder.point(new Handoff());
+    const take = !array || fault === 6 ? builder.point(new Handoff()) : consume;
+    const install = fault === 7 ? builder.point(new Install()) : consume;
     let args = new IdList<Taken>();
     args.append(builder.rows.taken.add(first));
     if (fault !== 1) {
         args.append(builder.rows.taken.add(second));
     }
     const given = builder.rows.pool.run(args);
-    const x = new Child(a, ownedPassing, array ? left : handoff, null, null);
-    const y = new Child(b, ownedPassing, array ? right : handoff, null, null);
+    const x = new Child(a, ownedPassing, take, null, null);
+    const y = new Child(b, ownedPassing, array ? consume : take, null, null);
     const id = array
         ? builder.append(ops, site, new ArrayBuild(result, type, given), consume)
         : builder.append(ops, site, new Join(result, given), consume);
     if (array) {
         const receiver = builder.binding(fault === 5 ? first : result);
         let parts = createList<ConstructionPart<Child>>();
-        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(0, x, left));
-        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(1, y, right));
+        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(0, x, install));
+        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(1, y, consume));
         builder.endExpression(group, new Construct<Child>(receiver, move(parts), consume));
     } else {
         let inputs = createList<Child>();

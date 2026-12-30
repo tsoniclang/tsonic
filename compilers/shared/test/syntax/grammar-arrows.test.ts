@@ -197,9 +197,12 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const { syntax, reports } = parsed(text, 0);
     const alias = syntax.definition(0);
     const binder = syntax.child(syntax.child(alias, 1), 0);
-    assert.equal(syntax.childCount(binder), 3);
-    assert.equal(syntax.spelling(syntax.child(binder, 1)), "A");
-    assert.equal(syntax.spelling(syntax.child(binder, 2)), "B");
+    assert.equal(syntax.childCount(binder), 2);
+    const constraint = syntax.child(binder, 1);
+    assert.equal(syntax.childCount(constraint), 2);
+    assert.equal(text[syntax.span(constraint).start()], "&");
+    assert.equal(syntax.spelling(syntax.child(constraint, 0)), "A");
+    assert.equal(syntax.spelling(syntax.child(constraint, 1)), "B");
     const union = syntax.child(alias, 2);
     const nested = syntax.child(syntax.child(union, 0), 0);
     const signature = syntax.child(syntax.child(union, 1), 0);
@@ -222,24 +225,23 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
 });
 
 test("leading separators do not create empty types or unnamed parameters", () => {
-    parsed("type X=A & B;", 0);
+    for (const valid of ["type X=A & B;", "type X=& A;", "type X=A & null;", "type X=Container<&A>;"]) {
+        parsed(valid, 0);
+    }
     for (const invalid of [
         "type X=|;",
         "type X=| |A;",
         "type X=|A|;",
         "type X=| (x:A)=>A;",
         "type X=(| x:A)=>A;",
-        "type X=& A;",
         "type X=A & ;",
         "type X=A & 4;",
-        "type X=A & null;",
         "type X<T extends &> = T;",
         "type X<T extends & & A>=T;",
         "type X<T extends |A | |B>=T;",
         "type X<T extends A |>=T;",
         "type X<T extends A & |B>=T;",
         "class X implements & A{}",
-        "type X=Container<&A>;",
     ]) {
         assert.equal(parsed(invalid).reports.hasErrors(), true, invalid);
     }
