@@ -21,7 +21,7 @@ export function qualified(name: string): string | null {
     design();
 }
 
-/** [lld] The CLR name of each linked class by its external id. value tells a struct owner from a class. */
+/** [lld] The CLR name of each linked class by its external id, and the evidence that it is an owner. value tells a struct owner from a class owner. */
 export class Declarations {
     private names: Map<string, string>;
     private values: Set<string>;
@@ -37,7 +37,11 @@ export class Declarations {
     set(this: mut<Declarations>, key: string, name: string): void {
         design();
     }
-    markValue(this: mut<Declarations>, key: string): void {
+    /** [lld] The reader found Tsonic.Native.Owner among the interfaces of the type. */
+    markOwner(this: mut<Declarations>, key: string, value: boolean): void {
+        design();
+    }
+    owner(key: string): boolean {
         design();
     }
     value(key: string): boolean {

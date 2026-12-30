@@ -13,6 +13,7 @@ import type { Use } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { Kind } from "@types/domains/domains";
 
 /** [lld] The list or text is copied. */
 export const growsNot: uint32 = 0;
@@ -72,5 +73,10 @@ export const spreadList = "tsonic_runtime::list::spread_list";
 
 /** [lld] The runtime function that appends this range: a loan, an owned array or an owned list. */
 export function rangeCall(page: Source, range: AppendRange<Use>): string {
+    design();
+}
+
+/** [lld] The text of a floating number follows the language. Every other part prints itself. */
+export function shownNumber(frame: mut<Frame>, kind: Kind, value: ExpressionId): ExpressionId {
     design();
 }

@@ -17,3 +17,8 @@ export function contracts(doc: Document, type: uint32): string[] {
 export function valueType(doc: Document, type: uint32): boolean {
     design();
 }
+
+/** [lld] "owner" for a class owner, "value owner" for a struct owner, otherwise empty. The type link carries it to the writer. */
+export function ownership(doc: Document, row: uint32): string {
+    design();
+}

@@ -392,6 +392,10 @@ or `in` parameter. A link that would lend by value is refused, because
 the callee would hold a second owner. A lent optional struct owner has
 no CLR form and is refused too. ScopeBody accepts classes only.
 
+A declaration with `category: "owner"` whose native type does not name
+Tsonic.Native.Owner is refused with CSHARP_LINK, also when that type
+implements IDisposable.
+
 ## Bounded provider signatures
 
 Shared 14 §4 and [part 5a](05a-executor-boundary.md#bounded-native-inputs)

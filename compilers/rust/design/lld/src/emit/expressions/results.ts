@@ -34,3 +34,8 @@ export function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId
 export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
     design();
 }
+
+/** [lld] Two references to one object of the program. */
+export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {
+    design();
+}
