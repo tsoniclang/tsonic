@@ -1,4 +1,4 @@
-# tsonic-mojo
+# Tsonic Mojo target
 
 Compile a [Tsonic](https://github.com/tsoniclang/tsonic) program to a native
 executable with Mojo. The resulting program runs without Node.js.
@@ -25,6 +25,7 @@ pixi add "mojo==1.3.0"
 pixi run mojo --version
 npm init -y
 npm install --save-dev tsonic @tsonic/mojo
+npm install @tsonic/common
 npx tsonic new mojo
 ```
 
@@ -45,7 +46,7 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 The starter program exits without printing anything. The
 [Mojo handbook](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/mojo/build.md)
 explains where Tsonic writes the files and how to distribute a program.
-Install Tsonic libraries with npm. Pixi supplies the native dependencies.
+Install Tsonic libraries with npm. Pixi supplies Mojo.
 
 ## Requirements
 

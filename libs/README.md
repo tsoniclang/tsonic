@@ -14,9 +14,20 @@ or macOS 13.5 or later on Apple silicon. The launcher uses Node 26 from 26.13.1.
 | [Raw pointers and allocators](packages/pointers/README.md) · `@tsonic/pointers` | No | Yes | Yes | Yes |
 | [GPU kernels](packages/gpu/README.md) · `@tsonic/gpu` | Checks kernels, reports no devices | Runs on compatible Linux hardware | No | No |
 
-Each README gives the [target-specific setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). For packages
-with native files, reference the installed project from the [C# application](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/libraries.md)
-or add the crate as a [Cargo path dependency](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
+Each README gives the [target-specific setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use).
+The packages are Tsonic source. npm installs them, and the C# or Rust
+project needs no reference to them.
+
+## Folders
+
+| Folder | Package | Contents |
+| --- | --- | --- |
+| [`common`](common/README.md) | `@tsonic/common` | Text, collections, threads, patterns and the parts that several packages share |
+| [`modules/js/js`](modules/js/js/README.md), [`modules/js/native`](modules/js/native/README.md) | `@tsonic/globals-js`, `@tsonic/globals-native` | The `js:` modules for JavaScript and for the other targets |
+| [`modules/node/js`](modules/node/js/README.md), [`modules/node/native`](modules/node/native/README.md) | `@tsonic/node-js`, `@tsonic/node-native` | The `node:` modules for JavaScript and for the other targets |
+| [`packages`](packages/) | See the table above | Independent libraries |
+| [`platform`](platform/) | `@tsonic/platform-js`, `-csharp`, `-rust`, `-mojo` | The `platform:` operations of each target |
+| [`service`](service/README.md) | `@tsonic/service` | Operating system calls for C# and Mojo |
 
 ## Native source review
 
