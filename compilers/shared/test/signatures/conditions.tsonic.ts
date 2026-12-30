@@ -1,0 +1,270 @@
+import { IdList } from "../../src/base/identity/list.js";
+import type { Reports } from "../../src/diagnostics/reports.js";
+import { Closure } from "../../src/names/bindings/closure.js";
+import { bindProject, Bindings } from "../../src/names/resolution/scopes.js";
+import { Error, is, move, type borrow, type owned, type mut, type uint32 } from "../../src/platform/core.js";
+import type { InputBytes } from "../../src/platform/input.js";
+import { createList } from "../../src/platform/list.js";
+import { SourceProject, type Progress } from "../../src/project/project.js";
+import { Headers, Members } from "../../src/signatures/contracts/completed.js";
+import { Impossible, Invalid, Proven, Undecided, Question, prove } from "../../src/signatures/relations/conditions.js";
+import { fieldOn, meetsFields } from "../../src/signatures/relations/shape-bounds.js";
+import { SignatureFormation } from "../../src/signatures/types/annotations.js";
+import { ClassHeader, Declarations, FieldHeader } from "../../src/signatures/types/publication.js";
+import type { ThreadClaim } from "../../src/signatures/types/threads.js";
+import { ModuleKey } from "../../src/source/project.js";
+import { AnalysisLimits, EvaluationLimits, SourceLimits } from "../../src/source/limits.js";
+import { Field } from "../../src/syntax/nodes/declaration.js";
+import type { NodeId } from "../../src/syntax/nodes/node.js";
+import {
+    kindAbsence,
+    kindBoolean,
+    kindFloat64,
+    kindInt32,
+    kindNominal,
+    kindString,
+} from "../../src/types/domains/domains.js";
+import { Assumption } from "../../src/types/formation/bounds.js";
+import { Types } from "../../src/types/formation/formation.js";
+import { valueMode } from "../../src/types/rows/origins.js";
+import { RecordFields } from "../../src/types/rows/records.js";
+import {
+    Equal,
+    Either,
+    Together,
+    Fields,
+    noArguments,
+    type TypeId,
+    type TypeRow,
+} from "../../src/types/rows/type-rows.js";
+
+class Input {
+    readonly bindings: Bindings;
+    reports: Reports;
+
+    constructor(bindings: owned<Bindings>, reports: owned<Reports>) {
+        this.bindings = move(bindings);
+        this.reports = move(reports);
+    }
+}
+
+function readSource(bytes: owned<InputBytes>): Input {
+    let project = new SourceProject(false);
+    project.input.limit().source = new SourceLimits(1, 0xffff_ffff, 1000000, 1000);
+    project.input.limit().analysis = new AnalysisLimits(128, 100000000, 1000);
+    project.input.limit().evaluation = new EvaluationLimits(10000, 128, 100000);
+    project.input.module(new ModuleKey("app", "entry.ts", 0), move(bytes), false);
+    project.input.root(new ModuleKey("app", "entry.ts", 0));
+    const progress = project.finish();
+    if (progress === null) {
+        throw new Error("Finished project");
+    }
+    return bindInput(move(progress));
+}
+
+function bindInput(progress: owned<Progress>): Input {
+    let reports = move(progress.reports);
+    progress.reports = null;
+    if (reports === null) {
+        throw new Error("Admission failed");
+    }
+    let closure = new Closure();
+    const items = progress.collection.admitted.take();
+    const syntax = progress.collection.discovery.close(
+        progress.collection.admitted.catalog,
+        progress.collection.admitted.paths,
+        closure,
+        move(items),
+        reports,
+    );
+    if (syntax === null) {
+        throw new Error("Discovery failed");
+    }
+    const bindings = bindProject(move(syntax), closure, reports);
+    if (!is<Bindings>(bindings)) {
+        throw new Error("Binding failed");
+    }
+    return new Input(move(bindings), move(reports));
+}
+
+function pair(a: TypeId, b: TypeId): IdList<TypeRow> {
+    let args = new IdList<TypeRow>();
+    args.append(a);
+    args.append(b);
+    return move(args);
+}
+
+function join(types: mut<Types>, a: TypeId, b: TypeId, both: boolean): TypeId {
+    const terms = types.list(pair(a, b));
+    return both ? types.predicate(new Together(terms)) : types.predicate(new Either(terms));
+}
+
+function equal(types: mut<Types>, type: TypeId): TypeId {
+    return types.predicate(new Equal(type));
+}
+
+function cases(bindings: Bindings, headers: mut<Headers>, mode: uint32, reports: mut<Reports>): boolean {
+    const owner = bindings.declarationAt(0);
+    const site = bindings.definition(owner);
+    const x = headers.editTypes().parameter(owner, 0);
+    const y = headers.editTypes().parameter(owner, 1);
+    const number = headers.editTypes().primitive(kindInt32);
+    const decimal = headers.editTypes().primitive(kindFloat64);
+    const text = headers.editTypes().primitive(kindString);
+    const booleanType = headers.editTypes().primitive(kindBoolean);
+    const a = equal(headers.editTypes(), number);
+    const b = equal(headers.editTypes(), decimal);
+    const c = equal(headers.editTypes(), text);
+    const d = equal(headers.editTypes(), booleanType);
+    const ab = join(headers.editTypes(), a, b, false);
+    const ba = join(headers.editTypes(), b, a, false);
+    const cd = join(headers.editTypes(), c, d, false);
+    const dc = join(headers.editTypes(), d, c, false);
+    let goal = ba;
+    let actual = x;
+    if (mode === 0 || mode === 1 || mode === 2 || mode === 3 || mode === 4) {
+        headers.editTypes().bounds.assume(x, new Assumption(ab, site));
+    }
+    if (mode === 1) {
+        goal = join(headers.editTypes(), ba, c, false);
+    }
+    if (mode === 2) {
+        goal = join(headers.editTypes(), a, c, false);
+    }
+    if (mode === 3 || mode === 4) {
+        headers.editTypes().bounds.assume(x, new Assumption(cd, site));
+        if (mode === 3) {
+            goal = join(headers.editTypes(), ba, dc, true);
+        } else {
+            const ac = join(headers.editTypes(), a, c, true);
+            const ad = join(headers.editTypes(), a, d, true);
+            const bc = join(headers.editTypes(), b, c, true);
+            const bd = join(headers.editTypes(), b, d, true);
+            const left = join(headers.editTypes(), ac, ad, false);
+            const right = join(headers.editTypes(), bc, bd, false);
+            goal = join(headers.editTypes(), left, right, false);
+        }
+    }
+    if (mode === 5) {
+        const xy = equal(headers.editTypes(), y);
+        headers.editTypes().bounds.assume(x, new Assumption(xy, site));
+        headers.editTypes().bounds.assume(y, new Assumption(a, site));
+        goal = a;
+    }
+    if (mode === 6) {
+        const xy = equal(headers.editTypes(), y);
+        const yx = equal(headers.editTypes(), x);
+        headers.editTypes().bounds.assume(x, new Assumption(xy, site));
+        headers.editTypes().bounds.assume(y, new Assumption(yx, site));
+        goal = a;
+    }
+    if (mode === 7) {
+        actual = text;
+    }
+    if (mode === 8) {
+        actual = number;
+    }
+    if (mode === 9) {
+        const stored = headers.editTypes().union(pair(number, decimal), reports, bindings.syntax().span(site));
+        if (stored === null) {
+            return false;
+        }
+        actual = stored;
+    }
+    headers.editTypes().bounds.seal(null);
+    const answer = prove(bindings, headers, new Question(actual, goal, noArguments, site), reports);
+    if (reports.hasErrors() || is<Invalid>(answer)) {
+        return false;
+    }
+    if (mode === 2 || mode === 4 || mode === 6) {
+        return is<Undecided>(answer);
+    }
+    if (mode === 7 || mode === 9) {
+        return is<Impossible>(answer);
+    }
+    return is<Proven>(answer);
+}
+
+function record(types: mut<Types>, item: TypeId, reports: mut<Reports>, bindings: Bindings, site: NodeId): TypeId {
+    let fields = new RecordFields();
+    fields.append("n", item);
+    const row = types.record(fields, reports, bindings.syntax().span(site));
+    if (row === null) {
+        throw new Error("Record formation");
+    }
+    return row;
+}
+
+function fieldCase(source: mut<Input>, mode: uint32): boolean {
+    const bindings: borrow<Bindings> = source.bindings;
+    const owner = bindings.declarationAt(0);
+    const field = bindings.fieldAt(owner, 0);
+    const site = bindings.definition(field);
+    const data = bindings.syntax().production(site);
+    if (!is<Field>(data)) {
+        return false;
+    }
+    let types = new Types();
+    let rows = new Declarations(bindings.count());
+    const nominal = types.nominal(owner, new IdList<TypeRow>(), kindNominal);
+    const text = types.primitive(kindString);
+    const nil = types.primitive(kindAbsence);
+    const nullable = types.union(pair(text, nil), source.reports, bindings.syntax().span(site));
+    if (nullable === null) {
+        return false;
+    }
+    rows.publish(owner, new ClassHeader(nominal, 1, false, null));
+    rows.publish(field, new FieldHeader(owner, text, valueMode, data, false));
+    const variables = bindings.declarationAt(2);
+    const x = types.parameter(variables, 0);
+    const capture = types.parameter(variables, 1);
+    const upper = record(types, mode === 10 ? text : nullable, source.reports, bindings, site);
+    const fact = types.predicate(new Fields(upper));
+    types.bounds.assume(x, new Assumption(fact, site));
+    types.bounds.seal(null);
+    const actual = types.union(pair(nominal, x), source.reports, bindings.syntax().span(site));
+    if (actual === null) {
+        return false;
+    }
+    const wanted = record(types, text, source.reports, bindings, site);
+    const pattern = record(types, capture, source.reports, bindings, site);
+    const condition = types.predicate(new Fields(pattern));
+    let names = new IdList<TypeRow>();
+    names.append(capture);
+    const captures = types.list(names);
+    let formation = new SignatureFormation(bindings.syntax().count());
+    let members = new Members();
+    let claims = createList<ThreadClaim>();
+    let headers = new Headers(types, rows, formation, members, claims);
+    const read = fieldOn(bindings, headers, actual, "n");
+    const meets = meetsFields(bindings, headers, actual, wanted);
+    const answer = prove(bindings, headers, new Question(actual, condition, captures, site), source.reports);
+    if (source.reports.hasErrors() || is<Invalid>(answer)) {
+        return false;
+    }
+    if (mode === 11) {
+        return read === null && !meets && !is<Proven>(answer);
+    }
+    return (
+        read !== null &&
+        read.type.same(text) &&
+        meets &&
+        is<Proven>(answer) &&
+        answer.bindings.count === 1 &&
+        headers.types().argument(answer.bindings, 0).same(text)
+    );
+}
+
+export function exercise(bytes: owned<InputBytes>, mode: uint32): boolean {
+    let input = readSource(move(bytes));
+    if (mode >= 10) {
+        return fieldCase(input, mode);
+    }
+    let types = new Types();
+    let rows = new Declarations(input.bindings.count());
+    let formation = new SignatureFormation(input.bindings.syntax().count());
+    let members = new Members();
+    let claims = createList<ThreadClaim>();
+    let headers = new Headers(types, rows, formation, members, claims);
+    return cases(input.bindings, headers, mode, input.reports);
+}
