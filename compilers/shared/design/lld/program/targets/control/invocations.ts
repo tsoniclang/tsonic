@@ -5,6 +5,7 @@
 
 import { design } from "../../../design.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { Invocation } from "./bodies.js";
 import type { Observations } from "./observations.js";
@@ -16,7 +17,10 @@ import type { Observations } from "./observations.js";
  * Use that operation once for the selected call, callback suppliers and
  * task retention. Resolve the selected target and signature,
  * including a direct or known supplier, interface slot, function value or
- * machine operation. Respect the domain's closed choices, executor demand,
+ * machine operation. Signature.result, Callable.result and DispatchSlot.result
+ * publish the same closed loan demands from their unified body, function
+ * type and member result nodes, including calls without a known supplier.
+ * Respect the domain's closed choices, executor demand,
  * acknowledgement and local failure. For a device call translate the
  * chosen instance through SelectedKernels.deviceNumber, preserving its
  * distinct binding even if its code is shared. Separate argument and post-handoff
@@ -44,6 +48,11 @@ import type { Observations } from "./observations.js";
  * Only a background statement reports refusal through the driver report
  * slot. The explicit task.background operation propagates it to its caller.
  */
-export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
+export function invocation(
+    view: Observations,
+    expression: ExpressionRef,
+    suppliers: Suppliers,
+    storage: StorageUses,
+): Invocation | null {
     design();
 }

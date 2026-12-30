@@ -20,10 +20,20 @@ import { roleAcknowledged } from "../../../core/storage/origin.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import { PassingMode, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Suppliers } from "../selection/suppliers.js";
-import { Callable, CallEffects, CallbackSupplier, Device, DispatchSlot, Invocation, type Target } from "./bodies.js";
+import {
+    Callable,
+    CallEffects,
+    CallbackSupplier,
+    Device,
+    DispatchSlot,
+    Invocation,
+    Result,
+    type Target,
+} from "./bodies.js";
 import type { Observations } from "./observations.js";
 
 function input(
@@ -82,7 +92,7 @@ function callbacks(
     return move(sets);
 }
 
-function slot(view: Observations, position: uint32, required: Id<Requirement>): DispatchSlot | null {
+function slot(view: Observations, position: uint32, required: Id<Requirement>, result: Result): DispatchSlot | null {
     const dispatch: borrow<Dispatch> = view.selected.dispatch;
     const to = dispatch.nodes.requirement(required);
     let suppliers = createList<BodyId | ExternalId>();
@@ -95,7 +105,7 @@ function slot(view: Observations, position: uint32, required: Id<Requirement>): 
             appendRow<BodyId | ExternalId>(suppliers, view.selected.bodies.identity(number));
         }
     }
-    return new DispatchSlot(position, move(suppliers));
+    return new DispatchSlot(position, move(suppliers), result);
 }
 
 function device(view: Observations, id: OperationId): uint32 | null {
@@ -108,7 +118,12 @@ function device(view: Observations, id: OperationId): uint32 | null {
     return destination === null ? null : view.selected.kernels.deviceNumber(destination);
 }
 
-export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
+export function invocation(
+    view: Observations,
+    expression: ExpressionRef,
+    suppliers: Suppliers,
+    storage: StorageUses,
+): Invocation | null {
     const tree = view.code.body.structure();
     if (expression.owner.serial !== tree.owner.serial || expression.position >= rowCount(tree.expressions)) {
         return null;
@@ -154,7 +169,15 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
         if (is<EvaluationTarget>(known) || type === null) {
             return null;
         }
-        target = new Callable(known, to.exclusive);
+        const mode = new PassingMode(view.program.types.resultBinding(type).access);
+        const loans = mode.owned() ? null : storage.loans(view.selected.loans.nodes.functionResult(view.program, type));
+        const result = new Result(
+            view.program.types.resultType(type),
+            mode,
+            view.program.types.resultBindingId(type),
+            loans,
+        );
+        target = new Callable(known, to.exclusive, result);
         contract = type;
         if (host) {
             const closure = view.selected.dispatch.directClosure(view.number, to);
@@ -173,8 +196,13 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
             return null;
         }
         const required = view.program.requirementAt(type, to.position);
-        target = slot(view, to.position, required);
-        contract = view.program.requirement(required).signature;
+        const method = view.program.requirement(required).signature;
+        const loans = method.content.owned()
+            ? null
+            : storage.loans(view.selected.loans.nodes.member(type, to.position, call.inputs.count));
+        const result = new Result(method.result, method.content, method.origins, loans);
+        target = slot(view, to.position, required, result);
+        contract = method;
         executor = host && view.selected.needsExecutorRequirement(required);
     } else if (is<MachineTarget>(to)) {
         target = to;
