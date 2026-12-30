@@ -1,4 +1,6 @@
 /** [lld]
+ * Report CONST03 on a module result with interior storage. Point to
+ * its initializer and suggest a process slot for shared mutable state.
  * Responsibility: One suspended machine with its frames, its account and the reads it waits for
  */
 
