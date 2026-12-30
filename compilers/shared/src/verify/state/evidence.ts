@@ -152,6 +152,7 @@ export interface Evidence {
     unreliable(type: TypeId): boolean;
     // A standalone producer whose only end obligation is its close.
     delayed(type: TypeId): boolean;
+    waitsAtEnd(type: TypeId, closing: boolean): boolean;
     // Only an instance knows the answer.
     doubtful(type: TypeId): boolean;
     // Whether it owns a function or an interface value. Nobody knows what the release of that runs.

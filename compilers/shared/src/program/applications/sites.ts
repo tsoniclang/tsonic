@@ -841,6 +841,14 @@ export class BodyEvidence implements Evidence {
     delayed(type: TypeId): boolean {
         return produces(this.headers.types().kind(type));
     }
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
+        const slots = this.syntax().items.slots;
+        return (
+            slots !== null &&
+            slots.waitsForAsyncEnd &&
+            this.form().mayWaitAtEnd(this.headers.types().kind(type), closing)
+        );
+    }
     excludesSuspension(type: TypeId): boolean {
         const types = this.headers.types();
         const held = new Contents(this.headers, this.demand.layouts, type, null);

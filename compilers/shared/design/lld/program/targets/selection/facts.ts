@@ -66,6 +66,32 @@ export class SelectionIssue implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Close the lifetime of loans once per selection. Mark the outside node,
+ * every field, each selected result and the captures of task and generator
+ * bodies. A loan carried to another step must also outlive its origin.
+ * Mark each selected frame's ready and outstanding slots, live roots,
+ * indices and supporting backings as suspended. Propagate escape from
+ * all these destinations towards origins over every selected loan edge.
+ * Keep suspension local to the actual frame slots. Equal constants and
+ * independent occurrences need not have the same lifetime.
+ */
+export class LoanLifetimes {
+    constructor(program: Program, bodies: BodyList, index: DemandIndex, loans: LoanFlow) {
+        design();
+    }
+
+    /** [lld] The node itself occurs in a selected suspension frame. */
+    suspended(node: uint32): boolean {
+        design();
+    }
+
+    /** [lld] A loan from this node can leave the step that made it. */
+    escapes(node: uint32): boolean {
+        design();
+    }
+}
+
 /** [lld] One owner for all demand, target, effect and support decisions. Never reads published bodies. */
 export class Facts {
     /** [lld] Resolved entry points in caller order. */
@@ -80,6 +106,8 @@ export class Facts {
     readonly bodies: BodyList;
     /** [lld] Selected invocation and result loan flow. */
     readonly loans: LoanFlow;
+    /** [lld] Shared frame membership and escape of selected loans. */
+    readonly lifetimes: LoanLifetimes;
     /** [lld] Types reaching the native boundary. */
     readonly outside: Outside;
     /** [lld] Selected implementations for each reachable receiver. */

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
-import { selection } from "./readings.mjs";
+import { checked, selection } from "./readings.mjs";
 
 function fieldOf(body, name) {
     const binding = body.bindings.find(item => item.name === name);
@@ -278,6 +278,72 @@ export function constantLoans(api) {
         assert.equal(api.constantLoanEscapes(run.chosen, other), false, entry);
     }
     assert.equal(api.constantLoanEscapes(chosen, greeting), true);
+}
+
+export function suspendedLoans(api) {
+    const source = `
+        import { later } from "./turn";
+        const fallback = "text";
+        function read(a: string): void {}
+        export async function wait(): Task<string> {
+            const a: borrow<string> = fallback;
+            await later();
+            return a + ":" + fallback;
+        }
+        export async function local(): Task<string> {
+            const a: borrow<string> = fallback;
+            read(a);
+            await later();
+            return "ok";
+        }
+        export async function capture(): Task<string> {
+            const a: borrow<string> = fallback;
+            const f = async (): Task<string> => a + "!";
+            return await f();
+        }
+        export function* yieldLoan(): Sequence<string> {
+            const a: borrow<string> = fallback;
+            yield "one";
+            yield a + ":";
+        }
+    `;
+    const assembly = checked(api, { library: true, turn: true, source });
+    for (const entry of ["wait", "local", "capture", "yieldLoan"]) {
+        const chosen = api.textSelection(assembly, entry);
+        const body = api.textBody(chosen, entry, null);
+        const initial = body.rows.statements.find(row => row.kind.value.initial)?.kind.value.initial;
+        assert.equal(initial.literalLoanEscapes, false, entry);
+        const { root } = api.textExpression(body, initial.expression).kind.value;
+        assert.equal(api.variantRoot(root), "ModuleConstant");
+        assert.equal(fieldOf(body, "a").suspended, entry === "wait" || entry === "yieldLoan", entry);
+        assert.equal(api.constantLoanEscapes(chosen, root.value), entry !== "local", entry);
+    }
+}
+
+export function lentLiterals(api) {
+    const source = `
+        import { later } from "./turn";
+        function read(a: string | null): void {}
+        export async function run(): Task<void> {
+            const a: borrow<string | null> = null;
+            read(a);
+            const b: borrow<string | null> = null;
+            await later();
+            read(b);
+        }
+    `;
+    const selected = selection(api, { library: true, turn: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const initials = body.rows.statements.map(row => row.kind.value.initial).filter(Boolean);
+    assert.equal(initials.length, 2);
+    for (const use of initials) {
+        assert.equal(api.variantAccess(use.access), "Lend");
+        assert.equal(api.variantExpression(api.textExpression(body, use.expression).kind), "Literal");
+    }
+    assert.deepEqual(
+        initials.map(use => use.literalLoanEscapes),
+        [false, true],
+    );
 }
 
 function instances(api, source, entry, name) {

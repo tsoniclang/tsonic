@@ -32,8 +32,6 @@ export class Selection {
      * without an invocation. Use the closed capture slots in their declared
      * order. Each Input copies the slot type and content. Keep no loan of
      * program. A layout requires neither a host body nor a device call.
-     * Compute escapingConstants once from these facts and keep the
-     * answer for each module declaration with this selection.
      */
     constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
         design();
@@ -53,9 +51,9 @@ export class Selection {
     }
 
     /** [lld]
-     * Can a loan of this module constant reach a result, a field or
-     * outside code in this selection? Such a loan may outlive the
-     * activation that created it. A call that only reads the constant
+     * Query LoanLifetimes on this declaration's own node. A result,
+     * field, task or generator frame or outside code may keep a loan
+     * beyond the originating step. A call that only reads the constant
      * locally does not require that lifetime. Unused constants return
      * false. Writers choose storage from this answer without tracing loans.
      */

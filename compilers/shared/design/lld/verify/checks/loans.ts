@@ -46,7 +46,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         design();
     }
 
-    leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
 

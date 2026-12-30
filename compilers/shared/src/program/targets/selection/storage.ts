@@ -11,7 +11,7 @@ import { Advance, Element } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { CallableConstant, type Constant, storedType } from "../../../core/storage/constant.js";
-import { type ExternalId, ExternalKey, type InstanceKey, type ModuleConstantKey } from "../../../core/storage/key.js";
+import { type ExternalId, ExternalKey, type InstanceKey } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
 import {
@@ -818,30 +818,4 @@ export function storage(program: Program, selected: Facts): StorageUses {
         locations.replace(i, backing | referents.needs(i));
     }
     return new StorageUses(move(parents), move(marks), move(inputs), move(locations));
-}
-
-export function escapingConstants(program: Program, selected: Facts): Uint32Vector {
-    const loans: borrow<LoanFlow> = selected.loans;
-    const nodes: borrow<LoanNodes> = loans.nodes;
-    let result = zeros(program.constants());
-    if (program.constants() === 0 || loans.edgeCount() === 0) {
-        return move(result);
-    }
-
-    // A loan reaching any of these destinations can outlive its activation.
-    let leaves = zeros(nodes.count());
-    leaves.replace(nodes.outside, 1);
-    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (selected.index.body(i)) {
-            leaves.replace(nodes.slots.result(program, selected.bodies, i), 1);
-        }
-    }
-    for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
-        leaves.replace(nodes.field(new Id<Field>(i)), 1);
-    }
-    loans.towardsOrigins(leaves, zeros(loans.edgeCount()));
-    for (let i: uint32 = 0; i < program.constants(); i += 1) {
-        result.replace(i, leaves.at(nodes.constant(new Id<ModuleConstantKey>(i))));
-    }
-    return move(result);
 }

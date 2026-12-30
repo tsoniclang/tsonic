@@ -10,6 +10,8 @@
  * replacements, later ends and their backing on success and failure.
  * A live MustNotSuspend value here gives SUSPEND03. A skipped end,
  * active close or an immediate protocol adds no crossing.
+ * Implicit end crossings check the same backing and follow later reads. They never add
+ * survivors to explicit frames or change the suspension classification of a body.
  * Excludes: Loans
  */
 
@@ -112,7 +114,13 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         design();
     }
 
-    leave(this: mut<Suspension>, facts: Facts<Slot, Mark>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(
+        this: mut<Suspension>,
+        facts: mut<Facts<Slot, Mark>>,
+        scope: ScopeId,
+        edge: Edge,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 

@@ -17,6 +17,7 @@ function statement(api, body, index) {
 }
 
 function savedCall(api, body, use) {
+    assert.equal(use.discarded, true);
     const call = api.textExpression(body, use.expression);
     assert.equal(api.variantExpression(call.kind), "Call");
     assert.ok(use.save);
@@ -39,6 +40,20 @@ function checkEnd(api, body, use) {
 }
 
 export async function discardedResults(api) {
+    const operations = `
+        export function run(xs: mut<int32[]>): int32 {
+            xs.remove(0);
+            return xs.remove(0);
+        }
+    `;
+    const calls = api.textBody(selection(api, { library: true, source: operations }, "run"), "run", null);
+    const droppedCall = statement(api, calls, 0).value;
+    const returnedCall = statement(api, calls, 1).value;
+    assert.equal(droppedCall.discarded, true);
+    assert.equal(returnedCall.discarded, false);
+    const removeCall = api.textExpression(calls, droppedCall.expression).kind.value;
+    assert.equal(removeCall.inputs[0].discarded, false);
+
     const pop = await corpus(api, "arrays/element-lifetimes", "pop-release-once");
     const dropped = pop("dropped");
     checkEnd(api, dropped, statement(api, dropped, 1).value);
@@ -50,6 +65,7 @@ export async function discardedResults(api) {
     const last = pop("last");
     const initial = statement(api, last, 1).initial;
     const call = api.textExpression(last, initial.expression);
+    assert.equal(initial.discarded, false);
     assert.equal(initial.save, null);
     assert.equal(api.phaseName(call.events[initial.observe.phase].phase), "Observe");
     assert.ok(initial.observe.phase > call.kind.value.invoke.phase);

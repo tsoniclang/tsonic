@@ -72,7 +72,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         design();
     }
 
-    leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
 

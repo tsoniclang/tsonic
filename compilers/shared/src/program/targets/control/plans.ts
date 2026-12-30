@@ -130,9 +130,12 @@ function origin(view: Observations, id: ActionId): SourceSite {
     return siteOf(view.program, rowAt(tree.statements, tree.root.position).site.origin);
 }
 
-function ending(view: Observations, value: BindingRef, type: TypeId): EndValue {
+function ending(request: Request, value: owned<Location>, type: TypeId): EndValue {
+    const view: borrow<Observations> = request.exits.view;
     const end = view.program.cleanup(type);
-    return new EndValue(new Location(value, createList<Component>()), type, is<Duty>(end) ? end.hook : null, false);
+    const form = view.selected.bodies.form(view.program, view.number);
+    const mayWait = form.mayWaitAtEnd(view.program.types.kind(type), request.closing);
+    return new EndValue(move(value), type, is<Duty>(end) ? end.hook : null, false, mayWait);
 }
 
 function install(view: Observations, row: Write): InstallValue {
@@ -278,12 +281,13 @@ class Installations {
     }
 }
 
-function duty(exits: Departures, installs: Installations, id: ActionId): Work {
+function duty(request: Request, id: ActionId): Work {
+    const exits: borrow<Departures> = request.exits;
     const view: borrow<Observations> = exits.view;
     const code: borrow<Verified> = view.code;
     const work = code.action(id).work;
     if (is<Write>(work)) {
-        return new Install(installs.entry(view, id));
+        return new Install(request.installs.entry(view, id));
     }
     const semantic = exits.actions.semantic(id);
     if (is<RunEnd>(work)) {
@@ -297,13 +301,12 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
             if (rowCount(place.path) === 0) {
                 return new ReleaseStorage(root);
             }
-            return new EndValue(move(place), release.type, null, true);
+            return new EndValue(move(place), release.type, null, true, false);
         }
         if (is<IfReady>(release.when)) {
             return new EndOffer(root);
         }
-        const end = view.program.cleanup(release.type);
-        return new EndValue(move(place), release.type, is<Duty>(end) ? end.hook : null, false);
+        return ending(request, move(place), release.type);
     }
     const slot = endedSlot(code, id);
     if (slot === null) {
@@ -328,7 +331,7 @@ function duty(exits: Departures, installs: Installations, id: ActionId): Work {
             );
         }
     }
-    return ending(view, local, type);
+    return ending(request, new Location(local, createList<Component>()), type);
 }
 
 class Segment implements ImplicitlyCopyable {
@@ -394,11 +397,14 @@ function equal(a: ActionId | null, b: ActionId | null): boolean {
 
 class Local {
     readonly ref: GeneralRef;
+    // A guarded arm can end an async sequence even when both arms share a suffix.
     private memo: PairIndex;
+    private onClose: PairIndex;
 
     constructor(ref: GeneralRef) {
         this.ref = ref;
         this.memo = new PairIndex();
+        this.onClose = new PairIndex();
     }
 
     private append(this: mut<Local>, steps: mut<List<Step>>, step: owned<Step>): StepRef {
@@ -432,7 +438,9 @@ class Local {
                 continue;
             }
             const suffix: uint32 = next === null ? 0 : next.position + 1;
-            const existing = this.memo.lookup(id.position, suffix);
+            const existing = request.closing
+                ? this.onClose.lookup(id.position, suffix)
+                : this.memo.lookup(id.position, suffix);
             if (existing !== null) {
                 next = new StepRef(this.ref, existing);
                 continue;
@@ -446,7 +454,7 @@ class Local {
             } else {
                 const loss = exits.failure(request.start, id);
                 const action = new Action(
-                    duty(exits, request.installs, id),
+                    duty(request, id),
                     origin(exits.view, id),
                     before(exits, id),
                     next,
@@ -460,7 +468,11 @@ class Local {
                     result = done;
                 }
             }
-            this.memo.insert(id.position, suffix, result.position);
+            if (request.closing) {
+                this.onClose.insert(id.position, suffix, result.position);
+            } else {
+                this.memo.insert(id.position, suffix, result.position);
+            }
             next = result;
         }
         return next;
@@ -470,10 +482,16 @@ class Local {
 class Request {
     readonly exits: borrow<Departures, exits>;
     readonly installs: borrow<Installations, installs>;
+    readonly closing: boolean;
     readonly start: StartId;
     constructor(exits: Departures, installs: Installations, start: StartId) {
         this.exits = exits;
         this.installs = installs;
+        const code: borrow<Verified> = exits.view.code;
+        const answer = code.answer(start);
+        this.closing =
+            code.start(start).closing !== null ||
+            (is<Possible>(answer) && is<ClosingBody>(code.route(answer.route).reason));
         this.start = start;
     }
 }
