@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
@@ -83,6 +84,21 @@ test("each order gives the same order of the same rows", () => {
             moved(source, orders.reversed).replaceAll("\n", ""),
             "const b = 1;" + directive + "function a(): void {}",
         );
+    }
+});
+
+// Exercise the forward binder even when this file falls outside the sample.
+test("a computed argument reports the same domain mismatch before and after its formal", async () => {
+    const file = new URL("./corpus/generics/instances/combined-conditions/width-cannot-use-text.ts", import.meta.url);
+    const text = await readFile(file, "utf8");
+    for (const source of [text, ...Object.values(orders).map(order => moved(text, order))]) {
+        const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+        const { refused } = current.check(project);
+        assert.equal(refused.length, 1, source);
+        const [{ code, start, end, related }] = refused;
+        assert.equal(code, "KIND03");
+        assert.equal(source.slice(start, end), "label<A>");
+        assert.deepEqual(related, []);
     }
 });
 
