@@ -20,8 +20,8 @@ export interface Rule<K, V> {
     give(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     // An arm of the choice starts. `taken` says which one.
     enter(this: mut<this>, facts: mut<Facts<K, V>>, choice: OperationId, taken: boolean): void;
-    // Control goes out of the scope by this edge. That does not change the state.
-    leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
+    // Control goes out of the scope by this edge. A waiting release affects the continuation and any failure.
+    leave(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     // Whether one of the releases that belong to the last `leave` of the scope can fail, or without a scope one that the
     // operation has done before it stored.
     spills(scope: ScopeId | null, operation: OperationId): boolean;

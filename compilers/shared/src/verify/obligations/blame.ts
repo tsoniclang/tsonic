@@ -47,7 +47,7 @@ export function declared(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
 
 // A suspension that has broken a loan has a code of its own.
 function codeOf(ledger: Ledger, by: OperationId, code: DiagnosticCode): DiagnosticCode {
-    return suspends(ledger.body.rows.operations.at(by).operation) ? issueSUSPEND03 : code;
+    return suspends(ledger.body.rows.operations.at(by).operation) || ledger.records.mayWait(by) ? issueSUSPEND03 : code;
 }
 
 // The code for a loan that is used later. The first operation that has broken it counts.

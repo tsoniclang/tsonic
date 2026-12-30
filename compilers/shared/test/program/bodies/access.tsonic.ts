@@ -211,11 +211,11 @@ export class AccessProof {
     constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
         const owner = body.owner;
         const tree = code.body.structure();
-        const points = new PointUses(code);
+        const makers = new Fillers(code.body);
+        const points = new PointUses(code, makers);
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
-        const makers = new Fillers(code.body);
         let statements = createList<StatementRef>();
         let expressions = createList<ExpressionRef>();
         let loads = createList<Load>();

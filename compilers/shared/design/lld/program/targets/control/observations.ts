@@ -1,5 +1,6 @@
 /** [lld]
  * Bind the values and storage of a single closed body in its selected domain.
+ * Build one slot producer index for use binding, access, homes and later observations.
  * The working indices die when publication finishes.
  */
 
