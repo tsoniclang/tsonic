@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -22,6 +23,7 @@ import {
 // The operations of a body that are left, and what each block then contains.
 export class Kept {
     private inputs: Uint32Vector;
+    private results: PairIndex;
     private matches: Uint32Vector;
     private choices: Uint32Vector;
     // A retained transfer can need a second operation after substitution.
@@ -36,6 +38,7 @@ export class Kept {
 
     constructor(operations: uint32) {
         this.inputs = new Uint32Vector(0xffff_ffff);
+        this.results = new PairIndex();
         this.matches = new Uint32Vector(operations);
         this.choices = zeros(operations);
         this.marks = zeros(operations);
@@ -114,6 +117,14 @@ export class Kept {
         this.expanded = true;
     }
 
+    widen(this: mut<Kept>, id: OperationId, from: TypeId): void {
+        this.convert(id);
+        this.results.insert(id.position, 0, from.position);
+    }
+    result(id: OperationId): TypeId | null {
+        const type = this.results.lookup(id.position, 0);
+        return type === null ? null : new Id<TypeRow>(type);
+    }
     width(id: OperationId): uint32 {
         return this.marks.at(id.position);
     }

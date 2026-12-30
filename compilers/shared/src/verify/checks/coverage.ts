@@ -252,7 +252,7 @@ export function validateBody(checked: Verified, closed: ClosedOperations | null)
     if (facts.actionUses.count() !== facts.actions.count()) {
         return false;
     }
-    if (!walk(checked.body.rows, checked.body.root, closed)) {
+    if ((closed !== null && checked.body.rows.hasSupplies()) || !walk(checked.body.rows, checked.body.root, closed)) {
         return false;
     }
     return validDepartures(checked) && validEvidence(checked) && (closed === null || validPoints(checked));

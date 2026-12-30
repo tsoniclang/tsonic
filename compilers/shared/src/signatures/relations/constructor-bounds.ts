@@ -70,7 +70,7 @@ function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predi
 // Project the enclosing and local substitutions before asking for each
 // declared predicate. The same entry serves written applications and calls.
 // Return the first unproved demand with its declaration site. Invalid work already has a finding.
-function missingBound(
+export function missingBound(
     bindings: Bindings,
     headers: mut<Headers>,
     filled: Filled,

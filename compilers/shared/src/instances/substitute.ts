@@ -1,3 +1,4 @@
+import { IdList } from "../base/identity/list.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Code } from "./part.js";
 import { Occurrences, Specialization } from "./occurrences.js";
@@ -43,7 +44,7 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindTask, kindVoid } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid, kindUnion } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
 import { allOf } from "./retention/kept.js";
@@ -152,6 +153,28 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
     return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
+function prepared(fields: SharedFields, map: Relocation, op: Borrow | Copy | Move, rows: mut<BodyRows>): Operation {
+    const type = map.view(op.result.position);
+    if (type === null) {
+        return is<Borrow>(op) ? new Borrow(op.result, op.place, op.access, map.type(op.view)) : op;
+    }
+    const stored = rows.places.at(op.place);
+    let place = op.place;
+    if (!stored.type.same(type) && !fields.types.kind(type).same(kindUnion)) {
+        let steps = new IdList<Step>();
+        for (let i: uint32 = 0; i < stored.steps.count; i += 1) {
+            steps.append(rows.pool.at(stored.steps, i));
+        }
+        steps.append(rows.steps.add(new ArmStep(type)));
+        const path = rows.pool.run(steps);
+        place = rows.places.add(new Place(stored.root, path, type));
+    }
+    if (is<Borrow>(op)) {
+        return new Borrow(op.result, place, op.access, type);
+    }
+    return is<Copy>(op) ? new Copy(op.result, place) : new Move(op.result, place);
+}
+
 function operation(
     fields: SharedFields,
     map: Relocation,
@@ -163,10 +186,14 @@ function operation(
     if (is<Write>(op)) {
         return new Write(op.place, map.taken(op.value), op.view === null ? null : map.type(op.view));
     }
-    if (is<Borrow>(op)) {
-        return new Borrow(op.result, op.place, op.access, map.type(op.view));
+    if (is<Borrow | Copy | Move>(op)) {
+        return prepared(fields, map, op, rows);
     }
     if (is<Call>(op)) {
+        const applied = map.selected(position);
+        if (applied !== null) {
+            return new Call(output(fields, rows, op.result), applied.target, op.inputs);
+        }
         return call(fields, map, op, rows);
     }
     if (is<Arithmetic>(op)) {
@@ -266,7 +293,7 @@ export function substitute(
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
-        result.slots.add(new Slot(slot.role, map.type(slot.type), slot.content, slot.name, slot.scope));
+        result.slots.add(new Slot(slot.role, map.view(i) ?? map.type(slot.type), slot.content, slot.name, slot.scope));
     }
     for (let i: uint32 = 0; i < rows.members.count(); i += 1) {
         const member = rows.members.at(new Id<MemberField>(i));
@@ -294,6 +321,12 @@ export function substitute(
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
+        if (is<Call>(own) && own.result !== null) {
+            const selectedCall = map.selected(i);
+            if (selectedCall !== null && selectedCall.widen !== null) {
+                kept.widen(id, selectedCall.widen);
+            }
+        }
         // A generic payload read can close to a view of several arms.
         // Its place now names the actual storage, its result the view.
         const read = is<Borrow>(own) ? own.place : is<Copy>(own) ? own.place : is<Move>(own) ? own.place : null;
