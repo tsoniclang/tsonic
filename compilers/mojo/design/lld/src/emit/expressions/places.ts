@@ -37,7 +37,7 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
     design();
 }
 
-/** [lld] Direct native read carrier at a selected binding. Use the declaration mode of that binding, since observing an owned place in read mode does not change its native representation. */
+/** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
 export function readCarrier(reading: Reading, use: Use): boolean {
     design();
 }
@@ -47,7 +47,7 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     design();
 }
 
-/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. */
+/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. Use loanBacking before placing a saved pointer in its own binding. Prepare a read sum in its declared representation before saving. A copied or moved operand uses the selected whole backing. Lend its owner before changing the set of read arms. */
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -78,12 +78,22 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     design();
 }
 
-/** [lld] Read the type of an owned sum in the selected save or whole backing. It has already received its arm at save time. A call uses this answer to lend a stored owner to a read formal. */
+/** [lld] Read the type of a sum in the selected save or whole backing. It has already received its arm at save time. The selected save may itself be a read carrier. */
 export function savedUnion(reading: Reading, use: Use): TypeId | null {
     design();
 }
 
 /** [lld] Supply the actual native input type after observation to declarations, stores and returns. Use savedUnion when present, otherwise the expression type. */
 export function deliveredType(reading: Reading, use: Use): TypeId {
+    design();
+}
+
+/** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. */
+export function deliveredRead(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before unionInput. */
+export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

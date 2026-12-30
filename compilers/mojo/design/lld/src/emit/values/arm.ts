@@ -47,3 +47,8 @@ export function maybeValue(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Convert an owner to its native read representation once. An indirect optional lends the present payload. A tagged owner lends its fields. An arm already represented by value needs no operation. */
+export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    design();
+}
