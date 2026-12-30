@@ -11,6 +11,12 @@ import { type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 
+// Iterate declared parameters and nested entries in source order. Start at
+// the parameter list and resume one node after the binder just returned.
+export function nextBinder(syntax: Syntax, list: NodeId, start: uint32): NodeId | null {
+    design();
+}
+
 export function boundCount(syntax: Syntax, binder: NodeId): uint32 {
     design();
 }
