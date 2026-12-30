@@ -170,6 +170,8 @@ export class Invocation implements ImplicitlyCopyable {
             this.inputs = data;
         } else if (is<CallArguments>(data)) {
             this.inputs = data.inputs;
+        } else if (is<Call>(data)) {
+            this.inputs = data.inputs;
         } else if (is<TypeApplication>(data)) {
             this.inputs = new Siblings(0, 0);
         } else {
