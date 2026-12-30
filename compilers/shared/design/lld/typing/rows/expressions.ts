@@ -29,9 +29,9 @@ export type ExpressionId = Id<TypedExpression>;
 export class ModuleRead implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly site: NodeId;
-    readonly value: Scalar | null;
+    readonly value: Scalar | string | null;
 
-    constructor(position: uint32, site: NodeId, value: Scalar | null) {
+    constructor(position: uint32, site: NodeId, value: Scalar | string | null) {
         design();
     }
 }
