@@ -113,6 +113,48 @@ test("a field with the wrong generic argument fails at the declaration", () => {
     assert.match(errors, /src\/box\.ts:\d+:5 MOJO_LINK .*items needs List\[List\[/);
 });
 
+for (const [name, owner, source, problem] of [
+    ["stored", "ImmOrigin", "O", null],
+    ["wrong-mode", "MutOrigin", "O", /MOJO_LINK .*View.*ImmOrigin/],
+    ["wrong-provider", "ImmOrigin", "P", /MOJO_LINK .*view/],
+]) {
+    test("native origin " + name, () => {
+        const at = placed("native-origin-" + name, "test/command/hello", []);
+        writeFileSync(join(at, "src/__init__.mojo"), "");
+        writeFileSync(
+            join(at, "src/source.mojo"),
+            `struct View[O: ${owner}](Movable):
+    var n: Int32
+
+    def __init__(out self, n: Int32):
+        self.n = n
+
+def view[O: ImmOrigin, P: ImmOrigin](ref[O] x: Int32, ref[P] y: Int32) -> View[${source}]:
+    return View[${source}](x + y)
+`,
+        );
+        writeFileSync(
+            join(at, "src/main.ts"),
+            `import { View as NativeView, view as nativeView } from "./source.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: NativeView, category: "owner", release: "platform" }));
+declare class View { private readonly n: borrow<int32>; }
+attr(native({ binds: nativeView, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { x: native({ escapes: "result" }), y: native({ escapes: "no" }) });
+declare function view(x: int32, y: int32): origins<View, x>;
+export function main(): void {
+    const x: int32 = 11;
+    const y: int32 = 31;
+    const held = view(x, y);
+}
+`,
+        );
+        const { code, errors } = run(at, "build");
+        assert.equal(code, problem === null ? 0 : 1, errors);
+        if (problem !== null) assert.match(errors, problem);
+    });
+}
+
 test("a Mojo caller imports a library by its public function and record aliases", () => {
     const at = placed("public names", "test/command/hello", []);
     const source = [

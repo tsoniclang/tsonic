@@ -19,7 +19,7 @@ import {
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
-import { loanForm, loanMaybe, loanPointer } from "../layout/loan.js";
+import { NativeOrigins, loanForm, loanMaybe, loanPointer } from "../layout/loan.js";
 import { onlyArm } from "../layout/union.js";
 import { concat, decimal } from "../platform/format.js";
 import { RuntimeName } from "../runtime/catalog.js";
@@ -186,13 +186,10 @@ function callableInput(external: External, position: uint32, takes: boolean): bo
 function resultProviders(program: Program, external: External): List<uint32> {
     const signature = external.signature;
     let result = createList<uint32>();
-    if (signature.content.owned()) {
-        return move(result);
-    }
     const binding = program.types.binding(signature.origins);
     for (let i: uint32 = 0; i < binding.count(); i += 1) {
         const source = binding.at(i);
-        if (source.fieldCount() !== 0) {
+        if (!signature.content.owned() && source.fieldCount() !== 0) {
             continue;
         }
         const parameter = source.parameter;
@@ -244,6 +241,7 @@ export class ExternalType {
     readonly source: string;
     readonly start: uint32;
     readonly name: string;
+    readonly origins: NativeOrigins;
     // How many type arguments it has.
     readonly parameters: uint32;
     readonly identity: boolean;
@@ -258,6 +256,7 @@ export class ExternalType {
         this.source = module.name;
         this.start = site.start;
         this.name = layout.name;
+        this.origins = new NativeOrigins(program, layout.type);
         this.parameters = program.types.argumentCount(layout.type);
         this.identity = layout.form.compares;
         this.receiver = nativeClass(program, names, layout, layout.type, structName(names, id, layout.name));
@@ -352,7 +351,8 @@ function nativeClass(
     name: string,
 ): string {
     const count = program.types.argumentCount(type);
-    if (count === 0) {
+    const origins = new NativeOrigins(program, type);
+    if (count === 0 && !origins.reads && !origins.changes) {
         return name;
     }
     let text = concat(name, "[");
@@ -364,6 +364,12 @@ function nativeClass(
         const value = nativeCount(program, part);
         const known = value === null ? signatureType(program, names, external, part) : decimal(value);
         text = concat(text, known === "" ? argumentName(part) : known);
+    }
+    if (origins.reads) {
+        text = concat(text, count === 0 ? "@ImmOrigin" : ", @ImmOrigin");
+    }
+    if (origins.changes) {
+        text = concat(text, count === 0 && !origins.reads ? "@MutOrigin" : ", @MutOrigin");
     }
     return concat(text, "]");
 }

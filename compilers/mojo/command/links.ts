@@ -120,10 +120,22 @@ function classes(
             output.refuseAt(item.instance, item.source, item.start, code, `${row.module} has no struct ${row.name}`);
             return;
         }
-        if (struct.parameters.len() !== item.parameters) {
-            const reason = `${row.name} needs ${item.parameters} type parameter(s), found ${struct.parameters.len()}`;
+        const afterRead: uint32 = item.origins.reads ? item.parameters + 1 : item.parameters;
+        const count: uint32 = item.origins.changes ? afterRead + 1 : afterRead;
+        if (struct.parameters.len() !== count) {
+            const reason = `${row.name} needs ${count} parameter(s) including origins, found ${struct.parameters.len()}`;
             output.refuseAt(item.instance, item.source, item.start, code, reason);
             return;
+        }
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const bound = struct.parameters[j].bound;
+            const expected = j < item.parameters ? "" : j < afterRead ? "ImmOrigin" : "MutOrigin";
+            if (expected === "" ? bound === "ImmOrigin" || bound === "MutOrigin" : bound !== expected) {
+                const need = expected === "" ? "a type or value" : expected;
+                const reason = `${row.name} parameter ${j + 1} needs ${need}, found ${bound}`;
+                output.refuseAt(item.instance, item.source, item.start, code, reason);
+                return;
+            }
         }
         if (item.identity && !struct.identifiable) {
             output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
