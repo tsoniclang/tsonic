@@ -7,24 +7,22 @@ import type { SharedField } from "@core/bodies/expressions";
 import type { Forms } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { kindCallable } from "@types/domains/domains";
 import { concat } from "../../platform/format.js";
-import { absence, loanPath, partName, unionPath, nullable, tagged } from "../../layout/union.js";
-import { readPassing } from "@types/rows/type-rows";
-import { pointer } from "../../layout/loan.js";
+import { absence, loanPath, nullable, partName, tagged, unionPath } from "../../layout/union.js";
 import {
+    Builtin,
     Common,
-    Field,
+    type Expression,
     Extract,
-    Method,
+    Field,
     Load,
+    Method,
+    Optional,
     Payload,
     Projection,
     VariantPath,
-    Builtin,
-    type Expression,
-    Optional,
 } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -144,7 +142,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
             );
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
-        if (!pointer(forms.program, arm, readPassing, forms.layout)) {
+        if (!forms.layout.pointer(arm, readPassing)) {
             return item;
         }
         return tree.expressions.add(new Load(item, false));

@@ -2,12 +2,10 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import { rowAt, rowCount } from "@platform/list";
-import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup } from "@program/targets/control/cleanup";
-import { is, move, type owned } from "@platform/core";
-import type { borrow, uint32 } from "@platform/core";
+import { type borrow, is, move, type owned, type uint32 } from "@platform/core";
 import type { Domain, SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 
@@ -17,7 +15,7 @@ export function selectedBody(selection: Selection, number: uint32, domain: Domai
 
 function borrowedInput(program: Program, layout: Layout, body: SelectedBody, id: BindingRef): boolean {
     const input = body.binding(id);
-    return !input.mode.owned() && (pointer(program, input.type, input.mode, layout) || layout.lifetime(input.type));
+    return !input.mode.owned() && (layout.pointer(input.type, input.mode) || layout.lifetime(input.type));
 }
 
 export function callerLoan(program: Program, layout: Layout, body: SelectedBody): boolean {

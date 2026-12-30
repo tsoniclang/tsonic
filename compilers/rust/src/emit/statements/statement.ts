@@ -28,7 +28,6 @@ import {
     writeChain,
 } from "./exits.js";
 import { Call, type ExpressionKind, FunctionValue, Literal, Read, Wait } from "@core/bodies/expressions";
-import { pointer } from "../../layout/loan.js";
 import {
     Absurd,
     Address,
@@ -911,7 +910,7 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
     if (previous !== null) {
         point(frame, page, previous.old);
         const old = page.body.binding(previous.saved);
-        const observed = pointer(page.program, old.type, old.mode, page.layout)
+        const observed = page.layout.pointer(old.type, old.mode)
             ? frame.expression(new Address(place, old.mode.mutable(), true))
             : page.layout.bitwise(old.type)
               ? place

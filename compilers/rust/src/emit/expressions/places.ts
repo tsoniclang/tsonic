@@ -39,7 +39,7 @@ import {
 import { absence } from "../../layout/union.js";
 import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
 import { storedView } from "../values/union.js";
-import { pointer, resultPassing } from "../../layout/loan.js";
+import { resultPassing } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -119,11 +119,7 @@ export function selectPlace(
             const fixed = page.program.types.kind(type).same(kindArray);
             result = frame.expression(new Element(result, index, write, null, fixed));
         } else if (is<Deref>(part)) {
-            if (
-                previousReference ||
-                frame.tree.isReference(result) ||
-                pointer(page.program, type, readPassing, page.layout)
-            ) {
+            if (previousReference || frame.tree.isReference(result) || page.layout.pointer(type, readPassing)) {
                 result = frame.expression(new Load(result, true));
             }
         } else {
@@ -202,7 +198,7 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
             return false;
         }
         const member = page.program.field(page.program.at(fields, kind.part.position));
-        return pointer(page.program, member.type, member.content, page.layout);
+        return page.layout.pointer(member.type, member.content);
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return false;
@@ -214,15 +210,10 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
         }
         return (
             is<Callable>(kind.target.target) &&
-            pointer(
-                page.program,
-                expression.type,
-                resultPassing(page.program.types.resultBinding(signature).access),
-                page.layout,
-            )
+            page.layout.pointer(expression.type, resultPassing(page.program.types.resultBinding(signature).access))
         );
     }
-    return pointer(page.program, expression.type, signature.content, page.layout);
+    return page.layout.pointer(expression.type, signature.content);
 }
 
 // Rust takes a mutable place through every owner up to the first stored address. An item of a list
@@ -299,29 +290,17 @@ function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId)
     return value;
 }
 
-export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const observation = eventAt(page.body, use.observe);
-    proceed(frame, page, observation.point);
+// The place that a store or a mutable loan reaches, with the write marked at its root.
+function changedPlace(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    selected: ExpressionId,
+): ExpressionId {
     const place: borrow<Location | null> = projectionPlace(page, use);
-    const expression = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
-    let selectedPlace = value;
-    if (is<Read>(kind)) {
-        const name = kind.root;
-        const form = page.body.form;
-        if (
-            is<BindingRef>(name) &&
-            (frame.tree.bindings.at(frame.name(name)).manual ||
-                (is<ConstructorBody>(form) && form.receiver.position === name.position))
-        ) {
-            if (is<MoveValue>(use.access)) {
-                return ownerValue(frame, name, true, false);
-            }
-            if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
-                selectedPlace = ownerValue(frame, name, false, true);
-            }
-        }
-    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    let selectedPlace = selected;
     const backing: borrow<Location | null> = use.wholeBacking;
     if (place === null && use.mode.mutable() && is<Read>(kind) && backing !== null) {
         const root = backing.root;
@@ -355,6 +334,33 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             }
         }
     }
+    return selectedPlace;
+}
+
+export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const observation = eventAt(page.body, use.observe);
+    proceed(frame, page, observation.point);
+    const place: borrow<Location | null> = projectionPlace(page, use);
+    const expression = page.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    let selectedPlace = value;
+    if (is<Read>(kind)) {
+        const name = kind.root;
+        const form = page.body.form;
+        if (
+            is<BindingRef>(name) &&
+            (frame.tree.bindings.at(frame.name(name)).manual ||
+                (is<ConstructorBody>(form) && form.receiver.position === name.position))
+        ) {
+            if (is<MoveValue>(use.access)) {
+                return ownerValue(frame, name, true, false);
+            }
+            if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
+                selectedPlace = ownerValue(frame, name, false, true);
+            }
+        }
+    }
+    selectedPlace = changedPlace(frame, page, use, value, selectedPlace);
     if (is<SelectOnly>(use.access)) {
         return selectedPlace;
     }
@@ -366,7 +372,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         if (!is<Immediate>(use.activation) || readAddress(frame, page, use, selectedPlace)) {
             return selectedPlace;
         }
-        if (!pointer(page.program, expression.type, use.mode, page.layout)) {
+        if (!page.layout.pointer(expression.type, use.mode)) {
             return selectedPlace;
         }
         // A reference-class literal must have a distinct address even when
@@ -388,7 +394,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         is<CopyValue>(use.access) &&
         use.mode.read() &&
         use.save === null &&
-        pointer(page.program, page.body.expression(use.expression).type, use.mode, page.layout)
+        page.layout.pointer(page.body.expression(use.expression).type, use.mode)
     ) {
         if (readAddress(frame, page, use, value)) {
             return value;

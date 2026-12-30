@@ -3,20 +3,18 @@ import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice } from "@types/domains/domains";
-
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
-import { siteOf, type Refusal } from "@program/targets/refusal";
+import { type Refusal, siteOf } from "@program/targets/refusal";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { AsyncSequence, Host, SequenceBody, Task } from "@program/targets/control/bodies";
 import { scalarType } from "../../layout/shape.js";
-import { pointer } from "../../layout/loan.js";
 import { originIndex } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { carriesAddress, contentType, type Forms } from "../types/typing.js";
+import { type Forms, carriesAddress, contentType } from "../types/typing.js";
 
 // Only the parameters in the result contract share the lifetime of the
 // returned reference. A scalar read passed by value has no reference.
@@ -72,8 +70,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const instance = forms.program.instance(entry.instance);
     const item = forms.layout.routines.at(entry.instance);
     const signature = instance.signature;
-    const loan =
-        !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
+    const loan = !signature.content.owned() && forms.layout.pointer(signature.result, signature.content);
     const selection: borrow<Selection> = forms.layout.selection;
     const body = selection.facts.bodies.instance(entry.instance);
     const form = selection.body(body, new Host()).form;

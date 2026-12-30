@@ -8,18 +8,26 @@ import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
-
-import { kindAsyncSequence, kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import {
+    kindAsyncSequence,
+    kindCallable,
+    kindInterface,
+    kindSlice,
+    kindTask,
+    kindUnion,
+    steps,
+} from "@types/domains/domains";
+import { type PassingMode, type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
 import type { RoutineName } from "../tree/routine.js";
+import { absence } from "./union.js";
 
 export class RoutineNames {
     private positions: Uint32Vector;
@@ -279,13 +287,43 @@ export class Layout {
                 if (!edge.support || mode === null) {
                     continue;
                 }
-                if (pointer(program, edge.type, mode, this) || viewAddress(program, this, edge.type)) {
+                if (this.pointer(edge.type, mode) || this.viewAddress(edge.type)) {
                     this.lifetimes.replace(i, 1);
                     break;
                 }
             }
         }
         contents.named().spread(this.lifetimes);
+    }
+
+    // The rules of the plain types, for a loan as this program represents it. A slice needs no address of
+    // its own, and a callable value without an environment is a function pointer.
+    pointer(type: TypeId, mode: PassingMode): boolean {
+        if (mode.read()) {
+            if (this.sliced(type)) {
+                return false;
+            }
+            if (this.program.types.kind(type).same(kindCallable) && this.arrow(this.program, type).pointer) {
+                return false;
+            }
+        }
+        return pointer(this.program, type, mode);
+    }
+
+    viewAddress(type: TypeId): boolean {
+        if (this.sliced(type)) {
+            return true;
+        }
+        if (!this.program.types.kind(type).same(kindUnion)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.program.types.memberCount(type); i += 1) {
+            const part = this.program.types.member(type, i);
+            if (!absence(this.program, part) && (this.sliced(part) || this.pointer(part, readPassing))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The result stays in the task until claimed or released on close.

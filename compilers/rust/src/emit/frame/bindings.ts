@@ -1,15 +1,10 @@
 import { publicIdentifier } from "../../selection/names.js";
-import { pointer } from "../../layout/loan.js";
-import type { Storage as SharedStorage } from "@program/targets/control/bodies";
-import { rowAt, rowCount, appendRow, createList } from "@platform/list";
-import { move } from "@platform/core";
-import { Binding as Name, LocalName, Member } from "../../tree/binding.js";
-
+import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { type borrow, move, type mut, type uint32 } from "@platform/core";
+import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
-import type { borrow, mut, uint32 } from "@platform/core";
-import type { List } from "@platform/list";
-import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -56,7 +51,7 @@ export function homes(
         }
         const optional = member === null ? store.conditional && explicitEnd : store.movesOutOfCapture;
         const home = tree.bindings.add(new Name(null, name, optional, member));
-        if (pointer(program, row.type, row.mode, layout)) {
+        if (layout.pointer(row.type, row.mode)) {
             tree.markReference(home);
         }
         appendRow(result, new Home(explicitEnd, vacant));

@@ -1,22 +1,17 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
-import type { List } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Input } from "@core/storage/signature";
 import { Host } from "@program/targets/control/bodies";
-import { type ClosureKey, type DeliveryKey } from "@core/storage/key";
-import { rowCount, rowAt } from "@platform/list";
+import type { ClosureId, ClosureKey, DeliveryKey } from "@core/storage/key";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { pointer, viewAddress } from "./loan.js";
-import type { ClosureId } from "@core/storage/key";
-
 import type { Selection } from "@program/targets/control/select";
-
-import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
+import { kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
-
-import { is, type mut, type borrow, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 
 export function environmentName(id: ClosureId): string {
@@ -115,8 +110,8 @@ export class Environments {
                     this.mutable.replace(type.position, 1);
                 }
                 if (
-                    pointer(program, capture.type, capture.content, null) ||
-                    (capture.content.read() && viewAddress(program, null, capture.type)) ||
+                    pointer(program, capture.type, capture.content) ||
+                    (capture.content.read() && viewAddress(program, capture.type)) ||
                     selected.facts.contents.containsLoan(capture.type)
                 ) {
                     this.scope(number, true);

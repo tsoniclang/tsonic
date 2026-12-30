@@ -18,7 +18,6 @@ import { BindingRef } from "@core/bodies/structure";
 import type { CallSignature } from "@core/storage/signature";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { deliverUnion } from "../values/union.js";
-import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -113,7 +112,7 @@ export function handoff(
         if (deferred || held) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
-            if (pointer(page.program, type, use.mode, page.layout) && (held || !frame.tree.isReference(value))) {
+            if (page.layout.pointer(type, use.mode) && (held || !frame.tree.isReference(value))) {
                 values.replace(i, borrowPlace(frame, page, use, value, false));
             }
         }
@@ -126,12 +125,7 @@ export function handoff(
                 i - offset < page.program.types.parameterCount(signature)
             ) {
                 wanted = page.program.types.parameterType(signature, i - offset);
-                address = pointer(
-                    page.program,
-                    wanted,
-                    page.program.types.parameterAccess(signature, i - offset),
-                    page.layout,
-                );
+                address = page.layout.pointer(wanted, page.program.types.parameterAccess(signature, i - offset));
             } else if (is<MachineTarget>(call.target.target)) {
                 const operation = call.target.target.operation;
                 if (is<ReplaceValue>(operation) && i === 1) {
@@ -148,7 +142,7 @@ export function handoff(
             if (slot < signature.inputs.count) {
                 const input = page.program.input(page.program.at(signature.inputs, slot));
                 wanted = input.type;
-                address = pointer(page.program, input.type, input.content, page.layout);
+                address = page.layout.pointer(input.type, input.content);
             }
         }
         if (wanted !== null) {

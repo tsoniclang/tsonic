@@ -15,7 +15,6 @@ import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
-import { pointer } from "../../layout/loan.js";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import type { Program } from "@program/rows/program";
@@ -290,17 +289,12 @@ export function convertUnion(
         const from = tag(frame.tree, forms, source.type, arm, source.loan);
         const to = tag(frame.tree, forms, target, arm, read);
         let action = "same";
-        if (
-            source.loan &&
-            !read &&
-            pointer(page.program, arm, readPassing, page.layout) &&
-            page.program.implicit(arm)
-        ) {
+        if (source.loan && !read && page.layout.pointer(arm, readPassing) && page.program.implicit(arm)) {
             action = page.layout.boxes.has(arm) ? "rebox" : "clone";
         } else if (reference && !absence(page.program, arm)) {
             if (page.layout.boxes.has(arm)) {
                 action = "block";
-            } else if (!pointer(page.program, arm, readPassing, page.layout)) {
+            } else if (!page.layout.pointer(arm, readPassing)) {
                 action = "scalar";
             }
         }

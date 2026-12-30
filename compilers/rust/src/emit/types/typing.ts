@@ -1,35 +1,32 @@
-import { carrierWord, type Carrier } from "@types/rows/carrier";
+import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { startsAt, sliceUnits, scalarAt, unitLength } from "@platform/strings";
+import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { arrowPath, identifier } from "../../selection/names.js";
 import { concat, decimal } from "../../platform/format.js";
 import { readPath, viewPath } from "../../layout/view.js";
 import {
-    kindStaticValue,
-    kindUInt32,
-    kindString,
-    kindUnion,
-    kindTask,
-    kindSequence,
-    kindAsyncSequence,
-    kindInterface,
-    kindCallable,
     kindArray,
+    kindAsyncSequence,
+    kindCallable,
+    kindInterface,
     kindList,
+    kindSequence,
     kindSlice,
+    kindStaticValue,
+    kindString,
+    kindTask,
+    kindUInt32,
+    kindUnion,
 } from "@types/domains/domains";
-import { readPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-
+import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { pointer, viewAddress } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
-
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -238,7 +235,7 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
         return null;
     }
     const value = tree.types.at(storage);
-    if (!pointer(forms.program, id, mode, forms.layout)) {
+    if (!forms.layout.pointer(id, mode)) {
         return value;
     }
     const inner = value.inner;
@@ -247,7 +244,7 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
 }
 
 export function carriesAddress(forms: Forms, id: TypeId): boolean {
-    return viewAddress(forms.program, forms.layout, id);
+    return forms.layout.viewAddress(id);
 }
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
@@ -256,7 +253,7 @@ export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
         view.lifetime = true;
         return view;
     }
-    if (!pointer(forms.program, id, readPassing, forms.layout)) {
+    if (!forms.layout.pointer(id, readPassing)) {
         return valueType(tree, forms, id);
     }
     const payload = forms.program.types.kind(id).same(kindInterface)

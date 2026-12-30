@@ -4,8 +4,8 @@ import { structNames } from "./members.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, type ImplicitlyCopyable, move, type uint32 } from "@platform/core";
-import { appendRow, createList, type List } from "@platform/list";
+import { type ImplicitlyCopyable, type borrow, move, type uint32 } from "@platform/core";
+import { type List, appendRow, createList } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
@@ -53,7 +53,7 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly callbackResult: string | null;
 
     constructor(program: Program, names: StructNames, type: TypeId, content: PassingMode) {
-        this.convention = pointer(program, type, content, null) ? (content.mutable() ? "&mut" : "&") : "value";
+        this.convention = pointer(program, type, content) ? (content.mutable() ? "&mut" : "&") : "value";
         this.type = nativeName(program, names, type);
         const kind = program.types.kind(type);
         this.callback = kind.same(kindCallable);

@@ -10,7 +10,6 @@ import {
     signalCompleted,
 } from "@program/targets/control/bodies";
 import { absence, nullable } from "../../layout/union.js";
-import { pointer } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { readPassing } from "@types/rows/type-rows";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
@@ -208,7 +207,7 @@ function finishUse(
             is<Immediate>(use.activation) &&
             saved.mode.owned() &&
             saved.storage.conditional &&
-            (pointer(page.program, saved.type, use.mode, page.layout) ||
+            (page.layout.pointer(saved.type, use.mode) ||
                 (use.mode.read() && page.program.types.kind(saved.type).same(kindUnion)));
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
@@ -229,7 +228,7 @@ function finishUse(
     }
     if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
         const home = page.body.binding(temporary);
-        if (home.mode.owned() && pointer(page.program, home.type, use.mode, page.layout)) {
+        if (home.mode.owned() && page.layout.pointer(home.type, use.mode)) {
             if (use.mode.mutable()) {
                 const name = frame.name(temporary);
                 frame.tree.markWrite(name);
@@ -408,7 +407,7 @@ function writeProjection(
         return frame.expression(new Field(value, name));
     }
     if (is<ThroughLoan>(part)) {
-        return pointer(page.program, type, node.base.mode, page.layout) || frame.tree.isReference(value)
+        return page.layout.pointer(type, node.base.mode) || frame.tree.isReference(value)
             ? frame.expression(new Load(value, true))
             : value;
     }
@@ -603,7 +602,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         consumer.mode.owned() &&
         storedView(page, node.left) &&
         page.program.implicit(inner) &&
-        pointer(page.program, inner, readPassing, page.layout);
+        page.layout.pointer(inner, readPassing);
     const acquire = node.acquire;
     const saved = node.left.save;
     let test = copy ? frame.expression(new Method(left, "cloned")) : left;

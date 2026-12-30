@@ -1,42 +1,49 @@
-import { written, handled, testEdges } from "../frame/events.js";
+import { contextIndex, eventAt, handled, outcomesAt, testEdges, written } from "../frame/events.js";
 import {
     nativeSignal,
-    signalLeft,
     signalCompleted,
-    signalFailed,
     signalExhausted,
+    signalFailed,
+    signalLeft,
 } from "@program/targets/control/bodies";
-import { continues, excludesMiss, proceed } from "../statements/exits.js";
+import { continues, depart, excludesMiss, proceed, splitSignal, unchanged } from "./exits.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
-import { NextItem, Branch } from "../../tree/statement.js";
+import {
+    Branch,
+    Evaluate,
+    Hold,
+    Traversal as NativeLoop,
+    NextItem,
+    Request,
+    RequestExits,
+    exitLoop,
+} from "../../tree/statement.js";
 import { Point, samePoint } from "@core/bodies/structure";
-import type { ImplicitlyCopyable } from "@platform/core";
+import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
 import type { Binding } from "../../tree/binding.js";
-import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { Protocol, Loop } from "@core/bodies/statements";
-import type { Outcome, Departure } from "@program/targets/control/events";
-import { Error, is, type uint32 } from "@platform/core";
+import { Cursor, Elements, type Loop, Producer, type Protocol, Scalars, type Traversal } from "@core/bodies/statements";
+import {
+    BreakTo,
+    CopyValue,
+    type Departure,
+    Impossible,
+    type ItemDelivery,
+    MoveValue,
+    type Outcome,
+    Path,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
-import { Cursor, Elements, Producer, Scalars } from "@core/bodies/statements";
-import { Path, BreakTo, Impossible, MoveValue, CopyValue } from "@program/targets/control/events";
-import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoop } from "../../tree/statement.js";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion } from "../values/union.js";
 import { Load, Method, Negated } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
-import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { suspend } from "../suspension/resume.js";
-import { depart, unchanged, splitSignal } from "./exits.js";
-
-import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-import type { Traversal } from "@core/bodies/statements";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
 export class TraversalInput implements ImplicitlyCopyable {
     readonly label: uint32;
@@ -131,7 +138,7 @@ export function request(
         !scalar &&
         !view &&
         !is<MoveValue>(access) &&
-        (is<CopyValue>(access) || !pointer(page.program, binding.type, binding.mode, page.layout));
+        (is<CopyValue>(access) || !page.layout.pointer(binding.type, binding.mode));
     let iter = source;
     const collectionType = page.body.expression(loop.source.expression).type;
     if (scalar) {

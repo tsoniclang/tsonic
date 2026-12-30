@@ -1,32 +1,32 @@
-import { inputLoan, type InputLoan } from "../layout/origins.js";
-import { pointer, viewAddress } from "../layout/loan.js";
-import type { RoutineName } from "../tree/routine.js";
+import { type InputLoan, inputLoan } from "../layout/origins.js";
+import { type Effects, Routine, type RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
-import type { borrow } from "@platform/core";
-import type { Signature } from "@program/targets/control/bodies";
-import { Binding } from "../tree/binding.js";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import {
+    AsyncSequence,
+    type Domain,
+    Executor,
+    type SelectedBody,
+    SequenceBody,
+    type Signature,
+    Task,
+} from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type InstanceKey, type ClosureKey } from "@core/storage/key";
-import { type BindingRef } from "@core/bodies/structure";
-import { is } from "@platform/core";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
-import { SequenceBody, AsyncSequence, Task, Executor } from "@program/targets/control/bodies";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import { concat } from "../platform/format.js";
 import { closureName } from "../selection/names.js";
 import { internal } from "../selection/diagnostic.js";
-import { Type, Parameter } from "../tree/type.js";
+import { Parameter, Type } from "../tree/type.js";
 import { writeBody } from "./body.js";
-import { contentType, Forms } from "./types/typing.js";
-
-import type { mut, uint32 } from "@platform/core";
-import type { Domain, SelectedBody } from "@program/targets/control/bodies";
+import { Forms, contentType } from "./types/typing.js";
 import type { Link } from "./frame/link.js";
 import type { Frame } from "./frame/frame.js";
 import { Refusal } from "@program/targets/refusal";
-import { Routine, type Effects } from "../tree/routine.js";
 import type { Block } from "../tree/block.js";
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
@@ -53,9 +53,9 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const bound =
         (result.mode.owned() && page.layout.lifetime(outputType)) ||
         (origins.count() !== 0 &&
-            (pointer(page.program, outputType, result.mode, page.layout) ||
+            (page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
-                (result.mode.read() && viewAddress(page.program, page.layout, outputType))));
+                (result.mode.read() && page.layout.viewAddress(outputType))));
     const output = contentType(frame.tree, forms, outputType, result.mode, bound);
     if (output === null) {
         return internal("selected result representation", body.definition.site);
