@@ -14,15 +14,15 @@ await checkContract((cwd, words, options) => launch(process.execPath, [invented]
 
 const { checkPackages } = await shared("packages.mjs");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-// Common, platform and generated service sources requested by the driver.
-const preludeModules = 117;
+// Common, platform and generated service sources that the settings of `new` and the driver request.
+const newModules = 119;
 checkPackages(folder, {
     name: "mojo",
-    preludeModules,
+    newModules,
     version,
     handbook: "mojo",
     next: "mojo build -I out/mojo out/mojo/start.mojo -o app",
-    prepare: cwd => environment(cwd),
+    prepare: cwd => environment(cwd, [], { common: true }),
     command: (cwd, words) => launch(command[0], command.slice(1), cwd, words),
     start(cwd, output) {
         const result = runBuilt(cwd, output);

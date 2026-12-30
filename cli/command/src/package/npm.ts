@@ -6,6 +6,32 @@ import { cwd } from "node:process";
 import { Installed } from "../target";
 import { jsonOf, ObjectValue } from "./metadata";
 
+// The settings that `new` writes import from this package.
+export const commonPackage = "@tsonic/common";
+
+const groups: string[4] = ["dependencies", "optionalDependencies", "peerDependencies", "devDependencies"];
+
+// Whether package.json in this folder names the package, installed or not.
+export function dependsOn(folder: string, name: string): boolean {
+    const path = join(folder, "package.json");
+    if (!existsSync(path)) {
+        return false;
+    }
+    const file = jsonOf(readFileSync(path, "utf8"));
+    for (const group of groups) {
+        const rows: borrow<ObjectValue | null> = file.object(group);
+        if (rows === null) {
+            continue;
+        }
+        for (const key of rows.names()) {
+            if (key === name) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 export function installedAt(name: string, folder: string): string | null {
     let at = folder;
     while (true) {
