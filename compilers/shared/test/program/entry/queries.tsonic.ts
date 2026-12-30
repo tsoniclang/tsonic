@@ -15,7 +15,7 @@ import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vect
 import type { Body } from "../../../src/core/bodies/body.js";
 import { terminalForm } from "../../../src/core/bodies/function.js";
 import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
-import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
+import type { ClassLayout, Field, InterfaceLayout } from "../../../src/core/storage/layout.js";
 import { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { type Frame, type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
@@ -55,7 +55,9 @@ import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { ModuleKey } from "../../../src/source/project.js";
-import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import type { StepId } from "../../../src/types/domains/steps.js";
+import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
+import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import { checked } from "../../evaluate/client/checked.tsonic.js";
 
 export function instanceCount(program: Program): uint32 {
@@ -566,6 +568,40 @@ export function fieldFlags(program: Program, owner: uint32, position: uint32): s
     }
     const field = program.rows.fields.at(program.rows.pool.at(fields, position));
     return field.restricted ? (field.frozen ? "private readonly" : "private") : field.frozen ? "readonly" : "public";
+}
+
+// The fields that the origins of each function with this result name, one path for each origin.
+export function originFields(program: Program, owner: uint32): string {
+    let text = createText();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        const signature = program.instance(new Id<InstanceKey>(i)).signature;
+        if (signature.result.position !== owner) {
+            continue;
+        }
+        const binding = program.types.binding(signature.origins);
+        for (let row: uint32 = 0; row < binding.count(); row += 1) {
+            appendText(text, (binding.at(row).parameter ?? 0) === 0 ? " 0:" : " 1:");
+            let type = signature.result;
+            for (let depth: uint32 = 0; depth < binding.at(row).fieldCount(); depth += 1) {
+                const part = fieldAt(program, type, binding.field(row, depth));
+                appendText(text, ".");
+                appendText(text, part.name);
+                type = part.type;
+            }
+        }
+    }
+    return finishText(move(text));
+}
+
+function fieldAt(program: Program, type: TypeId, step: StepId): Field {
+    const fields = program.fieldsOf(type);
+    for (let i: uint32 = 0; fields !== null && i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        if (field.step.same(step)) {
+            return field;
+        }
+    }
+    throw new Error("A step names no field of the closed type");
 }
 
 // Observe the same root selection a native emitter makes, without reconstructing alias syntax.

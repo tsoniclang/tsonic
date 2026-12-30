@@ -21,6 +21,7 @@ import { Releasing } from "../../../src/program/targets/releasing.js";
 import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindList, kindNominal } from "../../../src/types/domains/domains.js";
+import { declaredStep } from "../../../src/types/domains/steps.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
@@ -142,7 +143,9 @@ function graph(expose: boolean, storage: boolean): boolean {
     const spare = types.library(kindList, extra);
     const source = new Origin(new Id<Node>(1), roleWritten);
     rows.addName(new Id<Declaration>(1), "Node", source);
-    const children = rows.fields.add(new Field(null, "children", list, ownedPassing));
+    const children = rows.fields.add(
+        new Field(null, declaredStep(new Id<Declaration>(2)), "children", list, ownedPassing),
+    );
     const form = new ClassForm(false, null, false, null);
     const fields = rows.pool.single(children);
     rows.addClass(new ClassLayout(source, node, "Node", form, fields));
@@ -151,7 +154,9 @@ function graph(expose: boolean, storage: boolean): boolean {
     rows.addEvidence(list, false, false);
     rows.addName(new Id<Declaration>(0), "Ticket", source);
     const parts = expose
-        ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing)))
+        ? rows.pool.single(
+              rows.fields.add(new Field(null, declaredStep(new Id<Declaration>(3)), "values", matrix, ownedPassing)),
+          )
         : new Run<Field, ProgramPool>(0, 0);
     rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
     rows.addEvidence(t.ticket, false, false);

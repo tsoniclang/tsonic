@@ -56,6 +56,7 @@ allow(
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`,
 );
 allow("types/domains/integers", "whole");
+allow("types/domains/steps", "StepId");
 allow(
     "types/domains/numbers",
     `widthOf signedInteger fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`,

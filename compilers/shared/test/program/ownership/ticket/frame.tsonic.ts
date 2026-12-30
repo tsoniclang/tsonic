@@ -35,6 +35,7 @@ import {
 import { ModuleKey } from "../../../../src/source/project.js";
 import { Span } from "../../../../src/source/span.js";
 import { kindAbsence, kindBoolean, kindVoid } from "../../../../src/types/domains/domains.js";
+import { namedStep } from "../../../../src/types/domains/steps.js";
 import type { Types } from "../../../../src/types/formation/formation.js";
 import { RecordFields } from "../../../../src/types/rows/records.js";
 import { ownedPassing, ParameterList, type TypeId, type TypeRow } from "../../../../src/types/rows/type-rows.js";
@@ -56,7 +57,11 @@ function rights(types: mut<Types>, rows: mut<ProgramRows>, action: TypeId, place
     let parts = new IdList<CleanupPart>();
     for (let i: uint32 = 0; i < 2; i += 1) {
         const value = types.argument(type, i);
-        fields.append(rows.fields.add(new Field(null, types.fieldName(type, i), value, ownedPassing)));
+        fields.append(
+            rows.fields.add(
+                new Field(null, namedStep(types.recordNames(type), i), types.fieldName(type, i), value, ownedPassing),
+            ),
+        );
         parts.append(rows.parts.add(new FieldPart(i, value)));
     }
     parts.reverse();

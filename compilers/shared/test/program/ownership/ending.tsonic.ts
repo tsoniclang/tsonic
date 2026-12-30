@@ -92,6 +92,7 @@ import { categoryOwner } from "../../../src/source/facts.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindNominal, kindSequence } from "../../../src/types/domains/domains.js";
+import { declaredStep } from "../../../src/types/domains/steps.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { mutablePassing, ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { addRun, makeBody, makeFacts, ticketImports, ticketSites, TicketTypes } from "./ticket.tsonic.js";
@@ -206,7 +207,13 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     rows.addEvidence(ticket, false, false);
     rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const field = rows.fields.add(
-        new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing),
+        new Field(
+            new FieldDeclaration(site(21), false, false),
+            declaredStep(new Id<Declaration>(2)),
+            "ticket",
+            ticket,
+            ownedPassing,
+        ),
     );
     const form = damaged
         ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "HeldTicket")

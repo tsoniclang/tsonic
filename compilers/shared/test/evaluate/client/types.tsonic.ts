@@ -51,7 +51,7 @@ import {
     ResultBinding,
     type ResultBindingId,
 } from "../../../src/types/rows/origins.js";
-import type { LoanStep } from "../../../src/types/domains/steps.js";
+import { declaredStep, type LoanStep } from "../../../src/types/domains/steps.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { Scalar } from "../../../src/types/domains/value.js";
@@ -192,7 +192,11 @@ export function view(builder: mut<Builder>): uint32 {
 
 export function field(builder: mut<Builder>, name: string, type: uint32, mode: uint32): void {
     const declaration = new FieldDeclaration(origin(), false, false);
-    builder.fields.append(builder.rows.fields.add(new Field(declaration, name, typeAt(type), passing(mode))));
+    builder.fields.append(
+        builder.rows.fields.add(
+            new Field(declaration, declaredStep(new Id<Declaration>(0)), name, typeAt(type), passing(mode)),
+        ),
+    );
 }
 
 export function record(builder: mut<Builder>, name: string): uint32 {

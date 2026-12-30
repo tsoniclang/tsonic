@@ -749,6 +749,33 @@ export function read(input: Fields): int32 { return input.open; }
     );
 });
 
+test("the steps of an origin name the fields of the closed type at each depth", () => {
+    const assembly = compile({
+        "entry.ts": `
+class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+class Pair { left: borrow<string, a>; right: borrow<string, b>; constructor(a: string, b: string) { this.left = a; this.right = b; } }
+class Outer<T> {
+    first: Box<T>;
+    second: borrow<string, c>;
+    constructor(first: owned<Box<T>>, c: string) { this.first = move(first); this.second = c; }
+}
+export function run(): string {
+    const a = "a";
+    const b = "b";
+    const c = "c";
+    const outer = new Outer<Pair>(new Box<Pair>(new Pair(a, b)), c);
+    const both = { left: outer.first.value.left, right: outer.second };
+    return both.right;
+}
+`,
+    });
+    const program = assembly.program;
+    const type = name => types(program).get(name);
+    assert.equal(api.originFields(program, type("Pair")), " 0:.left 1:.right");
+    assert.equal(api.originFields(program, type("Box<Pair>")), " 0:.value.left 0:.value.right");
+    assert.equal(api.originFields(program, type("Outer<Pair>")), " 0:.first.value.left 0:.first.value.right 1:.second");
+});
+
 test("a generic-only or constant-only library root is distinct from an imported module", () => {
     const assembly = compile(
         {

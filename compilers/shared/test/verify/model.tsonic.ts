@@ -13,6 +13,8 @@ import {
     InstanceKey,
 } from "../../src/core/storage/key.js";
 import { Field, FieldDeclaration } from "../../src/core/storage/layout.js";
+import type { Declaration } from "../../src/names/declarations/declaration.js";
+import { declaredStep } from "../../src/types/domains/steps.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/storage/origin.js";
 import { Slot, type SlotId } from "../../src/core/storage/slot.js";
 import { Location, type SourceIndex } from "../../src/diagnostics/location.js";
@@ -474,7 +476,13 @@ export class Answers implements Evidence, SourceIndex {
     field(type: TypeId, position: uint32): Field {
         const origin = at(fields + 20 * type.position + position);
         const member = rowAt(this.shape(type).fields, position);
-        return new Field(new FieldDeclaration(origin, false, false), "f", member.type, member.content);
+        return new Field(
+            new FieldDeclaration(origin, false, false),
+            declaredStep(new Id<Declaration>(position)),
+            "f",
+            member.type,
+            member.content,
+        );
     }
     singleUseRoot(): boolean {
         return false;
