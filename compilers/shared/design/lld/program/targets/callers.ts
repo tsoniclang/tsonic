@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Propagate task starts and marked uses to callers of selected code, calls through values and ends
+ * Keep the source scope with the graph. Pass its demand index on queries
+ * with original constant numbers. Whole-program queries use no index.
  * Excludes: Selecting entries
  */
 

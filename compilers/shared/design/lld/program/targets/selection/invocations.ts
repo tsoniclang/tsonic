@@ -83,7 +83,7 @@ export class Invocations {
         design();
     }
 
-    uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
+    uses(constants: Uint32Vector, externals: Uint32Vector, selected: DemandIndex | null): Reached {
         design();
     }
 }
