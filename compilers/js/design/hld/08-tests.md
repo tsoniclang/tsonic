@@ -74,6 +74,7 @@ Use an opaque handle for direct link tests and
 | test/output/emit/module.test.mjs, test/selection/exports.test.mjs, test/selection/loading.test.mjs | the modules of the output, what they export, loading them | |
 | test/programs/cases/async.test.mjs | tasks and async sequences as native promises and generators: what is refused, what is observed, and the order of releases | |
 | test/programs/cases/static.test.mjs | sizes and static arguments arrive as numbers, without a call at run time | |
+| test/programs/cases/wrapping.test.mjs | modular operations keep the width and the sign of their type | |
 | test/programs/cases/cases.test.mjs, test/programs/cases/written.test.mjs, test/output/evaluate/evaluate.test.mjs, with `output/evaluate/` | the cases of the frontend, generic functions against written types, the interpreter against the output | |
 | test/output/emit/control/combinations.test.mjs | the complete product of holders and control paths of the shared test plan. A worker receives paths and inputs, loads the emitted synchronous entries of the thread column, and returns the calls in order | rules of ownership and calculation of the expected traces |
 | test/output/emit/control/pairs.test.mjs | programs of the frontend in which a failed release, or the error of a type parameter, leads to a handler or a finalizer, and bodies with several results that nobody gets: each gives what the model of the language in the frontend gives, and the same as its twin | |
@@ -112,7 +113,7 @@ Use an opaque handle for direct link tests and
 | Module folder | Files in this folder |
 | --- | --- |
 | `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dependencies.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/native.test.mjs`, `test/architecture/structure.test.mjs` |
-| `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/self-host.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/written.test.mjs` |
+| `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/self-host.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/wrapping.test.mjs`, `test/programs/cases/written.test.mjs` |
 | `test/command` | `test/command/command-js.test.mjs`, `test/command/compiler-entry.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/native-slots.test.mjs`, `test/command/runtime-provider.test.mjs` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |

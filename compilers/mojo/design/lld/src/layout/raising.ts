@@ -4,7 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import type { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { uint32 } from "@platform/core";
 import type { ExternalId } from "@core/storage/key";
 
@@ -12,11 +13,16 @@ import type { ExternalId } from "@core/storage/key";
 export class NativeCalls {
     /** [lld] Bits by selected external id, supplied by the native linker. */
     nonraising: Uint32Vector;
+    /** [lld] By function and input: a job that the call transfers. Its thread has no caller to supply an executor. */
+    transferred: PairIndex;
     constructor(count: uint32) {
         design();
     }
     /** [lld] Report whether this specific provider needs an exception translation boundary. */
     raises(id: ExternalId): boolean {
+        design();
+    }
+    transfers(id: ExternalId, input: uint32): boolean {
         design();
     }
 }

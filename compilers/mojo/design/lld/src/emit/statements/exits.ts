@@ -1,19 +1,16 @@
-import type { Signal } from "@program/targets/control/bodies";
-/** [lld]
- * Owns: Mojo transfers out of lexical constructs and through a saved finalizer.
- * Excludes: Replaying guard changes or pending work on arrival.
- */
-
-import type { TypeId } from "@types/rows/type-rows";
-import type { Event, Outcome, Departure, Pending, Arrival } from "@program/targets/control/events";
-import type { Point, StatementRef } from "@core/bodies/structure";
-import type { Handler } from "../../tree/statement.js";
-import type { LoopBoundary, Frame } from "../frame/frame.js";
-import type { uint32, mut } from "@platform/core";
+import { type LoopBoundary } from "../frame/frame.js";
+import { type uint32 } from "@platform/core";
+import { design } from "../../../design.js";
+import { type TypeId } from "@types/rows/type-rows";
+import { type Point, type StatementRef } from "@core/bodies/structure";
+import { type Event, type Outcome, type Departure, type Pending, type Arrival } from "@program/targets/control/events";
+import { type Signal } from "@program/targets/control/bodies";
+import { type ExpressionId } from "../frame/expression.js";
+import { type Frame } from "../frame/frame.js";
+import { Handler } from "../../tree/statement.js";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
-import { design } from "../../../design.js";
-import type { ExpressionId } from "../frame/expression.js";
+import { type ImplicitlyCopyable, type mut } from "@platform/core";
 
 /** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
 export function depart(
@@ -34,11 +31,6 @@ export function arrive(
     pending: Pending,
     failure: ExpressionId | null,
 ): void {
-    design();
-}
-
-/** [lld] Delegate PassOn and native handlers directly. For other transfers use Cleanup.first on the selected key. Only arrival or a terminal ordered end already covered by the enclosing native protection needs no local instructions. An explicit finalizer route must receive its context even on an otherwise empty transfer. A pending native selector must be assigned on the matching failure edge, even if the edge has no earlier cleanup. Keep the edge explicit while a surrounding selector can be reached via Waiting.resume. */
-export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
     design();
 }
 
@@ -89,6 +81,11 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
     design();
 }
 
+/** [lld] Delegate PassOn and native handlers directly. For other transfers use Cleanup.first on the selected key. Only arrival or a terminal ordered end already covered by the enclosing native protection needs no local instructions. An explicit finalizer route must receive its context even on an otherwise empty transfer. A pending native selector must be assigned on the matching failure edge, even if the edge has no earlier cleanup. Keep the edge explicit while a surrounding selector can be reached via Waiting.resume. */
+export function passThrough(reading: Reading, frame: Frame, departure: Departure): boolean {
+    design();
+}
+
 /** [lld] HLD 03 Jumps across loops. Start one lexical boundary for each native loop and traversal. Keep its statements together while emitting the body. */
 export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
     design();
@@ -130,14 +127,19 @@ function grouped(reading: Reading, frame: Frame, event: Event): boolean {
     design();
 }
 
+/** [lld] One outcome that several native routes share. `resumes` says that its path enters the cleanup of the body that waited. */
+export class GroupedOutcome implements ImplicitlyCopyable {
+    readonly signal: Signal;
+    readonly failure: ExpressionId | null;
+    readonly resumes: boolean;
+
+    constructor(signal: Signal, failure: ExpressionId | null, resumes: boolean) {
+        design();
+    }
+}
+
 /** [lld] Emit the selected outcome of each supplied native group exactly once under the active selector. Apply the representative row only inside its own arm and restore the outer context afterwards. Read Signal.outcome from that row and give Emission.handle the exact group. Use inGroup and an exhaustive last arm. An empty path needs no instructions. A completed resuming fallthrough performs cleanup only. Handle failure using the same caught value and keep the call outside this selection. */
-export function groupTransfer(
-    reading: Reading,
-    frame: mut<Frame>,
-    event: Event,
-    signal: Signal,
-    failure: ExpressionId | null,
-): void {
+export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event, outcome: GroupedOutcome): void {
     design();
 }
 

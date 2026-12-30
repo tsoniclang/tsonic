@@ -1,8 +1,9 @@
-import type { Frame } from "./frame.js";
-import type { Stored } from "./address.js";
 import { design } from "../../../design.js";
 import type { BindingRef } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import { type mut } from "@platform/core";
+import type { Frame } from "./frame.js";
+import type { Stored } from "./address.js";
+import { type ExpressionId } from "./expression.js";
 import type { Source } from "./source.js";
 
 /** [lld] Declare a selected home and store a supplied value at its original event. */
@@ -19,5 +20,10 @@ export function storeSlot(
     input: Stored,
     throughExit: boolean,
 ): void {
+    design();
+}
+
+/** [lld] The object that every way out of a constructor returns. Null where the native constructor returns `this` itself. */
+export function constructed(frame: Frame, source: Source): ExpressionId | null {
     design();
 }

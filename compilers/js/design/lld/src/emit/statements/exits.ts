@@ -8,7 +8,6 @@ import { Label } from "../../tree/binding.js";
 import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { ExpressionId } from "../frame/expression.js";
 
 /** [lld] Allocate a native label on demand for a loop exit or a loop step. */
 export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
@@ -33,11 +32,6 @@ export function arrive(
     result: Stored,
     saved: BindingRef | null,
 ): void {
-    design();
-}
-
-/** [lld] The object that every exit of a constructor returns, or null for a native constructor. */
-export function constructed(frame: Frame, source: Source): ExpressionId | null {
     design();
 }
 

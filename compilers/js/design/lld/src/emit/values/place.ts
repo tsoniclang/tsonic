@@ -4,8 +4,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Location } from "@program/targets/control/events";
 import type { Field } from "@core/storage/layout";
 import { type mut, type uint32 } from "@platform/core";
-import { IdList } from "@base/identity/list";
-import { FieldValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId, object } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -68,14 +66,18 @@ export function emptyObject(frame: mut<Frame>, source: Source, type: TypeId): Ex
     design();
 }
 
-/** [lld] Append one field to a literal in the order of the layout. */
-export function appendField(
-    frame: mut<Frame>,
-    source: Source,
-    type: TypeId,
-    position: uint32,
-    value: Stored,
-    fields: mut<IdList<FieldValue>>,
-): void {
-    design();
+/** [lld] The fields of one object literal. Each field with a loan key writes that key beside its value. */
+export class ObjectFields {
+    constructor(type: TypeId) {
+        design();
+    }
+
+    /** [lld] Take the fields in the order of the layout. */
+    append(this: mut<ObjectFields>, frame: mut<Frame>, source: Source, position: uint32, value: Stored): void {
+        design();
+    }
+
+    build(frame: mut<Frame>): ExpressionId {
+        design();
+    }
 }

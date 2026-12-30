@@ -69,7 +69,7 @@ Open raises before the live interval. The first two calls take read arguments an
 
 ## 4. The lock in retire
 
-The [original function](../../../../libs/common/src/executor/broker.ts#L292) owns both pending and notifications until their selected ends. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
+The [original function](../../../../libs/common/src/executor/broker.ts) owns both pending and notifications until their selected ends. Both collections have explicit ends. Here `replace` is a whole-value exchange with no intervening end. `end_tickets` consumes the list, running the checked ends in descending order. Both old ends can raise Failure. The local replacement entries each have a single installation on either result of the old end. A native finally can express that one action. Its body never contains the rest of a cleanup plan.
 
 ```mojo
 def retire(broker: Broker, var error: Optional[Failure], ending: Bool,

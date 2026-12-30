@@ -43,6 +43,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           construction.ts        Installation into one typed receiver in selected order
           expression.ts          Typed expression recursion and the consumption of each operand at its use
           places.ts              Prepared Mojo lvalues and observations
+          unions.ts              Projection of a common field and conversion between closed unions
         frame/                the state of the writer for one body
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           events.ts              Direct phase and context reads in the current activation
@@ -50,6 +51,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           frame.ts               The native routine, current block and named joins under construction
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
+          signals.ts             The outcomes of an event that the written code handles
           source.ts              The body read for both host and device code
         operations/           operations of the checked body
           list.ts                Native collection primitives with already evaluated inputs
@@ -255,6 +257,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         safety.test.mjs       classification and rejection
         pending.tsv           outstanding unchecked operations
         output.test.mjs       the text of small bodies
+        selected-exits.test.mjs  one end for each selected way out of a body
+        typed-bodies.test.mjs  the fourteen readings, their size and their native execution
         client.ts
         generate.mjs
         lower.mjs
@@ -314,6 +318,11 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         boundary/             native implementations and Tsonic bodies for program-specific signatures
         target.mjs            selects the target files of the boundary before checking
         blocks.c              counts live heap blocks or routes macOS thread checks through the system allocator
+        driver.mjs            the published interface with the links of the case driver
+        readings/             the fourteen typed bodies of [the readings](body-readings.md)
+          bodies.mjs          their sources and the output of one
+          sizes.mjs           their size limits
+          values.mjs          their native execution
         cases.mjs             the shared cases without Mojo: how many are emitted, or the output of some
         build.mjs             `mojo build` with limits for memory, time and processes
         darwin.mjs            time, resident memory and output of a macOS process group
@@ -350,7 +359,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts` |
 | `src/emit/statements` | `statement.ts`, `iteration.ts`, `stores.ts`, `exits.ts` |
 | `src/emit/suspension` | `close.ts`, `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts` |

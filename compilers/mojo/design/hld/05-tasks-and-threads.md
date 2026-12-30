@@ -4,7 +4,7 @@
 
 The checked frame controls execution between suspension points. The selected package controls scheduling and shutdown. [Part 10](10-machine.md#3-driver-and-external-evidence) gives the ABI.
 
-A task with no possible pause runs eagerly to its typed result. A suspending task or producer needs the [selected native activation](../writer.md#choosing-a-runtime-frame). Close an outstanding task even if nobody awaits it. The [P34 probes](../measurements.md) do not establish equivalent scheduling and close for a platform coroutine.
+A task with no possible pause runs eagerly to its typed result. A suspending task or producer needs the [selected native activation](writer.md#choosing-a-runtime-frame). Close an outstanding task even if nobody awaits it. The [P34 probes](../measurements.md) do not establish equivalent scheduling and close for a platform coroutine.
 
 For `const t=start(); return` close the pending owner at its checked end. For `start()` as a background transfer, hand off the owner at the background handoff. The two have distinct actions.
 
@@ -48,7 +48,8 @@ Each typed record holds only needed control state, active request or offer, deli
 - **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. Follow the supplied actions, flags and live parts for each separately stored occupant under [part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations). Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
 
 - At an actual pending edge follow the projected changes for that edge. The physical occupancy of automatic storage can differ from its logical duty. Keep explicit occupancy for a typed field that may be vacant. Never clear a backing ahead of its last dependent use.
-- The step produces a wait, an offered item or a completed result, with failure by raises. Use the same terminal contract for the examples in [readings 9 and 14](../body-readings.md#9-an-await-in-a-loop).
+- The step produces a wait, an offered item or a completed result, with failure by raises. Use the same terminal contract for the examples in [readings 9 and 14](body-readings.md#9-an-await-in-a-loop).
+
 ### Origins of stored fields
 
 Choose origin parameters from the stored homes and the typed result, outstanding request and input fields. Include only origins actually used by those fields. A saved position contributes no reference.
@@ -182,7 +183,7 @@ The producer ABI holds its input record until the first request. Unopened close 
 
 On Offer deliver the prepared item once. Keep it in its typed home until acceptance or rejection. The accepting consumer acquires it at the stated delivery point and uses the supplied rights. The unaccepted path follows EndOffer. A normal request resumes at the indicated continuation. A producer entered through a function value has its own selected routine, never a copy of the consumer's statements.
 
-End each round's remaining duties before the next request. Continue reaches request and break reaches the selected close after intervening cleanup. A return in the loop preserves its value through close. A failure from close can displace that value only along its supplied departure. A native producer uses the same request and consuming close contract. See [the synchronous example](../body-readings.md#10-a-synchronous-producer).
+End each round's remaining duties before the next request. Continue reaches request and break reaches the selected close after intervening cleanup. A return in the loop preserves its value through close. A failure from close can displace that value only along its supplied departure. A native producer uses the same request and consuming close contract. See [the synchronous example](body-readings.md#10-a-synchronous-producer).
 
 ### Requests
 
@@ -239,7 +240,9 @@ still take the executor of its caller. The dispatch of such a type therefore
 has a second method, `launch`, without the executor parameter. It holds the
 alternatives that need no executor. An alternative that needs one cannot reach
 this thread, and its branch reports an unreachable state. `launch` exists only
-for function types at an input whose executor is fresh. All other types keep
+for function types at an input whose executor is fresh, at an input bound to
+its receiver, whose jobs run on workers of that receiver, and at an input
+whose link transfers the job. All other types keep
 the single method `call`.
 
 ## 14. Bounded library calls

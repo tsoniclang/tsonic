@@ -4,11 +4,9 @@
  */
 
 import { design } from "../../design.js";
-import { type MachineOp } from "@core/operations/machine";
 import { type Carrier } from "@types/rows/carrier";
 import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Kind } from "@types/domains/domains";
-import type { Block } from "./block.js";
 import type { RoutineName } from "./routine.js";
 
 export class MachineElement implements ImplicitlyCopyable {
@@ -23,6 +21,8 @@ export class MachineElement implements ImplicitlyCopyable {
     }
 }
 
+import type { Block } from "./block.js";
+
 export class Growth implements ImplicitlyCopyable {
     readonly routine: RoutineName;
     readonly fails: boolean;
@@ -36,9 +36,5 @@ export class Growth implements ImplicitlyCopyable {
 }
 
 export function atomicName(kind: Kind): string | null {
-    design();
-}
-
-export function machinePremise(op: MachineOp): string | null {
     design();
 }

@@ -10,18 +10,16 @@ import { type EndFailure } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
 import { type mut } from "@platform/core";
 import { type List } from "@platform/list";
-import { type End } from "@program/targets/control/cleanup";
+import { type End, EndValue } from "@program/targets/control/cleanup";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
+/** [lld] End a value with a known expression, such as the old value of an exchange that has installed its replacement. */
+export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
+    design();
+}
+
 /** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. */
-export function writeEnd(
-    frame: mut<Frame>,
-    page: Source,
-    end: End,
-    failed: EndFailure,
-    input: CleanupInput,
-    old: ExpressionId | null,
-): void {
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     design();
 }
 

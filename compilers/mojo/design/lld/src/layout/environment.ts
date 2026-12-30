@@ -3,10 +3,10 @@
  * Excludes: Walking producer operations or computing the suppliers of a job.
  */
 
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
-import type { Uint32Vector } from "@base/identity/uint32-vector";
-import type { Releasing } from "./release.js";
 import { design } from "../../design.js";
+import { type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
+import type { Releasing } from "./release.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/control/select";
@@ -20,15 +20,13 @@ export class CaptureConvention implements ImplicitlyCopyable {
     readonly looped: boolean;
     readonly throwing: boolean;
     constructor(reads: boolean, changes: boolean, planned: boolean, looped: boolean, throwing: boolean) {
-        this.reads = reads;
-        this.changes = changes;
-        this.planned = planned;
-        this.looped = looped;
-        this.throwing = throwing;
+        design();
     }
 }
+
 /** [lld] Physical forms for selected callables. Shared owns their rights, retention and ends. */
 export class Environments {
+    private readonly facts: borrow<Selection, selection>;
     /** [lld] Reserve names and representation choices from the selected type and signature facts. */
     constructor(selection: Selection) {
         design();
@@ -53,10 +51,6 @@ export class Environments {
     }
     /** [lld] Choose the concrete adapter for a selected boundary. */
     functionObject(type: TypeId, outside: Outside): boolean {
-        design();
-    }
-    /** [lld] Return the native environment ownership convention for this closed type. */
-    owned(type: TypeId): boolean {
         design();
     }
 }

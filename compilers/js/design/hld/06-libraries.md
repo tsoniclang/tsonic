@@ -541,7 +541,9 @@ against throwing getters and malformed text at the JavaScript boundary.
 
 Take the place from the writer's current source mark, with the file,
 one-based line and column. In a generated adapter without a mark, use
-its module path. Pass this string when converting a native throw,
+its module name. The file is the name of the module in its package, so an
+installed package and its source tree give the same text. A source map keeps
+the path of the file. Pass this string when converting a native throw,
 catching a library failure or receiving an Error from a library.
 Use it also when constructing a new program Error. Conversion of an
 existing program error preserves its original place. Checked operations
