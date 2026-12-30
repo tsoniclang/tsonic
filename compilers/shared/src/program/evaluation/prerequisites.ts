@@ -62,7 +62,8 @@ import { followMember, headersOf, unread, Walk } from "../search/walk.js";
 const typing: uint32 = 0;
 const asking: uint32 = 1;
 const calculating: uint32 = 2;
-const reading: uint32 = 3;
+const selecting: uint32 = 3;
+const reading: uint32 = 4;
 
 // Gives every source what it needs before its types are checked. A step reads its state again after its needs.
 export class Order {
@@ -153,7 +154,7 @@ export class Order {
     private blocked(
         this: mut<Order>,
         bindings: Bindings,
-        id: DeclarationId | Pending,
+        id: DeclarationId | Pending | Question,
         first: uint32,
         reports: mut<Reports>,
     ): boolean {
@@ -169,8 +170,9 @@ export class Order {
             const entry: Entry = this.path.at(spare);
             return this.giveUp(entry);
         }
-        if (is<Pending>(id)) {
-            reports.report(Finding.plain(issueKIND01, bindings.syntax().span(id.site()), null));
+        if (!is<Id<Declaration>>(id)) {
+            const site = is<Pending>(id) ? id.site() : id.node;
+            reports.report(Finding.plain(issueKIND01, bindings.syntax().span(site), null));
             return false;
         }
         return this.path.cycle(bindings, id, first, createList<Span>(), reports);
@@ -601,6 +603,11 @@ export class Order {
                 if (cycle !== null) {
                     return this.blocked(bindings, step.owner, cycle, reports);
                 }
+            } else if (step.needed) {
+                const first = this.active.insert(node.position, selecting, this.path.count());
+                if (first !== null) {
+                    return this.blocked(bindings, step, first, reports);
+                }
             }
             let needs = new Needs(step.owner);
             needs.question(bindings, tasks, step, subject, end);
@@ -663,7 +670,7 @@ export class Order {
             return this.done();
         }
         if (entering) {
-            const first = this.active.insert(id.position, reading, this.path.count());
+            const first = this.active.insert(id.position, reading + this.walk(), this.path.count());
             if (first !== null) {
                 return this.blocked(bindings, state, first, reports);
             }

@@ -35,7 +35,8 @@ export class Candidate implements ImplicitlyCopyable {
             return false;
         }
         return (
-            left.requirement.head.same(right.requirement.head) &&
+            left.type.same(right.type) &&
+            left.requirement.member.same(right.requirement.member) &&
             left.requirement.signature.same(right.requirement.signature)
         );
     }

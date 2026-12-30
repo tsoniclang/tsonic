@@ -4,7 +4,7 @@ import type { MethodPair } from "../contracts/interfaces.js";
 import { defaultOf } from "../../names/bindings/arguments.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import { Invalid, prove, Proven, Question, supplier } from "./conditions.js";
-import { issueIMPL02, issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
+import { issueIMPL02, issueSEND01, issueBOUND01, issueKIND01, issueKIND02 } from "../../diagnostics/codes.js";
 import { chargeRelation, chargeConformance } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -29,6 +29,7 @@ import type { Types } from "../../types/formation/formation.js";
 import type { Span } from "../../source/span.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import {
+    Capability,
     Claim,
     children,
     singleChild,
@@ -60,14 +61,14 @@ function boundOrigin(bindings: Bindings, headers: Headers, filled: Filled, predi
 
 // Project the enclosing and local substitutions before asking for each
 // declared predicate. The same entry serves written applications and calls.
-// Return the first unproved declaration site. Invalid work already has a finding.
+// Return the first unproved demand with its declaration site. Invalid work already has a finding.
 function missingBound(
     bindings: Bindings,
     headers: mut<Headers>,
     filled: Filled,
     site: NodeId,
     reports: mut<Reports>,
-): NodeId | null {
+): Assumption | null {
     const formal = headers.types().parameterAt(filled.parameter.declaration, filled.parameter.position);
     if (formal === null) {
         return null;
@@ -88,13 +89,13 @@ function missingBound(
                 : reduce(bindings, headers, subjectOf(subjectScope(filled.actual), projected), at, reports);
         if (test === null) {
             headers.rewindClaims(mark);
-            return boundOrigin(bindings, headers, filled, pred, related);
+            return new Assumption(pred, boundOrigin(bindings, headers, filled, pred, related));
         }
         const request = new Question(filled.actual, test, noArguments, site);
         const answer = prove(bindings, headers, request, reports);
         if (!is<Proven>(answer)) {
             headers.rewindClaims(mark);
-            return boundOrigin(bindings, headers, filled, pred, related);
+            return new Assumption(pred, boundOrigin(bindings, headers, filled, pred, related));
         }
     }
     return null;
@@ -201,7 +202,7 @@ class Trial implements ImplicitlyCopyable {
             const filled = new Filled(formal, actuals.at(i), scope, null);
             const unmet = missingBound(bindings, headers, filled, this.site, reports);
             if (unmet !== null) {
-                return new Excluded(unmet, asksMore);
+                return new Excluded(unmet.site, asksMore);
             }
         }
         const promise = required.promise;
@@ -485,7 +486,10 @@ export function checkArgument(
         if (missing === null || reports.findingCount() !== before || reports.stopped()) {
             return !reports.stopped();
         }
-        return reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(missing)));
+        const demand = headers.types().at(missing.predicate).shape;
+        const code =
+            is<Capability>(demand) && demand.declaration.threadRequirement() !== null ? issueSEND01 : issueBOUND01;
+        return reports.report(Finding.plain(code, syntax.span(site), syntax.span(missing.site)));
     }
     return reports.report(
         Finding.plain(issueKIND01, syntax.span(site), syntax.span(bindings.nameNode(formal.declaration))),
