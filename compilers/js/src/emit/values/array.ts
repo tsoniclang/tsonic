@@ -67,7 +67,7 @@ export function emptyArray(tree: mut<Tree>, shape: ArrayShape): ExpressionId {
 
 function zero(tree: mut<Tree>, element: Shape): ExpressionId {
     if (is<NumberShape>(element)) {
-        return wide(element.domain) ? tree.expressions.add(new WideLiteral(0, 0, false)) : integer(tree, 0);
+        return wide(element.domain) ? tree.addExpression(new WideLiteral(0, 0, false)) : integer(tree, 0);
     }
     if (is<UnionShape>(element) && element.nullable) {
         return nothing(tree);
@@ -79,7 +79,7 @@ function zero(tree: mut<Tree>, element: Shape): ExpressionId {
         return nothing(tree);
     }
     if (is<PlainShape>(element) && element.form.same(formBoolean)) {
-        return tree.expressions.add(new TruthLiteral(false));
+        return tree.addExpression(new TruthLiteral(false));
     }
     throw new Error("The type has no zero value");
 }
@@ -92,8 +92,8 @@ function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: Ex
     const i = reference(tree, index);
     const length = integer(tree, shape.length);
     const condition = binary(tree, operatorLess, i, length);
-    const target = tree.expressions.add(new Element(value, i));
-    const store = tree.expressions.add(new Assign(target, inner));
+    const target = tree.addExpression(new Element(value, i));
+    const store = tree.addExpression(new Assign(target, inner));
     let body = new IdList<Statement>();
     body.append(tree.addStatement(new Evaluate(store)));
     const block = tree.block(body);
@@ -103,7 +103,7 @@ function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: Ex
     steps.append(tree.addStatement(new Return(value)));
     const parameters = tree.bindings.run(new IdList<Binding>());
     const routine = new Routine(parameters, tree.block(steps));
-    const build = tree.expressions.add(new Arrow(routine, false, false));
+    const build = tree.addExpression(new Arrow(routine, false, false));
     return invoke(tree, build, new IdList<Expression>());
 }
 

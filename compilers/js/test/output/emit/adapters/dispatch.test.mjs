@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { run as execute } from "../../../support/source.mjs";
 import { moduleOf } from "../../../support/foreign.mjs";
 import { compile, run, sandbox, write } from "../../../support/project.mjs";
 
@@ -32,4 +33,25 @@ test("an owned interface value invokes the actual supplier's drop exactly once",
     );
     compile(files, { cwd, settings: { autoImport: ["lang:all"] } });
     assert.equal(run(cwd, ["out/start.mjs"]).stdout, "tile\nunit\n");
+});
+
+test("the same view supports a read and a mutable call with a following argument", async () => {
+    const { api } = await execute(`
+        interface Slot {
+            read(): int32;
+            set(this: mut<this>, value: int32): void;
+        }
+        class Cell implements Slot {
+            value: int32;
+            constructor() { this.value = 3; }
+            read(): int32 { return this.value; }
+            set(this: mut<this>, value: int32): void { this.value = value; }
+        }
+        export function update(): int32 {
+            let cell: Slot = new Cell();
+            cell.set(cell.read() + 1);
+            return cell.read();
+        }
+    `);
+    assert.equal(api.update(), 4);
 });

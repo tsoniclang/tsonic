@@ -1,9 +1,10 @@
+import { checkScalarIteration } from "../shape.mjs";
 import { installed, exercise } from "../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../support/source.mjs";
 
-test("private construction, independent copies and a method named then", async () => {
+test("independent copies have plain data and free methods including then", async () => {
     const { text, api } = await run(`
         class Ticket implements Copy {
             n:int32
@@ -19,10 +20,27 @@ test("private construction, independent copies and a method named then", async (
         }
     `);
     assert.equal(api.cost(3), 9);
+    assert.match(text, /function read\(/);
+    assert.match(text, /function then\(/);
+    assert.doesNotMatch(text, /class Ticket |new Ticket\(|\.read\(|\.then\(|\n    then\(/);
+});
+
+test("an ordinary private instance keeps its declared method", async () => {
+    const { text, api } = await run(`
+        class Ticket {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            read():int32 { return this.n }
+        }
+        export function cost(n:int32):int32 {
+            const ticket=new Ticket(n)
+            return ticket.read()
+        }
+    `);
+    assert.equal(api.cost(3), 3);
     assert.match(text, /class Ticket \{/);
     assert.match(text, /new Ticket\(n\)/);
     assert.match(text, /\.read\(\)/);
-    assert.doesNotMatch(text, /\.then\(|\n    then\(/);
 });
 
 test("an exposed class accepts plain and cloned data in a worker profile", async () => {
@@ -95,6 +113,22 @@ test("a drop that mutates a field of a borrowed owner receives the object", asyn
     `);
     assert.equal(api.count(3), 4);
     assert.doesNotMatch(text, /const box = \[value\]/);
+});
+
+test("one private delivery passes the receiver without an interface wrapper", async () => {
+    const { text, api } = await run(`
+        interface Source { value(): int32; }
+        class One implements Source {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            value(): int32 { return this.n; }
+        }
+        function read(s: Source): int32 { return s.value(); }
+        export function run(n: int32): int32 { const s = new One(n); return read(s); }
+    `);
+    assert.equal(api.run(4), 4);
+    assert.match(text, /return read\(s\);/);
+    assert.doesNotMatch(text, /_view|\$m0|\.methods/);
 });
 
 test("two private deliveries use their selected receiver method", async () => {
@@ -240,7 +274,7 @@ test("scalar traversal advances on continue and evaluates its input once", async
     `);
     assert.equal(api.sum("a\0😀"), 98 + 0x1f600);
     assert.equal(api.sum(""), 1);
-    assert.match(text, /\.codePointAt\(index\)/);
+    checkScalarIteration(text);
 });
 
 test("presence of a text match preserves a checked starting place", () => {
@@ -378,6 +412,20 @@ test("an external array spread keeps indexed reads and ignores a custom iterator
         throw Error("custom iterator");
     };
     assert.equal(api.copyItems(xs), 12);
+});
+
+test("an incoming list pattern uses positions even with a custom iterator", async () => {
+    const { api } = await run(`
+        export function take(xs: owned<int32[]>): int32 {
+            const [first = 0, ...tail] = move(xs);
+            return first + tail[0];
+        }
+    `);
+    const xs = [4, 9];
+    xs[Symbol.iterator] = () => {
+        throw Error("custom iterator");
+    };
+    assert.equal(api.take(xs), 13);
 });
 
 test("indexed and optional reads agree on a present zero and distinguish a missing key", () => {

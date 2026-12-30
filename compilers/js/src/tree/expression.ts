@@ -129,11 +129,8 @@ export class FieldValue implements ImplicitlyCopyable {
 export class ObjectBuild implements ImplicitlyCopyable {
     readonly fields: Run<FieldValue>;
 
-    readonly prototypeOf: Id<Expression> | null;
-
-    constructor(fields: Run<FieldValue>, prototypeOf: Id<Expression> | null) {
+    constructor(fields: Run<FieldValue>) {
         this.fields = fields;
-        this.prototypeOf = prototypeOf;
     }
 }
 
@@ -163,9 +160,8 @@ export class Anonymous implements ImplicitlyCopyable {
 }
 
 export class YieldValue implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
-
-    constructor(value: Id<Expression> | null) {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
         this.value = value;
     }
 }

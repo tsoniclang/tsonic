@@ -5,15 +5,8 @@ import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@c
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
-import {
-    ById,
-    ByName,
-    type Choice,
-    select,
-    type Selection,
-    SelectionIssue,
-} from "@program/targets/selection/selection";
+import type { Assembly, Program } from "@program/rows/program";
+import { ById, ByName, type Choice, select, type Selection, SelectionIssue } from "@program/targets/control/select";
 import type { ModuleKey } from "@source/project";
 
 export class JavaScriptChoices {
@@ -50,18 +43,18 @@ export class JavaScriptRequest {
         this.bodies = new Uint32Vector(0xffff_ffff);
         this.linkedInstances = zeros(program.instances());
         this.linkedConstants = zeros(program.constants());
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const row = rowAt(selection.demand, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
             const id = row.subject;
             if (row.reason === "External" && is<Id<ExternalKey>>(id)) {
                 this.externals.append(id);
                 this.providerUses.append(i);
             } else if (row.reason === "Code") {
                 if (is<Id<InstanceKey>>(id)) {
-                    this.bodies.append(selection.bodies.instance(id));
+                    this.bodies.append(selection.facts.bodies.instance(id));
                 }
                 if (is<Id<ClosureKey>>(id)) {
-                    this.bodies.append(selection.bodies.closure(id));
+                    this.bodies.append(selection.facts.bodies.closure(id));
                 }
             } else if (row.reason === "Link") {
                 if (is<Id<InstanceKey>>(id)) {
@@ -77,12 +70,12 @@ export class JavaScriptRequest {
 }
 
 export function prepare(
-    program: Program,
+    assembly: mut<Assembly>,
     choices: JavaScriptChoices,
-): origins<JavaScriptRequest | SelectionIssue, program> {
-    const answer = select(program, choices.rows);
+): origins<JavaScriptRequest | SelectionIssue, assembly> {
+    const answer = select(assembly, choices.rows);
     if (is<SelectionIssue>(answer)) {
         return answer;
     }
-    return new JavaScriptRequest(program, move(answer));
+    return new JavaScriptRequest(assembly.program, move(answer));
 }

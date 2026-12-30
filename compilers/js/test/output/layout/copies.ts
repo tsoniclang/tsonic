@@ -7,7 +7,7 @@ import { rowAt } from "@platform/list";
 import { siteOf } from "@program/targets/refusal";
 import { textOfInstance, textOfType } from "@program/types/type-text";
 import { writeHelpers } from "../../../src/emit/adapters/helper.js";
-import { itemOrigin, Link } from "../../../src/emit/frame/link.js";
+import { itemSite, Link } from "../../../src/emit/frame/link.js";
 import { Layout } from "../../../src/layout/layout.js";
 import type { JavaScriptRequest } from "../../../src/selection/request.js";
 import { Export } from "../../../src/tree/module.js";
@@ -36,7 +36,7 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
     const layout = new Layout(program, request.selection, false, false);
     const linked = links(request);
     let link = new Link(program, linked, 0);
-    const id = rowAt(request.selection.entries, 0).instance;
+    const id = rowAt(request.selection.facts.entries, 0).instance;
     const instance: borrow<Instance> = program.instance(id);
     link.begin(program, id);
     const input = program.input(program.at(instance.signature.inputs, 0));
@@ -49,11 +49,16 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
         if (!is<Id<InstanceKey>>(item) || !item.same(id) || type === null) {
             throw new Error("Lost the copy request");
         }
-        const origin = itemOrigin(program, item);
-        if (!origin.node.same(instance.origin.node)) {
+        const site = itemSite(program, item);
+        const expected = siteOf(program, instance.origin);
+        if (
+            site.instance !== expected.instance ||
+            site.source !== expected.source ||
+            site.start !== expected.start ||
+            site.end !== expected.end
+        ) {
             throw new Error("Lost the request site");
         }
-        const site = siteOf(program, origin);
         return new Problem(
             textOfInstance(program, item),
             textOfType(program, type),
@@ -68,7 +73,7 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
 
 export function inputTag(request: JavaScriptRequest, position: uint32): uint32 {
     const layout = new Layout(request.program, request.selection, false, false);
-    const id = rowAt(request.selection.entries, 0).instance;
+    const id = rowAt(request.selection.facts.entries, 0).instance;
     const inputs = request.program.instance(id).signature.inputs;
     const type = request.program.input(request.program.at(inputs, position)).type;
     return layout.tags.at(type);

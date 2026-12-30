@@ -1,0 +1,303 @@
+import type { Id } from "@base/identity/id";
+import { Binding } from "../../tree/binding.js";
+import { countOf } from "../values/slice.js";
+import { SliceShape, ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
+import { cell } from "../../layout/loans/forms.js";
+import { nativeStep, explicitWork } from "../cleanup/groups.js";
+import {
+    signalExhausted as exhausted,
+    signalClosed as closed,
+    signalYes,
+    signalNo,
+    signalLeft,
+    signalCompleted,
+    signalFailed,
+} from "@program/targets/control/bodies";
+
+import { quiet, writeSignal, complete } from "../cleanup/entries.js";
+import { IdList } from "@base/identity/list";
+import { type Loop, Cursor, Elements, Scalars, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
+import { type uint32, type ImplicitlyCopyable, Error, type borrow, is, type mut } from "@platform/core";
+import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
+import { Element, type Expression } from "../../tree/expression.js";
+import { operatorLess, operatorAdd, operatorNot, operatorEqual, operatorAwait } from "../../tree/operator.js";
+import { Break, If } from "../../tree/statement.js";
+import { copied, same } from "../values/copy.js";
+import { suspend, resume } from "../suspension/resume.js";
+import { decision, protectedOperation } from "../expressions/result.js";
+import { writeUse } from "../expressions/expression.js";
+import { eventAt } from "../frame/events.js";
+import {
+    binary,
+    reference,
+    integer,
+    nothing,
+    unary,
+    type ExpressionId,
+    invokeMember,
+    member,
+} from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { Stored } from "../frame/address.js";
+import { declare } from "../frame/declarations.js";
+
+export type Walk = Traversal<Use, Suspension, ItemDelivery>;
+
+export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
+    const type = source.body.binding(loop.item).type;
+    const item = is<CopyValue>(loop.deliver.access)
+        ? new Stored(copied(frame.link, source.layout, type, value.value), null)
+        : value;
+    declare(frame, source, loop.item, item);
+    complete(frame, source, loop.deliver.point);
+}
+
+export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: Shape): boolean {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    const local = source.body.binding(loop.item);
+    return (
+        dense &&
+        !source.layout.outside.gives(source.body.expression(loop.source.expression).type) &&
+        loop.deliver.sourceUnchanged &&
+        is<Elements>(protocol) &&
+        protocol.index === null &&
+        frame.homes.key(loop.item) === null &&
+        !local.mutable &&
+        !cell(source.program.types, local) &&
+        (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type))
+    );
+}
+
+export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
+    if (is<Cursor<Use>>(loop.protocol)) {
+        return true;
+    }
+    if (!is<Producer>(loop.protocol)) {
+        return false;
+    }
+    const at = eventAt(source.body, loop.request);
+    const wait: borrow<Suspension | null> = loop.waiting;
+    return (
+        loop.source.save !== null ||
+        explicitWork(frame, source, at, signalFailed) ||
+        explicitWork(frame, source, at, signalCompleted) ||
+        (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), signalFailed))
+    );
+}
+
+export function nativeRequest(frame: mut<Frame>, source: Source, loop: Walk): void {
+    complete(frame, source, loop.request);
+    nativeStep(frame, source, eventAt(source.body, loop.request), signalFailed);
+    const wait: borrow<Suspension | null> = loop.waiting;
+    if (wait !== null) {
+        const waiting = eventAt(source.body, wait.point);
+        nativeStep(frame, source, waiting, signalFailed);
+        nativeStep(frame, source, waiting, closed);
+    }
+}
+
+export function exhaustionWork(frame: Frame, source: Source, loop: Walk): boolean {
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    return (
+        explicitWork(frame, source, eventAt(source.body, loop.request), exhausted) ||
+        (waiting !== null && explicitWork(frame, source, eventAt(source.body, waiting.point), exhausted)) ||
+        explicitWork(frame, source, eventAt(source.body, loop.exhausted), signalLeft)
+    );
+}
+
+export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
+    writeSignal(frame, source, eventAt(source.body, loop.request), exhausted, null);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    if (waiting !== null) {
+        writeSignal(frame, source, eventAt(source.body, waiting.point), exhausted, null);
+    }
+    writeSignal(frame, source, eventAt(source.body, loop.exhausted), signalLeft, null);
+}
+
+export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
+    const release: borrow<Use | null> = loop.close;
+    if (release !== null) {
+        const result = writeUse(frame, source, release);
+        frame.effect(result.value);
+    }
+}
+
+export function advanceCursor(frame: mut<Frame>, source: Source, loop: Walk, cursor: Cursor<Use>): void {
+    const next = writeUse(frame, source, cursor.advance);
+    const item = frame.keep(next.value, "next");
+    const key = next.key;
+    const saved = new Stored(item, key === null ? null : frame.keep(key, "key"));
+    nativeRequest(frame, source, loop);
+    const empty = nothing(frame.link.tree);
+    const done = binary(frame.link.tree, operatorEqual, item, empty);
+    const branch = cursor.advance.decision;
+    if (branch === null) {
+        throw new Error("Missing cursor exhaustion decision");
+    }
+    const test = eventAt(source.body, branch);
+    frame.enter();
+    writeSignal(frame, source, test, signalYes, null);
+    exhaust(frame, source, loop);
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const end = frame.link.tree.block(items);
+    frame.statement(new If(done, end, null));
+    writeSignal(frame, source, test, signalNo, null);
+    complete(frame, source, branch);
+    deliver(frame, source, loop, saved);
+}
+
+export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence: ExpressionId): void {
+    const request = eventAt(source.body, loop.request);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    frame.enter();
+    const argumentsList = new IdList<Expression>();
+    const call = invokeMember(frame.link.tree, sequence, "next", argumentsList);
+    const requested = protectedOperation(frame, source, request, new Stored(call, null), false);
+    let result = frame.keep(requested.value, "next");
+    if (waiting !== null) {
+        const at = eventAt(source.body, waiting.point);
+        if (at.reachable) {
+            suspend(frame, source, waiting);
+        }
+        frame.enter();
+        const value = unary(frame.link.tree, operatorAwait, result);
+        nativeStep(frame, source, at, closed);
+        const awaited = protectedOperation(frame, source, at, new Stored(value, null), false);
+        result = frame.keep(awaited.value, "item");
+        if (at.reachable) {
+            resume(frame, source, waiting);
+        } else {
+            complete(frame, source, waiting.ready);
+        }
+    }
+    const done = member(frame.link.tree, result, "done");
+    frame.enter();
+    exhaust(frame, source, loop);
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const end = frame.link.tree.block(items);
+    frame.statement(new If(done, end, null));
+    complete(frame, source, loop.request);
+    const item = member(frame.link.tree, result, "value");
+    deliver(frame, source, loop, new Stored(item, null));
+}
+
+export function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
+    const test: borrow<Use | null> = loop.test;
+    if (test === null) {
+        return null;
+    }
+    frame.enter();
+    const raw = writeUse(frame, source, test);
+    const value = decision(frame, source, test, raw, false);
+    const prefix = frame.leave();
+    const exit = loop.exhausted;
+    if (exit === null) {
+        throw new Error("Missing false exit for a loop test");
+    }
+    const leave = eventAt(source.body, exit);
+    const finish = test.decision;
+    const simpleJoin = finish === null || quiet(frame, source, finish);
+    if (prefix.count() === 0 && simpleJoin && !explicitWork(frame, source, leave, signalLeft)) {
+        nativeStep(frame, source, leave, signalLeft);
+        if (finish !== null) {
+            nativeStep(frame, source, eventAt(source.body, finish), signalCompleted);
+        }
+        return value.value;
+    }
+    for (let i: uint32 = 0; i < prefix.count(); i += 1) {
+        frame.include(prefix.at(i));
+    }
+    const done = unary(frame.link.tree, operatorNot, value.value);
+    frame.enter();
+    writeSignal(frame, source, leave, signalLeft, null);
+    frame.statement(new Break(null));
+    const items = frame.leave();
+    const body = frame.link.tree.block(items);
+    frame.statement(new If(done, body, null));
+    if (finish !== null) {
+        complete(frame, source, finish);
+    }
+    return null;
+}
+
+export class Header implements ImplicitlyCopyable {
+    readonly sequence: ExpressionId;
+    readonly iterator: Id<Binding> | null;
+    readonly index: Id<Binding> | null;
+    readonly test: ExpressionId | null;
+    readonly controlled: boolean;
+
+    constructor(
+        sequence: ExpressionId,
+        iterator: Id<Binding> | null,
+        index: Id<Binding> | null,
+        test: ExpressionId | null,
+        controlled: boolean,
+    ) {
+        this.sequence = sequence;
+        this.iterator = iterator;
+        this.index = index;
+        this.test = test;
+        this.controlled = controlled;
+    }
+}
+
+export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const type = source.body.expression(loop.source.expression).type;
+    const shape = source.layout.shapes.at(type);
+    const direct = nativeElements(frame, source, loop, shape);
+    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
+    frame.enter();
+    const controlled = controlledRequest(frame, source, loop);
+    if (!controlled) {
+        nativeRequest(frame, source, loop);
+    }
+    let index: Id<Binding> | null = null;
+    let iterator: Id<Binding> | null = null;
+    let test: ExpressionId | null = null;
+    if (is<Cursor<Use>>(protocol)) {
+        advanceCursor(frame, source, loop, protocol);
+    } else if (controlled) {
+        advance(frame, source, loop, sequence);
+    } else if (direct) {
+        iterator = frame.homes.name(loop.item);
+        complete(frame, source, loop.deliver.point);
+    } else if (is<Elements>(protocol)) {
+        const native = protocol.index;
+        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
+        index = binding;
+        const i = reference(frame.link.tree, binding);
+        const count = countOf(frame, source, type, sequence);
+        test = binary(frame.link.tree, operatorLess, i, count);
+        let base = sequence;
+        let at = i;
+        if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
+            base = member(frame.link.tree, sequence, "data");
+        }
+        if (is<SliceShape>(shape)) {
+            const start = member(frame.link.tree, sequence, "start");
+            at = binary(frame.link.tree, operatorAdd, start, i);
+        }
+        if (frame.homes.key(loop.item) !== null) {
+            deliver(frame, source, loop, new Stored(base, at));
+        } else {
+            const item = frame.link.tree.addExpression(new Element(base, at));
+            deliver(frame, source, loop, new Stored(item, null));
+        }
+    } else {
+        iterator = frame.link.tree.bindings.add(new Binding("item"));
+        let value = reference(frame.link.tree, iterator);
+        if (is<Scalars>(protocol)) {
+            let args = new IdList<Expression>();
+            args.append(integer(frame.link.tree, 0));
+            value = invokeMember(frame.link.tree, value, "codePointAt", args);
+        }
+        deliver(frame, source, loop, new Stored(value, null));
+    }
+    return new Header(sequence, iterator, index, test, controlled);
+}

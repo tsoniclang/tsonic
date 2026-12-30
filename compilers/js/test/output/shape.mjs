@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import ts from "typescript";
 
 // Two descriptions of a module in one form: of the generated objects, and of the printed text as TypeScript's parser reads it.
@@ -120,7 +121,7 @@ function expectedExpression(state, row) {
         case "anonymous":
             return ["function", ...expectedRoutine(state, row)];
         case "yield":
-            return ["yield", expectedMaybe(state, row.value)];
+            return ["yield", expectedExpression(state, row.value)];
     }
     throw Error("Unknown expression " + row.kind);
 }
@@ -209,8 +210,6 @@ export function expected(items) {
                 return ["export", state.number_(row.binding), row.name];
             case "reexport":
                 return ["reexport", row.specifier, row.name, row.exported];
-            case "start":
-                return ["evaluate", expectedExpression(state, row.value)];
         }
         throw Error("Unknown item " + row.kind);
     });
@@ -515,4 +514,10 @@ export function parsed(text) {
         }
         return statement(state, row, scope, new Map());
     });
+}
+
+// The native text iterator advances the UTF-16 index, even on continue.
+export function checkScalarIteration(text) {
+    assert.match(text, /for \(const ([$\w]+) of [^\n]+\) \{\s+const [$\w]+ = \1\.codePointAt\(0\);/);
+    assert.equal(text.match(/\.codePointAt\(/g)?.length, 1);
 }

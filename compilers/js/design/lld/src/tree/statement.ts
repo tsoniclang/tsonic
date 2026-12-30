@@ -3,6 +3,7 @@ import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import type { Block } from "./block.js";
+import type { Run } from "./run.js";
 import type { Expression } from "./expression.js";
 
 export class Evaluate implements ImplicitlyCopyable {
@@ -18,6 +19,21 @@ export class Constant implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
 
     constructor(binding: Id<Binding>, value: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] A dense native declaration pattern for a checked sequence of direct bindings. */
+export class ArrayPattern implements ImplicitlyCopyable {
+    /** [lld] Names in JS declaration order, with the rest binding last if present. */
+    readonly bindings: Run<Binding>;
+    /** [lld] Emit the last binding with a rest prefix. */
+    readonly rest: boolean;
+    /** [lld] The one source expression, evaluated by the declaration. */
+    readonly value: Id<Expression>;
+
+    /** [lld] Use only when JS iteration and rest collection perform the exact selected acquisitions. */
+    constructor(bindings: Run<Binding>, rest: boolean, value: Id<Expression>) {
         design();
     }
 }
@@ -47,12 +63,13 @@ export class Raise implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A null body shares the following label. The last label owns the body exactly once. */
 export class Case implements ImplicitlyCopyable {
     readonly key: Id<Expression>;
-    readonly body: Block;
+    readonly body: Block | null;
     readonly next: Id<Case> | null;
 
-    constructor(key: Id<Expression>, body: Block, next: Id<Case> | null) {
+    constructor(key: Id<Expression>, body: Block | null, next: Id<Case> | null) {
         design();
     }
 }
@@ -170,18 +187,10 @@ export class Group implements ImplicitlyCopyable {
     }
 }
 
-export class Tail implements ImplicitlyCopyable {
-    readonly statement: Id<Statement>;
-    readonly rest: Id<Statement>;
-
-    constructor(statement: Id<Statement>, rest: Id<Statement>) {
-        design();
-    }
-}
-
 export type Statement =
     | Evaluate
     | Constant
+    | ArrayPattern
     | Variable
     | Return
     | Raise
@@ -193,5 +202,4 @@ export type Statement =
     | Break
     | Continue
     | Protect
-    | Group
-    | Tail;
+    | Group;

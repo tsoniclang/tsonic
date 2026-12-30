@@ -252,3 +252,70 @@ test("a settled input and a computed value cross the same cleanup", async () => 
     );
     assert.deepEqual([calls, log.ends], [4, 2]);
 });
+
+test("a nonreturning operand never supplies an argument location", async () => {
+    const { api } = await run(`
+        function stop(): never { throw new Error("stop"); }
+        function change(value: mut<int32 | null>): int32 { value = 0; return 1; }
+        export function read(): int32 {
+            try { return change(true ? stop() : stop()); }
+            catch (error) { return error.message === "stop" ? 9 : 0; }
+        }
+    `);
+    assert.equal(api.read(), 9);
+});
+
+test("a keyed field keeps the contents of its caller's direct object", async () => {
+    const { api } = await run(`
+        class Count {
+            n: int32;
+            constructor() { this.n = 5; }
+        }
+        class Log {
+            count: mut<Count>;
+            constructor(count: mut<Count>) { this.count = count; }
+            @drop add(this: mut<Log>): void { this.count.n += 2; }
+        }
+        export function read(): int32 {
+            let count = new Count();
+            { const log = new Log(count); }
+            return count.n;
+        }
+    `);
+    assert.equal(api.read(), 7);
+});
+
+test("a word and an inline cell retain changes through their native addresses", async () => {
+    const { api } = await run(`
+        import { enclose, exclusive, open } from "lang:cell";
+        import { init, load, compareExchange } from "lang:atomic";
+        function change(value: mut<int32>, next: int32): void { value = next; }
+        export function update(n: int32): int32 {
+            let cell = enclose<int32>(n);
+            const old = exclusive(cell) + 1;
+            change(exclusive(cell), old);
+            return open(move(cell));
+        }
+        export function atomic(expected: uint32): uint32 {
+            const word = init<uint32>(3);
+            const old = compareExchange<uint32, 4, 1>(word, expected, 8);
+            return old * 10 + load<uint32, 1>(word);
+        }
+    `);
+    assert.equal(api.update(7), 8);
+    assert.equal(api.atomic(3), 38);
+    assert.equal(api.atomic(4), 33);
+});
+
+test("a direct private input preserves the value of an exclusive nullable loan", async () => {
+    const { api } = await run(`
+        function stop(x: mut<int32 | null>): never { throw new Error("stop"); }
+        function inspect(x: mut<int32 | null>): int32 { x ?? stop(x); return 1; }
+        export function read(n: int32 | null): int32 {
+            let x = n;
+            try { return inspect(x); } catch { return 2; }
+        }
+    `);
+    assert.equal(api.read(1), 1);
+    assert.equal(api.read(null), 2);
+});

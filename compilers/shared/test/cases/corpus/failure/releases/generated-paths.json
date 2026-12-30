@@ -1,0 +1,183 @@
+{
+  "rules": [
+    {
+      "rule": "A removed item can fail while the receiver owns just its first field",
+      "cases": [
+        {
+          "name": "clear-during-construction",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                2,
+                6,
+                7,
+                8
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "An end outside the protected child fails at the routine exit",
+      "cases": [
+        {
+          "name": "outer-end-skips-inner-catch",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                6,
+                9
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A failure reaches the enclosing finalizer without reentering an inner catch",
+      "cases": [
+        {
+          "name": "outer-end-reaches-finalizer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                2,
+                27,
+                9
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "An end on return from a resumed producer bypasses a completed handler",
+      "cases": [
+        {
+          "name": "resumed-close-reaches-finalizer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                22,
+                3,
+                54,
+                9
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A failed producer request ends an input that has not reached the destination list",
+      "cases": [
+        {
+          "name": "failed-request-before-handoff",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                6,
+                9,
+                7,
+                90
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "Successful cleanup in a finalizer resumes the waiting failure with its outer owners",
+      "cases": [
+        {
+          "name": "forward-after-local-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                6,
+                1,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A later failing end displaces a return after an intermediate finalizer cleaned a local",
+      "cases": [
+        {
+          "name": "lose-return-after-local-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                6,
+                7,
+                8,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

@@ -90,7 +90,6 @@ function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: bool
         renamed(code.out, item.name, item.exported);
         return source(code.out, item.specifier);
     }
-    code.evaluate(item.value);
 }
 
 function declareItem(code: mut<Code>, item: ModuleItem): void {

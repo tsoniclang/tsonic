@@ -4,8 +4,8 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ExternalKey } from "@core/storage/key";
 import { type borrow, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
-import type { Program } from "@program/rows/program";
-import { type Choice, type Selection, type SelectionIssue } from "@program/targets/selection/selection";
+import type { Assembly, Program } from "@program/rows/program";
+import { type Choice, type Selection, type SelectionIssue } from "@program/targets/control/select";
 
 export class JavaScriptChoices {
     rows: List<Choice>;
@@ -37,9 +37,10 @@ export class JavaScriptRequest {
     }
 }
 
+/** [lld] Run select once for the requested entries. Keep the published selection and borrow assembly.program only on success. */
 export function prepare(
-    program: Program,
+    assembly: mut<Assembly>,
     choices: JavaScriptChoices,
-): origins<JavaScriptRequest | SelectionIssue, program> {
+): origins<JavaScriptRequest | SelectionIssue, assembly> {
     design();
 }

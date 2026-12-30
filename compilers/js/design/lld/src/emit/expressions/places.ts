@@ -1,0 +1,50 @@
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { BindingRef } from "@core/bodies/structure";
+import type { Use } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Address, Stored } from "../frame/address.js";
+
+/** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
+/** [lld] Take the projected field or computed coordinates directly. Use placeAddress only for a location already represented by a home. Retain unstable coordinates before the next operand. */
+export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
+    design();
+}
+
+/** [lld] Read a binding with no projection or one direct dereference of the same referent. A projection into a part has no whole binding here. */
+export function wholeBinding(use: Use): BindingRef | null {
+    design();
+}
+
+/** [lld] Pass the selected address intact. Only a whole direct object certified for contents-only use can occupy a fresh one-element carrier at a keyed boundary. Its only key is zero. Reference resources such as Error hold the same object at both sides. Inline cells and words retain the selected native address. */
+export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: Address): Stored {
+    design();
+}
+
+/** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
+/** [lld] Load a value read from a binding in its storage representation and convert to the selected expression type before copying. Keep a place or keyed loan in its native address representation. */
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
+    design();
+}
+
+/** [lld] Adapt a complete value from its current representation to an owned home or final destination once. Preserve addresses and nonreturning expressions, and hold the input before inspecting multiple alternatives. */
+export function represented(frame: mut<Frame>, source: Source, from: TypeId, target: TypeId, value: Stored): Stored {
+    design();
+}
+
+/** [lld] At a non-null Use.save write a shared pending payload with storeSlot or declare a lexical home once, preserving a cell or a key where requested. Return a value read for owned storage, the original base and key for an address. The saved home controls its representation. Widen to the selected owner type here, before any later operand can fail. Load a computed element into a direct read or value slot. Keep both coordinates in a keyed loan slot, and preserve the slot of a saved cell. */
+export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Test whether this save is also the pending payload of the named Leave handoff. */
+function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
+    design();
+}
+
+/** [lld] Initialize the selected receiver or save once. Use a routine home if the same binding receives the pending transfer. Otherwise reserve an arm save immediately outside the outermost arm. Preserve an already established receiver at the subsequent save. */
+export function establish(frame: mut<Frame>, source: Source, use: Use, id: BindingRef, value: Stored): void {
+    design();
+}

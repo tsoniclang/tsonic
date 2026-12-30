@@ -1,22 +1,20 @@
 # 5. Tasks, sequences and threads
 
-Use the permitted target differences, “Results” and the suspension rows with P24 frames and guards.
+Use the selected form, delivery and closing contexts. Native async functions and generators are the default.
 
 ## 1. Files
 
-Use `reached` independently of `completes`. Ignore unreached operations for refusals and observers. A reached call without a return still runs.
-
-Walk reached operations and their checked actions. Keep the originating body, operation, action and context for a refusal. Locate the actual use with `site(origin)`, or the owning declaration for an entry mismatch.
+Use the selected body and its actual outcomes. Keep a reached call whose normal return is impossible. Locate a refusal at its supplied site, or at the owning declaration for an entry mismatch.
 
 | Files | Responsibility |
 | --- | --- |
 | `selection/diagnostic`, `selection/async`, `selection/exports`, `selection/links` | target errors for the selected closed bodies and their boundaries |
 | `selection/native`, `selection/conversion` | actual changes to the representation of an item or result, independent of ownership |
 | `tree/{expression,routine,statement}`, `printer/{code,module}` | native function forms, await, yield and iteration syntax |
-| `emit/body`, `emit/operations/{build,call,closure}`, `emit/control/suspend` | the body, the call site, immediate wait and background transfer |
-| `emit/control/closing` | distinguish generator requests, synchronous priming and unstarted async input ends |
-| `emit/control/step` | synchronous frame eligibility and direct iterator construction |
-| `emit/releases/{release,unwind}` | discharge the indicated owner, including an exceptional loss of a task |
+| `emit/body`, `emit/expressions/{expression,calls,closures}` | ordinary start, task, capture and invocation |
+| `emit/suspension/resume` | immediate, ready, pending and resumed deliveries |
+| `emit/suspension/close` | unopened input guard and paused close |
+| `emit/cleanup/{entries,ends,release,unwind}` | projected work, including displaced and late results |
 | `emit/adapters/convert`, `runtime/async/{library,iterable}.mjs` | observe an owned promise, convert an actual payload, release an abandoned result |
 | `project/{start,emission}`, `runtime/{catalog,files}` | enter the selected application and include only reached helpers |
 
@@ -30,41 +28,35 @@ Use native promises and iterators. Include an observer or forwarding adapter onl
 | async arrow | `async (…) => …` with its lexical captures and any release on the function value |
 | ordinary function returning a task | ordinary function returning the original promise |
 | async generator | unprimed `async function*` with the section 6 guard only for retained input ends |
-| synchronous generator with owned cleanup at Start | make a generator and advance it once to a first empty yield inside the cleanup region |
-| verified counted step of [synchronous step objects](#synchronous-step-objects) | private iterator class and ordinary factory |
-| other synchronous generator | `function* name(…){…}` |
+| synchronous generator | `function* name(…){…}` with the same unopened input rule as the async producer |
 
 For an ordinary function that hands back a promise, a synchronous throw stays a synchronous throw. An async function runs its prefix during the call. A throw from its body rejects the promise even before the first wait.
 
 ## 3. Where a frame lies
 
-Use the JS activation for `frame(start)`. Keep each proved crossing in stable JS storage through its last use or end on every delivery, failure and close. Retain its backing object, parent right and saved path, including each evaluated index or current entry. Reproject only from those saved values. Never repeat a getter, check or transfer. Restore support before positions and inner items. Preserve actual waiting and closing links. Keep the item through its finalizer on a pending jump. Use `live(operation)` only as a union. Apply part 9 “What lives across a suspension” equally to a local, a temporary, a capture and a loop item. Shared proves support and exclusion. Do not grant or refuse a crossing from its spelling.
+Use the native activation. Read `SelectedBody.canSuspend` independently of form. For each `Suspension` follow the matching `cases` row. `Resumption.context` selects the outcomes at `point`. Keep its `live`, `support`, `outstanding`, `offer` and pending transfer through that case's deliveries. Preserve evaluated selectors. Resume after the completed child. A native local held by the activation needs no duplicate frame field.
 
-| Suspension | Native event and supplied delivery |
-| --- | --- |
-| Start | first next gives Request |
-| Yield | next gives Request. `ready` is the single item home, even for a constant |
-| Await | fulfillment gives Value, rejection Error |
-| Advance with waiting Produce | done gives Exhausted, otherwise Value, rejection Error |
-| all other Advance | no suspension by P0 `Advance` |
+There are only three reasons for assistance with native suspension.
 
-Follow the delivery start or `frame.close`. A pending wait owns `outstanding` at the operand id. Its source slot is vacant. Restore the producer only on successful item delivery. Neither outstanding nor ready is an extra live root.
+1. `immediate.requiresInlineResume` requires inline completion where native await always queues a turn. Use the supplied producer and inline delivery at this site. A required turn remains a turn even when ready. Use no extra turn for an ordinary await.
+2. `cancellable` requires a cancellation opportunity the native operation lacks, or the active delivery/closed path owns an outstanding operation or held offer that native return cannot discharge. Split only at this pause. Register the indicated request, publish the pending state before allowing wake, then consume exactly one allowed delivery or close. Observe a late completion and end any lost owner once. Preserve the selected error priority.
+3. `SelectedBody.initial` has a closed path with input work before first request. Guard those inputs as in section 6. Never prime a generator to simulate its first request.
 
-**First action on closed.** End the outstanding holding, including an unread answer. At Yield use `RunEnd` with `IfReady` for an item duty. Claim and end test and clear the same home before transfer. Keep its id. No second occupancy bit. Native yield can fuse claim and delivery. A held forwarded item needs its actual home.
+Expect native control throughout ordinary calls, producer loops and waits. The first two exceptions occur only at affected waits or offers. The third applies once per affected producer. Expect none for a scalar generator. These are design expectations, not measured rates. A retained task root or a rejection observer alone does not require a second activation.
 
-On failure follow `FailedEnd` with closing active. Keep remaining ends and skipped handlers. A later failing file end supersedes an unread item error. No closed route starts a wait.
+On close, apply the current case's closed path. End outstanding work in its prescribed order. Apply EndOffer only to an offer still held. A close failure follows the named residual entry with closing active, retaining skipped handlers. No close path begins a new body wait.
 
 Act at actual close. A queued return cannot interrupt an await or next. Never dispose a delivery that resumption has consumed.
 
 ## 4. Await
 
-`Await` is `await`. A fulfilled promise also resumes in a later microtask. Do not add a scheduling step. A single direct call immediately consumed by the await needs no rejection observer. There must be no intervening failure, suspension or alternate consumer.
+Write `Wait` as `await` except for the two pause-specific cases in section 3. A fulfilled native promise still resumes in a later microtask. The operand of a direct immediate await needs no intervening rejection observer. Preserve all earlier acquired operands through the actual handoff.
 
 Observe stored promises on acquisition, including external transfers, before intervening work. `task.catch(ignore)` preserves identity and never converts. Capture a provider rejection only at the delivering await per part 4. A message changed from early to late before delivery yields late. Reuse an existing observation within the program.
 
 Include fields, elements, captures, conditional results and owned arguments. In `await both(fails(),waits(20))` observe the first promise before the second call. At `async function both(a,b){ await b; await a; }` observe a on entry. A direct return transfers observation.
 
-Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. Attach one nonconsuming rejection handler per owned argument on each entry. No registry is needed when the same promise crosses the boundary again. Internal functions need no extra entry work.
+Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before returning or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. Attach one nonconsuming rejection handler per owned argument on each entry. No registry is needed when the same promise crosses the boundary again. Internal functions need no extra entry work.
 
 Follow [Pending frames](../../../shared/design/hld/writers.md#pending-frames)
 at independently driven roots. Use the selected frame function and its
@@ -77,9 +69,9 @@ even after retirement. The main completion handed to Background by launch
 uses this same registration. Pass the hidden executor last, after the
 receiver, explicit arguments and any result address.
 
-At `Background` attach one thread-owned continuation. End a delivered owner once. Let rejection or result-end failure leave the poll or end. The selected common frame offers it once on that executor, even after main. Bypass the caller’s catch.
+For `Start.background` attach one thread-owned continuation. End a delivered owner once. Let rejection or result-end failure leave the poll or end. The selected common frame offers it once on that executor, even after main. Bypass the caller’s catch.
 
-At a reached call, the shared selection's retainsTask(body, operation)
+At a call `Invocation.retainsTask`
 decides whether a pending owned result needs a root. Leave a direct await,
 a forwarded return, an immediate background handoff and a proved inline
 completion without a new root. A settled rejection can still need the
@@ -99,7 +91,7 @@ process-wide registry of tasks.
 
 Emit one adapter for the checked task.background role, also when taken
 as a function value. Supply the selected frame and pass the caller's
-executor last. Use the same observer and handoff as Background. The
+executor last. Use the same observer and handoff as a background start. The
 explicit call returns the frame's stop right. The statement leaves that
 right with the frame. Dropping the right does not stop the work.
 If admission fails, clean up the task first. A failing cleanup replaces the
@@ -117,43 +109,37 @@ Node supplies the event loop. The selected package owns waiting, registrations, 
 
 ## 6. Closing
 
-**JS_ASYNC01.** “Await this task, hand it on, or call it as a statement to run it in the background.” Read the action guard and live parts. Report certain ordinary task loss at the disposal site, including a field, overwritten owner, detached element or lost result. Relate creation if in the same source. Use the actual route, Waiting and closing context. A waiting owned return keeps its prepared slot occupied. A guarded end of that same slot on an ordinary replacement is certain. For `try { return save() } finally { return save() }` report the second return. Other unknown guards stay unknown. Read `arrival` after a jump. A clean active close is still closing.
+**JS_ASYNC01.** “Await this task, hand it on, or call it as a statement to run it in the background.” Read `SelectedBody.taskLoss` once. Report its `site`, optional mandatory `field` and `related` creation or field site, even across modules. A null answer cannot justify a refusal. Do not inspect guards or task-typed fields to reconstruct certainty.
 
 For `const t = start(); if (p) return; await t` the ordinary return is refused. On a throw, on active close and on statically unknown disposal observe without joining or cancelling. In `async function* g(){ const t=start(); yield 1; await t }` clean close at yield takes this observation path. A later ordinary loss after a jump out of that close again uses the ordinary rule.
 
 Attach a consuming fulfillment handler only to the abandoned owner. Release a late value once on its owning thread. A late failure or failure ending a late value has no waiting caller. Observe the resulting promise too. The earlier rejection observer alone consumes no owner. An unread answer already held on close belongs to the first action in section 3.
 
-**JS_ASYNC02.** “Promise resolution would unwrap this value. Put it in a record before returning or yielding it.” Refuse a known task or callable `then` at affected returns, yields or provider results. Use actual deliveries. Check a task result from a provider at its Call, even in `outer()` as a statement. For an async body use the result reaching Caller, including a resumed return, and locate the returning Leave. A body that only throws delivers no result. Check the actual JS shape. A free function or `$mN` is safe. Opaque external shapes use native resolution.
+**JS_ASYNC02.** “Promise resolution would unwrap this value. Put it in a record before returning or yielding it.” Check `Outcomes.delivered` at the return, offer, wait or provider result. Refuse only a delivered layout that JS would assimilate, including a task or a callable `then`. A displaced return with no delivery has no such check. A provider delivering through a promise still needs it when the caller discards that promise.
 
-**Unstarted async producer.** Generate `guardInputs` only if `Start.closed` can owe input work. Otherwise keep the native generator byte for byte, with no added adapter, branch, helper or request. Keep guarded inputs outside the lazy body. Moves and calls transfer that same guard. The producer handles a single close. Its guard ends unopened inputs or delegates to the started iterator.
+**Unopened producer.** Read the closed outcome at `initial.point` in the given context. Emit an input guard only if that entry owes observable work. Store those inputs outside the lazy generator. A first request transfers them to the same activation. A first close detaches each duty before its end, synchronously on the owner thread, without entering user code. Pass the last failure to the closer. Further requests see a closed producer.
 
-On unread loss mark closed, detach each duty before its checked end and execute synchronously on the owner thread, even on throw. Follow `FailedEnd` to the last error. `returnIterator` invokes the guard’s private synchronous end so failure propagates directly. Public return resolves done or rejects the last end error. The guard needs no optional throw method. Later closes have no work. First next instead transfers inputs once before entering the body. Forward every request to that same native iterator and preserve its queue.
+The synchronous guard implements next and return directly. For an async generator `guardInputs` provides public promise-returning requests and a private synchronous end for `returnIterator`. Opening delegates to the native queue. No early request or hidden empty yield is needed.
 
 ## 7. Sequences
 
-A synchronous sequence uses the [step form](#synchronous-step-objects) when eligible and a generator elsewhere. Use [synchronous requests](#synchronous-requests) for consumers. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
-
-A native yield starts with no escaping error. Return enters finally. The sequence contract covers `next` and `return`. Programs cannot rely on `throw` of a native generator. Leave the generator unwrapped. Use [part 4](04-functions.md#8-control-flow) for each transfer, including a failed end on close. No search from yield to enclosing handlers or loops.
+Use `function*`. Check done separately from value. Native return enters finally. Keep the selected transfer on a failed end. The sequence contract needs next and return. It does not rely on a generator's throw method.
 
 ### Synchronous requests
 
-Choose the native loop only for a dedicated internal iterator when the verified exits have no release of that slot and a failed request has no outer action to select. An exhaustive loop such as `for (const x of numbers(n)) sum += x` takes one step at a time. Never translate the loop to a callback. Keep explicit requests for a foreign source, pending close, early return with work, or a close that can replace a body failure. Use the existing request, delivery and close routes. No extra close follows exhaustion or a failed request.
-
-### Synchronous step objects
-
-Use a private iterator class for a counted pull with one yielding point. For example `for (let i:int32 = 0; i < n; i += 1) yield i` needs two scalar fields. The factory stores the start and limit. It executes no user body. A request returns the current value and advances the private position. The guard proves the increment fits. The step is total and unobservable except on the next request. Exhaustion is permanent. A return stores the limit as the position, making even an unopened iterator exhausted. Return a fresh result for every request and close. The computed method `[Symbol.iterator]()` returns the receiver. No public string can designate this method. Reserve Symbol in generated scopes.
-
-Read the suspension facts at Start and Yield with `Verified.frame(start)`. Both need a single request delivery, no pending wait or outstanding work, and an empty route to the closer. Only Yield can have the ready item. Require exactly the input and induction places that the two frames keep, with no partial owner, address or supporting loan. The live set after Yield includes the counter. Do not derive a second live set. Match the lexical initialization, P24 loop guard, direct delivery of the counter, unit step and completion on the verified body before writing it. Share the counter proof with exact array builds. No speculative emission.
-
-Keep a generator for waits, delegation, other live places, extra work, arbitrary control or any delivery or close this form cannot carry. Use the ordinary iterator convention for both representations. Storing and passing the object must preserve position, independent instances and early close. Measure these uses separately from an immediate loop.
+Use `for (const x of numbers(n))` when the supplied request, delivery and early close agree with native iteration. Preserve independent iterators, one request per round and the observable position after a break. Use [the explicit request loop](04-functions.md#9-loops-over-values) for an incompatible close or failure priority. Never replace a producer with a callback or infer a counted iterator by inspecting its body.
 
 ## 8. Async sequences
 
-For waiting Produce use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Advance source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
+For a waiting producer traversal use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Traversal source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
-For this native async iterator action only, if the body and close both fail, bind the body error to the failure route's error slot. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
+For this native async iterator action only, if the body and close both fail, bind the body error to the failure transfer’s error binding. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
 
-Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. After opening, nonwaiting release calls `returnIterator` once and observes without waiting. Never force cancellation. On unread foreign iterables use optional return without opening.
+Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await return on early exit from a waiting loop. A queued return may wait indefinitely. Never force cancellation.
+
+For an ordinary `AsyncSequence` end use `EndValue.mayWait`. Call return once on the current iterator or, before opening, on the unread iterable itself. Never open it for release. If return is absent, continue immediately without an await. When permitted, await the public return before the next action. A synchronous throw or an awaited rejection takes the supplied failed-end route and replaces any pending error. The loop exception above applies only to the traversal's own iterator close.
+
+In a synchronous body or during an actual close use the private synchronous end where available. Otherwise start return without waiting. A synchronous throw follows the same failure route. Leave a late rejection of return unhandled so Node can report it. Do not attach a rejection observer to that return. Keep the task observers in sections 4 and 6.
 
 Convert items with an async generator and a native for-await loop. If the source has return, reuse the input guard for unread close. Public return waits and retains a rejection. The private end never waits. Opening transfers requests to the native generator. The loop closes on conversion failure.
 
@@ -175,12 +161,7 @@ effects. Insert the hidden argument independently of receiver and source
 argument positions. Preserve it in adapters, through an await and through
 cleanup on a failed call. Do not infer this need from a promise result.
 
-A receiver callback receives the actual receiver as its executor. For a
-fresh callback without `launch`, `Targets.job` gives null. Pass the job
-itself. With `launch` evaluate the selected ordinary call at the argument
-site. The plain call returns the job. The fresh call returns a once-only
-closure moving the job into launch. Pass that result unchanged. A rejected job or failed later input retires that
-owner once. The selected launch owns the new executor, including shutdown.
+For every callback read its formal timing, multiplicity, retention and threading, then `Invocation.suppliers` including separate call and end executor requirements. A receiver callback gets the actual receiver as executor. For a fresh callback pass the selected job or launch wrapper at its original argument position. A wrapper moves the job once into launch. A rejected job or failed later input retires the owner once. The selected launch owns the new executor and shutdown.
 The submitting body does not inherit that executor. Retire thread slots
 on thread exit.
 

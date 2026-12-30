@@ -1,6 +1,3 @@
-import { Id } from "@base/identity/id";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
-import type { Program } from "@program/rows/program";
 import { Error, type uint32 } from "@platform/core";
 import {
     type Kind,
@@ -23,7 +20,7 @@ import {
 } from "@../test/program/machine.tsonic";
 import { Stated, Required, Unknown, None, Residual, coversCondition } from "@source/conditions";
 import type { RuntimeFunction } from "../../src/runtime/catalog.js";
-import { arrayKind, instruction } from "../../src/emit/operations/machine.js";
+import { arrayKind, instruction } from "../../src/emit/expressions/instruction.js";
 
 function element(width: uint32): Kind {
     if (width === 1) {
@@ -95,12 +92,4 @@ export function delivery(): boolean {
         !coversCondition(new None(), new Unknown()) &&
         !coversCondition(new Stated(new Residual("  ")), new Required())
     );
-}
-
-export function otherBody(program: Program): InstanceId {
-    const main = program.main;
-    if (main === null || program.instances() !== 2) {
-        throw new Error("Expected an application with one other body");
-    }
-    return new Id<InstanceKey>(main.position === 0 ? 1 : 0);
 }

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { run } from "../../../support/source.mjs";
 import { test } from "node:test";
 import { foreign, lent } from "../../../support/foreign.mjs";
 import { exercise } from "../../../support/project.mjs";
@@ -405,4 +407,53 @@ test("a native callback transfers a rejected promise before the callback waits o
         },
     );
     exercise(output, `await assert.rejects(api.run(), { message: "first" });`);
+});
+
+test("task returns and offered items carry the union arm through forwarding", async () => {
+    const { api } = await run(`
+        class First { code: int32; constructor() { this.code = 1; } }
+        class Second { code: int32; constructor() { this.code = 2; } }
+        async function make(): Task<First | Second> { return new First(); }
+        async function forward(): Task<First | Second> { return await make(); }
+        function* items(): Sequence<First | Second> { yield new Second(); }
+        export async function read(): Task<int32> {
+            const item = await forward();
+            if (!is<First>(item)) return 0;
+            for (const other of items()) {
+                if (is<Second>(other)) return item.code + other.code;
+            }
+            return -1;
+        }
+    `);
+    assert.equal(await api.read(), 3);
+});
+
+test("closing an interface offer releases the converted item once and resuming leaves it with the recipient", () => {
+    traced(
+        `
+        interface Shape { area(): int32; }
+        class Square implements Shape {
+            area(): int32 { return 4; }
+            @drop dispose(this: mut<Square>): void { note(1); }
+        }
+        export async function* rows(): AsyncSequence<Shape> { yield new Square(); }
+        export function finish(item: owned<Shape>): int32 { return item.area(); }
+        `,
+        ["rows", "finish"],
+        `
+        const closed = api.rows();
+        assert.equal((await closed.next()).done, false);
+        events();
+        await closed.return();
+        await closed.return();
+        events(1);
+        const resumed = api.rows();
+        const result = await resumed.next();
+        assert.equal(result.done, false);
+        assert.equal((await resumed.next()).done, true);
+        events();
+        assert.equal(api.finish(result.value), 4);
+        events(1);
+        `,
+    );
 });

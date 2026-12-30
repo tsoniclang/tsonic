@@ -111,6 +111,7 @@ export const runtimeTakeTask = new RuntimeFunction(libraryFile, "takeTask");
 export const runtimeObserved = new RuntimeFunction(libraryFile, "observed");
 export const runtimeAbandon = new RuntimeFunction(libraryFile, "abandon");
 export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIterator");
+export const runtimeGuardSequence = new RuntimeFunction(iterableFile, "guardSequence");
 export const runtimeGuardInputs = new RuntimeFunction(iterableFile, "guardInputs");
 export const runtimeAsyncItems = new RuntimeFunction(iterableFile, "asyncItems");
 export const runtimeItemsOf = new RuntimeFunction(iterableFile, "itemsOf");

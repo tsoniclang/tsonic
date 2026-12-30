@@ -35,7 +35,7 @@ export function facts(request: JavaScriptRequest, layout: Layout, position: uint
         }
         const inputs = request.program.instance(entry.instance).signature.inputs;
         const input = request.program.input(request.program.at(inputs, position));
-        return new Facts(layout, input.type, request.selection.hasDuty(input.type));
+        return new Facts(layout, input.type, request.selection.facts.hasDuty(input.type));
     }
     throw new Error("The fixture must name its types");
 }

@@ -1,30 +1,67 @@
+import type { Stored } from "./address.js";
+import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ConstantId } from "@core/storage/constant";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
 import { Refusal } from "@program/targets/refusal";
-import type { Program } from "@program/rows/program";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
-import { type LibraryExport } from "../../selection/library.js";
-import { type Links } from "../../selection/links.js";
+import type { LibraryExport } from "../../selection/library.js";
+import type { Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression } from "../../tree/expression.js";
-import { type ModuleItem } from "../../tree/module.js";
+import type { Expression } from "../../tree/expression.js";
+import type { ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke } from "./expression.js";
 
 type ItemId = InstanceId | ModuleConstantId;
 
-export function itemOrigin(program: Program, item: ItemId): Origin {
+/** [lld] Use the selected declaration or constant site for the start of a module item. */
+export function itemSite(program: Program, item: ItemId): SourceSite {
     design();
 }
 
+/** [lld] A native function expression whose separately selected body still needs writing. */
+export class ClosureSite {
+    /** [lld] Selected host number for writeBody. */
+    readonly number: uint32;
+    /** [lld] Reserved native expression bearing its creation mark. */
+    readonly expression: Id<Expression>;
+    /** [lld] Depth at the enclosing creation, before entering the nested root. */
+    readonly depth: uint32;
+    /** [lld] One native value or base and key per evaluated capture, in signature order. */
+    readonly captures: List<Stored>;
+    /** [lld] Owned environment still pending transfer to a consuming body. Absent when the body repeats or there is nothing to release. */
+    readonly pending: Id<Binding> | null;
+
+    /** [lld] Keep only native references and the body number. */
+    constructor(
+        number: uint32,
+        expression: Id<Expression>,
+        depth: uint32,
+        captures: owned<List<Stored>>,
+        pending: Id<Binding> | null,
+    ) {
+        design();
+    }
+}
+
 export class Link {
+    /** [lld] Intern the local or imported binding for the given selected instance. */
+    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Preserve the first located promise delivery refusal together with the active instance. */
+    report(this: mut<Link>, issue: Refusal | null): void {
+        design();
+    }
+
     tree: Tree;
     readonly links: borrow<Links, links>;
     subject: TypeId | null;
@@ -37,23 +74,21 @@ export class Link {
         design();
     }
 
-    settled(binding: Id<Binding>): boolean {
-        design();
-    }
-
-    settle(this: mut<Link>, binding: Id<Binding>): void {
-        design();
-    }
-
     begin(this: mut<Link>, program: Program, item: ItemId): void {
         design();
     }
 
-    from(this: mut<Link>, program: Program, origin: Origin): void {
+    /** [lld] Mark the exact original source range. Restore the parent mark after each child. */
+    from(this: mut<Link>, program: Program, site: SourceSite): void {
         design();
     }
 
     cause(): ItemId | null {
+        design();
+    }
+
+    /** [lld] Attach a target limit to the original site, even inside nested closures. */
+    limit(this: mut<Link>, message: string, site: SourceSite): void {
         design();
     }
 
@@ -85,15 +120,33 @@ export class Link {
         design();
     }
 
-    site(this: mut<Link>): Id<Binding> {
+    /** [lld] Identify the source module of the actual fault, even across a borrowed mark. */
+    site(this: mut<Link>, origin: SourceSite): Id<Binding> {
         design();
     }
 
-    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
+    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
         design();
     }
 
-    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
+    /** [lld] Queue the native function expression at its actual creation site after all capture observations. */
+    requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {
+        design();
+    }
+
+    /** [lld] Select the next unfilled native function. Expose its inherited depth and captures until it is complete. */
+    nextClosure(this: mut<Link>): uint32 | null {
+        design();
+    }
+
+    /** [lld] The current lexical creation, absent for an ordinary definition. */
+    creation(): borrow<ClosureSite | null, this> {
+        design();
+    }
+
+    /** [lld] Return the stable ES name for the exact selected host number. */
+    host(this: mut<Link>, program: Program, number: uint32): Id<Binding> {
         design();
     }
 

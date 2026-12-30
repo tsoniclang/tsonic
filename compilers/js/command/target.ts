@@ -85,7 +85,7 @@ export class JavaScript implements Target {
             const root = rootOf(assembly.program, entry.module);
             selectName(choices, root, entry.name);
         }
-        const preparation = prepareJavaScript(assembly.program, choices);
+        const preparation = prepareJavaScript(assembly, choices);
         const issue = preparation.issue;
         if (issue !== null) {
             if (issue.site !== null) {

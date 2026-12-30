@@ -16,6 +16,7 @@ export function constantValue(link: mut<Link>, program: Program, layout: Layout,
     design();
 }
 
+/** [lld] Build the selected constant from its exact bits, closed types and reached callable identity. */
 export function newConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
     design();
 }

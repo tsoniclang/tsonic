@@ -91,7 +91,7 @@ function addExpression(state, row) {
         case "assign":
             return state.api.assign(state.b, expression(state, row.target), expression(state, row.value));
         case "yield":
-            return state.api.suspend(state.b, maybe(state, row.value));
+            return state.api.suspend(state.b, expression(state, row.value));
         case "invoke": {
             const callee = expression(state, row.callee);
             values(state, row.inputs);
@@ -164,11 +164,6 @@ function addStatement(state, row) {
             return state.api.proceed(state.b, label(state, row.label));
         case "group":
             return state.api.group(state.b, label(state, row.label), block(state, row.body));
-        case "tail":
-            return once(state.tails, row, () => {
-                const first = statement(state, row.statement);
-                return state.api.tail(state.b, first, statement(state, row.rest));
-            });
         case "protect":
             if (row.handler === null) {
                 return state.api.finalized(state.b, block(state, row.body), block(state, row.finalizer));
@@ -198,7 +193,6 @@ export function printed(api, items) {
         b: api.createBuilder(),
         bindings: new Map(),
         labels: new Map(),
-        tails: new Map(),
         current: 0,
     };
     for (const row of items) {
@@ -219,9 +213,6 @@ export function printed(api, items) {
                 break;
             case "reexport":
                 state.api.reexportItem(state.b, row.specifier, row.name, row.exported);
-                break;
-            case "start":
-                state.api.startItem(state.b, expression(state, row.value));
                 break;
             default:
                 throw Error("Unknown item " + row.kind);

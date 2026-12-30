@@ -4,7 +4,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Layout } from "../layout/layout.js";
 import { ObjectShape } from "../layout/model/shape.js";
 
@@ -32,6 +32,7 @@ export class TakeBack {
     }
 }
 
+/** [lld] Use selected receiver bindings, result origins and closed contents to validate public ownership transfer. */
 export class Receivers {
     constructor(program: Program, selection: Selection) {
         design();

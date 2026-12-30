@@ -56,6 +56,38 @@ async function host(source) {
 
 const file = number => ({ number });
 
+test("nested and outer returns share the pending home through conditional cleanup", async () => {
+    const { api, seen } = await host(`
+        function take(early: boolean, close: boolean): File | null {
+            const guard = new File(1);
+            const item = new File(2);
+            if (close) discard(move(guard));
+            if (early) return null;
+            return move(item);
+        }
+        export function choose(early: boolean, close: boolean): void {
+            const item = take(early, close);
+            if (item !== null) record(item.number + 10);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.choose(true, false)),
+        [2, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(true, true)),
+        [1, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(false, false)),
+        [1, 12, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.choose(false, true)),
+        [1, 12, 2],
+    );
+});
+
 test("a class releases with its hook first and then its fields, also if one of them fails", async () => {
     const { api, seen, job } = await host(`
         class Both {
@@ -706,4 +738,209 @@ test("a failed end at yield passes the enclosing catch only on close", async () 
             mode === "return" ? [3, "closing 3"] : [3, 9],
         );
     }
+});
+
+test("a test argument ends before either branch observes the result", async () => {
+    const { api, seen } = await host(`
+        function test(file: File, yes: boolean): boolean { return yes; }
+        export function run(yes: boolean): void {
+            if (test(new File(1), yes)) record(2);
+            else record(3);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true)),
+        [1, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false)),
+        [1, 3],
+    );
+});
+
+test("a failed numeric check ends earlier arguments before the handler", async () => {
+    const { api, seen } = await host(`
+        function take(file: owned<File>, n: int32): void { record(n); }
+        export function run(d: int32): void {
+            try { take(new File(1), 6 / d); }
+            catch { record(3); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(0)),
+        [1, 3],
+    );
+    assert.deepEqual(
+        seen(() => api.run(3)),
+        [2, 1],
+    );
+});
+
+test("a stopping index evaluates its effects and skips the incoming value", async () => {
+    const { api, seen } = await host(`
+        function stop(): never { record(2); throw new Error("index"); }
+        function next(): int32 { record(3); return 1; }
+        export function run(): void {
+            let items: int32[] = [1];
+            try { items[stop()] += next(); }
+            catch { record(items[0]); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run()),
+        [2, 1],
+    );
+});
+
+test("a saved narrowed argument has its receiving union tag before a later failure", async () => {
+    const { api, seen } = await host(`
+        class Plain { n: int32; constructor(n: int32) { this.n = n; } }
+        class Other { n: int32; constructor(n: int32) { this.n = n; } }
+        type Few = File | Plain;
+        type Many = File | Plain | Other;
+        function make(first: boolean): Few { return first ? new File(3) : new Plain(4); }
+        function take(x: owned<Many>, after: int32): void { record(after); }
+        export function run(first: boolean, divisor: int32): void {
+            const few = make(first);
+            try {
+                if (is<File>(few)) take(move(few), 10 / divisor);
+                else take(move(few), 10 / divisor);
+            } catch { record(7); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true, 0)),
+        [3, 7],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false, 0)),
+        [7],
+    );
+    assert.deepEqual(
+        seen(() => api.run(true, 2)),
+        [5, 3],
+    );
+});
+
+test("a pending result becomes live before entering finally and ends once on displacement", async () => {
+    const { api, seen } = await host(`
+        function choose(mode: int32): File {
+            try { return new File(1); }
+            finally {
+                record(3);
+                if (mode === 1) return new File(2);
+                if (mode === 2) throw new Error("failed");
+            }
+        }
+        export function close(mode: int32): void {
+            const selected = choose(mode);
+            record(selected.number + 10);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.close(0)),
+        [3, 11, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.close(1)),
+        [3, 1, 12, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.close(2)),
+        [3, 1, "failed"],
+    );
+});
+
+test("a discarded pop ends its result before the next statement", async () => {
+    const { api, seen } = await host(`
+        export function pop(): void {
+            let files: File[] = [new File(1), new File(2)];
+            files.pop();
+            record(9);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.pop()),
+        [2, 9, 1],
+    );
+});
+
+test("the outer finalizer displaces the return resumed by the inner finalizer", async () => {
+    const { api, seen } = await host(`
+        function choose(early: boolean) {
+            try {
+                try { if (early) return new File(1); }
+                finally { record(5); }
+                return new File(2);
+            } finally { record(6); return; }
+        }
+        export function run(early: boolean): void { choose(early); }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true)),
+        [5, 6, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false)),
+        [5, 6, 2],
+    );
+});
+
+test("a saved return and its pending payload share one home across await", async () => {
+    const { api, trace } = await host(`
+        async function later(): Task<void> { record(1); }
+        export async function read(n: int32): Task<int32> {
+            try {
+                if (n === 0) throw new Error("zero");
+                return n;
+            } finally { await later(); }
+        }
+    `);
+    assert.equal(await api.read(7), 7);
+    await assert.rejects(async () => api.read(0), /zero/);
+    assert.deepEqual(trace, [1, 1]);
+});
+
+test("a lazy arm releases its saved argument only on the taken path", async () => {
+    const { api, seen } = await host(`
+        function present(file: File): boolean { record(1); return file.number > 0; }
+        export function chosen(flag: boolean): boolean {
+            return flag && present(new File(2));
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.chosen(false)),
+        [],
+    );
+    assert.deepEqual(
+        seen(() => api.chosen(true)),
+        [1, 2],
+    );
+});
+
+test("a failed range end releases the partly initialized receiver and remaining input", async () => {
+    const { api, seen, job } = await host(`
+        class Pair {
+            first: File;
+            second: File;
+            constructor(a: owned<File>, b: owned<File>, items: mut<Job[]>) {
+                this.first = move(a);
+                items.clear();
+                this.second = move(b);
+            }
+        }
+        export function clear(a: owned<Job>, b: owned<Job>): void {
+            let items: Job[] = [move(a), move(b)];
+            const pair = new Pair(new File(6), new File(7), items);
+            record(8);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.clear(job(1, true), job(2, true))),
+        [2, 1, 6, 7, "closing 1"],
+    );
+    assert.deepEqual(
+        seen(() => api.clear(job(1), job(2))),
+        [2, 1, 8, 7, 6],
+    );
 });

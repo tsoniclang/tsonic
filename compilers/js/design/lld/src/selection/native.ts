@@ -10,6 +10,7 @@ export class NativeValues {
         design();
     }
 
+    /** [lld] Include fixed half arrays and their containing values. Preserve the byte view and replaceable places. */
     changes(type: TypeId): boolean {
         design();
     }

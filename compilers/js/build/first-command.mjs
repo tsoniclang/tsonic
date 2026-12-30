@@ -171,7 +171,6 @@ export function described(api, project, requests) {
 }
 
 const calls = {
-    function: "linkFunction",
     static: "linkStatic",
     value: "linkValue",
     object: "linkObject",
@@ -179,11 +178,14 @@ const calls = {
 };
 const fixed = { string: "linkText", number: "linkNumber", boolean: "linkTruth" };
 
-function step(api, options, [name, ...values]) {
+export function step(api, options, [name, ...values]) {
     if (name === "refuse") {
         throw new Error(values[0]);
     }
-    if (name !== "fixed") {
+    if (name === "function") {
+        const [id, form, specifier, access, member] = values;
+        api.linkFunction(options, id, form, api.libraryExport(specifier, access, member));
+    } else if (name !== "fixed") {
         api[calls[name]](options, ...values);
     } else if (values[1] === null) {
         api.linkNothing(options, values[0]);

@@ -1,10 +1,11 @@
+import type { SelectedBody } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
-import type { ClosureKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { textOfInstance } from "@program/types/type-text";
 import { concat } from "../platform/format.js";
-import { type Error, move, type owned, type uint32 } from "@platform/core";
+import { type Error, is, move, type owned } from "@platform/core";
 
 export const codeAttribute = "JS_ATTR";
 export const codeTask = "JS_ASYNC01";
@@ -39,8 +40,7 @@ export function inInstance(program: Program, id: InstanceId, refusal: Refusal): 
     return result;
 }
 
-export function inBody(program: Program, body: uint32, refusal: Refusal): Refusal {
-    const count = program.instances();
-    const id = body < count ? new Id<InstanceKey>(body) : program.closure(new Id<ClosureKey>(body - count)).owner;
-    return inInstance(program, id, refusal);
+export function inBody(program: Program, body: SelectedBody, refusal: Refusal): Refusal {
+    const id = body.id;
+    return inInstance(program, is<Id<InstanceKey>>(id) ? id : program.closure(id).owner, refusal);
 }

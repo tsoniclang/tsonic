@@ -118,9 +118,8 @@ export class FieldValue implements ImplicitlyCopyable {
 export class ObjectBuild implements ImplicitlyCopyable {
     readonly fields: Run<FieldValue>;
 
-    readonly prototypeOf: Id<Expression> | null;
-
-    constructor(fields: Run<FieldValue>, prototypeOf: Id<Expression> | null) {
+    /** [lld] Ordinary data fields only. Never install or copy a prototype. */
+    constructor(fields: Run<FieldValue>) {
         design();
     }
 }
@@ -145,10 +144,10 @@ export class Anonymous implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Yield the one item of a selected Offer. */
 export class YieldValue implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
-
-    constructor(value: Id<Expression> | null) {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
         design();
     }
 }

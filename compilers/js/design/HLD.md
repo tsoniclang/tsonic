@@ -32,23 +32,22 @@ Unqualified part numbers are local. J refers to [measurements](measurements.md).
 
 ## 2. From Program to the native program
 
-Read P24 selection and P0 body rows. Read runs only through their owning pool. Use the selected call target for the signature, locations, executor and dispatch. Use checked runtime roles to bind native exports. Scope local ids to their body.
-Choose a native form from the closed type, access and operation. Walk
-reached rows with their checked starts. A release can be the only user
-of a binding. Keep its origin even if several instances share a span.
+Pass `mut<Assembly>` and the requested choices to shared selection once. Read the checked Program and `selection.facts` for global decisions. For each definition obtain `selection.body(number, domain)`. Use its signature and bindings, project cleanup once and write the root in source order. The five reads are binding, statement, expression, event and cleanup. Keep ids local to the stamped body. Preserve an end's origin even when it is the only use of a binding.
+
+The [writer design](hld/LLD.md), [answer table](hld/answers.md), [file inventory](hld/inventory.md) and [worked output](hld/readings.md) describe that same path.
 
 The [ES module exports](hld/01-output.md#6-names) keep the names selected
 by each library root. A JavaScript caller uses those functions and the
 passing conventions in the manifest. [TypeScript declarations](hld/01-output.md#typescript-callers-of-a-library)
 describe the same calls without adding wrappers.
 
-    Program + choices → selection → JS layout and bindings → tree → text and maps
+    Assembly + choices → selection → JS layout and bindings → tree → text and maps
 
 | Step | Folder | Gives | Part |
 | --- | --- | --- | --- |
 | how each type and each loan is represented | `src/layout` | forms of JavaScript | [2](hld/02-values.md), [3](hld/03-loans-and-releases.md) |
 | native names, files, links and boundary checks for the selected rows | `src/selection` | ES bindings | [1](hld/01-output.md#8-selection) |
-| operations to statements | `src/emit` | a tree for each module | [3](hld/03-loans-and-releases.md), [4](hld/04-functions.md), [5](hld/05-tasks-and-threads.md) |
+| typed bodies to native routines | `src/emit` | a tree for each module | [3](hld/03-loans-and-releases.md), [4](hld/04-functions.md), [5](hld/05-tasks-and-threads.md) |
 | JavaScript as data | `src/tree` | | [1](hld/01-output.md#4-tree) |
 | text | `src/printer` | the text of each module | [1](hld/01-output.md#5-printer) |
 | the order of the steps, start file, manifest | `src/project` | the files | [1](hld/01-output.md#9-files-of-a-build) |
@@ -64,13 +63,13 @@ The [tests](hld/08-tests.md) are part 8, and the [source maps](hld/09-source-map
     }                                                        return a[a_key];
                                                          }
 
-`/` needs no check for zero here, because `Program` says that it cannot fail. JavaScript has no reference to a number, so a loan for change of one is a base and a key.
+`/` needs no check for zero here, because the selected divisor check is proved. JavaScript has no reference to a number, so a loan for change of one is a base and a key.
 
 **Control.** Keep structured JS. Native `finally` can carry `return x`. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](hld/03-loans-and-releases.md) maps actions to visible work.
 
-**Iteration.** [Part 4](hld/04-functions.md#9-loops-over-values) switches on `request(loop)`. Write a native element, scalar or producer loop. User cursors use ordinary calls. An ordinary loop stays ordinary. No scan for cursor patterns. Use native suspension subject to [part 5](hld/05-tasks-and-threads.md).
+**Iteration.** [Part 4](hld/04-functions.md#9-loops-over-values) reads `Traversal.protocol`. Use a native element, scalar or producer loop when its delivery, failure and close agree. A user cursor advances by the supplied call.
 
-**Growth.** [Part 2](hld/02-values.md) uses engine strings and ordinary list storage. At `Replace` with `canGive`, concatenate natively or grow unique storage. Otherwise emit ordinary copying and construction.
+**Growth.** [Part 2](hld/02-values.md) uses native strings and lists. Only an `Event.giveTo` naming the enclosing store allows growth of private list storage there. Otherwise copy.
 
 **Structure.** The [module map](hld/01-output.md#modules) fixes public boundaries and the [order of imports](hld/01-output.md#2-imports). Layout precedes binding validation because conversions use layout. The printer sees JavaScript and source marks only. Each test belongs to the subject it checks.
 
@@ -87,7 +86,7 @@ The [tests](hld/08-tests.md) are part 8, and the [source maps](hld/09-source-map
 | all other values | freed by the garbage collector | nobody can see when | [3](hld/03-loans-and-releases.md#10-what-the-platform-releases-by-itself) |
 | a loan | direct read value or stable base and key | a change needs an address even across a call | [3](hld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
 | tasks | `async`, `await`, `Promise` | Node schedules continuations and observers consume late outcomes | [5](hld/05-tasks-and-threads.md) |
-| async sequences | `async function*`, guarded inputs only for `Start.closed` work | native request queue | [5](hld/05-tasks-and-threads.md) |
+| async sequences | `async function*`, guarded inputs only for the closed path of `SelectedBody.initial` work | native request queue | [5](hld/05-tasks-and-threads.md) |
 | function values | arrows | native | [4](hld/04-functions.md#6-function-values) |
 | tests of the language | written in place, only the failure is a call | one local branch on the ordinary path (J10) | [4](hld/04-functions.md#11-errors) |
 | the runtime | source files that are copied | they can be read, and only those that are used are there | [1](hld/01-output.md#7-runtime) |
@@ -106,30 +105,30 @@ The [tests](hld/08-tests.md) are part 8, and the [source maps](hld/09-source-map
 | Difference | What we do | Owner |
 | --- | --- | --- |
 | **No integers of a fixed width.** `a + b` of two `int32` can leave the range. | restore integer width and check the divisor and shift count where required | `emit/values/number` |
-| **No reference to a variable.** | a variable whose place is lent for a new value is an array with one element | `layout/loans/addresses`, `emit/frame/storage` |
-| **An error thrown by a finalizer during generator return could enter a surrounding JS catch.** | pass a propagating close error through native catches according to its selected transfer | `emit/releases/routes` |
+| **No reference to a variable.** | a variable whose place is lent for a new value is an array with one element | `layout/loans/forms`, `emit/frame/bindings` |
+| **An error thrown by a finalizer during generator return could enter a surrounding JS catch.** | pass a propagating close error through native catches according to its selected transfer | `emit/statements/exits` |
 | **Threads share only bytes.** | Keep Word identity in shared typed storage. Refuse an unsupported payload at the reached crossing. | `emit/values/word`, `selection/native` |
 | Foreign errors may have lone surrogates. | capture at P0 delivery, including rejecting await | runtime/library |
 | **`import()` calls a function with the name `then`.** | an export with this name is refused | `selection/exports` |
-| **The native stack ends.** The specification promises that a chain of values of any length is released. | the release of a type that can own another value of its type is a loop with a list of pending work | `emit/releases/unwind`, `runtime/release.mjs` |
+| **The native stack ends.** The specification promises that a chain of values of any length is released. | the release of a type that can own another value of its type is a loop with a list of pending work | `emit/cleanup/unwind`, `runtime/release.mjs` |
 | **An error names places of the output.** | each module has a source map, and the start file switches them on | `printer/mapping`, `project/start` |
 
 ## 5. Limits and refusals
 
-Follow the permitted target differences. Use separate arithmetic and native power (part 4), Node scheduling and native iterator queues (part 5). Before first request, execute `Start.closed` even on exceptional loss. Guard only producers with observable input ends.
+Follow the permitted target differences. Use separate arithmetic and native power (part 4), Node scheduling and native iterator queues (part 5). Before first request, execute the closed path of `SelectedBody.initial` even on exceptional loss. Guard only producers with observable input ends.
 
 What the backend cannot translate ends with a code, a message and the place in the source. An internal error is a defect of the compiler and never the answer to a correct program.
 
 | Code | When | Owner |
 | --- | --- | --- |
 | JS_EXPORT | unsafe dynamic import, hidden tag or no public result end | selection/exports, selection/entries |
-| JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end | `selection/library`, `selection/owners`, `command/links` |
+| JS_PROVIDER | missing, duplicate or incompatible binding, public field mismatch, unsupported owner copy or end, required device code or raw address | `selection/library`, `selection/owners`, `selection/failure`, `command/links` |
 | JS_ASYNC01, JS_ASYNC02 | unsupported task handling or promise assimilation | selection/async |
 | JS_ATTR | unsupported marker at its use | `selection` |
-| JS_LIMIT | more than 384 nested body blocks including closures (successive alternatives share one level), or 256 nested aggregate or filled constants | `emit/control/depth`, `emit/values/constant` |
+| JS_LIMIT | more than 384 nested body blocks including closures (successive alternatives share one level), or 256 nested aggregate or filled constants | `emit/statements/statement`, `emit/values/constant` |
 | JS_INTERNAL | a mistake in this repository. The message has the function or the constant that was written, and the type if it was a function for a type. | `emit/module` |
 
-Use P24 `siteOf` for the refusal and optional related site. Locate missing capabilities at use, attributes at markers and public conflicts at exports. Part 1 covers provider errors. Ignore valid unused rows.
+Use the supplied `SourceSite` and optional related site. For a program origin outside a body use `siteOf`. Locate missing capabilities at use, attributes at markers and public conflicts at exports. Part 1 covers provider errors. Ignore valid unused rows.
 
 Queue helper requests without a depth limit. Bind long expressions in steps in evaluation order with their marks. Follow a chain of alternatives iteratively, including the cases of one flat switch. Keep recursive writing of nested blocks, closures and constants within the stated bounds. Refuse deeper input at its source position with JS_LIMIT. Generate iterative release for recursive fields, lists, unions, interfaces and captures. Hooks such as those of Rc, Arc and Map release their contents through ordinary nested calls. Resource exhaustion belongs to P0 assumptions. Guard count growth before changing storage. On overflow terminate the current execution without throwing through JavaScript handlers or running cleanup. In a worker this ends the worker. The parent that started it owns the host process.
 

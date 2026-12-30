@@ -1,6 +1,7 @@
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
+import type { Run } from "./run.js";
 import type { Block } from "./block.js";
 import type { Expression } from "./expression.js";
 
@@ -18,6 +19,18 @@ export class Constant implements ImplicitlyCopyable {
 
     constructor(binding: Id<Binding>, value: Id<Expression>) {
         this.binding = binding;
+        this.value = value;
+    }
+}
+
+export class ArrayPattern implements ImplicitlyCopyable {
+    readonly bindings: Run<Binding>;
+    readonly rest: boolean;
+    readonly value: Id<Expression>;
+
+    constructor(bindings: Run<Binding>, rest: boolean, value: Id<Expression>) {
+        this.bindings = bindings;
+        this.rest = rest;
         this.value = value;
     }
 }
@@ -50,10 +63,10 @@ export class Raise implements ImplicitlyCopyable {
 
 export class Case implements ImplicitlyCopyable {
     readonly key: Id<Expression>;
-    readonly body: Block;
+    readonly body: Block | null;
     readonly next: Id<Case> | null;
 
-    constructor(key: Id<Expression>, body: Block, next: Id<Case> | null) {
+    constructor(key: Id<Expression>, body: Block | null, next: Id<Case> | null) {
         this.key = key;
         this.body = body;
         this.next = next;
@@ -192,20 +205,10 @@ export class Group implements ImplicitlyCopyable {
     }
 }
 
-// A statement and the one after it. Several blocks can end with the same row, so nothing in it declares a binding.
-export class Tail implements ImplicitlyCopyable {
-    readonly statement: Id<Statement>;
-    readonly rest: Id<Statement>;
-
-    constructor(statement: Id<Statement>, rest: Id<Statement>) {
-        this.statement = statement;
-        this.rest = rest;
-    }
-}
-
 export type Statement =
     | Evaluate
     | Constant
+    | ArrayPattern
     | Variable
     | Return
     | Raise
@@ -217,5 +220,4 @@ export type Statement =
     | Break
     | Continue
     | Protect
-    | Group
-    | Tail;
+    | Group;

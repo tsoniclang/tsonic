@@ -1,8 +1,10 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -10,14 +12,19 @@ import { type Expression } from "../../tree/expression.js";
 import { Protect, type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
-import { Storage } from "./storage.js";
+import type { Homes } from "./bindings.js";
+import type { StatementRef } from "@core/bodies/structure";
+import type { Emission } from "@program/targets/control/bodies";
+
+import type { SourceSite } from "@program/rows/program";
 
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
-    readonly start: uint32;
-    readonly end: uint32;
+    /** [lld] Use SourceSite.instance, source, start and exclusive end from the event, including a foreign module. */
+    readonly site: SourceSite;
 
-    constructor(operation: string, start: uint32, end: uint32) {
+    /** [lld] Supply the native fault spelling and preserve the original site. */
+    constructor(operation: string, site: SourceSite) {
         design();
     }
 }
@@ -28,57 +35,64 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 
 export class Frame {
     link: mut<Link>;
-    storage: Storage;
+    /** [lld] Stable native locations for this body only. */
+    readonly homes: Homes;
+
+    /** [lld] The emission record with the selected cleanup projection. Shared credits ordinary sequential completion. Only the corresponding operation discharges any remaining duty. */
+    emission: Emission;
+    /** [lld] Active lexical finalizer during emission, restored after each nested finalizer. */
+    active: StatementRef | null;
+    /** [lld] Destination while preparing a store value, for exact Event.giveTo matching. */
+    storing: StatementRef | null;
+    /** [lld] Optional binding holding the prefix only on a granted arm. */
+    prefix: Id<Binding> | null;
+    /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
+    handlers: Uint32Vector;
+    /** [lld] Count native catches outside each finalizer before entering the protected child. */
+    finalizerDepth: PairIndex;
+    /** [lld] Local rethrow binding by handler body, only for a failure transferred beyond that catch. */
+    bypasses: PairIndex;
+    /** [lld] Routine-local flag, allocated on the first offer enclosed by a source catch. */
+    closing: Id<Binding> | null;
+    /** [lld] Per-finalizer native selectors for entries with several destinations. */
+    selectors: PairIndex;
+    /** [lld] Number of open conditional expression arms. */
+    armDepth: uint32;
+    /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
+    limits: Uint32Vector;
     labels: PairIndex;
-    tallest: uint32;
-    gave: boolean;
+    /** [lld] Native booleans indexed by scope and flag. */
+    guards: PairIndex;
+    /** [lld] Snapshots valid only in the current cleanup entry. */
+    samples: List<PairIndex>;
+    /** [lld] Caller-provided trailing key destination for a returned address. */
+    outputKey: Id<Binding> | null;
+    /** [lld] Actual nesting at the current child, including the depth of an enclosing closure creation. */
+    depth: uint32;
     executor: Id<Binding> | null;
 
-    constructor(link: mut<Link>, slots: uint32) {
+    /** [lld] Enter an empty native block with the prepared homes and a stack of snapshots for nested cleanup entries. */
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>, emission: owned<Emission>) {
         design();
     }
 
+    /** [lld] Reserve one routine-local selector binding by finalizer statement identity. */
+    selector(this: mut<Frame>, body: StatementRef): Id<Binding> {
+        design();
+    }
+
+    /** [lld] Read the native executor supplied to this routine. */
     executorValue(this: mut<Frame>): ExpressionId {
         design();
     }
 
-    push(this: mut<Frame>, value: ExpressionId): void {
+    /** [lld] Count nested native blocks as they are entered, with sibling alternatives at one level. Record JS_LIMIT at the opening site beyond the supported depth. */
+    enterLevel(this: mut<Frame>, site: SourceSite): void {
         design();
     }
 
-    contain(this: mut<Frame>, height: uint32): void {
-        design();
-    }
-
-    take(this: mut<Frame>, count: uint32): void {
-        design();
-    }
-
-    next(this: mut<Frame>): ExpressionId {
-        design();
-    }
-
-    stable(value: ExpressionId): boolean {
-        design();
-    }
-
-    outlives(value: ExpressionId, bindings: uint32): boolean {
-        design();
-    }
-
-    settle(this: mut<Frame>, binding: Id<Binding>): void {
-        design();
-    }
-
-    flush(this: mut<Frame>): void {
-        design();
-    }
-
-    pending(): uint32 {
-        design();
-    }
-
-    pop(this: mut<Frame>): ExpressionId {
+    /** [lld] Restore the parent mark, waiting context and lexical depth after a child. */
+    leaveLevel(this: mut<Frame>): void {
         design();
     }
 
@@ -114,6 +128,22 @@ export class Frame {
         design();
     }
 
+    /** [lld] Start collecting a lazy expression arm. Nested arms share their outermost declaration scope. */
+    enterArm(this: mut<Frame>): void {
+        design();
+    }
+
+    /** [lld] Return the arm statements. At the outermost arm emit declarations for its save slots in the containing scope. */
+    leaveArm(this: mut<Frame>): IdList<Statement> {
+        design();
+    }
+
+    /** [lld] Assign in place. Reserve the name once at routine scope for pending exits, or at the outer expression for an arm save. */
+    setSlot(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId, throughExit: boolean): void {
+        design();
+    }
+
+    /** [lld] Place the pending declarations and optional returned-key array before the native body. */
     finish(this: mut<Frame>): Block {
         design();
     }

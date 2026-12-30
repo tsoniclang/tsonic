@@ -76,7 +76,7 @@ export class NativeValues {
             } else {
                 connectParts(program, shapes, type, around, holders);
             }
-            if (packed(shape)) {
+            if (packed(shape) || (is<ArrayShape>(shape) && shape.half)) {
                 marks.replace(position, 1);
             }
             if (!is<ResourceShape>(shape)) {

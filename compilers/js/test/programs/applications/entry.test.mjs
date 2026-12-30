@@ -24,13 +24,13 @@ async function emit(text, { application = false, dependency = null } = {}) {
     const source = dependency === null ? null : Buffer.from(dependency);
     const checked = api.check(Buffer.from(text), source, application);
     assert.deepEqual([checked.issue, checked.limit, checked.diagnostics], [null, null, []]);
-    assert.ok(checked.program);
+    assert.ok(checked.assembly);
     const options = api.createOptions(false);
     const choices = api.createChoices();
     if (!application) {
         api.selectName(choices, 0, "run");
     }
-    const { request, issue } = api.prepareJavaScript(checked.program, choices);
+    const { request, issue } = api.prepareJavaScript(checked.assembly, choices);
     assert.equal(issue, null);
     const emission = api.emitJavaScript(request, options);
     assert.equal(emission.diagnostic, null);

@@ -1,6 +1,6 @@
 import { design } from "../../design.js";
 import { IdList } from "@base/identity/list";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { OutputModules } from "../selection/modules.js";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, type mut, type uint32 } from "@platform/core";
@@ -41,6 +41,7 @@ export function property(out: mut<Writer>, name: string): void {
     design();
 }
 
+/** [lld] Use Facts.names and the selected public signatures before escaping and qualifying native names. */
 export class PublicTypes {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;

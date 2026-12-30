@@ -1,0 +1,42 @@
+import { design } from "../../../design.js";
+import type { AppendRange, Construct, Initializer } from "@core/bodies/expressions";
+import type { TypeId } from "@types/rows/type-rows";
+import type { mut } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Stored } from "../frame/address.js";
+
+/** [lld] Install each already evaluated construction component exactly once. */
+/** [lld] Write the selected field or element in part order. Change its occupancy at install only. */
+export function installField(
+    frame: mut<Frame>,
+    source: Source,
+    receiver: ExpressionId,
+    part: Initializer<Use>,
+    value: Stored,
+): void {
+    design();
+}
+
+/** [lld] At AppendRange.install use Event.giveTo only for its exact matching store. Prepare that suffix with the supplied remaining count and access. Keep all other copies and ends. */
+export function appendRange(
+    frame: mut<Frame>,
+    source: Source,
+    receiver: ExpressionId,
+    part: AppendRange<Use>,
+    value: Stored,
+): void {
+    design();
+}
+
+/** [lld] A dense literal can inline its items only when completion and every installation are silent. A whole dense spread requires private input and no storage grant. Keep staged construction when an acquisition would otherwise run before an earlier item. */
+export function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
+    design();
+}
+
+/** [lld] Permit a literal or a direct read with no save and no explicit acquisition, observation, Literal.install or Use.convert work. Apply this also to a spread source. */
+function simpleItem(frame: Frame, source: Source, use: Use): boolean {
+    design();
+}

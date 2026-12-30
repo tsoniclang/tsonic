@@ -1,5 +1,5 @@
 import { IdList } from "@base/identity/list";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { rowAt, rowCount } from "@platform/list";
 import type { Types } from "@types/formation/formation";
 import { TextIndex } from "@base/text/text-index";
@@ -103,14 +103,14 @@ export class PublicTypes {
     constructor(program: Program, layout: Layout, root: ModuleId, selection: Selection, modules: OutputModules) {
         this.program = program;
         this.layout = layout;
-        this.names = selection.names;
+        this.names = selection.facts.names;
         this.modules = modules;
         this.root = root;
         this.indirect = new TextIndex(program.aliases());
         this.references = zeros(program.types.count());
         let queue = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < rowCount(selection.entries); i += 1) {
-            const entry = rowAt(selection.entries, i);
+        for (let i: uint32 = 0; i < rowCount(selection.facts.entries); i += 1) {
+            const entry = rowAt(selection.facts.entries, i);
             if (!entry.root.same(root)) {
                 continue;
             }
@@ -131,8 +131,12 @@ export class PublicTypes {
             this.visit(queue, row.type);
         }
         for (let i: uint32 = 0; i < queue.count(); i += 1) {
-            for (let at = selection.contents.first(queue.at(i)); at !== 0; at = selection.contents.next(at)) {
-                const part = selection.contents.edge(at);
+            for (
+                let at = selection.facts.contents.first(queue.at(i));
+                at !== 0;
+                at = selection.facts.contents.next(at)
+            ) {
+                const part = selection.facts.contents.edge(at);
                 // Dispatch objects and environments are private to the module.
                 if (part.exposure && !is<CapturePart | ImplementationPart>(part.path)) {
                     this.visit(queue, part.type);

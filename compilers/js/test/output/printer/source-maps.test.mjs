@@ -139,7 +139,7 @@ test("foreign paths use only reported marks and put home first even after a fore
     }
 });
 
-test("a repeated tail preserves marked calls and ends a preceding mapped range", async () => {
+test("repeated statements preserve marked calls and end each mapped range", async () => {
     const api = await client(),
         binding = { wanted: "check" };
     const call = mark => ({
@@ -147,17 +147,22 @@ test("a repeated tail preserves marked calls and ends a preceding mapped range",
         value: { kind: "invoke", callee: { kind: "reference", binding }, inputs: [], mark },
     });
     const blank = { kind: "evaluate", value: { kind: "text", value: "blank" } };
-    const tail = { kind: "tail", statement: call([3, 7]), rest: { kind: "tail", statement: blank, rest: blank } };
-    const body = Array.from({ length: 6 }, () => [call([2, 1]), tail]).flat();
+    const repeated = [call([3, 7]), blank, blank];
+    const body = Array.from({ length: 6 }, () => [call([2, 1]), ...repeated]).flat();
     const { text, mappings } = printed(api, [{ kind: "function", binding, star: false, parameters: [], body }]);
     const rows = decoded(mappings);
+    const map = new SourceMap({ version: 3, sources: ["main.ts"], names: [], mappings });
     const calls = [...text.matchAll(/^ +check\(/gm)];
     assert.equal(calls.length, 12);
     for (const [index, match] of calls.entries()) {
         const [line, column] = placeAt(text, match.index + match[0].indexOf("check"));
-        assert.deepEqual(sourceOf(rows, line, column), index % 2 ? [3, 7] : [2, 1]);
+        const mark = index % 2 ? [3, 7] : [2, 1];
+        const { originalLine, originalColumn } = map.findEntry(line, column);
+        assert.deepEqual(sourceOf(rows, line, column), mark);
+        assert.deepEqual([originalLine, originalColumn], mark);
         if (index % 2) {
             assert.equal(rows[line + 1][0].source, null);
+            assert.equal(map.findEntry(line + 1, column).originalSource, undefined);
         }
     }
 });
@@ -357,7 +362,7 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const { withCaseDriver, frameSource } = await import(new URL("../program/entry/executor.mjs", cases));
     const check = (api, text) => api.checkSource(build(withCaseDriver(api, frameSource), projectOf({ source: text })));
     function files(api) {
-        const { program, diagnostics } = check(api, source);
+        const { assembly: program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));
         const { request, issue } = api.prepareJavaScript(program, api.createChoices());
         assert.equal(issue, null);

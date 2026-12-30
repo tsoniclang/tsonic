@@ -239,11 +239,13 @@ export function returnIterator(sequence, wait = false) {
     if (close) {
         return close.call(sequence);
     }
-    const result = sequence.return?.();
-    if (wait) {
-        return result;
+    const finish = sequence.return;
+    if (finish === undefined || finish === null) {
+        return;
     }
-    if (result !== undefined) {
-        Promise.resolve(result).catch(ignore);
+    const result = finish.call(sequence);
+    if (wait) {
+        // Only absence skips the await, even if the method itself returned undefined.
+        return result === undefined ? Promise.resolve() : result;
     }
 }

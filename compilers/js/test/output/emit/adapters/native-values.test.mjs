@@ -8,6 +8,52 @@ const fails = { fails: true },
 
 const outcome = 'const outcome = task => task.catch(reason => "failed: " + (reason.message ?? reason));';
 
+test("native fixed halves cross as ordinary arrays and return to half storage inside lists too", () => {
+    const output = foreign(
+        `
+        import { inspect, read, nested, readNested, controls } from "./foreign.js";
+        export function run(): void {
+            const halves: float16[2] = [1, 2];
+            inspect(halves);
+            inspect(read());
+            nested(readNested());
+            const bytes: uint8[2] = [3, 4];
+            const list: float16[] = [5, 6];
+            controls(bytes, list);
+        }
+    `,
+        ["run"],
+        [
+            { declaration: "inspect(xs: float16[2]): void", parameters: { xs: lent } },
+            { declaration: "read(): float16[2]" },
+            { declaration: "nested(rows: float16[][2]): void", parameters: { rows: lent } },
+            { declaration: "readNested(): float16[][2]" },
+            {
+                declaration: "controls(bytes: uint8[2], list: float16[]): void",
+                parameters: { bytes: lent, list: lent },
+            },
+        ],
+        {
+            native: `
+        export const seen = [];
+        export function inspect(xs) { seen.push([Array.isArray(xs), xs.length, ...xs]); }
+        export function read() { return [1.0001, -2.0001]; }
+        export function readNested() { return [[3.0001, 4.0001]]; }
+        export function nested(rows) { seen.push(Array.isArray(rows)); inspect(rows[0]); }
+        export function controls(bytes, list) { seen.push(bytes instanceof Uint8Array); inspect(list); }
+    `,
+        },
+    );
+    exercise(
+        output,
+        `
+        import { seen } from "./provided.js";
+        api.run();
+        assert.deepEqual(seen, [[true, 2, 1, 2], [true, 2, 1, -2], true, [true, 2, 3, 4], true, [true, 2, 5, 6]]);
+    `,
+    );
+});
+
 test("a task is a promise on the side of a native file, in both directions", () => {
     const output = foreign(
         `
@@ -185,6 +231,48 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
         seen.length = 0;
         assert.equal(await api.later(), 3);
         assert.deepEqual(seen, ["ended"]);
+    `,
+    );
+});
+
+test("a guarded old end that fails installs the prepared sequence before unwinding", () => {
+    const output = foreign(
+        `
+        import { rows } from "./foreign.js";
+        export function fail(take: boolean): void {
+            let value = rows(1);
+            if (take) { const previous = move(value); }
+            value = rows(2);
+        }
+    `,
+        ["fail"],
+        [{ declaration: "rows(id: int32): Sequence<int32>", parameters: { id: lent }, rules: fails }],
+        {
+            native: `
+        export const log = [];
+        export function rows(id) {
+            return {
+                next() { throw new Error("opened"); },
+                [Symbol.iterator]() { return this; },
+                return() {
+                    log.push(id);
+                    if (id === 1) throw new Error("old");
+                    return { done: true };
+                }
+            };
+        }
+    `,
+        },
+    );
+    exercise(
+        output,
+        `
+        import { log } from "./provided.js";
+        assert.throws(() => api.fail(false), /old/);
+        assert.deepEqual(log, [1, 2]);
+        log.length = 0;
+        assert.throws(() => api.fail(true), /old/);
+        assert.deepEqual(log, [1]);
     `,
     );
 });

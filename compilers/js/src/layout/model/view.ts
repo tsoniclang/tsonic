@@ -1,6 +1,7 @@
 import type { uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
 
+export const methodsName = "methods";
 export const valueName = "value";
 export const releaseName = "release";
 export const stepName = "step";

@@ -10,10 +10,26 @@ export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";
 export type TargetPassing = "Direct" | "Location";
-export type TargetCode = "JS_ATTR" | "JS_ASYNC01" | "JS_ASYNC02" | "JS_EXPORT" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
+export type TargetCode =
+    "JS_ATTR" | "JS_ASYNC01" | "JS_ASYNC02" | "JS_EXPORT" | "JS_PROVIDER" | "JS_LIMIT" | "JS_INTERNAL";
 export type LinkForm = "native" | "native new" | "function" | "new" | "read" | "write" | "make";
 export type LinkAccess = "named" | "member" | "object";
-export type LinkConversion = "same" | "text" | "error" | "bytes" | "data" | "null" | "undefined" | "list" | "task" | "promise" | "function" | "rest" | "spread" | "unknown" | "union";
+export type LinkConversion =
+    | "same"
+    | "text"
+    | "error"
+    | "bytes"
+    | "data"
+    | "null"
+    | "undefined"
+    | "list"
+    | "task"
+    | "promise"
+    | "function"
+    | "rest"
+    | "spread"
+    | "unknown"
+    | "union";
 
 export interface ExternalSite {
     readonly id: string;
@@ -31,7 +47,12 @@ export interface ExternalSite {
     readonly foreign: boolean;
 }
 // The paths in source-index order, or null for a file without a source map.
-export interface JavaScriptFile { readonly path: string; readonly text: string; readonly sources: readonly string[] | null; readonly mappings: string }
+export interface JavaScriptFile {
+    readonly path: string;
+    readonly text: string;
+    readonly sources: readonly string[] | null;
+    readonly mappings: string;
+}
 export interface TakeBack {
     readonly entry: number;
     readonly parameter: number;
@@ -62,11 +83,14 @@ export interface JavaScriptProject {
 export interface Refusal {
     readonly code: TargetCode;
     readonly message: string;
-    readonly site: { readonly instance: string; readonly source: string; readonly start: number } | null;
+    readonly site: { readonly instance: string; readonly source: string; readonly start: number; readonly end: number } | null;
     readonly related: Refusal["site"];
 }
 // A mistake in this repository. The diagnostic says what was written.
-export interface InternalError { readonly diagnostic: Refusal; readonly cause: Error }
+export interface InternalError {
+    readonly diagnostic: Refusal;
+    readonly cause: Error;
+}
 export type JavaScriptEmission =
     | { readonly project: JavaScriptProject; readonly diagnostic: null; readonly internal: null }
     | { readonly project: null; readonly diagnostic: Refusal; readonly internal: InternalError | null };
@@ -76,10 +100,14 @@ export function createOptions(worker: boolean): JavaScriptOptions;
 export function createChoices(): JavaScriptChoices;
 export function selectName(choices: JavaScriptChoices, root: number, name: string): void;
 export function selectEntry(choices: JavaScriptChoices, entry: number): void;
-export type JavaScriptPreparation = { readonly request: JavaScriptRequest; readonly issue: null } | { readonly request: null; readonly issue: SelectionIssue };
-export function prepareJavaScript(program: Program, choices: JavaScriptChoices): JavaScriptPreparation;
+export type JavaScriptPreparation =
+    | { readonly request: JavaScriptRequest; readonly issue: null }
+    | { readonly request: null; readonly issue: SelectionIssue };
+export function prepareJavaScript(assembly: Assembly, choices: JavaScriptChoices): JavaScriptPreparation;
 export function externals(request: JavaScriptRequest): readonly ExternalSite[];
-export function linkFunction(options: JavaScriptOptions, id: string, form: LinkForm, specifier: string, access: LinkAccess, name: string): void;
+export type LibraryExport = Handle<"LibraryExport">;
+export function libraryExport(specifier: string, access: LinkAccess, name: string): LibraryExport;
+export function linkFunction(options: JavaScriptOptions, id: string, form: LinkForm, target: LibraryExport): void;
 export function linkStatic(options: JavaScriptOptions, name: string): void;
 export function linkValue(options: JavaScriptOptions, name: LinkConversion, parts: number): void;
 export function linkObject(options: JavaScriptOptions, id: string): void;

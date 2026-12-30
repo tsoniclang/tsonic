@@ -1,16 +1,23 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Reference } from "./expression.js";
+import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression, FieldValue } from "./expression.js";
+import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
 import { type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import type { Case, Statement } from "./statement.js";
+
+const referenceBit: uint32 = 1;
+const repeatBit: uint32 = 2;
+const inertBit: uint32 = 4;
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
@@ -20,6 +27,8 @@ export class Tree {
     private messages: Rows<string>;
     labels: Rows<Label>;
     expressions: Rows<Expression>;
+    private nativeValues: Uint32Vector;
+    private fixed: Uint32Vector;
     fields: Rows<FieldValue>;
     cases: Rows<Case>;
     private statements: Rows<Statement>;
@@ -40,6 +49,8 @@ export class Tree {
         this.messages = new Rows<string>();
         this.labels = new Rows<Label>();
         this.expressions = new Rows<Expression>();
+        this.nativeValues = new Uint32Vector(0xffff_ffff);
+        this.fixed = new Uint32Vector(0xffff_ffff);
         this.fields = new Rows<FieldValue>();
         this.cases = new Rows<Case>();
         this.statements = new Rows<Statement>();
@@ -50,6 +61,47 @@ export class Tree {
         this.current = 0;
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
+    }
+
+    settle(this: mut<Tree>, binding: Id<Binding>): void {
+        this.fixed.extend(binding.position + 1);
+        this.fixed.replace(binding.position, 1);
+    }
+
+    // The writer records native properties at allocation. Only the printer
+    // reads a completed expression, including a deferred function body.
+    addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
+        let flags: uint32 = 0;
+        if (is<Reference>(expression)) {
+            const index = expression.binding.position;
+            flags = referenceBit | inertBit;
+            if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
+                flags |= repeatBit;
+            }
+        } else if (
+            is<Keyword>(expression) ||
+            is<IntegerLiteral>(expression) ||
+            is<WideLiteral>(expression) ||
+            is<FloatLiteral>(expression) ||
+            is<TextLiteral>(expression) ||
+            is<TruthLiteral>(expression)
+        ) {
+            flags = repeatBit | inertBit;
+        }
+        this.nativeValues.append(flags);
+        return this.expressions.add(expression);
+    }
+
+    isName(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & referenceBit) !== 0;
+    }
+
+    repeatable(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & repeatBit) !== 0;
+    }
+
+    inert(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & inertBit) !== 0;
     }
 
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {
@@ -83,6 +135,15 @@ export class Tree {
     markAt(number: uint32): Mark | null {
         return number === 0 ? null : this.marks.at(new Id<Mark>(number - 1));
     }
+    reserveFunction(this: mut<Tree>): Id<Expression> {
+        this.nativeValues.append(inertBit);
+        return this.expressions.reserve();
+    }
+
+    completeFunction(this: mut<Tree>, id: Id<Expression>, value: Arrow | Anonymous): void {
+        this.expressions.complete(id, value);
+    }
+
     ofExpression(id: Id<Expression>): uint32 {
         return this.ofExpressions.at(id.position, this.current);
     }

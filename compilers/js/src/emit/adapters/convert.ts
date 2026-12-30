@@ -62,7 +62,14 @@ import {
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
-import { intrinsicError, intrinsicResolve, intrinsicIsArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
+import {
+    intrinsicArrayFrom,
+    intrinsicError,
+    intrinsicFloat16Array,
+    intrinsicResolve,
+    intrinsicIsArray,
+    intrinsicUint8Array,
+} from "../../tree/intrinsic.js";
 import { keywordEmpty } from "../../tree/literal.js";
 import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operatorTypeof } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
@@ -70,6 +77,7 @@ import { Constant, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
 import {
     binary,
+    create1,
     type ExpressionId,
     integer,
     intrinsic1,
@@ -224,7 +232,7 @@ function converter(link: mut<Link>, types: Closed, way: Passage): ExpressionId {
     let parameters = new IdList<Binding>();
     parameters.append(binding);
     const run = link.tree.bindings.run(parameters);
-    return link.tree.expressions.add(new Arrow(new Routine(run, body), false, false));
+    return link.tree.addExpression(new Arrow(new Routine(run, body), false, false));
 }
 
 // The start and the end of a slice, or of the bytes of a list.
@@ -262,10 +270,17 @@ function view(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId)
 
 // value.slice(), value.map(item => …), or the same for a part
 function listed(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
+    const shape = types.layout.shapes.at(way.type);
+    // slice and map on Float16Array would keep the typed representation.
+    if (is<ArrayShape>(shape) && shape.half) {
+        return way.taking
+            ? create1(link.tree, intrinsicFloat16Array, value)
+            : intrinsic1(link.tree, intrinsicArrayFrom, value);
+    }
     const item = inner(link, types, way);
     const changed = changes(link, types, item);
     let source = value;
-    if (is<SliceShape>(types.layout.shapes.at(way.type))) {
+    if (is<SliceShape>(shape)) {
         const data = member(link.tree, value, "data");
         const cut = member(link.tree, data, "slice");
         const ends = bounds(link, value, true);
@@ -291,7 +306,7 @@ function spread(link: mut<Link>, types: Closed, way: Passage, value: ExpressionI
         const call = converter(link, types, item);
         source = invoke1(link.tree, made, call);
     }
-    return link.tree.expressions.add(new Spread(source));
+    return link.tree.addExpression(new Spread(source));
 }
 
 function bytes(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
@@ -331,7 +346,10 @@ function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId
     let promise = value;
     if (way.taking) {
         promise = intrinsic1(link.tree, intrinsicResolve, value);
-    } else if (types.layout.selection.driver.frame !== null && types.program.types.kind(way.type).same(kindTask)) {
+    } else if (
+        types.layout.selection.facts.driver.frame !== null &&
+        types.program.types.kind(way.type).same(kindTask)
+    ) {
         promise = link.invoke1(runtimeTakeTask, value);
     }
     if (!changes(link, types, item)) {
@@ -370,7 +388,7 @@ function recognized(link: mut<Link>, types: Closed, part: Passage, value: Expres
         return intrinsic1(link.tree, intrinsicIsArray, value);
     }
     if (is<ListShape>(shape) || is<ResourceShape>(shape)) {
-        const wanted: ExpressionId = link.tree.expressions.add(
+        const wanted: ExpressionId = link.tree.addExpression(
             is<ListShape>(shape) ? intrinsicUint8Array : intrinsicError,
         );
         return binary(link.tree, operatorInstance, value, wanted);
@@ -442,7 +460,7 @@ function chosen(link: mut<Link>, types: Closed, way: Passage, value: ExpressionI
         const test =
             way.taking && tagged ? recognized(link, types, part, value) : selected(link, types, way.type, arm, value);
         const yes = carried(link, types, part, way.type, payload);
-        result = link.tree.expressions.add(new Choice(test, yes, result));
+        result = link.tree.addExpression(new Choice(test, yes, result));
     }
     return result;
 }
@@ -453,7 +471,7 @@ function optional(link: mut<Link>, types: Closed, way: Passage, value: Expressio
     const changed = changes(link, types, inside);
     const empty =
         !way.taking && kindOf(link, way).same(convertUndefined)
-            ? link.tree.expressions.add(keywordEmpty)
+            ? link.tree.addExpression(keywordEmpty)
             : nothing(link.tree);
     const known = way.taking || !changed ? binary(link.tree, operatorCoalesce, value, empty) : value;
     if (!changed) {
@@ -462,7 +480,7 @@ function optional(link: mut<Link>, types: Closed, way: Passage, value: Expressio
     const none = nothing(link.tree);
     const test = binary(link.tree, operatorEqual, known, none);
     const there = converted(link, types, inside, value);
-    return link.tree.expressions.add(new Choice(test, empty, there));
+    return link.tree.addExpression(new Choice(test, empty, there));
 }
 
 // A function that converts what it gets in one direction and what it gives in the other.
@@ -509,7 +527,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     }
     // Native callbacks pass the caller after all source arguments and any result key.
     // A rest adapter belongs to a JavaScript library whose remaining arguments all go in the list.
-    if (!rest && types.layout.selection.needsExecutorValue(way.type)) {
+    if (!rest && types.layout.selection.facts.needsExecutorValue(way.type)) {
         const executor = link.tree.bindings.add(new Binding("executor"));
         parameters.append(executor);
         inputs.append(reference(link.tree, executor));
@@ -518,7 +536,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     const result = new Passage(part, given, way.taking);
     const body = way.taking ? guarded(link, types, result, call) : answered(link, types, result, call);
     const run = link.tree.bindings.run(parameters);
-    const made = link.tree.expressions.add(new Arrow(new Routine(run, body), rest, false));
+    const made = link.tree.addExpression(new Arrow(new Routine(run, body), rest, false));
     if (way.taking || !types.layout.releasing.has(way.type)) {
         return made;
     }

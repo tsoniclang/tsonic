@@ -1,23 +1,33 @@
 import assert from "node:assert/strict";
 import { target } from "../../../build/target.mjs";
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
 
-test("only a direct successful Next can consume the expression without a statement", async () => {
-    const api = await compileClient("test/programs/applications/reading.ts", {
+const control = new URL("../test/program/control/", import.meta.resolve("@tsonic/host/build"));
+const { emissionCoverage, sequentialCoverage } = await import(new URL("emission.mjs", control));
+
+let api;
+before(async () => {
+    api = await compileClient("test/programs/applications/reading.ts", {
         contracts: target.contracts,
-        hostRoots: ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"],
+        hostRoots: [
+            "src/index.ts",
+            "test/program/client.tsonic.ts",
+            "test/program/bodies/phase.tsonic.ts",
+            "test/program/bodies/read.tsonic.ts",
+            "test/program/bodies/variants.tsonic.ts",
+            "test/program/bodies/coverage.tsonic.ts",
+            "test/program/ownership/ticket.tsonic.ts",
+            "test/program/ownership/ending.tsonic.ts",
+        ],
     });
-    const program = api.ticketProgram();
-    assert.equal(api.ticketBindings(program), true);
-    assert.equal(api.ticketBindings(api.failingTicketProgram()), true);
-    assert.equal(api.expressionInputs(program, 4), 0);
-    assert.equal(api.expressionInputs(program, 5), 1);
-    assert.equal(api.expressionInputs(program, 10), 0);
-    assert.equal(api.expressionInputs(program, 11), 1);
-    assert.equal(api.immediate(program, 4), 5);
-    assert.equal(api.immediate(program, 10), 11);
-    assert.equal(api.immediate(program, 5), null);
-    assert.equal(api.immediate(program, 6), null);
-    assert.equal(api.immediate(program, 11), null);
 });
+
+test("Ticket has a selected predicate, wait, delivery and finalizer for both end contracts", () => {
+    assert.equal(api.ticketBindings(api.ticketAssembly()), true);
+    assert.equal(api.ticketBindings(api.failingTicketAssembly()), true);
+});
+
+test("omitting the replacement on clear fails even after every signal has been read", () => emissionCoverage(api));
+
+test("a sequential completion is native but omitting an empty break or test fails", () => sequentialCoverage(api));

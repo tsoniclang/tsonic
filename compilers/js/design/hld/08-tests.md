@@ -63,7 +63,7 @@ Use an opaque handle for direct link tests and
 | test/output/emit/values/construction.test.mjs | constructors, conversion of a record with a loan-holding class, unreachable operands and ignored sequence values | |
 | test/output/emit/values/constants.test.mjs | all shared choices of constants and their results after a call or a wait | |
 | test/output/printer/source-maps.test.mjs | the mappings, and the lines in the stack of an error | |
-| test/output/emit/control/advance.test.mjs | loop requests, changed exit destination and finally reading an entry | |
+| test/output/emit/control/advance.test.mjs | loop requests, changed exit destination, finally reading an entry and a grouped switch with normal and returning arms | |
 | test/output/emit/control/cleanup.test.mjs, test/output/emit/operations/closure.test.mjs, test/output/emit/operations/closure-release.test.mjs, test/output/layout/loans/loans.test.mjs | releases on every way out, closures and what they own, random functions on loans | |
 | test/output/layout/model/views.test.mjs, test/selection/selection.test.mjs, test/output/layout/model/unions.test.mjs, test/output/emit/values/parts.test.mjs, test/output/layout/model/records.test.mjs, test/output/emit/values/records-in-programs.test.mjs | tests and tags of unions, fields that several members have, records | |
 | test/runtime/collections/elements.test.mjs, test/runtime/text/values.test.mjs, test/runtime/collections/slices.test.mjs | arrays, lists, text and slices | |
@@ -112,7 +112,7 @@ Use an opaque handle for direct link tests and
 | Module folder | Files in this folder |
 | --- | --- |
 | `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dependencies.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/native.test.mjs`, `test/architecture/structure.test.mjs` |
-| `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/written.test.mjs` |
+| `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/self-host.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/written.test.mjs` |
 | `test/command` | `test/command/command-js.test.mjs`, `test/command/compiler-entry.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/native-slots.test.mjs`, `test/command/runtime-provider.test.mjs` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |
@@ -148,6 +148,7 @@ Use an opaque handle for direct link tests and
 | `test/output/layout/model` | `test/output/layout/model/records.test.mjs`, `test/output/layout/model/unions.test.mjs`, `test/output/layout/model/views.test.mjs` |
 | `test/output/printer` | `test/output/printer/output.test.mjs`, `test/output/printer/source-maps.test.mjs` |
 | `test/programs` | `test/programs/README.md`, `test/programs/cases.mjs`, `test/programs/command.mjs`, `test/programs/difference.mjs`, `test/programs/outcome.mjs`, `test/programs/programs.test.mjs`, `test/programs/run.mjs`, `test/programs/start.test.mjs` |
+| `test/programs/readings` | `test/programs/readings/broker.mjs`, `test/programs/readings/check.mjs`, `test/programs/readings/emit.mjs`, `test/programs/readings/installed.mjs`, `test/programs/readings/readings.test.mjs`, `test/programs/readings/sizes.mjs`, `test/programs/readings/sources.mjs` |
 | `test/programs/applications` | `test/programs/applications/console.test.mjs`, `test/programs/applications/departures.test.mjs`, `test/programs/applications/entry.test.mjs`, `test/programs/applications/operations.test.mjs`, `test/programs/applications/operations.ts`, `test/programs/applications/reading.test.mjs`, `test/programs/applications/reading.ts`, `test/programs/applications/source.ts`, `test/programs/applications/sources.mjs`, `test/programs/applications/ticket.test.mjs` |
 | `test/programs/corpus/borrows` | `test/programs/corpus/borrows/effectful-callback-selection-precedes-arguments.json`, `test/programs/corpus/borrows/example-selector-writes-through-a-callable.json`, `test/programs/corpus/borrows/handler-sees-the-written-payload-before-the.json`, `test/programs/corpus/borrows/mutable-result-selects-actual-caller-storage.json`, `test/programs/corpus/borrows/receiver-and-array-payloads-retain-the-update.json`, `test/programs/corpus/borrows/replacement-through-a-returned-location-is.json`, `test/programs/corpus/borrows/short-circuit-coalescing-and-assignment-execute.json`, `test/programs/corpus/borrows/two-distant-constant-indices-are-separate.json` |
 | `test/programs/corpus/cleanup` | `test/programs/corpus/cleanup/a-drop-hook-can-update-its-own-field-and.json`, `test/programs/corpus/cleanup/a-partially-moved-field-can-be-restored-without.json`, `test/programs/corpus/cleanup/construction-tracks-installation-order-until.json`, `test/programs/corpus/cleanup/fallthrough-return-and-loop-exits-each-release.json`, `test/programs/corpus/cleanup/finally-can-replace-a-pending-owned-return-or.json`, `test/programs/corpus/cleanup/generic-forwarding-preserves-a-mandatory.json`, `test/programs/corpus/cleanup/operand-failure-before-handoff-and-callee.json`, `test/programs/corpus/cleanup/receiver-ownership-crosses-the-same-boundary-as.json`, `test/programs/corpus/cleanup/unwind-retains-the-original-numeric-fault.json` |
@@ -196,7 +197,7 @@ Use an opaque handle for direct link tests and
 | structure | section 5 | reads files |
 | printer | [part 1, section 10](01-output.md#10-tests) | printed text is parsed and evaluated |
 | runtime | each file of the runtime at its limits, the catalog, the texts of the failures | directly in Node, with two threads where a file needs them |
-| bodies | what `layout` and `emit` make of single operations; order, releases and loans | small and random programs as data, compared with interpreters ([part 4](04-functions.md#14-tests), [part 3](03-loans-and-releases.md#11-tests)) |
+| bodies | typed statement and expression emission, order, releases and loans | small and random programs as data, compared with interpreters ([part 4](04-functions.md#14-tests), [part 3](03-loans-and-releases.md#11-tests)) |
 | whole programs | results, errors, order of releases, messages | the command, and its output in Node |
 | models | programs of the shared compiler whose releases a model of the language predicts | below |
 | cases | the results of the shared cases | section 3 |
@@ -236,7 +237,7 @@ The corpus and generated tests of [the generated cases](../../../shared/test/cas
   input with `parsed` from the printed JavaScript.
 - Use source fixtures for results, passing modes, numeric conversions, module constants and closures in `test/support` and `test/selection/project.test.mjs`. Publish through shared. In `test/output/layout/inspect.ts` read the layout of a checked source. Name observed types with an unselected signature so the query itself cannot expose those types to an outside caller. Only the independent JS printer tests construct a target tree directly.
 
-Compare every P0 operation and built-in for identity, order and absence. Use the evaluator within the checked execution rules. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
+Compare every typed form and built-in for identity, order and absence. Use the evaluator within the checked execution rules. Include signed zero, parse whitespace, both half formats, literal `$&` and splitting with captures.
 
 `test/output/emit/releases/nested-releases.test.mjs` takes the first 80 seeds of the [shared release comparisons](../../../shared/test/cases/generated). `test/output/emit/releases/chains.test.mjs` runs all 18 long chains in both success and failure and the first 24 seeds of the trees. The boundary operation `started` reads one item and returns the same iterator. Its `return()` runs the failing finalizer when the owner releases it. The output tree tests use the same sequence of random choices as the shared release trees.
 
@@ -268,7 +269,7 @@ Compile strict clients against recursive fields and shared subtrees over 128 lev
 
 Try both field arrival orders, replacement and refill in a constructor. Fail before and after the last field, while handling locally and in a finalizer. Check whole hook, surviving result and last error. For simultaneous change arguments check distinct backing and saved indices after a wait. Track JS size with increasing nesting.
 
-Test all Advance forms empty, early and exhausted, including slices, supplementary scalar, nullable item, failed next, finally reading a retained item and ordinary Indexed controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
+Test all Traversal protocols empty, early and exhausted, including slices, supplementary scalar, nullable item, failed next, finally reading a retained item and ordinary Loop controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
 
 The [shared adapter contract](../../../shared/test/cases/runner.mjs) applies to all four forms. `test/support/adapter.mjs` owns the following operations.
 
@@ -301,6 +302,9 @@ Read the emitted source against each representation in parts 1–5 and 10. Pair 
 
 Enforce the [module map and limits](01-output.md#modules) both ways. Check subject names, repeated first words, test locations, cycles, 1,050 lines per file and 20 units per folder. Put each test in its subject folder.
 
+The shared architecture check covers every target source tree, the CLI and the public exports of shared. Reject OperationId, SlotId, BlockId, verified bodies, step readers and program/reads including indirect re-exports. Exercise [every body entry](LLD.md#every-executable-definition), including a hook-only dependency, generated copy, nested closure, two host variants of one helper and a device-only definition that must have no JS body.
+
+Keep the test locations in section 1 while transferring assertions to the new module owners. A historical directory name cannot authorize a second backend. Exercise every statement and expression kind through shared selection. Reject reads of verification instructions, restoration of control from ids, an extra body visit, local loan propagation, and generation that depends on a missing answer. Enforce 120 lines and five inputs per function. Include direct dispatch and incompatible deliveries without prototype mutation. Check the five reads, an empty storage retention set, one cleanup projection, every supported signal and a handler reachable solely by a failed end.
 - The list of [part 1](01-output.md#1-directory-structure) and the disk agree in both directions, except in the folders that the list leaves open.
 - The other files of the tests are named in section 1, and no page names a test that is gone.
 - Enforce each module’s public imports and the shared import boundary through aliases, relative, type-only and literal dynamic imports, re-exports, generated files and transitive dependencies. Check members, constructors and unused declarations. Accept a reader per group. Reject the checker hidden by a re-export, unlisted public or private symbols, private construction, invented proofs or rows, mutation, raw tables, new ownership, reach or loop searches, missing answers defaulted to false and any second route choice including matching work lists.
@@ -313,6 +317,7 @@ C is forbidden. Handwritten C#, Mojo and Rust need the explicit approval of Jesw
 
 ## 6. Cost
 
+Apply [the shared size rule](../../../shared/design/hld/body-examples.md#4-size-tests) to each reached instance independently. Charge private helpers and closures to their owner. Record physical and nonblank lines and LF UTF-8 bytes. The greater of physical lines and bytes divided by 100 rounded up must be at most four times the physical source lines including the declaration. Reconcile all emitted text. Missing attribution, a missing fixture or a changed denominator without review fails. Check the [worked readings](readings.md) for native shape, evaluation, end order, fault sites and size. Vary call counts with fixed owners and require a constant number of end sites. Keep all existing time, trace and capability requirements.
 Use the same runner for the 37 shared comparisons, a JavaScript constructor and two recursive async calls.
 In `test/cost/construction` build a four-field class in a loop and read all fields. Compare with handwritten `new C(a, b, c, d)` under the ordinary 1.10 limit. Check the same allocation count in the emitted function, key order and partial release on failure in the object tests.
 The recursive calls use `test/cost/depth/input.ts` and `test/cost/depth/hand.js`, with 60,000 calls at depth 2
@@ -485,3 +490,9 @@ Use the manifest to find the emitted entry, then read its statements and require
 ### Output of the shared cases
 
 Parse each selected module, including printed classes, switch clauses, spreads and postfix operations. Preserve lexical scopes in the comparison. Supply the identity provider for the nonretaining forward control. Report the case name for a failed emission and check each successful call against the shared trace. For list growth, exercise successful and failed clones and compare the installed prefix and the order of ends.
+
+## Installed broker in the reading suite
+
+Use the installed common package for reading 4 as well as the executable small case. Collect its unchanged executor/broker.ts with the command's installed resolver and its actual collections, mutex, driver and task sources. Select the exported shutdown entry to reach the private retire. Only the test supplies the four platform imports unavailable to a JS application (io, clock, descriptor and worker_threads/native). Provide them as ordinary source modules with the required contracts, confined to the fixture. Resolve every other dependency normally.
+
+Require one top-level retirement function with the three parameters broker, error and ending. Match a numbered native name as well as the unsuffixed name. Exclude the shorter methods of the broker and the posts queue. Charge the entire original printer span by the shared reading rule. Examine both collection ends and their failure routes. Load the same output into Node and call the installed shutdown export with the four test services. The small case separately exercises the reduced environment. An ambiguous span, unsupported dependency, rejected selection or failed execution fails the gate.

@@ -112,7 +112,7 @@ function checked(modules, imports) {
     for (const { specifier, home } of imports) {
         api.mapModule(project, own, specifier, home.instance, home.module);
     }
-    const { program, issue, limit, diagnostics } = api.checkSource(project);
+    const { assembly: program, issue, limit, diagnostics } = api.checkSource(project);
     return { accepted: program !== null, issue, limit, diagnostics };
 }
 

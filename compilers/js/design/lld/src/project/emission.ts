@@ -54,6 +54,7 @@ export class JavaScriptEmission {
     }
 }
 
+/** [lld] Use the same selected entries and signature results for the start module, manifest and declaration files. */
 export function emitProject(request: JavaScriptRequest, options: JavaScriptOptions): JavaScriptEmission {
     design();
 }
