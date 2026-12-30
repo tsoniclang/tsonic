@@ -17,12 +17,17 @@ export function relation(which: Relation): BinaryOperator {
     design();
 }
 
-/** [lld] Choose the Rust numeric operator for the closed scalar operation. */
+/** [lld] Choose from the closed operation for both scalar expressions and updates.
+ * For integer Target use rustPlus, rustMinus, rustTimes and rustPow. For Wrapping use
+ * rustWrappingAdd, rustWrappingSub, rustWrappingMul and rustWrappingPow. Do not extend
+ * a choice to either child. Keep IEEE power on rustPowf. */
 export function arithmetic(row: NumericOperation): BinaryOperator | null {
     design();
 }
 
-/** [lld] Choose an exact native scalar operator or wrapping method. Emit division and shift checks under the selected outcome. */
+/** [lld] Preserve the operation selected by arithmetic. Keep the existing checked divisor
+ * and count paths and signed minimum quotient and remainder. No profile check creates a
+ * Tsonic error edge. Preserve earlier operand observations when a later operand has work. */
 export function checked(
     tree: mut<Tree>,
     row: NumericOperation,
@@ -33,7 +38,9 @@ export function checked(
     design();
 }
 
-/** [lld] Select the native unary operation and input width. */
+/** [lld] For integer Negate use unary minus on a signed Target, typed zero minus the
+ * single operand on an unsigned Target, and wrapping_neg on either sign for Wrapping.
+ * Do not split a signed minimum literal. Preserve the other unary operations. */
 export function single(tree: mut<Tree>, row: NumericOperation, value: Id<Expression>): Id<Expression> {
     design();
 }

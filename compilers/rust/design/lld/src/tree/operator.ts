@@ -32,6 +32,8 @@ export const rustRemainder = new BinaryOperator("%", false);
 export const rustWrappingAdd = new BinaryOperator("wrapping_add", true);
 export const rustWrappingSub = new BinaryOperator("wrapping_sub", true);
 export const rustWrappingMul = new BinaryOperator("wrapping_mul", true);
+/** [lld] Native integer power with a u32 exponent and normal profile behavior. */
+export const rustPow = new BinaryOperator("pow", true);
 export const rustWrappingPow = new BinaryOperator("wrapping_pow", true);
 export const rustPowf = new BinaryOperator("powf", true);
 export const rustWrappingShl = new BinaryOperator("wrapping_shl", true);

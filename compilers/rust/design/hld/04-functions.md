@@ -87,7 +87,7 @@ Use a Rust closure for an immediate call with a known environment. The signature
 
     let mut sum = 10_i32;
     let mut add = |n: i32| {
-        sum = sum.wrapping_add(n);
+        sum += n;
         sum
     };
     each(rows, &mut add)?;
@@ -219,16 +219,20 @@ See [the Rust readings](body-readings.md) for an earlier argument ended by a lat
 
 ## 12. Numbers
 
-Use the exact numeric widths in part 2. Integer division and remainder check zero before the native operation. For a signed minimum and −1 the quotient wraps to the minimum and the remainder is zero. Validate a shift count before shifting. No integer narrowing or unary operation fails. Preserve floating unordered comparisons and one rounding at the destination. A runtime float-to-integer conversion checks the finite truncated value against the exact half-open bounds before casting.
+Use the exact numeric widths in part 2. The [integer overflow rule](../../../../docs/language/VALUES.md#integer-overflow) leaves ordinary arithmetic to Rust and the selected profile. Use the same operation for an expression and the computation of an update. Shared rejects overflow of constant operands. Keep any further rustc diagnostic. Never suppress the lint or hide constant operands. The spelling of a library call carries no information about overflow.
+
+For explicit wrapping use the method corresponding to the selected operation. Integer power uses a u32 exponent and gives one at zero. Keep floating power on its existing path.
+
+Integer division and remainder check zero before the native operation. For a signed minimum and −1 the quotient wraps to the minimum and the remainder is zero. Validate a shift count before shifting. Integer narrowing and unary operations have no language failure edge. Preserve floating unordered comparisons and one rounding at the destination. A runtime float-to-integer conversion checks the finite truncated value against the exact half-open bounds before casting.
 
 | Checked form | Source example | Shared fact | Rust or condition |
 |---|---|---|---|
-| `NumericOperator.Add` | `x+y` | Scalar.operation, domain and policy | `x.wrapping_add(y)` |
-| `NumericOperator.Subtract` | `x-y` | Scalar.operation, domain and policy | `x.wrapping_sub(y)` |
-| `NumericOperator.Multiply` | `x*y` | Scalar.operation, domain and policy | `x.wrapping_mul(y)` |
+| `NumericOperator.Add` | `x+y` | Scalar.operation, domain and policy | `x + y` or `x.wrapping_add(y)` |
+| `NumericOperator.Subtract` | `x-y` | Scalar.operation, domain and policy | `x - y` or `x.wrapping_sub(y)` |
+| `NumericOperator.Multiply` | `x*y` | Scalar.operation, domain and policy | `x * y` or `x.wrapping_mul(y)` |
 | `NumericOperator.Divide` | `x/y` | Scalar.operation, domain and policy | `x.wrapping_div(y)` |
 | `NumericOperator.Remainder` | `x%y` | Scalar.operation, domain and policy | `x.wrapping_rem(y)` |
-| `NumericOperator.Power` | `x**n` | Scalar.operation, domain and policy | `x.wrapping_pow(n)` |
+| `NumericOperator.Power` | `x**n` | Scalar.operation, domain and policy | `x.pow(n)` or `x.wrapping_pow(n)` |
 | `NumericOperator.BitAnd` | `x&y` | Scalar.operation, domain and policy | `x & y` |
 | `NumericOperator.BitOr` | `x\|y` | Scalar.operation, domain and policy | `x \| y` |
 | `NumericOperator.BitXor` | `x^y` | Scalar.operation, domain and policy | `x ^ y` |
@@ -236,10 +240,11 @@ Use the exact numeric widths in part 2. Integer division and remainder check zer
 | `NumericOperator.ShiftRight` | `x>>n` | Scalar.operation, domain and policy | `x >> n` |
 | `NumericOperator.ShiftRightUnsigned` | `x>>>n` | Scalar.operation, domain and policy | `((x as u32) >> n) as i32` |
 | `NumericOperator.Positive` | `+x` | Scalar.operation, domain and policy | `x` |
-| `NumericOperator.Negate` | `-x` | Scalar.operation, domain and policy | `x.wrapping_neg()` |
+| `NumericOperator.Negate` | `-x` | Scalar.operation, domain and policy | `-x` for signed, typed zero minus x for unsigned, or `x.wrapping_neg()` |
 | `NumericOperator.Complement` | `~x` | Scalar.operation, domain and policy | `!x` |
-| `ArithmeticPolicy.Exact` | `x+y` | Policy and selected width | `x + y` |
-| `ArithmeticPolicy.Wrapping` | `x+y` | Policy and selected width | `x.wrapping_add(y)` |
+| `ArithmeticPolicy.Exact` | `x&y` | Policy and selected width | `x & y` |
+| `ArithmeticPolicy.Target` | `x+y` | Policy and selected width | `x + y` |
+| `ArithmeticPolicy.Wrapping` | `wrappingAdd(x,y)` | Policy and selected width | `x.wrapping_add(y)` |
 | `ArithmeticPolicy.IEEE` | `x/y` | Policy and selected width | `x / y` |
 | `ConversionRule.Preserve` | `int32(i)` | Convert.from, to and policy | `i as i32` |
 | `ConversionRule.IntegerModulo` | `uint8(i)` | Convert.from, to and policy | `x as u8` |
@@ -298,7 +303,7 @@ A slash expression enters as constant data. Write calls, choices and loops of th
             if row == limit {
                 return Err(Failure::new(Text::literal("limit"), "main.ts:4:31"));
             }
-            sum = sum.wrapping_add(row / 2);
+            sum += row / 2;
         }
         return Ok(sum);
     }
