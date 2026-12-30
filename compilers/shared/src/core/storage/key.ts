@@ -1,3 +1,4 @@
+import type { Quotes } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
@@ -11,10 +12,10 @@ export class InstanceKey implements ImplicitlyCopyable {
     private readonly source: DeclarationId | null;
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
-    // The first arrow that the call gives to an `ast` parameter. Null for a function without one, and for its definition.
-    readonly quotes: NodeId | null;
+    // The complete interned quotation arguments. Null for a function without one, and for its definition.
+    readonly quotes: Quotes | null;
 
-    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
+    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: Quotes | null) {
         if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) {
             throw new Error("Invalid copy key");
         }

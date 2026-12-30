@@ -46,7 +46,7 @@ import { assign, declare } from "../statements/assignment.js";
 import { Round } from "../context/attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { term } from "../places/findings.js";
-import { expressionBody, Result } from "./fragment.js";
+import { declareQuote, expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "../inputs/construction.js";
 import { condition } from "../choices/conditions.js";
 import type { Bodies, Context, Output } from "../context/context.js";
@@ -725,6 +725,13 @@ class Checker {
         }
         if (is<Protected>(data)) {
             return this.guarded(context, node, data, reports);
+        }
+        if (is<Binding>(data) && context.bindings.quotedConstant(node)) {
+            if (!declareQuote(context, this.rows, node, reports)) {
+                return null;
+            }
+            const children = new IdList<TypedStatement>();
+            return this.rows.sequence(children);
         }
         if (is<Binding | Uninitialized>(data)) {
             const binding = declare(context, this.rows, node, data, reports);

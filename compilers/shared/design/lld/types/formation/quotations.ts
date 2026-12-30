@@ -12,6 +12,7 @@ import { Id } from "../../base/identity/id.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { OpenNumber } from "../builtins/open-numbers.js";
+import { Quotes } from "../rows/type-rows.js";
 import type { TypeId, TypeList } from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
 
@@ -84,15 +85,6 @@ export class QuoteSlot implements ImplicitlyCopyable {
 }
 
 export type QuoteRef = QuotationId | QuoteSlot;
-
-/** [lld] A nonempty interned range. Its first position identifies the whole ordered list. */
-export class Quotes implements ImplicitlyCopyable {
-    readonly first: uint32;
-    readonly count: uint32;
-    constructor(first: uint32, count: uint32) {
-        design();
-    }
-}
 
 export class ClosedTypes {
     constructor() {

@@ -16,7 +16,8 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
-import { Quotations, type Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import { Quotations } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import {
     type Arrival,

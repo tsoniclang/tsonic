@@ -18,7 +18,7 @@ function definitionOf(key: InstanceKey): uint32 {
 // Each table owns its ids. The argument domain is already interned by Types, including kind and static inputs.
 export class Keys {
     private families: PairIndex;
-    // From a family and the first arrow of a call.
+    // From a family and the complete ordered quotation arguments.
     private quoted: PairIndex;
     private instances: PairIndex;
     private order: Arena<InstanceKey>;
@@ -42,7 +42,7 @@ export class Keys {
         const quotes = key.quotes;
         const definition = this.families.lookup(definitionOf(key), receiver(key));
         const family =
-            definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
+            definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.first);
         if (family === null) {
             return null;
         }
@@ -63,7 +63,7 @@ export class Keys {
             return definition;
         }
         const inner = this.families.count() + this.quoted.count();
-        return this.quoted.insert(definition, quotes.position, inner) ?? inner;
+        return this.quoted.insert(definition, quotes.first, inner) ?? inner;
     }
 
     intern(this: mut<Keys>, key: InstanceKey): InstanceId {

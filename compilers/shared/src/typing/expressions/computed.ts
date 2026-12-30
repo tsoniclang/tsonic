@@ -1,3 +1,7 @@
+import { requireArrow, writtenQuote } from "../calls/quoting.js";
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import type { QuotationId } from "../../types/formation/quotations.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueCODE01, issueCODE03 } from "../../diagnostics/codes.js";
@@ -24,6 +28,29 @@ import { Call } from "../../syntax/nodes/expression.js";
 const wantedForm = "`code` needs the type of the function that it makes, for example `code<(x: int32) => string>(…)`.";
 const wantedArgument = "`code` takes one record with the text and the list of types: `{ text, types }`.";
 const early = "This is computed while the compiler runs, and no function is made then. Write `code` in a function.";
+
+export function quoteInitializer(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): QuotationId | null {
+    const syntax = context.bindings.syntax();
+    const form = syntax.production(node);
+    const value = is<Local>(form) ? form.value.of(node) : is<ModuleConstant>(form) ? form.value.of(node) : null;
+    if (value === null) {
+        throw new Error("Expected an annotated constant");
+    }
+    const annotation = syntax.child(node, 1);
+    const type = context.headers.typeAt(annotation);
+    if (type === null) {
+        return null;
+    }
+    if (!requireArrow(syntax, value, syntax.child(node, 0), reports)) {
+        return null;
+    }
+    return writtenQuote(context, rows, value, Destination.value(type, annotation), reports);
+}
 
 // The names of the record that `code` takes.
 export const textField = "text";

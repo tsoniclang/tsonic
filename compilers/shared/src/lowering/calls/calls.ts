@@ -68,7 +68,7 @@ export function invoke(
     if (run !== null) {
         return directed(frame, row, call, run);
     }
-    const target = frame.targets.call(call.target, call.quotes === null ? null : call.quotes.place);
+    const target = frame.targets.call(call.target, call.quotes);
     return invocation(frame, new Origin(row.node, roleWritten), target, null);
 }
 
@@ -82,7 +82,7 @@ export function directed(
     const quotes = call.quotes;
     const mode = frame.targets.resultAccess(selected);
     const result = resultOfExpression(frame, row.type, mode);
-    const target = frame.targets.call(selected, quotes === null ? null : quotes.place);
+    const target = frame.targets.call(selected, quotes);
     return invocation(
         frame,
         new Origin(row.node, call.acknowledged ? roleAcknowledged : roleWritten),

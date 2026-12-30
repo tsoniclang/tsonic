@@ -27,7 +27,7 @@ import { Inference } from "../inference/inference.js";
 import { silent } from "../inference/interfaces.js";
 import { LiteralInput, WrittenNumber } from "../values/literals.js";
 import type { Overloads } from "../inference/overloads.js";
-import { quotedInput, quotedNode } from "./quoting.js";
+import { namedQuote, quotedInput, quotedNode } from "./quoting.js";
 import { ArraySite, waiting } from "./waiting.js";
 
 // The array literal with this number.
@@ -90,7 +90,7 @@ export class Solution {
         }
         for (let index: uint32 = 0; index < this.invocation.quoted; index += 1) {
             const arrow = ungroup(context.bindings.syntax(), this.invocation.quotedArgument(context.bindings, index));
-            if (!resolveWritten(context, arrow, reports)) {
+            if (namedQuote(context, arrow) === null && !resolveWritten(context, arrow, reports)) {
                 sound = false;
             }
         }
@@ -263,7 +263,9 @@ export class Solution {
                 return false;
             }
             const node = invocation.quotedArgument(context.bindings, index);
-            if (solution.match(context, input.type, ungroup(context.bindings.syntax(), node), node, reports)) {
+            const named = namedQuote(context, node);
+            const given: TypeId | NodeId = named === null ? ungroup(context.bindings.syntax(), node) : named.type;
+            if (solution.match(context, input.type, given, node, reports)) {
                 continue;
             }
             if (!reports.stopped()) {

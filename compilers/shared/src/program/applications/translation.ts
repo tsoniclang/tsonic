@@ -35,8 +35,8 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { RequiredSize } from "../../types/rows/environments.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
-import { initializer, question } from "../../typing/bodies/fragment.js";
-import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
+import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
+import { type TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowBodies, checkBody } from "../../typing/bodies/check.js";
 import { Context, Unit } from "../../typing/context/context.js";
 import { forwarded } from "../../typing/bodies/forwarding.js";
@@ -199,6 +199,27 @@ class Traces {
         headers.rewindSubstitutions(this.requirements);
         reports.discardTrial(this.findings);
     }
+}
+
+// Quoted constants have a checked tree and no module initialization task.
+export function moduleQuotes(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    if (bindings.quotedClass() === null) {
+        return true;
+    }
+    const bodies = new ArrowBodies();
+    for (let i: uint32 = 0; i < bindings.count() && !reports.stopped(); i += 1) {
+        const id = bindings.declarationAt(i);
+        const node = bindings.definition(id);
+        if (!bindings.quotedConstant(node) || bindings.associated(id) !== null || !bindings.whole(id).same(id)) {
+            continue;
+        }
+        const unit = new Unit(id, null, headers.types().existingPrimitive(kindVoid));
+        let trials = new Trials();
+        let context = new Context(bindings, headers, bodies, trials, unit);
+        let rows = new TypedRows();
+        declareQuote(context, rows, node, reports);
+    }
+    return !reports.hasErrors();
 }
 
 // First check the exact initializer expression. No return statement in the surrounding source can supply evidence.

@@ -44,6 +44,8 @@ import type {
 } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import type { Quotation } from "../../types/formation/quotations.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -126,6 +128,7 @@ class Filling {
     private calls(
         headers: mut<Headers>,
         context: Specialization,
+        enclosing: Quotes | null,
         demand: mut<Demand>,
         map: mut<Relocation>,
         reports: mut<Reports>,
@@ -137,7 +140,7 @@ class Filling {
             if (map.targets.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, this.shared.applications.at(id), this.site, reports);
+            const key = project(headers, context, enclosing, this.shared.applications.at(id), this.site, reports);
             if (key === null) {
                 return false;
             }
@@ -158,7 +161,7 @@ class Filling {
             if (map.externals.lookup(id.position, 0) !== null) {
                 continue;
             }
-            const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
+            const key = project(headers, context, enclosing, this.shared.externals.at(id), this.site, reports);
             if (key === null) {
                 return false;
             }
@@ -493,7 +496,7 @@ class Filling {
         if (!this.operators(headers, demand, map, reports) || !this.copies(headers, demand, map, reports)) {
             return null;
         }
-        if (!this.calls(headers, context, demand, map, reports)) {
+        if (!this.calls(headers, context, key.quotes, demand, map, reports)) {
             return null;
         }
         if (!this.requirements(headers, context, demand, map, reports)) {
@@ -632,7 +635,13 @@ export class Expansion {
         const quotes = key.quotes;
         if (quotes !== null) {
             demand.quoted(headers, key, this.site, reports);
-            map.quotes = headers.types().quoted.at(quotes, key.owner, key.actuals).first;
+            for (let i: uint32 = 0; i < quotes.count; i += 1) {
+                const input = headers.types().quoted.at(quotes, i);
+                if (!is<Id<Quotation>>(input)) {
+                    throw new Error("Unresolved quotation input in a closed application");
+                }
+                map.quotes.append(input);
+            }
         }
         if (reports.stopped()) {
             return null;

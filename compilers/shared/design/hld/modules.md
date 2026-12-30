@@ -149,7 +149,7 @@ External library imports have their own contracts.
 | core/storage | base/identity, base/order, names/declarations, platform, source, syntax/nodes, types/builtins, types/domains, types/rows |
 | core/operations | base/identity, core/storage, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/formation, types/rows |
 | core/bodies | base/identity, core/operations, core/storage, platform, source, types/builtins, types/domains, types/formation, types/rows |
-| lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/formation, types/rows, typing/context, typing/rows |
+| lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/rows, typing/context, typing/rows |
 | lowering/values | base/identity, core/bodies, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/places | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/calls | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |

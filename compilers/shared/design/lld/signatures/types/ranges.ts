@@ -64,6 +64,7 @@ export class Ranges {
         design();
     }
 
+    /** [lld] Authorize a direct ast annotation on its named constant before resolving its written range. */
     bodyAnnotations(
         this: mut<Ranges>,
         bindings: Bindings,

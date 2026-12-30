@@ -23,8 +23,8 @@ import {
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf } from "./deliveries.js";
 import { Id } from "../../base/identity/id.js";
-import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import { ClosedTypes, type Quotation } from "../../types/formation/quotations.js";
 
 // A private calculation has no inputs. A structural copy reads a single value of the type it returns.
 export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
@@ -44,8 +44,8 @@ export function constructedType(target: Selected): TypeId | null {
     return target.bound === null && target.header.receiver === null ? target.owner : null;
 }
 
-// `quotes` is the first arrow that the call gives to an `ast` parameter.
-export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKey {
+// Interned quotation arguments are part of the application identity.
+export function selectedKey(target: Selected, quotes: Quotes | null): InstanceKey {
     return new InstanceKey(target.declaration, target.owner, target.actuals, quotes);
 }
 
@@ -130,7 +130,10 @@ function closedTypes(
 ): ClosedTypes | null {
     let types = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < quotes.count; i += 1) {
-        headers.types().quoted.rows.collect(new Id<Quotation>(quotes.first.position + i), types);
+        const input = headers.types().quoted.at(quotes, i);
+        if (is<Id<Quotation>>(input)) {
+            headers.types().quoted.rows.collect(input, types);
+        }
     }
     let map = new ClosedTypes();
     for (let i: uint32 = 0; i < types.count(); i += 1) {
@@ -150,6 +153,7 @@ function closedTypes(
 export function project(
     headers: mut<Headers>,
     context: Specialization,
+    enclosing: Quotes | null,
     key: InstanceKey,
     site: Span,
     reports: mut<Reports>,
@@ -172,18 +176,18 @@ export function project(
     if (application === null) {
         return null;
     }
-    const place = key.quotes;
+    const quotes = key.quotes;
     const actuals = application.actuals();
-    if (place !== null && headers.types().quoted.find(place, owner, actuals) === null) {
-        const quotes = headers.types().quoted.at(place, receiver, key.actuals);
-        const map = closedTypes(headers, context, quotes, site, reports);
-        if (map === null) {
-            return null;
-        }
-        let types = headers.editTypes();
-        types.quoted.close(owner, actuals, quotes, map);
+    if (quotes === null) {
+        return new InstanceKey(key.declaration(), owner, actuals, null);
     }
-    return new InstanceKey(key.declaration(), owner, actuals, place);
+    const map = closedTypes(headers, context, quotes, site, reports);
+    if (map === null) {
+        return null;
+    }
+    let types = headers.editTypes();
+    const closed = types.quoted.close(enclosing, quotes, map);
+    return new InstanceKey(key.declaration(), owner, actuals, closed);
 }
 
 export class Methods implements Projection {
@@ -222,7 +226,7 @@ export class Methods implements Projection {
         const domain = this.headers.editTypes().internSequence(wanted);
         const chosen = this.headers.scalarCalls().selected(target.head, target.signature, domain);
         const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
-        const key = project(this.headers, this.context, application, this.site, reports);
+        const key = project(this.headers, this.context, null, application, this.site, reports);
         if (key === null) {
             return null;
         }

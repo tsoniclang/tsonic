@@ -220,6 +220,7 @@ export class Invocation implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] A quoted read has no callable value. Relate the error to its declaration. */
     through(
         context: Context,
         rows: TypedRows,
