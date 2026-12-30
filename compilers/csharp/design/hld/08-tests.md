@@ -205,8 +205,14 @@ release JavaScript compiler in a fresh temporary directory.
 Read the manifest's `exports`, require Direct results and pass Direct inputs
 unchanged. For each Location pass the argument array and its original index.
 For `supplySerialSource(program, options, ...)` that index is 1.
-For `supplySourceClass(options, ...)` it is 0. The Ticket and shared case
-clients supply `CancellationTokenSource` as their synthetic executor class.
+For `supplySourceClass(options, ...)` it is 0. The standalone Ticket fixture supplies `CancellationTokenSource`.
+Shared case clients and their exit-status probe supply `CaseExecutor`, the
+same type accepted by `CaseFrames.registerFrame` and `stopFrame`. The probe
+compares the executor objects by identity across successive calls. Its second
+poll stops its own ticket and checks that release waits until poll returns.
+Build each safe case batch, including direct NativeAOT clients, with
+`AllowUnsafeBlocks=false` explicitly. A generated unsafe context must fail
+compilation. Keep pointer-only tests in their separate projects.
 For both reflective and direct calls read `Exported.executor`, pass the same
 reference first for each demanding call and dispose it after the case. Pure
 calls keep their source arguments. There is no per-project host entry.

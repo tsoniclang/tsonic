@@ -21,7 +21,7 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
     design();
 }
 
-/** [lld] Use the checked place and saved coordinates. A direct local needs no second address. For repeated use of an evaluated projection keep one native ref before the old read and replacement. Never walk back through base expressions to infer stability. */
+/** [lld] Respect the checked save and evaluate the place once. A direct native variable or a chain of plain native struct fields on an ordinary local denotes a fixed location. Use that location directly for both reads and writes. This is a test of the emitted C# address form only. Keep one ref before the old read for a repeated element, call, indirection, or field through a loan. Never remove an authored ref or a selected save. */
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
     design();
 }
