@@ -14,7 +14,7 @@ import {
     type Invocation,
 } from "@program/targets/control/bodies";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import { type Activation, Immediate, type Use, type Suspension } from "@program/targets/control/events";
+import { type Activation, Immediate, MoveValue, type Use, type Suspension } from "@program/targets/control/events";
 import { foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
@@ -26,6 +26,7 @@ import { machineCall } from "../operations/machine.js";
 import { cellInput, valueType } from "../types/typing.js";
 import { callResult, complete } from "../statements/exits.js";
 import { viewCall } from "../values/view.js";
+import { adoptArrow } from "../frame/bindings.js";
 import { heldRead, holding, type Frame, heldChange } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -95,6 +96,26 @@ export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Inv
     }
     const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(callee.expression).kind;
     return is<Read>(read) && is<BindingRef>(read.root) ? frame.arrow(read.root) : null;
+}
+
+// The captures of a direct arrow, which a call lends. A call of a `once` arrow takes them over as its own operand.
+export function directCaptures(
+    reading: Reading,
+    frame: mut<Frame>,
+    callee: Use,
+    arrow: ClosureId,
+): ExpressionId | null {
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(callee.expression).kind;
+    if (!is<Read>(read) || !is<BindingRef>(read.root)) {
+        throw new Error("A direct arrow without its name");
+    }
+    if (!is<MoveValue>(callee.access)) {
+        return frame.local(read.root);
+    }
+    if (callee.save !== null) {
+        adoptArrow(frame.link, arrow, frame.storage, callee.save.position);
+    }
+    return null;
 }
 
 export function prepareCall(

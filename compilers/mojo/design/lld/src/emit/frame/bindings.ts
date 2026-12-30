@@ -97,3 +97,13 @@ function markEnd(work: Work, marks: mut<Uint32Vector>): void {
 function markCrossed(link: mut<Link>, body: SelectedBody, way: Outcome | null, marks: mut<Uint32Vector>): void {
     design();
 }
+
+/** [lld] The type of the field of a frame for this home. A home of an arrow has the type of its captures, every other one its storage type. */
+export function fieldForm(link: mut<Link>, row: Binding, home: Home): Id<Type> {
+    design();
+}
+
+/** [lld] An operand that takes over a direct arrow gets the home of an arrow: the type of the captures, with its own field, end and guard. */
+export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<Home>>, position: uint32): void {
+    design();
+}

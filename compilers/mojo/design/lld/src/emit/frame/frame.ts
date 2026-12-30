@@ -22,6 +22,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
+import type { Splits } from "../../selection/splits.js";
 import type { Home } from "./bindings.js";
 import type { ClosureId } from "@core/storage/key";
 import { wildcard } from "../types/typing.js";
@@ -113,6 +114,12 @@ export class Frame {
     }
     /** [lld] Name a part that an end can reach before the object is complete. */
     buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
+        design();
+    }
+    /** [lld] The splits of this routine, or null when no field leaves a record for good. */
+    splits: Splits | null;
+    /** [lld] A field that has its own variable from here to the end of the block. `end` drops it with the block. */
+    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
         design();
     }
     /** [lld] The mark that finishParts returns to. Constructions nest, so the parts form a stack. */

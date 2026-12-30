@@ -14,6 +14,7 @@ import { guardFlagged, homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
+import { splitsOf } from "../selection/splits.js";
 import { writeStatement } from "./statements/statement.js";
 import { writeSuspended } from "./types/activation.js";
 import type { Selection } from "@program/targets/control/select";
@@ -35,6 +36,7 @@ export function writeBody(
     guardFlagged(link, body, cleanup, storage);
     const reading = new Reading(program, body, move(cleanup));
     let frame = new Frame(link, body, move(storage), reading.cleanup);
+    frame.splits = splitsOf(body);
     frame.begin();
     const inputs = bindInputs(reading, frame);
     initializeFlags(reading, frame, suspended);

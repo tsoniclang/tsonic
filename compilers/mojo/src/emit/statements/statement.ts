@@ -113,6 +113,7 @@ import {
 import { constantChoice, discard, labelTest, lastDecision, settled } from "./choices.js";
 import { IdList } from "@base/identity/list";
 import { movedOut } from "../slots/moved.js";
+import { splitRecords } from "../slots/split.js";
 import { declareArrow } from "./arrows.js";
 import { guardTest } from "../frame/bindings.js";
 import { absent } from "../../tree/literal.js";
@@ -122,6 +123,7 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     if (!reading.body.statement(id).reachable) {
         return;
     }
+    splitRecords(reading, frame, id);
     writeStatementForm(reading, frame, id);
 }
 function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
@@ -663,7 +665,9 @@ function catchBoundary(
 }
 
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
-    const item = required(reading, frame, node.value);
+    const value = required(reading, frame, node.value);
+    const target = reading.program.types.argument(reading.body.signature.result.type, 0);
+    const item = typedInput(frame, deliveredType(reading, node.value), target, true, value);
     complete(reading, frame, node.transfer);
     offer(reading, frame, node.waiting, item);
 }

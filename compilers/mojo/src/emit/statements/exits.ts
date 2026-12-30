@@ -479,10 +479,7 @@ export function callResult(
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     const event = eventAt(reading.body, point);
     const outcomes = outcomesAt(event, frame.contextAt(event));
-    const bounds = call.bounds;
-    const faultAt = bounds !== null && outcomes.failed === null ? bounds : point;
-    const fault = eventAt(reading.body, faultAt);
-    const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
+    const failure: borrow<Outcome | null> = outcomes.failed;
     const native = failure !== null && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
     let result = value;
     // Whether the result already has a local of its own.
@@ -491,10 +488,10 @@ export function callResult(
         result = holding(frame.link, value, held);
     }
     if (
-        (fails || faultAt.phase !== point.phase) &&
+        fails &&
         failure !== null &&
         is<Path>(failure) &&
-        (grouped(reading, frame, fault) || !passThrough(reading, frame, failure.transfer)) &&
+        (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
         result !== null
     ) {
         const actual = result;
@@ -514,11 +511,11 @@ export function callResult(
             frame.statement(new Assign(result, actual));
         }
         const nativeCall = frame.end();
-        const handler = failureHandler(reading, frame, fault, failure.transfer, native);
+        const handler = failureHandler(reading, frame, event, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
         if (failure !== null) {
-            handled(reading, frame, fault, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
+            handled(reading, frame, event, signalFailed, is<Impossible>(failure) ? impossibleSignal : nativeSignal);
         }
         if (native !== null && value !== null) {
             const form = returns ? contentType(frame.link, type, mode) : null;
@@ -528,9 +525,6 @@ export function callResult(
             frame.statement(new Evaluate(value, true));
             result = null;
         }
-    }
-    if (bounds !== null) {
-        complete(reading, frame, bounds);
     }
     const replacement = outcomes.replacement;
     if (

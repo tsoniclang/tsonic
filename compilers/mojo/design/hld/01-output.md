@@ -66,6 +66,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         slots/                storage and liveness
           moved.ts              moves out of a place
           parts.ts              the fields of an owned record that is taken apart
+          split.ts              a record is taken apart before one of its fields leaves for good
         statements/
           arrows.ts              The declaration of an arrow that is only called
           exits.ts               Mojo transfers out of lexical constructs and through a saved finalizer
@@ -147,6 +148,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         closures.ts            Closure names and module assignment from the reached declarations
         constructors.ts        Naming selected constructors by the declared receiver and instance
         exports.ts             Entry selection and stable ordering of reached declarations
+        splits.ts              the statements before which a record is taken apart
         frames.ts              Names for selected producer and resumable layouts
         kernels.ts             The native module of a selected kernel binding
         links.ts              external operations and what implements them
@@ -370,14 +372,14 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
-| `src/emit/slots` | `moved.ts`, `parts.ts` |
+| `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |

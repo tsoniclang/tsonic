@@ -26,6 +26,7 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { plainType } from "../../layout/shape.js";
 import { valueType } from "../types/typing.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
@@ -128,6 +129,18 @@ export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
     const type = selector(link, union, arm);
     const callee = link.tree.addExpression(new Subscript(isa, type));
     return invoke0(link.tree, callee);
+}
+
+// self.payload^.unwrap[String]()
+export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    if (plainType(link.program, arm)) {
+        return readChoice(link, union, value, arm);
+    }
+    const inside = take(link.tree, payload(link, value));
+    const unwrap = member(link.tree, inside, "unwrap");
+    const callee = link.tree.addExpression(new Subscript(unwrap, selector(link, union, arm)));
+    const item = invoke0(link.tree, callee);
+    return wrappedArm(link.program, union, arm) ? take(link.tree, member(link.tree, item, "value")) : item;
 }
 
 export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {

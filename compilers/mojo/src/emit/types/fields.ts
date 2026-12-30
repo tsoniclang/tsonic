@@ -40,7 +40,15 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
+import {
+    choiceArm,
+    choiceType,
+    makeChoice,
+    readChoice,
+    recordChoice,
+    takeChoice,
+    testChoice,
+} from "../values/choice.js";
 import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import { changesLoans, loanType, loopParameter, valueType } from "./typing.js";
@@ -83,8 +91,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
         const make = typeValue(link.tree, result);
         value = invoke0(link.tree, make);
     } else if (recordChoice(link, type)) {
-        const place = readChoice(link, type, self, arm);
-        value = plainType(link.program, arm) ? place : method0(link.tree, place, "copy");
+        value = takeChoice(link, type, arm, self);
     } else {
         const field = member(link.tree, self, itemName(arm));
         if (link.layout.releasing.requiresPlan(arm)) {

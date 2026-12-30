@@ -97,8 +97,7 @@ function arrowHome(link: mut<Link>, arrow: ClosureId, field: uint32 | null, cond
     }
     const release = endsPlanned(link, arrow);
     const guarded = field !== null || (release && conditional);
-    const inside = environmentType(link, arrow);
-    const type = guarded ? runtime1(link, runtimeKeep, inside) : inside;
+    const type = environmentKeep(link, arrow, guarded);
     return new Home(type, field, release, guarded, arrow);
 }
 
@@ -205,9 +204,9 @@ function guard(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage
         if (marks.at(position) === 0 || !open || captureIndex(body.signature, position) !== null) {
             continue;
         }
-        const form = storageType(link, row, true);
-        const guarded = new Home(form, field, true, true, null);
-        replaceRow(storage, position, move(guarded));
+        const arrow = rowAt(storage, position).arrow;
+        const form = arrow === null ? storageType(link, row, true) : environmentKeep(link, arrow, true);
+        replaceRow(storage, position, new Home(form, field, true, true, arrow));
     }
 }
 
@@ -219,6 +218,26 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
         }
     }
     return move(ids);
+}
+
+export function fieldForm(link: mut<Link>, row: Binding, home: Home): Id<Type> {
+    const arrow = home.arrow;
+    if (arrow === null) {
+        return storageType(link, row, home.guarded);
+    }
+    return environmentKeep(link, arrow, home.guarded);
+}
+
+function environmentKeep(link: mut<Link>, arrow: ClosureId, guarded: boolean): Id<Type> {
+    const inside = environmentType(link, arrow);
+    return guarded ? runtime1(link, runtimeKeep, inside) : inside;
+}
+
+// The operand that takes over a direct arrow holds its captures too.
+export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<Home>>, position: uint32): void {
+    const home = rowAt(storage, position);
+    const form = environmentKeep(link, arrow, home.guarded);
+    replaceRow(storage, position, new Home(form, home.field, home.explicitEnd, home.guarded, arrow));
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
