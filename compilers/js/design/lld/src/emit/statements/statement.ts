@@ -54,7 +54,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     design();
 }
 
-/** [lld] Save count at acquisition, hold skipped positions and any unclaimed tail in source order. Complete the source handoff after acquiring the parts. Use ArrayPattern for private dense consecutive immutable destinations without acquisition work or holes. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
+/** [lld] Save count at acquisition, hold skipped positions and any unclaimed tail in source order. Complete the source handoff after acquiring the parts. Use ArrayPattern for private dense consecutive immutable destinations without a count check, acquisition work or holes. A missing counted position supplies null. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }

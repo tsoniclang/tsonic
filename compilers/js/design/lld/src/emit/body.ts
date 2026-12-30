@@ -17,7 +17,7 @@ export function routineForm(source: Source): RoutineForm {
     design();
 }
 
-/** [lld] At a published entry observe owned task arguments before body work or returning an unopened producer. */
+/** [lld] At a published entry validate both 128-bit integer domains and observe owned task arguments before body work or returning an unopened producer. */
 function observeInputs(frame: mut<Frame>, source: Source): void {
     design();
 }

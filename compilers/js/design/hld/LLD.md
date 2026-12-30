@@ -57,6 +57,8 @@ Native Address and Stored are data in emit/frame/address, below Link, Frame and 
 * Keep the statement family in one file and the expression family in another. Use a local explicit stack of unfinished native operands for long left spines. It records the actual parent, next child and native fragments. No stack entry survives into emitted JavaScript. No replay or reconstruction of a selected child is allowed.
 * End the native routine in its chosen synchronous, async or producer form. Only after a successful module finish may the caller publish text and maps. Preserve each originating package, module and half-open source range, including a generated operation from a different file.
 
+At a published entry, observe owned tasks and validate incoming int128 and uint128 parameters before user work. Read the parameter domain from its binding and apply require128 to the value at its home. Internal calls already have typed inputs.
+
 ## Evaluation and representation
 
 For a value read from a binding the stored representation belongs to Binding.type. At observation convert that value to the expression’s selected type before copying or testing. A later switch test may read a smaller union after previous cases have excluded arms. The binding still contains the wider encoding. Keep the original address for a place or a keyed loan.
@@ -138,6 +140,8 @@ Use a local cell only for sharedCell or a required address. Use one declaration 
 Read layout.outside.gives on the actual array or list type at traversal, unpacking and spread. An incoming array may override Symbol.iterator. Use indexed reads, including appendAll for an incoming range, even when the source stays unchanged. The native element loop, array pattern and array spread all require the ordinary iterator. A selected scalar or producer protocol has its own rules.
 
 For Destructure evaluate the source once and retain its count before taking a tail. Materialize the parts in acquisition order, including the unclaimed elements. The source handoff is the acquisition of the whole unpacking. Its completed outcome can set guards on the staged parts even when all the individual acquisitions are silent. Complete that handoff once with the acquired values in place, then complete the statement. A following PatternCheck owns its own delivery.
+
+A destructure with a selected count tests each positional read against that saved count. A missing part is null, including when a later cleanup consumes the part. Use native array patterns only when no count check is needed. Keep the selected order of defaults, rest and source handoff.
 
 A full unmodified range of a private dense array with identity element copies can use array spread in an array literal. Check for a one-input Part instruction and no saved intermediate, conditional update or installation work. Consume its operand exactly once. Keep the descriptor for an actual subrange or a non-native layout.
 
@@ -236,6 +240,8 @@ A native finally can own an unconditional suffix of Ordered.ends. When a declara
 
 ## Suspension
 
+On a wait for a task that the layout marks as externally supplied, catch the rejection at the native await and convert the reason with receipt before the selected failure cleanup. Preserve an existing language failure. The producer and success continuation stay outside the catch. No extra promise reaction runs between delivery and resumption.
+
 A normal traversal end takes the exhausted signal of the request or of its suspension, wherever supplied, followed by the left signal of Traversal.exhausted. Explicit producer code does this at done. For native iteration put the normal end after the loop. If this end has emitted work and the loop has a break label, put that label around the loop and the normal end together. A source break skips the normal end. Route continue through the inner step label in this case. The cursor close remains in its enclosing finally. For a non-traversal loop with a false test, take the left signal at the supplied exhaustion point. An explicit break already has its own leave.
 
 In statements/iteration.advanceCursor, evaluate Cursor.advance once and keep the whole returned value with its key. Complete the request at that write, then use Cursor.advance.decision on the null test. The null answer takes yes, normal exhaustion and a break. The other arm takes no and then completed on this decision before delivery. Like an explicit producer, it owes no further normal exit after the loop. Only the other arm delivers the payload and its optional loan key. Keep close around both arms. No request work may move before the call to next.
@@ -282,6 +288,8 @@ NativeValues seeds the existing conversion graph with every fixed array whose Ar
 
 For this fixed array the list adapter passes Array.from(value) to a native file and receives new Float16Array(value). Both consume the value once. A slice or map on the typed array would preserve its typed array constructor. A replaceable place keeps the same base and key on either side, including a place in a record. Test the actual array kind, length and contents at entry and check half rounding on receipt, directly and inside a containing list. Keep unchanged number lists and fixed bytes as controls.
 
+The nested half-array witness uses float16[][2]. The outer list contains fixed pairs. Its native argument contains ordinary arrays at both levels. Check that round-trip values retain half precision.
+
 ## Module boundaries
 
 The layer order for types, selection, emission, the native tree, printer and project remains the [JS module order](01-output.md#2-imports). Within emission use these immediate dependencies. The groups on the right contain no imports back to the left.
@@ -325,6 +333,8 @@ Settle the two fixed numeric inputs in Tree before making references. The diviso
 For the application entry test register both launch overloads and the private frame before checking a task main. A synchronous main with no task demand leaves the driver unused. Observe the single startup call and run it with a main that fails if called directly. Never replace a selected instance in a fixture.
 
 Use selection.facts.entries and itemSite in the copy diagnostic client. Compare the site with the selected instance’s own origin. Use the instruction writer for the machine fixture and shared samePoint for Ticket. Check Ticket once per normal and failed end. Exercise the shared clearing-call omission through the same compiler client, with its own checked body.
+
+At a published wide-integer entry check the first out-of-range bigint before arithmetic. Test foreign rejections through both direct and protected waits. For a task field lost across modules assert the entry site and the related declaration in the defining module.
 
 ## Ticket test application
 
