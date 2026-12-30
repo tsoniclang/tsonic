@@ -22,6 +22,45 @@ const edit = `
     }
 `;
 
+export function suspendedLoans(api) {
+    const source = `
+        class Count {
+            value: int32;
+            constructor() { this.value = 0; }
+        }
+        function change(x: mut<Count>): mut<Count, x> { return x; }
+        function watch(x: Count): borrow<Count, x> { return x; }
+        async function pause(): Task<void> {}
+        export async function run(): Task<int32> {
+            let root = new Count();
+            let value: mut<Count> = change(root);
+            value.value = 1;
+            await pause();
+            value.value += 2;
+            const view: borrow<Count> = watch(root);
+            const before = view.value;
+            await pause();
+            return before + view.value;
+        }
+    `;
+    for (const wait of [true, false]) {
+        const chosen = example(api, wait ? source : source.replaceAll("await pause();", ""));
+        const run = api.textBody(chosen, "run", null);
+        for (const [name, lender] of [
+            ["value", "change"],
+            ["view", "watch"],
+        ]) {
+            const loan = fieldOf(run, name);
+            assert.equal(loan.suspended, wait, name);
+            assert.equal(loan.storedLoan, wait, name);
+            const body = api.textBody(chosen, lender, null);
+            assert.equal(body.signature.result.storedLoan, wait, lender);
+            assert.equal(fieldOf(body, "x").storedLoan, wait, lender);
+        }
+        assert.equal(fieldOf(run, "root").storedLoan, false);
+    }
+}
+
 export async function storedFields(api) {
     const input = await readFile("test/cases/corpus/closures/calls/arguments/closure-release-5.ts", "utf8");
     const selected = example(api, input, "f");

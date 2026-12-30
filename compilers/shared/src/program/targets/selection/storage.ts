@@ -658,28 +658,37 @@ class Lists {
 
     // A view may outlive this evaluation even when it has no local name.
     // Seed actual frame occupants, not every read inside a suspending body.
-    private surviving(place: PlaceId, lasting: mut<Uint32Vector>): void {
-        const root = this.code.body.place(place).root;
-        if (is<Id<Slot>>(root)) {
-            lasting.replace(this.selected.loans.nodes.slot(this.number, root), 1);
+    private occupant(root: Id<Slot>, lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
+        const node = this.selected.loans.nodes.slot(this.number, root);
+        lasting.replace(node, 1);
+        const slot = this.code.body.slot(root);
+        if (!slot.content.owned()) {
+            stored.replace(node, keyed(this.program, slot.type));
         }
     }
 
-    private frames(lasting: mut<Uint32Vector>): void {
+    private surviving(place: PlaceId, lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
+        const root = this.code.body.place(place).root;
+        if (is<Id<Slot>>(root)) {
+            this.occupant(root, lasting, stored);
+        }
+    }
+
+    private frames(lasting: mut<Uint32Vector>, stored: mut<Uint32Vector>): void {
         const code: borrow<Verified> = this.code;
         for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
             const frame = code.frameRow(new Id<Frame>(i));
             const outstanding = frame.outstanding;
             if (outstanding !== null) {
-                lasting.replace(this.selected.loans.nodes.slot(this.number, outstanding), 1);
+                this.occupant(outstanding, lasting, stored);
             }
             for (let j: uint32 = 0; j < frame.live.count; j += 1) {
                 const item = code.livePlace(code.at(frame.live, j));
                 if (!item.owner || item.stableAddress) {
-                    this.surviving(item.place, lasting);
+                    this.surviving(item.place, lasting, stored);
                 }
                 for (let k: uint32 = 0; k < item.supports.count; k += 1) {
-                    this.surviving(code.support(code.at(item.supports, k)).backing, lasting);
+                    this.surviving(code.support(code.at(item.supports, k)).backing, lasting, stored);
                 }
             }
         }
@@ -722,7 +731,7 @@ class Lists {
                 groups.mark(node, list);
             }
         }
-        this.frames(lasting);
+        this.frames(lasting, referents.stored);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             let known = true;
