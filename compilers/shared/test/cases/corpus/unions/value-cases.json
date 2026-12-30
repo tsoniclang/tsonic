@@ -48,6 +48,7 @@
           "name": "types-and-values", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [5], "gives": 50 }, { "call": "run", "with": [6], "gives": 6 }]
         },
+        { "name": "more-labels-than-arms", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
         { "name": "a-call-is-evaluated-once", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
         {
           "name": "a-new-text", "library": true, "accepted": ["run"],
