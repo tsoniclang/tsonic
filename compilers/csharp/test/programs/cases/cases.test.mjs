@@ -88,6 +88,38 @@ public static class Probe {
     });
 }
 
+// The fixture contains one routine. Its pending return must reach one
+// finalizer even if the finalizer replaces that return.
+function checkDestinations(code) {
+    const labels = new Set();
+    for (const [, name] of code.matchAll(/^\s*(L\d+):/gm)) {
+        assert.ok(!labels.has(name), "Duplicate " + name);
+        labels.add(name);
+    }
+    const jumps = [...code.matchAll(/\bgoto (L\d+);/g)];
+    assert.ok(jumps.length > 0, "Expected a finalizer jump");
+    for (const [, name] of jumps) {
+        assert.ok(labels.has(name), "Missing " + name);
+    }
+}
+
+test("a pending return jumps to a unique finalizer label", async () => {
+    assert.throws(() => checkDestinations("goto L0;\nL0: ;\nL0: ;"), /Duplicate L0/);
+    assert.throws(() => checkDestinations("goto L1;\nL0: ;"), /Missing L1/);
+    const { found } = await load("comparison/judge.mjs");
+    const name = "failure/releases/order:result-evaluated-before-finalizer-return-1";
+    const row = (await readCases()).find(item => item.name === name);
+    assert.ok(row, name);
+    const tool = compiler(api, emit);
+    const { project, program, differences } = found(tool, row.content);
+    assert.deepEqual(differences, []);
+    const output = await tool.emit(project, [{ call: "f" }], program);
+    assert.equal(output.failed, undefined);
+    const file = output.files.find(item => item.path === "generated/M0.cs");
+    assert.ok(file);
+    checkDestinations(file.text);
+});
+
 test("the published C# entries answer every shared call", async context => {
     const cases = await calledCases();
     const { ran, wrong } = await runCalls(compiler(api, emit), cases, { runAll });
