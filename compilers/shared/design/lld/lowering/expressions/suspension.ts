@@ -30,6 +30,9 @@ export function own(frame: mut<Frame>, locals: Locals): void {
 }
 
 /** [lld]
+ * Acquire the task and finish its operand before the wait. A failure at this boundary
+ * leaves the acquired task owed to the enclosing scope. A successful handoff gives the
+ * frame only the task and owners still live outside its operand.
  * Keep the task child and its suspend, resume and close points. Immediate
  * delivery and resumed delivery continue after the same evaluated prefix.
  * An operand that never delivers a task ends before the wait is formed.
@@ -39,7 +42,9 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
 }
 
 /** [lld]
- * Require a delivered operand before recording the Yield at its pause.
+ * Require a delivered operand before recording the Yield at its pause. Close the operand
+ * at Acquire for both direct and relayed offers. Any intervening failed end prevents
+ * suspension. No close or resume edge repeats an end completed at acquisition.
  * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */

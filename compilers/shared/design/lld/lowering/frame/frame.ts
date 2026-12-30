@@ -18,7 +18,7 @@ import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } 
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Origin, type OriginRole } from "../../core/storage/origin.js";
-import type { Step } from "../../core/storage/place.js";
+import type { Step, Taken } from "../../core/storage/place.js";
 import { type SlotId, SlotName } from "../../core/storage/slot.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -251,6 +251,15 @@ export class Frame {
     }
 
     endExpression(this: mut<Frame>, origin: Origin): void {
+        design();
+    }
+
+    /**
+     * [lld] Finish the operand of a suspension at its acquisition. Transfer the one delivered value
+     * to the enclosing lifetime before ending the operand scope. Constant operands need no slot.
+     * An interrupted operand has no value to hand over. All other owners of that expression end here.
+     */
+    endOperand(this: mut<Frame>, origin: Origin, transfer: Point, value: Taken | null): Taken | null {
         design();
     }
 
