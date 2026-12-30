@@ -11,6 +11,7 @@ import type { TypeRow } from "@types/rows/type-rows";
 import { Classes } from "./classes.js";
 import { FixedTypes } from "./fixed.js";
 import { ResourceShape, Shapes } from "./model/shape.js";
+import { Suppliers } from "./suppliers.js";
 import { Tags } from "./model/union.js";
 
 // By type: one if it is a type of the library that has something to release.
@@ -45,6 +46,7 @@ export class Layout {
     readonly fixed: FixedTypes;
     readonly outside: borrow<Outside, selection>;
     readonly releasing: origins<Releasing, selection>;
+    readonly suppliers: Suppliers;
     readonly worker: boolean;
 
     // `worker`: the output runs in a worker, so other threads can exist.
@@ -58,6 +60,7 @@ export class Layout {
         const own = countedTypes(program, shapes);
         const releasing = new Releasing(program, selection.facts, own);
         this.classes = new Classes(program, selection, shapes, releasing);
+        this.suppliers = new Suppliers(program, selection, releasing);
         this.releasing = move(releasing);
         this.worker = worker;
         this.shapes = move(shapes);

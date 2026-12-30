@@ -79,7 +79,7 @@ export class Releasing {
                 continue;
             }
             // A type that copies implicitly has no end, whatever its address leads to.
-            if (!program.types.at(type).open && program.classLayout(type) !== null && program.implicit(type)) {
+            if (!program.types.at(type).open && program.implicit(type)) {
                 deep.replace(position, 0);
             } else {
                 own.replace(position, 1);

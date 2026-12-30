@@ -17,6 +17,11 @@ import { quiet, complete, writeSignal, protectedWork } from "../cleanup/entries.
 import { present } from "../values/union.js";
 import { content, held } from "../values/place.js";
 import { Address, Stored } from "../frame/address.js";
+import { Closed } from "../frame/closed.js";
+import { released } from "../cleanup/release.js";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Types } from "@types/formation/formation";
+import { kindVoid } from "@types/domains/domains";
 import { If, Evaluate, type Statement, Variable } from "../../tree/statement.js";
 import { nativeStep, checkResults, explicitWork } from "../cleanup/groups.js";
 import { keywordEmpty } from "../../tree/literal.js";
@@ -69,6 +74,26 @@ export function enclosed(frame: Frame, source: Source, event: Event): boolean {
             explicitWork(frame, source, event, failed) ||
             receives(source, event))
     );
+}
+
+// try { action(); } finally { action.release?.(); }
+export function consumed(frame: mut<Frame>, source: Source, type: TypeId, callee: ExpressionId, value: Stored): Stored {
+    const types: borrow<Types> = source.program.types;
+    let result = value;
+    let items = new IdList<Statement>();
+    if (types.kind(types.resultType(type)).same(kindVoid)) {
+        items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
+        result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
+    } else {
+        result = temporary(frame, value.key !== null);
+        assign(frame, items, result, value);
+    }
+    const body = frame.link.tree.block(items);
+    const context = new Closed(source.program, source.layout, frame.executor);
+    let ends = new IdList<Statement>();
+    ends.append(frame.link.tree.addStatement(new Evaluate(released(frame.link, context, type, callee))));
+    frame.finalize(body, frame.link.tree.block(ends));
+    return result;
 }
 
 export function protectedOperation(
