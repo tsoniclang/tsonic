@@ -92,10 +92,15 @@ export class Result implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly origins: ResultBindingId;
 
-    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId) {
+    readonly storedLoan: boolean;
+    readonly interfaceLoan: boolean;
+
+    constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         this.type = type;
         this.mode = mode;
         this.origins = origins;
+        this.storedLoan = loans !== null && loans.stored;
+        this.interfaceLoan = loans !== null && loans.interfaceLoan;
     }
 }
 
@@ -177,9 +182,12 @@ export class DispatchSlot {
     readonly position: uint32;
     readonly suppliers: List<BodyId | ExternalId>;
 
-    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>) {
+    readonly result: Result;
+
+    constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>, result: Result) {
         this.position = position;
         this.suppliers = move(suppliers);
+        this.result = result;
     }
 }
 
@@ -187,9 +195,12 @@ export class Callable implements ImplicitlyCopyable {
     readonly known: BodyId | ExternalId | null;
     readonly exclusive: boolean;
 
-    constructor(known: BodyId | ExternalId | null, exclusive: boolean) {
+    readonly result: Result;
+
+    constructor(known: BodyId | ExternalId | null, exclusive: boolean, result: Result) {
         this.known = known;
         this.exclusive = exclusive;
+        this.result = result;
     }
 }
 

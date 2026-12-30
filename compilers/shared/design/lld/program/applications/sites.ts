@@ -290,6 +290,10 @@ export class BodyEvidence implements Evidence {
     delayed(type: TypeId): boolean {
         design();
     }
+    /** [lld] Read NativeSlots.waitsForAsyncEnd from this project's admitted items. Null slots mean immediate release. */
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
+        design();
+    }
     excludesSuspension(type: TypeId): boolean {
         design();
     }

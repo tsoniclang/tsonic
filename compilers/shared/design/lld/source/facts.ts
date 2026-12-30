@@ -15,12 +15,21 @@ export class NativeSlots implements ImplicitlyCopyable {
     readonly slice: boolean;
     readonly interior: boolean;
     readonly valueReceiver: boolean;
+    /** [lld] The target can wait for a permitted AsyncSequence release. JavaScript sets this. Absent slots and immediate protocols never wait. */
+    readonly waitsForAsyncEnd: boolean;
 
-    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+    constructor(
+        mutable: boolean,
+        slice: boolean,
+        interior: boolean,
+        valueReceiver: boolean,
+        waitsForAsyncEnd: boolean,
+    ) {
         this.mutable = mutable;
         this.slice = slice;
         this.interior = interior;
         this.valueReceiver = valueReceiver;
+        this.waitsForAsyncEnd = waitsForAsyncEnd;
     }
 
     explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {

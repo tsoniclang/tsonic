@@ -347,6 +347,10 @@ export function declared(mode: uint32): boolean {
     const kept = allOf(body);
     const uses = new Uses(body, kept);
     const result = tidy(body, kept, uses, stamps, null);
+    return declarationSurvives(result, mode);
+}
+
+function declarationSurvives(result: Body, mode: uint32): boolean {
     const tree = result.structure();
     const sequence: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 0).kind;
     if (!is<Sequence>(sequence)) {
