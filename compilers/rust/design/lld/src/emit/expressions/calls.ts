@@ -16,8 +16,8 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
 
-/** [lld] Exercise the specified simultaneous or deferred rights at their cuts. Deliver a receiver-bound job directly from its prepared operand.
- * Apply ordinary parameter conversion only to other inputs. Commit the prepared transfers at Call.handoff once. Use externalExecutor when entering a provider adapter. Use the invocation requirement for direct runtime operations and other targets. No conversion, launch selection or failing preparation remains. */
+/** [lld] Exercise the specified simultaneous or deferred rights at their cuts. For a direct receiver-bound job keep its prepared operand.
+ * For a selected worker pass its owned input through the ordinary callable conversion. Never lend the submitting executor to it. Apply ordinary parameter conversion to other inputs. Commit the prepared transfers at Call.handoff once. Use externalExecutor when entering a provider adapter. Use the invocation requirement for direct runtime operations and other targets. No conversion, launch selection or failing preparation remains. */
 export function handoff(
     frame: mut<Frame>,
     page: Source,

@@ -2,7 +2,9 @@
  * Owns: Expressions and functions. Use instructionCast for the precedence of native instructions.
  * Bind a job mutably only for a direct call through an exclusive receiver.
  * Mixed environments hand off their independent closure by value. A boxed
- * job and a worker use the same receiver and failure facts.
+ * job and a worker use the same receiver and failure facts. A scoped worker consumes the
+ * supplied value through Job::consuming. Use the release argument only on refusal.
+ * A direct scoped job borrows its environment for the call and ends it on both outcomes.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
