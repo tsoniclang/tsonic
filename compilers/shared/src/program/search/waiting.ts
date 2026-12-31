@@ -308,7 +308,8 @@ function missing(
         }
         if (use.requireTrue) {
             if (!headers.types().satisfied(term)) {
-                return new Request(term, use.environment, use.node, application.site, true);
+                const path = context.scope().checkPath(headers, use, key.declaration(), key.owner, application.site, reports);
+                return path === null ? null : new Request(term, use.environment, use.node, application.site, true, path);
             }
             continue;
         }
@@ -322,8 +323,8 @@ function missing(
             if (receiver === null) {
                 return null;
             }
-            return new Request(term, receiver, use.node, application.site, use.requireTrue);
+            return new Request(term, receiver, use.node, application.site, use.requireTrue, null);
         }
-        return new Request(term, use.environment, use.node, application.site, use.requireTrue);
+        return new Request(term, use.environment, use.node, application.site, use.requireTrue, null);
     }
 }

@@ -372,7 +372,7 @@ function answer(context: mut<Context>, node: NodeId, check: TypeId | null, repor
     }
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
-    if (!around(context, rows, source, before, reports)) {
+    if (check === null && !around(context, rows, source, before, reports)) {
         return null;
     }
     const request = new Request(source, expected, false);

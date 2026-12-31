@@ -44,7 +44,7 @@ export class Diagnostic {
         this.detail = finding.detail;
         this.primary = made.locate(finding.span, lines);
         this.related = relatedLocations(finding, lines, made, requests);
-        this.applications = made.applications(finding.span, lines);
+        this.applications = made.applications(finding.span, lines, finding.applications);
     }
 }
 

@@ -334,8 +334,14 @@ export function substitute(
         // Its place now names the actual storage, its result the view.
         const read = is<Borrow>(own) ? own.place : is<Copy>(own) ? own.place : is<Move>(own) ? own.place : null;
         const output = is<Borrow>(own) ? own.result : is<Copy>(own) ? own.result : is<Move>(own) ? own.result : null;
-        if (read !== null && output !== null && !result.places.at(read).type.same(result.slots.at(output).type)) {
-            kept.convert(id);
+        if (read !== null && output !== null) {
+            const from = result.places.at(read).type;
+            const to = result.slots.at(output).type;
+            // Only a change of storage requires a union operation. A checked
+            // scalar and its base occupy the same storage after projection.
+            if (!fields.types.representation(from).same(fields.types.representation(to))) {
+                kept.convert(id);
+            }
         }
         if (is<Write>(own) && idle(fields, result, own)) {
             kept.drop(id);

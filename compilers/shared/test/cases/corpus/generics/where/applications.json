@@ -531,6 +531,14 @@
                   "start": 199,
                   "end": 247
                 }
+              ],
+              "applications": [
+                {
+                  "name": "Convolution<8, 3, 2>",
+                  "at": "Convolution<8, 3, 2>",
+                  "start": 532,
+                  "end": 552
+                }
               ]
             }
           ]

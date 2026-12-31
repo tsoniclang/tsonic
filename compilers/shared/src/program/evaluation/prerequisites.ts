@@ -1,3 +1,7 @@
+import { Application } from "../../diagnostics/made.js";
+import { InstanceKey } from "../../core/storage/key.js";
+import { appliedText } from "../types/type-text.js";
+import type { Request } from "../../types/rows/environments.js";
 import { noArguments, SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -788,14 +792,32 @@ export class Order {
         return this.initializer(bindings, tasks, next.id, entering, reports);
     }
 
+    private explain(bindings: Bindings, headers: Headers, request: Request, start: uint32, reports: mut<Reports>): void {
+        let current = request.path;
+        if (current === null || start === reports.findingCount()) {
+            return;
+        }
+        const reader = request.site.key().instance;
+        let calls = createList<Application>();
+        while (current !== null) {
+            const step = headers.types().calculations.path(current);
+            const key = new InstanceKey(step.owner, step.receiver, step.inputs, null);
+            appendRow(calls, new Application(appliedText(bindings, headers, key, reader), step.site));
+            current = step.caller;
+        }
+        reports.attachApplications(start, move(calls));
+    }
+
     drain(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         while (true) {
             const request = tasks.editTypes().calculations.next();
             if (request === null) {
                 return true;
             }
+            const before = reports.findingCount();
             if (tasks.types().calculations.answer(request.term) !== null) {
                 if (!acceptsAnswer(bindings, tasks.view(), request, reports)) {
+                    this.explain(bindings, tasks.view(), request, before, reports);
                     return false;
                 }
                 continue;
@@ -812,6 +834,7 @@ export class Order {
                 return false;
             }
             if (!this.run(bindings, tasks, step, reports) || reports.hasErrors()) {
+                this.explain(bindings, tasks.view(), request, before, reports);
                 return false;
             }
             if (!step.answered(tasks.view())) {
@@ -819,6 +842,7 @@ export class Order {
                 return false;
             }
             if (!acceptsAnswer(bindings, tasks.view(), request, reports)) {
+                this.explain(bindings, tasks.view(), request, before, reports);
                 return false;
             }
         }

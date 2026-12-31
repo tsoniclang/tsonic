@@ -92,7 +92,10 @@ export class ScalarCall implements ImplicitlyCopyable {
                     term(context, result.base), term(context, value.type)));
                 return null;
             }
-            const known = rows.known.settled(operand) ? checkedTerm(context, rows, operand) : null;
+            const valueAtUse = rows.known.constant(rows.expressions, operand);
+            const known = valueAtUse !== null
+                ? context.headers.editTypes().constant(valueAtUse)
+                : rows.known.settled(operand) ? checkedTerm(context, rows, operand) : null;
             let required: TypeId | null = null;
             if (known !== null) {
                 let inputs = new IdList<TypeRow>();
@@ -103,7 +106,8 @@ export class ScalarCall implements ImplicitlyCopyable {
                 const values = context.headers.editTypes().list(inputs);
                 const domain = context.headers.types().existingPrimitive(kindBoolean);
                 required = context.headers.editTypes().computation(new StaticCalculation(result.call, values, domain));
-                demand(context, this.site, required, true);
+                const marker = context.headers.types().calculations.origin(target);
+                demand(context, this.site, required, marker);
             }
             return rows.expression(this.site, target, new ScalarView(operand, required));
         }

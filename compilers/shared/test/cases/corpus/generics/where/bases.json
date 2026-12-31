@@ -64,9 +64,16 @@
           "refused": [
             {
               "code": "BOUND01",
-              "at": "uint32>(5)",
+              "at": "uint32",
               "start": 345,
-              "end": 355
+              "end": 351,
+              "related": [
+                {
+                  "at": "K extends Small",
+                  "start": 242,
+                  "end": 257
+                }
+              ]
             }
           ]
         },

@@ -274,6 +274,12 @@ export class Reports {
     hasErrors(): boolean {
         return rowCount(this.findings) !== 0;
     }
+    attachApplications(this: mut<Reports>, first: uint32, calls: owned<List<Application>>): void {
+        if (first < rowCount(this.findings)) {
+            editRow(this.findings, first).applications = move(calls);
+        }
+    }
+
     findingCount(): uint32 {
         return rowCount(this.findings);
     }

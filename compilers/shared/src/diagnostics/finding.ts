@@ -2,6 +2,7 @@
 import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
+import type { Application } from "./made.js";
 import type { Span } from "../source/span.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
 import { issueBIND05, issueCONST04, issueLINK02, issueSEND01, issueSYN06 } from "./codes.js";
@@ -51,6 +52,7 @@ export class Finding {
     readonly detail: Detail;
     private readonly evidence: Related;
     private requests: uint32 | null;
+    applications: List<Application> | null;
 
     private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
         this.span = span;
@@ -58,6 +60,7 @@ export class Finding {
         this.detail = detail;
         this.evidence = move(evidence);
         this.requests = null;
+        this.applications = null;
     }
 
     code(): DiagnosticCode {

@@ -1,15 +1,16 @@
+import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
 import type { Headers } from "./completed.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import type { Subject } from "../../types/formation/bounds.js";
-import { StaticCalculation, SelectedCall, type TypeId, type TypeRange, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import { noArguments, StaticCalculation, SelectedCall, type TypeId, type TypeRange, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { writtenCount, requiredCount } from "../../names/bindings/arguments.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Request, type Environment } from "../../types/rows/environments.js";
+import { CheckApplication, Request, type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type Application, omissions } from "../inputs/kinds.js";
@@ -80,9 +81,54 @@ export class Actuals implements ImplicitlyCopyable {
         return headers.editTypes().computation(new StaticCalculation(target, operands, shape.domain));
     }
 
+    // Store the selected arguments. A forwarded use still names formals in its
+    // caller, so project these at exactly the same time as the check itself.
+    checkPath(
+        headers: mut<Headers>,
+        use: Request,
+        owner: DeclarationId,
+        receiver: TypeId | null,
+        site: Span,
+        reports: mut<Reports>,
+    ): uint32 | null {
+        const scope = this.callable;
+        const args = scope === null ? noArguments : scope.actuals;
+        let path = headers.editTypes().calculations.through(new CheckApplication(owner, receiver, args, site, null));
+        if (use.path === null) {
+            return path;
+        }
+        let nested = createList<CheckApplication>();
+        let current: uint32 | null = use.path;
+        while (current !== null) {
+            const step = headers.types().calculations.path(current);
+            appendRow(nested, step);
+            current = step.caller;
+        }
+        while (rowCount(nested) !== 0) {
+            const step = popRow(nested);
+            let values = new IdList<TypeRow>();
+            for (let slot: uint32 = 0; slot < step.inputs.count; slot += 1) {
+                const input = headers.types().argument(step.inputs, slot);
+                const projected = this.project(headers, input, site, reports);
+                if (projected === null) {
+                    return null;
+                }
+                values.append(projected);
+            }
+            const type = step.receiver === null ? null : this.project(headers, step.receiver, site, reports);
+            if (step.receiver !== null && type === null) {
+                return null;
+            }
+            const inputs = headers.editTypes().list(values);
+            path = headers.editTypes().calculations.through(new CheckApplication(step.owner, type, inputs, step.site, path));
+        }
+        return path;
+    }
+
     checks(
         headers: mut<Headers>,
         owner: DeclarationId,
+        receiver: TypeId | null,
         consumer: DeclarationId,
         site: Span,
         reports: mut<Reports>,
@@ -99,8 +145,12 @@ export class Actuals implements ImplicitlyCopyable {
             if (term === null) {
                 return false;
             }
+            const path = this.checkPath(headers, use, owner, receiver, site, reports);
+            if (path === null) {
+                return false;
+            }
             if (!headers.types().open(term)) {
-                headers.editTypes().calculations.request(new Request(term, use.environment, use.node, site, true));
+                headers.editTypes().calculations.request(new Request(term, use.environment, use.node, site, true, path));
             } else if (!owner.same(consumer)) {
                 let inputs = new IdList<TypeRow>();
                 for (let slot: uint32 = 0; ; slot += 1) {
@@ -111,7 +161,7 @@ export class Actuals implements ImplicitlyCopyable {
                     inputs.append(parameter);
                 }
                 const context = headers.editTypes().environment(consumer, inputs, null);
-                headers.editTypes().calculations.pattern(new Request(term, context, use.node, site, true));
+                headers.editTypes().calculations.pattern(new Request(term, context, use.node, site, true, path));
             }
         }
     }

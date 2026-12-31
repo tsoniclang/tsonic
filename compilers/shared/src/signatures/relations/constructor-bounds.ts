@@ -596,7 +596,7 @@ export function checkApplications(
         if (application.use() && headers.types().calculations.deferred(owner, 0) !== null) {
             const consumer = bindings.ownerOf(application.target);
             const selected = new Actuals(null, scope);
-            if (consumer !== null && !selected.checks(headers, owner, consumer, syntax.span(application.target), reports)) {
+            if (consumer !== null && !selected.checks(headers, owner, null, consumer, syntax.span(application.target), reports)) {
                 return false;
             }
         }

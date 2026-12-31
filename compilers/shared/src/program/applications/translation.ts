@@ -374,6 +374,7 @@ export function declareCheck(
             return false;
         }
         const type = context.headers.editTypes().refined(base, row.operation, row.operands);
+        context.headers.editTypes().calculations.locate(type, node);
         context.headers.learn(node, type);
         return true;
     }
@@ -387,7 +388,7 @@ export function declareCheck(
     }
     let types = context.headers.editTypes();
     const environment = types.environment(owner, inputs, null);
-    types.calculations.pattern(new Request(term, environment, node, syntax.span(node), true));
+    types.calculations.pattern(new Request(term, environment, node, syntax.span(node), true, null));
     return true;
 }
 

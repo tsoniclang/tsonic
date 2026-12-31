@@ -104,6 +104,24 @@ export class Environments {
     }
 }
 
+// Applications are attached to uses, never to the cached answer.
+// A path starts at the declaration and follows the enclosing caller.
+export class CheckApplication implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly receiver: TypeId | null;
+    readonly inputs: TypeRange;
+    readonly site: Span;
+    readonly caller: uint32 | null;
+
+    constructor(owner: DeclarationId, receiver: TypeId | null, inputs: TypeRange, site: Span, caller: uint32 | null) {
+        this.owner = owner;
+        this.receiver = receiver;
+        this.inputs = inputs;
+        this.site = site;
+        this.caller = caller;
+    }
+}
+
 export class Request implements ImplicitlyCopyable {
     readonly term: TypeId;
     readonly environment: Environment;
@@ -111,8 +129,10 @@ export class Request implements ImplicitlyCopyable {
     readonly site: Span;
 
     readonly requireTrue: boolean;
+    readonly path: uint32 | null;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean) {
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
+        this.path = path;
         this.requireTrue = requireTrue;
         this.term = term;
         this.environment = environment;
@@ -125,7 +145,10 @@ export class CalculationMark implements ImplicitlyCopyable {
     readonly requests: uint32;
     readonly fits: uint32;
 
-    constructor(requests: uint32, fits: uint32) {
+    readonly paths: uint32;
+
+    constructor(requests: uint32, fits: uint32, paths: uint32) {
+        this.paths = paths;
         this.requests = requests;
         this.fits = fits;
     }
@@ -135,6 +158,7 @@ export class CalculationMark implements ImplicitlyCopyable {
 export class Calculations {
     checks: IdList<Node>;
     private pending: List<Request>;
+    private paths: List<CheckApplication>;
     private fits: List<Span>;
     private fitIndex: PairIndex;
     private first: uint32;
@@ -151,6 +175,7 @@ export class Calculations {
     constructor() {
         this.checks = new IdList<Node>();
         this.pending = createList<Request>();
+        this.paths = createList<CheckApplication>();
         this.fits = createList<Span>();
         this.fitIndex = new PairIndex();
         this.first = 0;
@@ -172,6 +197,16 @@ export class Calculations {
     origin(term: TypeId): NodeId | null {
         const position = this.origins.lookup(term.position, 0);
         return position === null ? null : new Id<Node>(position);
+    }
+
+    through(this: mut<Calculations>, step: CheckApplication): uint32 {
+        const position = rowCount(this.paths);
+        appendRow(this.paths, step);
+        return position;
+    }
+
+    path(position: uint32): CheckApplication {
+        return rowAt(this.paths, position);
     }
 
     request(this: mut<Calculations>, use: Request): void {
@@ -259,7 +294,7 @@ export class Calculations {
     }
 
     mark(): CalculationMark {
-        return new CalculationMark(rowCount(this.pending), rowCount(this.fits));
+        return new CalculationMark(rowCount(this.pending), rowCount(this.fits), rowCount(this.paths));
     }
 
     rewind(this: mut<Calculations>, mark: CalculationMark): void {
@@ -268,6 +303,9 @@ export class Calculations {
         }
         while (rowCount(this.pending) > mark.requests) {
             popRow(this.pending);
+        }
+        while (rowCount(this.paths) > mark.paths) {
+            popRow(this.paths);
         }
         while (rowCount(this.fits) > mark.fits) {
             this.fitIndex.pop();

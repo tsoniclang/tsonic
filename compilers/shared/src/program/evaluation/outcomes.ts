@@ -21,7 +21,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { requestWidth } from "../../platform/input.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { EvaluationLimits } from "../../source/limits.js";
-import type { Span } from "../../source/span.js";
+import { type Span, compareSpans } from "../../source/span.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { runningValue } from "../../typing/context/requests.js";
@@ -75,7 +75,7 @@ export function failure(
     }
     for (let i = count; i > 0; i -= 1) {
         const span = syntax.span(trail.at(i - 1).node);
-        if (!span.key().language()) {
+        if (!span.key().language() && (i !== count || depth === 0 || compareSpans(first, span) !== 0)) {
             appendRow(rest, span);
         }
     }

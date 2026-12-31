@@ -297,7 +297,7 @@ export class Apply implements ImplicitlyCopyable {
                 parameters.append(context.headers.types().argument(chosen.actuals, i));
             }
             const bound = new Application(chosen.declaration, chosen.owner).bind(context.headers, parameters, site, reports);
-            if (bound === null || !bound.scope().checks(context.headers, chosen.declaration, context.declaration, site, reports)) {
+            if (bound === null || !bound.scope().checks(context.headers, chosen.declaration, chosen.owner, context.declaration, site, reports)) {
                 return faulty(context, rows, node);
             }
         }

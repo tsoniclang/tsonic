@@ -400,7 +400,12 @@ export class Images {
                 this.items.append(mapped(this.cache, scope, types.argument(call.actuals, i)));
             }
             const actuals = types.list(this.items);
-            return types.refined(shape.base, new SelectedCall(call.target, receiver, actuals, call.selection), inputs);
+            const closed = types.refined(shape.base, new SelectedCall(call.target, receiver, actuals, call.selection), inputs);
+            const origin = types.calculations.origin(type);
+            if (origin !== null) {
+                types.calculations.locate(closed, origin);
+            }
+            return closed;
         }
         if (is<StaticCalculation>(shape)) {
             const operands = types.list(this.items);
@@ -434,7 +439,7 @@ export class Images {
                             receiver === null
                                 ? types.environment(operation.target, this.items, null)
                                 : types.receiverEnvironment(receiver);
-                        types.calculations.blocked = new Request(result, scope, origin, site, false);
+                        types.calculations.blocked = new Request(result, scope, origin, site, false, null);
                         return null;
                     }
                 }
@@ -1010,7 +1015,7 @@ export class Substitutions {
                 ) {
                     const origin = types.calculations.definition(step.target.type, action.owner);
                     if (origin !== null && reports.suspend()) {
-                        types.calculations.blocked = new Request(result, action, origin, site, false);
+                        types.calculations.blocked = new Request(result, action, origin, site, false, null);
                         return null;
                     }
                 }

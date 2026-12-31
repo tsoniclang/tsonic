@@ -789,7 +789,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         if (!is<Required | StaticRead>(meaning)) {
             rows.expression(node, type, new Required(first, id, false));
         }
-        demand(context, node, term, false);
+        demand(context, node, term, null);
     }
 }
 

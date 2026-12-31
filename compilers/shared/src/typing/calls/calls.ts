@@ -588,7 +588,7 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const application = new Application(owner, null).bind(context.headers, actuals, site, reports);
-                if (application === null || !application.scope().checks(context.headers, owner, context.declaration, site, reports)) {
+                if (application === null || !application.scope().checks(context.headers, owner, null, context.declaration, site, reports)) {
                     return null;
                 }
                 const result = application.project(context.headers, target, site, reports);
