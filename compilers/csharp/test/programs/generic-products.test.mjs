@@ -832,6 +832,30 @@ export function main(): void {
     assert.doesNotMatch(code, /struct Parcel_\d+/);
 });
 
+test("support files resolve root and imported homonyms inside closed element layouts", () => {
+    const code = run(
+        `import { Parcel as Western } from "./west/parcel";
+import { Parcel as Eastern } from "./east/parcel";
+class Parcel { n: int32; constructor(n: int32) { this.n = n; } }
+export function main(): void {
+    const west: Western[] = [new Western(2)];
+    const east: Eastern[] = [new Eastern(3)];
+    const local: Parcel[] = [new Parcel(5)];
+    if (west[0].n + east[0].n + local[0].n !== 10) throw new Error("parcel");
+}`,
+        false,
+        undefined,
+        {
+            "west/parcel.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+            "east/parcel.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+        },
+    );
+    assert.equal(code.match(/internal struct Parcel\b/g)?.length, 3);
+    assert.doesNotMatch(code, /struct Parcel_\d+/);
+    assert.match(code, /using Western = West\.Parcel;/);
+    assert.match(code, /using Eastern = East\.Parcel;/);
+});
+
 test("present union arguments and returns use the destination conversion exactly once", () => {
     const code = run(`class Left { n: int32; constructor(n: int32) { this.n = n; } }
 class Right { n: int32; constructor(n: int32) { this.n = n; } }

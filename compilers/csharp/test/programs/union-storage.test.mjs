@@ -446,16 +446,14 @@ export function main(): void {
         if (ends.value.load() !== i + 1) { throw new Error("release"); }
     }
 }`);
-    const attempt = code.match(/internal static void attempt\([^]*?\n    \}/)?.[0];
+    const attempt = code.match(/internal static void Attempt\([^]*?\n    \}/)?.[0];
     assert.ok(attempt);
     assert.match(
         attempt,
-        /(@?\w+) = \w+\.clone\(\);[^]*?(?:global::Tsonic\.Generated\.)?@?\w+\.mayFail\(\w+\);[^]*?catch \(Fault\) \{ \1\.release\(\); throw; \}[^]*?(?:global::Tsonic\.Generated\.)?@?\w+\.saveFirst\(\1, @?\w+\);/,
+        /if \(first\)\s*\{\s*\w+ (\w+) = item\.Clone\(\);\s*int (\w+);\s*try \{ \2 = MayFail\(fail\); \}\s*catch \(Fault\) \{ \1\.Release\(\); throw; \}\s*SaveFirst\(\1, \2\);/,
     );
-    assert.match(
-        attempt,
-        /else\s*\{[^]*?(@?\w+) = (?:global::Tsonic\.Generated\.)?@?\w+\.mayFail\(\w+\);\s*(?:global::Tsonic\.Generated\.)?@?\w+\.saveLast\(\1, \w+\.clone\(\)\);/,
-    );
+    assert.match(attempt, /else\s*\{\s*int (\w+) = MayFail\(fail\);\s*SaveLast\(\1, item\.Clone\(\)\);/);
+    assert.match(attempt, /finally \{ item\.Release\(\); \}/);
 });
 
 test("a local, a result and a tagged arm take a single copy directly", () => {

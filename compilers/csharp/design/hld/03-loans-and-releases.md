@@ -229,6 +229,9 @@ separate from an otherwise identical member taking a plain reference.
 Read both obligations from the same representatives for results,
 captures and parameters. Never introduce storage at a caller to make
 two member implementations share a signature.
+In the compiler at `622cb39377`, exact loan comparison separated 15
+families covering 573 extra lines (0.12% of project lines), and none
+could share a definition with the existing C# caller signatures.
 
 The formal and each argument use one choice. Materialize the selected
 arm at the existing evaluation point. A value supplied as a whole remains
