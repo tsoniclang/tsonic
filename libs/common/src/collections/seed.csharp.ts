@@ -1,2 +1,1 @@
-export { processSeed as seed } from "platform:hash";
-export { keyed } from "./blocks";
+export { textHash as keyed } from "platform:hash";

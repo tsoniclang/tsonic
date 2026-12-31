@@ -1,14 +1,12 @@
 import { wrappingMultiply } from "lang:arithmetic";
-import { seed, keyed } from "./seed";
-
-export { keyed } from "./seed";
+import { keyed } from "./seed";
 
 export type Integers = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128;
 // Extract a string or an integer key from a record before using it as a key.
 export type Key = string | boolean | Integers;
 
 export function hash(text: string): uint32 {
-    return keyed(text, seed());
+    return keyed(text);
 }
 
 export function hash(bit: boolean): uint32 {

@@ -513,7 +513,7 @@ The common engine’s C# selection owns IncrementalHash.CreateHash, AppendData,
 Clone, GetCurrentHash and Dispose through ordinary CLR bindings.
 State alone asserts Unsafe<Send>. Each handle has one owner behind
 one mutex. No concurrent call or retained span is possible. A clone
-starts a separate lifetime. The hashing module also exposes the process seed of §16. No reader exemption, generated marker or new C# runtime helper
+starts a separate lifetime. The hashing module also exposes the borrowed text hash of §16. No reader exemption, generated marker or new C# runtime helper
 is required. See common LLD-crypto §6 for the lock and drop rules.
 
 ## Thread operations

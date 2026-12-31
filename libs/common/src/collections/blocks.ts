@@ -1,11 +1,11 @@
-import { unitWord } from "platform:hash";
-import { unitLength, usesUtf16 } from "../text/units";
+import { processSeed, unitWord } from "platform:hash";
+import { unitLength } from "../text/units";
 import { Mixer } from "./mixer";
 
-export function keyed(text: string, key: uint64): uint32 {
+export function keyed(text: string): uint32 {
     const length = unitLength(text);
-    const stride: uint32 = usesUtf16() ? 2 : 4;
-    let state = new Mixer(key);
+    const stride: uint32 = 4;
+    let state = new Mixer(processSeed());
     let offset: uint32 = 0;
     while (offset < length) {
         state.mix(unitWord(text, offset));

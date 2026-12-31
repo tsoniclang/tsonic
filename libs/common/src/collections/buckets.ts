@@ -1,27 +1,14 @@
-import { Key, hash, keyed, Integers } from "./hash";
-import { seed } from "./seed";
+import { Key, hash } from "./hash";
 import { Rows, Placement } from "./rows";
 
 export { hash } from "./hash";
 export type { Key, Integers } from "./hash";
 
-function mixed(key: string, salt: uint64): uint32 {
-    return keyed(key, salt);
-}
-function mixed(key: boolean, salt: uint64): uint32 {
-    return hash(key);
-}
-function mixed<I extends Integers>(key: I, salt: uint64): uint32 {
-    return hash(key);
-}
-
 export class KeyIndex<K extends Key> {
-    private readonly salt: uint64;
     private heads: uint32[];
     private size: uint32;
 
     constructor() {
-        this.salt = seed();
         this.heads = [];
         this.size = 0;
     }
@@ -31,7 +18,7 @@ export class KeyIndex<K extends Key> {
     }
 
     hashOf(key: K): uint32 {
-        return mixed(key, this.salt);
+        return hash(key);
     }
 
     find<V>(key: K, h: uint32, rows: Rows<K, V>): uint32 | null {
