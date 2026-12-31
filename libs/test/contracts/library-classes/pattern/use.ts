@@ -42,10 +42,12 @@ function captures(): void {
     const prefix = hit.group("prefix");
     const whole = hit.group(0);
     if (
-        prefix === null || prefix !== "😀" ||
+        prefix === null ||
+        prefix !== "😀" ||
         hit.group(2) !== null ||
         hit.groupEnd(2) !== null ||
-        whole === null || whole !== hit.text()
+        whole === null ||
+        whole !== hit.text()
     ) {
         throw new Error("Capture state");
     }
