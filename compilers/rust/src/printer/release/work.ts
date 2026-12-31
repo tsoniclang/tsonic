@@ -4,7 +4,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Queue, Work } from "../../tree/work.js";
 import type { Writer } from "../writer.js";
 import { renderType } from "../types.js";
-import { endCall, stepsType, tied } from "./header.js";
+import { endCall, tied } from "./header.js";
 
 export function queues(out: mut<Writer>, tree: Tree): void {
     for (let i: uint32 = 0; i < tree.queues.groups.count(); i += 1) {
@@ -41,7 +41,8 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
     out.line();
     out.text("}");
     out.line();
-    out.text("impl tsonic_runtime::Work");
+    out.text("impl ");
+    out.path("tsonic_runtime::Work");
     if (executor !== null) {
         out.text("<&");
         out.text(executor);
@@ -50,8 +51,8 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
     out.text(" for ");
     out.text(loans ? concat(group.name, "<'_>") : group.name);
     out.text(" { fn resume(self, ");
-    out.beginSteps();
-    out.text(" { match self {");
+    out.beginSteps("Self", executor);
+    out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < tree.queues.work.count(); i += 1) {
         const row = tree.queues.work.row(i);
@@ -62,7 +63,7 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
     out.depth -= 1;
     out.line();
     out.text("} } }");
-    out.endSteps(stepsType("Self", executor));
+    out.endSteps();
     out.line();
 }
 
@@ -101,7 +102,8 @@ function resume(out: mut<Writer>, tree: Tree, row: Work, index: uint32): void {
         enqueue(out, tree, child, method === "unbox" ? "value.into_inner()" : "value");
         out.text(method === "unbox" ? "; Ok(())" : "; } Ok(())");
     } else if (method === "visit") {
-        out.text("tsonic_runtime::Step::step(value, ");
+        out.path("tsonic_runtime::Step::step");
+        out.text("(value, ");
         out.steps();
         out.text(")");
     } else if (method === "native") {
@@ -109,7 +111,7 @@ function resume(out: mut<Writer>, tree: Tree, row: Work, index: uint32): void {
     } else {
         const fails = method === "attempt" || method === "attempt_with";
         const executor = method === "attempt_with" || method === "release_with";
-        out.text(endCall(fails, executor));
+        endCall(out, fails, executor);
         out.text("value");
         if (executor) {
             out.text(", ");

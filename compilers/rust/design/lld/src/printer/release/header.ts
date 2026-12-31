@@ -8,7 +8,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
-export function endCall(fails: boolean, executor: boolean): string {
+export function endCall(out: mut<Writer>, fails: boolean, executor: boolean): void {
     design();
 }
 
@@ -63,12 +63,7 @@ export function header(
 }
 
 /** [lld] Close a step. Only now are the names of the work stack and of the executor written, if the body used them. */
-export function endStep(out: mut<Writer>, tied: boolean, executor: string | null, group: uint32 | null): void {
-    design();
-}
-
-/** [lld] The input type and the result of a step of this queue. */
-export function stepsType(queue: string, executor: string | null): string {
+export function endStep(out: mut<Writer>): void {
     design();
 }
 

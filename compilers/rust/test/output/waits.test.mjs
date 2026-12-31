@@ -124,7 +124,7 @@ export function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /let work = [\w:]+closure_\d+;\s*tsonic_runtime::task::started\(work\(\), /);
+    assert.match(text, /let work = closure_\d+;\s*started\(work\(\), /);
     runClient(
         project,
         `

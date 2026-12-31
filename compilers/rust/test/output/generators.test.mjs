@@ -85,7 +85,8 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::Items<'_, i32>/);
+    assert.match(code, /use tsonic_runtime::sequence::Items;/);
+    assert.match(code, /\bItems<'_, i32>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges
     // still have to enter their own finally, even if no test can stall it.
@@ -281,8 +282,8 @@ export async function run(bad: boolean): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.equal(code.match(/task::started\(/g)?.length, 1, code);
-    assert.equal(code.match(/tsonic_runtime::receive!\(/g)?.length, 2, code);
+    assert.equal(code.match(/\bstarted\(/g)?.length, 1, code);
+    assert.equal(code.match(/\breceive!\(/g)?.length, 2, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
     runClient(
         project,
@@ -467,7 +468,7 @@ test("a nested immediate task delivers once at each await including failure", ()
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
-    assert.equal(body.match(/tsonic_runtime::receive!\(/g)?.length, 2, body);
+    assert.equal(body.match(/\breceive!\(/g)?.length, 2, body);
     runClient(
         project,
         `

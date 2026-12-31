@@ -87,7 +87,8 @@ export function quote(out: mut<Writer>, text: string): void {
 
 export function textValue(out: mut<Writer>, row: TextValue): void {
     if (row.ownedText) {
-        out.text("tsonic_runtime::Text::literal(");
+        out.path("tsonic_runtime::Text::literal");
+        out.text("(");
     }
     quote(out, row.text);
     if (row.ownedText) {
@@ -108,7 +109,9 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
 
 export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
     out.text(byte ? " as u32 { n @ 0..=127 => Ok(n as u8), " : " as u32 { n @ 0..=65535 => Ok(n as u16), ");
-    out.text("_ => Err(tsonic_runtime::fault::conversion(");
+    out.text("_ => Err(");
+    out.path("tsonic_runtime::fault::conversion");
+    out.text("(");
     quote(out, site);
     out.text(propagate ? ")) }?" : ")) }");
 }
@@ -126,7 +129,8 @@ function texts(tree: Tree, row: Template): boolean {
 
 export function template(out: mut<Writer>, tree: Tree, row: Template, render: Print): void {
     if (texts(tree, row)) {
-        out.text("tsonic_runtime::join(&[");
+        out.path("tsonic_runtime::join");
+        out.text("(&[");
         for (let i: uint32 = 0; i < row.parts.count; i += 1) {
             if (i !== 0) {
                 out.text(", ");
@@ -162,9 +166,13 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
         } else {
             out.text(decimal(part.bound));
         }
-        out.text(").unwrap_or_else(|| std::process::abort())");
+        out.text(").unwrap_or_else(|| ");
+        out.path("std::process::abort");
+        out.text("())");
     }
-    out.text('); core::fmt::Write::write_fmt(&mut ts0_text, format_args!("');
+    out.text("); ");
+    out.path("core::fmt::Write::write_fmt");
+    out.text('(&mut ts0_text, format_args!("');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         out.text("{}");
     }
@@ -173,5 +181,7 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
         out.text(", ts0_parts.");
         out.text(decimal(i));
     }
-    out.text(")).unwrap(); tsonic_runtime::Text::from(ts0_text) }");
+    out.text(")).unwrap(); ");
+    out.path("tsonic_runtime::Text::from");
+    out.text("(ts0_text) }");
 }

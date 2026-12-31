@@ -4,19 +4,41 @@
  */
 
 import { design } from "../../design.js";
-import type { mut } from "@platform/core";
+import type { Parts } from "./imports.js";
+import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
 import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
-import { RustFile } from "./files.js";
+import { Authored, RustFile, RustVariant } from "./files.js";
 import type { Tree } from "../tree/tree.js";
+
+/** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
+export class Draft {
+    readonly prefix: string;
+
+    constructor(
+        prefix: string,
+        path: string,
+        header: string,
+        body: owned<Parts>,
+        variants: owned<List<RustVariant>>,
+        statics: owned<List<string>>,
+        authored: owned<List<Authored>>,
+    ) {
+        design();
+    }
+
+    /** [lld] Render once, shifting authored declaration and write lines by the use count. */
+    finish(this: owned<Draft>, tail: Parts | null): RustFile {
+        design();
+    }
+}
 
 /** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */
 export function definitions(
-    file: mut<RustFile>,
+    draft: owned<Draft>,
     tree: Tree,
     rows: List<Struct | NativeAlias | Trait | SliceView>,
-    prefix: string,
-): void {
+): RustFile {
     design();
 }
 
@@ -26,7 +48,7 @@ export function requiresBoundary(tree: Tree): boolean {
 
 /** [lld] Print the named synchronous producer, constructor, step and close from the typed routine. Print Option<Item> on an infallible step. Only a waiting producer has a future and offer gate. Do not derive the states, occupancy or borrowed storage from Rust syntax. */
 /** [lld] Emit declarations and collect variant and static information at the declaration that owns it. */
-export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
+export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
     design();
 }
 

@@ -57,7 +57,7 @@ export function run(): int32 { return consume(new Item()); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /fn take\(self: Box<Self>\)/);
-    assert.match(text, /crate::main::Item::take\(\*self\)/);
+    assert.match(text, /Item::take\(\*self\)/);
 });
 
 test("a separate Rust caller constructs a public record and implements an interface", () => {
@@ -447,10 +447,7 @@ export function pick(k: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(
-        body,
-        /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if crate::\w+::later\(k\)\? \{\s*value = 42i32;/,
-    );
+    assert.match(body, /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if later\(k\)\? \{\s*value = 42i32;/);
     runClient(
         project,
         `

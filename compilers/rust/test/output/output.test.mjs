@@ -120,8 +120,8 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /fn release\(mut self\)/);
-    assert.match(code, /Err\(ts0_error\) => \{\s*tsonic_runtime::Release::release\([^;]*\);\s*return Err\(ts0_error\)/);
-    assert.match(code, /tsonic_runtime::Release::release\([^;]*\);\s*Ok/);
+    assert.match(code, /Err\(ts0_error\) => \{\s*Release::release\([^;]*\);\s*return Err\(ts0_error\)/);
+    assert.match(code, /Release::release\([^;]*\);\s*Ok/);
 });
 
 test("a single complete leaf hook runs by Drop on both returns", () => {
@@ -207,7 +207,7 @@ test("a finalizer runs once before returning or propagating an error", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/tsonic_runtime::list::add\(/g)?.length, 1);
+    assert.equal(code.match(/\badd\(/g)?.length, 1);
     checkClient(
         project,
         `let mut log = Vec::new();
@@ -277,7 +277,7 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub enum Union_\d+/);
     assert.match(code, /Int32_1adaaabc\(i32\)/);
-    assert.match(code, /String_1027a409\(tsonic_runtime::Text\)/);
+    assert.match(code, /String_1027a409\(Text\)/);
     assert.match(code, /if let [\w:]+::Int32_1adaaabc\(_\) = \w+ \{/);
     assert.match(code, /=> payload/);
 });
@@ -288,7 +288,7 @@ test("widening a nullable union maps every source payload once", () => {
         export function run(n: int32): boolean { return mixed(n) !== null; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Some\(payload\) => Some\(crate::tsonic_types::Union_\d+::Int32_1adaaabc\(payload\)\)/);
+    assert.match(code, /Some\(payload\) => Some\(Union_\d+::Int32_1adaaabc\(payload\)\)/);
     assert.match(code, /None => None/);
 });
 
@@ -302,7 +302,8 @@ test("remove and swap pass their call sites and propagate errors", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /list::remove\(.*"main.ts:6:20"/);
+    assert.match(code, /use tsonic_runtime::list::remove;/);
+    assert.match(code, /\bremove\(.*"main.ts:6:20"/);
     checkClient(
         project,
         `for i in 0..4 { assert_eq!(library::change(i)?, 0); }
@@ -319,8 +320,8 @@ test("one split supplies two slice variables", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/slice::split\(/g)?.length, 1);
-    assert.match(code, /let \(first, last\) = tsonic_runtime::slice::split\(&pages, at, /);
+    assert.equal(code.match(/\bsplit\(/g)?.length, 1);
+    assert.match(code, /let \(first, last\) = split\(&pages, at, /);
 });
 
 test("a found position is kept and slices the text", () => {
@@ -332,8 +333,8 @@ test("a found position is kept and slices the text", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Option<crate::positions::Position>/);
-    assert.match(code, /::slice\(value, match found \{/);
+    assert.match(code, /Option<Position>/);
+    assert.match(code, /\bslice\(value, match found \{/);
     checkClient(
         project,
         `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");
@@ -368,7 +369,7 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /let f = [\w:]+::Function_\d+::Captures0\([\w:]+::Captures0 \{ field0: n \}\);/);
+    assert.match(code, /let f = Function_\d+::Captures0\(Captures0 \{ field0: n \}\);/);
     assert.match(code, /match self \{ Self::Plain\(f\) => f\(a0\), Self::Captures0\(environment\) => /);
     assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
 });
@@ -403,7 +404,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /let (\w+) = crate::main::first\(n\);\s*let \w+ = tsonic_runtime::receive!\(\1, /);
+    assert.match(code, /let (\w+) = first\(n\);\s*let \w+ = receive!\(\1, /);
     assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(
         project,
@@ -423,7 +424,7 @@ test("a generator starts on request and advances through the verified end block"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /\.next\(\) \{\s*tsonic_runtime::sequence::Advance::Item\(rest, ts0_item\) => \{/);
+    assert.match(code, /\.next\(\) \{\s*Advance::Item\(rest, ts0_item\) => \{/);
     checkClient(project, `assert_eq!(library::sum()?, 7);`);
 });
 
@@ -441,7 +442,7 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::started(", "tsonic_driver::detach(", ".wait()"].map(s => code.indexOf(s));
+    const calls = ["started(", "detach(", ".wait()"].map(s => code.indexOf(s));
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
@@ -489,7 +490,7 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         const { project, diagnostic } = emit(source, false, testBuild);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\bcheck\(/g)?.length, testBuild ? 2 : 1);
         assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
         assert.equal(text.match(/ as usize\]/g)?.length, 2);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
@@ -511,7 +512,7 @@ test("a public loan binds only the provider named in its result", () => {
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
-    assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
+    assert.match(root, /Result<&'a [^,]+, Failure>/);
     assert.match(root, /let result = crate::main::first\(a0, a1\)\?; ::core::result::Result::Ok\(result\)/);
 });
 
@@ -522,7 +523,7 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /tsonic_runtime::Text::extend\(&mut \*s, &other\);/);
+    assert.match(code, /\bText::extend\(&mut \*s, &other\);/);
     checkClient(
         project,
         `let mut s = Text::from("aλ");
@@ -568,8 +569,8 @@ test("a recursive optional field uses stable arm storage and iterative release",
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Option<tsonic_runtime::Block</);
-    assert.doesNotMatch(code, /unsafe impl tsonic_runtime::Step|release_steps|steps\.visit/);
+    assert.match(code, /Option<Block</);
+    assert.doesNotMatch(code, /unsafe impl Step|release_steps|steps\.visit/);
     assert.match(code, /self = match self\.next \{ Some\(next\) => next\.into_inner\(\), None => break/);
 });
 
@@ -592,7 +593,9 @@ test("reference comparison uses live object identity", () => {
         export function same(left: Cell, right: Cell): boolean { return left === right; }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /use core::ptr::eq;/);
+    assert.match(body, /\beq\(left, right\)/);
 });
 
 test("a read of an interface field borrows the object inside its box", () => {

@@ -1,6 +1,6 @@
 import { createList, type List } from "@platform/list";
 import type { Authored } from "./files.js";
-import { appendText, createText, finishText, type TextPieces } from "@platform/unicode";
+import { Parts } from "./imports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
@@ -31,8 +31,10 @@ export class NestedBlocks implements ImplicitlyCopyable {
 // Text only grows. Nothing is read back or indented a second time.
 export class Writer {
     readonly blocks: origins<NestedBlocks, blocks>;
-    private pieces: TextPieces;
-    private suffix: TextPieces | null;
+    parts: Parts;
+    qualified: boolean;
+    private insertion: uint32 | null;
+    private executorBinding: uint32;
     private usesExecutor: boolean;
     private usesSteps: boolean;
     authored: List<Authored>;
@@ -48,8 +50,10 @@ export class Writer {
 
     constructor(blocks: NestedBlocks) {
         this.blocks = blocks;
-        this.pieces = createText();
-        this.suffix = null;
+        this.parts = new Parts();
+        this.qualified = false;
+        this.insertion = null;
+        this.executorBinding = 0;
         this.usesExecutor = false;
         this.usesSteps = false;
         this.authored = createList<Authored>();
@@ -77,16 +81,15 @@ export class Writer {
     }
 
     beginExecutor(this: mut<Writer>): void {
-        this.suffix = createText();
+        this.insertion = this.parts.slot();
         this.usesExecutor = false;
     }
 
     endExecutor(this: mut<Writer>): void {
-        if (this.suffix !== null) {
-            const body = finishText(this.suffix);
-            this.suffix = null;
-            appendText(this.pieces, this.usesExecutor ? this.callerName : "_");
-            appendText(this.pieces, body);
+        const insertion = this.insertion;
+        if (insertion !== null) {
+            this.parts.fill(insertion, this.usesExecutor ? this.callerName : "_");
+            this.insertion = null;
         }
     }
 
@@ -96,31 +99,49 @@ export class Writer {
         this.text("steps");
     }
 
-    beginSteps(this: mut<Writer>): void {
+    beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         this.beginExecutor();
         this.usesSteps = false;
+        this.text(": &mut ");
+        this.path("tsonic_runtime::Steps");
+        this.text("<");
+        this.text(queue);
+        if (executor !== null) {
+            this.text(", &");
+            this.text(executor);
+        }
+        this.text(">) -> Result<(), ");
+        this.path("tsonic_runtime::Failure");
+        this.text("> {");
+        this.executorBinding = this.parts.slot();
     }
 
-    // The type of the stack stands between its name and the body, so the names are known before both are written.
-    endSteps(this: mut<Writer>, type: string): void {
-        if (this.suffix !== null) {
-            const body = finishText(this.suffix);
-            this.suffix = null;
-            appendText(this.pieces, this.usesSteps || this.usesExecutor ? "steps" : "_");
-            appendText(this.pieces, type);
-            if (this.usesExecutor) {
-                appendText(this.pieces, " let executor = steps.executor();");
-            }
-            appendText(this.pieces, body);
+    endSteps(this: mut<Writer>): void {
+        const insertion = this.insertion;
+        if (insertion === null) {
+            return;
         }
+        this.insertion = null;
+        this.parts.fill(insertion, this.usesSteps || this.usesExecutor ? "steps" : "_");
+        if (this.usesExecutor) {
+            this.parts.fill(this.executorBinding, " let executor = steps.executor();");
+        }
+    }
+
+    path(this: mut<Writer>, path: string): void {
+        if (this.qualified || this.surface) {
+            this.parts.text(path);
+        } else {
+            this.parts.path(path);
+        }
+    }
+
+    bind(this: mut<Writer>, name: string): void {
+        this.parts.bind(name);
     }
 
     text(this: mut<Writer>, part: string): void {
-        if (this.suffix !== null) {
-            appendText(this.suffix, part);
-        } else {
-            appendText(this.pieces, part);
-        }
+        this.parts.text(part);
     }
 
     line(this: mut<Writer>): void {
@@ -132,6 +153,6 @@ export class Writer {
     }
 
     finish(): string {
-        return finishText(this.pieces);
+        return this.parts.full();
     }
 }

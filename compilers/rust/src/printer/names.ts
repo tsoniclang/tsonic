@@ -98,7 +98,7 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
     if (tag.optional) {
         out.text("Some(");
     }
-    out.text(tag.path);
+    out.path(tag.path);
     out.text(bind ? "(payload)" : "(_)");
     if (tag.optional) {
         out.text(")");
@@ -145,8 +145,8 @@ export function globalName(out: mut<Writer>, row: Global): void {
     if (row.lazy) {
         out.text("(*");
     }
-    out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
-    out.text(decimal(row.index));
+    const name = concat("VALUE_", decimal(row.index));
+    out.path(row.local ? name : concat("crate::tsonic_types::", name));
     if (row.lazy) {
         out.text(")");
     }
@@ -190,8 +190,5 @@ export function functionSpelling(out: mut<Writer>, name: string): void {
 }
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
-    out.text("crate::");
-    out.text(item.scope());
-    out.text("::");
-    out.text(item.name);
+    out.path(concat("crate::", concat(item.scope(), concat("::", item.name))));
 }
