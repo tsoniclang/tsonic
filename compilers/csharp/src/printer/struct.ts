@@ -383,5 +383,11 @@ export function unionMembers(
         cases.push(`${tag} => ${slot}`);
     }
     lines.push("    public readonly bool HasValue => Tag != 0;");
-    lines.push(`    public readonly object? Value => Tag switch { ${cases.join(", ")}, _ => null };`);
+    lines.push("    public readonly object? Value => Tag switch");
+    lines.push("    {");
+    for (const arm of cases) {
+        lines.push(`        ${arm},`);
+    }
+    lines.push("        _ => null");
+    lines.push("    };");
 }

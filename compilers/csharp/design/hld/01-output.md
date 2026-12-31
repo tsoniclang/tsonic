@@ -337,6 +337,15 @@ Separate methods with a blank line. Use the runtime import for unambiguous
 names and keep accurate source lines at calls and failing operations.
 Preserve declaration comments supplied by the shared program.
 
+Keep a routine declaration on one line when the complete header fits
+in 120 columns. Otherwise break after the opening parenthesis and put
+each formal on its own continuation line. Keep modifiers, attributes
+and type arguments with their formal, and constraints and constructor
+initializers after the closing parenthesis. Use the same layout for a
+generated helper signature. Preserve line comments as hard breaks.
+In a public union value switch, put each alternative and the fallback
+on its own line in tag order.
+
 A static member such as a union's `Absent` needs a type name that resolves
 in expression position. Check enclosing and imported methods as well as
 local names. An ordinary type position can still use the short spelling.

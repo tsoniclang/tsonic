@@ -23,7 +23,7 @@ export function unionLoans(declarations: Struct[], symbols: Symbols): string {
 }
 
 // Declare the chosen fields with concrete cell storage. End owned payloads through their cells. Borrowed fields never end the referent.
-/** [lld] Typed CLR union members for disjoint handout-safe arms. Constructors and getters use the same payload fields as direct projections. */
+/** [lld] Typed CLR union members for disjoint handout-safe arms. Constructors and getters use the same payload fields as direct projections. Print the Value switch with one arm per line and the absence fallback last. */
 export function unionMembers(
     lines: mut<string[]>,
     name: string,

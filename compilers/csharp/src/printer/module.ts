@@ -104,9 +104,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
               (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
             : `internal ${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
-    lines.push(
-        `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}${row.constraints}${trailing(row.notes, "    ")}`,
-    );
+    const head = `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}`;
+    const tail = backing + row.constraints + trailing(row.notes, "    ");
+    lines.push(methodHeader(head, args, tail));
     lines.push("    {");
     const form: borrow<Execution> = row.execution;
     if (is<ReadyTask>(form)) {
@@ -121,13 +121,17 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
             `        catch (${symbols.support("Fault")} error) { return new(${task}.FromException<${result}>(error)${release}); }`,
         );
         lines.push("    }");
-        lines.push(`    private static ${result} Ready${row.method}(${args.join(", ")})`);
+        lines.push(methodHeader(`    private static ${result} Ready${row.method}`, args, ""));
         lines.push("    {");
     } else if (is<IteratorBody>(form) && !form.asyncRequest && row.unopened === null) {
         lines.push(`        return ${type}.Import(Items${row.method}(${names.join(", ")}));`);
         lines.push("    }");
         lines.push(
-            `    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`,
+            methodHeader(
+                `    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}`,
+                args,
+                "",
+            ),
         );
         lines.push("    {");
     } else if (!row.flow.isEmpty()) {
@@ -386,7 +390,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     const output = typeName(row.result);
     const slot = row.slot;
     const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
-    lines.push(`    internal static ${output} ${name}(${parameters.join(", ")})`);
+    lines.push(methodHeader(`    internal static ${output} ${name}`, parameters, ""));
     lines.push("    {");
     if (row.managed) {
         const tail = native.len() === 0 ? "" : ", " + native.join(", ");
@@ -487,20 +491,22 @@ function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tr
     lines.push("    }");
 }
 
+function methodHeader(head: string, inputs: string[], tail: string): string {
+    const joined = inputs.join(", ");
+    const line = head + "(" + joined + ")" + tail;
+    if (inputs.len() === 0 || (!joined.contains("\n") && line.characterCount() <= 120)) {
+        return line;
+    }
+    return head + "(\n        " + inputs.join(",\n        ") + ")" + tail;
+}
+
 function parameter(argument: string, note: Notes | null): string {
     if (note === null) {
         return argument;
     }
     let before: string[] = [];
-    leading(before, note, "        ", false);
+    leading(before, note, "", false);
+    before.push(argument);
     const after = trailing(note, "        ");
-    return (
-        "\n" +
-        before.join("\n") +
-        (before.len() === 0 ? "" : "\n") +
-        "        " +
-        argument +
-        after +
-        (after.isEmpty() ? "" : "\n        ")
-    );
+    return before.join("\n        ") + after + (after.isEmpty() ? "" : "\n        ");
 }

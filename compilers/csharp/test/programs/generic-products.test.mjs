@@ -452,3 +452,23 @@ export function main(): void {
     assert.match(code, /Increment\(ref row\._amount\)/);
     assert.doesNotMatch(code, /ref readonly (?:\w+\.)?Text @string = ref /);
 });
+
+test("long method headers break between parameters while short declarations stay compact", () => {
+    const code = run(`function combine(left: int32, right: int32): int32 { return left + right; }
+function addContributions(
+    northernContribution: int32,
+    southernContribution: int32,
+    easternContribution: int32,
+    westernContribution: int32,
+): int32 {
+    return combine(northernContribution, southernContribution) + combine(easternContribution, westernContribution);
+}
+export function main(): void {
+    if (addContributions(1, 2, 3, 4) !== 10) throw new Error("wrong contributions");
+}`);
+    assert.match(code, /internal static int Combine\(int left, int right\)/);
+    assert.match(
+        code,
+        /internal static int AddContributions\(\n {8}int northernContribution,\n {8}int southernContribution,\n {8}int easternContribution,\n {8}int westernContribution\)/,
+    );
+});
