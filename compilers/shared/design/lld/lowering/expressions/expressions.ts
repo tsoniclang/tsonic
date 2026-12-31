@@ -1,4 +1,8 @@
 /** [lld]
+ * For a direct named test exclude the outer non-payload View from the
+ * written operand. The original place, the typed proof view on Test and
+ * the matched alternatives remain distinct. Do not remove a projection,
+ * an acquisition, an explicit cast or the evaluation of an index.
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
  * Start a separate operand lifetime at a wait. Earlier siblings still belong to the enclosing expression.
