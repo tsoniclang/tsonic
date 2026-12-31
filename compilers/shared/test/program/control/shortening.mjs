@@ -1,3 +1,4 @@
+import { unionTests } from "./union-suppliers.mjs";
 import { test } from "node:test";
 import { compileEntries, readBody } from "../bodies.mjs";
 import assert from "node:assert/strict";
@@ -164,6 +165,7 @@ function suggestedStorage(api) {
 }
 
 export function selectionTests(client) {
+    unionTests(client);
     test("generator condition replacements are distinct from the loop advance", () => {
         const api = client();
         const body = readBody(

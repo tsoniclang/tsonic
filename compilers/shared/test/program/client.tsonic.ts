@@ -84,6 +84,7 @@ import {
     type Choice,
     type Entry,
     select,
+    type UnionSupply,
     type Selection,
     SelectionIssue,
 } from "../../src/program/targets/control/select.js";
@@ -317,4 +318,12 @@ function alternatives(names: Suggestion): List<string> {
         }
     }
     return move(parts);
+}
+
+export function unionInput(selection: Selection, body: SelectedBody, position: uint32): UnionSupply | null {
+    return selection.unions.input(body.number, position);
+}
+
+export function unionResult(selection: Selection, body: SelectedBody): UnionSupply | null {
+    return selection.unions.result(body.number);
 }

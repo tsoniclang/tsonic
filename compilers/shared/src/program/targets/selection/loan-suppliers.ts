@@ -38,7 +38,7 @@ export class FieldSuppliers {
 }
 
 // A node can have both callers in the program and callers that supply an unknown loan.
-function boundaries(program: Program, selected: Facts): Uint32Vector {
+export function loanBoundaries(program: Program, selected: Facts): Uint32Vector {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let result = zeros(nodes.count());
     result.replace(nodes.outside, 1);
@@ -109,7 +109,7 @@ class LoanSuppliers {
 
     constructor(program: Program, selected: Facts) {
         const count = selected.loans.nodes.count();
-        this.outside = boundaries(program, selected);
+        this.outside = loanBoundaries(program, selected);
         this.seen = zeros(count);
         this.pending = new Uint32Vector(count);
     }

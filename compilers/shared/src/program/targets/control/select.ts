@@ -1,13 +1,22 @@
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { FunctionValue } from "../../../core/bodies/expressions.js";
+import { FunctionValue, Call, Cast, type ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
-import { type BodyStamps, ExpressionRef } from "../../../core/bodies/structure.js";
+import { type BodyStamps, ExpressionRef, type Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { ClosureId, ClosureKey, InstanceKey, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import { Input } from "../../../core/storage/signature.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    Error,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Assembly, type Program } from "../../rows/program.js";
 import { type Choice, entriesOf, Facts, SelectionIssue } from "../selection/facts.js";
@@ -15,7 +24,19 @@ import type { DeviceEnvironment } from "../selection/demand.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
 import { ReadyTasks } from "../selection/ready.js";
-import { Device, type Domain, Host, type SelectedBody } from "./bodies.js";
+import { Device, type Domain, Host, type SelectedBody, type Invocation, type Target } from "./bodies.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Graph } from "../../../base/order/graph.js";
+import { ReturnValue, type StatementKind } from "../../../core/bodies/statements.js";
+import { Widen } from "../../../core/operations/build.js";
+import { ElementStep, TargetStep } from "../../../core/storage/place.js";
+import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import { Copy } from "../../../core/operations/transfer.js";
+import { isTemporary, type Slot } from "../../../core/storage/slot.js";
+import { kindUnion } from "../../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import { loanBoundaries } from "../selection/loan-suppliers.js";
+import { CopyValue, Lend, MoveValue, type Use, type Suspension, type ItemDelivery } from "./events.js";
 import { Frames } from "./frames.js";
 import { Observations } from "./observations.js";
 import { publishBody } from "./publication.js";
@@ -94,8 +115,470 @@ class Environments {
     }
 }
 
+const unresolved: uint32 = 1;
+const stored: uint32 = 2;
+const taken: uint32 = 4;
+const plain: uint32 = 8;
+const lent: uint32 = 16;
+const smaller: uint32 = 32;
+
+export class UnionSupply implements ImplicitlyCopyable {
+    readonly whole: boolean;
+    readonly moved: boolean;
+    readonly copied: boolean;
+    readonly lent: boolean;
+    readonly narrower: boolean;
+    readonly unknown: boolean;
+    readonly escapes: boolean;
+
+    constructor(classes: uint32, escapes: boolean) {
+        this.whole = (classes & stored) !== 0;
+        this.moved = (classes & taken) !== 0;
+        this.copied = (classes & plain) !== 0;
+        this.lent = (classes & lent) !== 0;
+        this.narrower = (classes & smaller) !== 0;
+        this.unknown = (classes & unresolved) !== 0;
+        this.escapes = escapes;
+    }
+}
+
+function payload(program: Program, body: SelectedBody, use: Use): uint32 {
+    const expression = body.expression(use.expression);
+    if (program.types.kind(expression.type).same(kindUnion)) {
+        return smaller;
+    }
+    if (is<MoveValue>(use.access)) {
+        return taken;
+    }
+    if (is<CopyValue>(use.access)) {
+        return plain;
+    }
+    return is<Lend>(use.access) ? lent : unresolved;
+}
+
+function direct(facts: Facts, call: Invocation): uint32 | null {
+    if (!is<Host>(call.domain)) {
+        return null;
+    }
+    const target: borrow<Target> = call.target;
+    if (is<Id<InstanceKey>>(target)) {
+        return facts.bodies.instance(target);
+    }
+    return is<Id<ClosureKey>>(target) ? facts.bodies.closure(target) : null;
+}
+
+// The converted value may have acquired a temporary just to satisfy the
+// callee's read mode. Use the operand selected at that conversion.
+function convertedAt(program: Program, body: SelectedBody, point: Point): uint32 {
+    const ref = point.node;
+    if (!is<ExpressionRef>(ref)) {
+        return unresolved;
+    }
+    const row = body.expression(new ExpressionRef(body.owner, ref.position));
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (is<Cast<Use>>(kind)) {
+        return payload(program, body, kind.value);
+    }
+    if (is<Call<Use, Invocation>>(kind)) {
+        const receiver: borrow<Use | null> = kind.receiver;
+        if (receiver !== null && receiver.convert !== null && receiver.convert.phase === point.phase) {
+            return payload(program, body, receiver);
+        }
+        for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
+            const use = rowAt(kind.inputs, i);
+            if (use.convert !== null && use.convert.phase === point.phase) {
+                return payload(program, body, use);
+            }
+        }
+    }
+    return unresolved;
+}
+
+// A nonzero place result terminates this path. Zero denotes an exact reborrow.
+function source(program: Program, facts: Facts, position: uint32, type: TypeId, tracked: boolean): uint32 {
+    const edge = facts.loans.edge(position);
+    const place = edge.place;
+    if (place === null) {
+        return edge.same ? 0 : unresolved;
+    }
+    const owner: borrow<Body> = facts.bodies.code(program, place.body).body;
+    const row = owner.place(place.place);
+    if (!row.type.same(type)) {
+        return unresolved;
+    }
+    if (row.steps.count === 0) {
+        const root = row.root;
+        return is<Id<Slot>>(root) && (!owner.slot(root).content.owned() || (tracked && isTemporary(owner.slot(root))))
+            ? 0
+            : stored;
+    }
+    if (place.steps === 0) {
+        return 0;
+    }
+    const last = owner.step(owner.at(row.steps, row.steps.count - 1));
+    return is<ElementStep>(last) || facts.loans.terminalField(program, place.body, owner.rows, place.place) !== null
+        ? stored
+        : unresolved;
+}
+
+// Only union positions take part in the fixed point. Locations index the
+// selected loans; the extra arcs are direct returns of computed owners.
+class Origins {
+    private positions: Uint32Vector;
+    private nodes: Uint32Vector;
+    private types: Uint32Vector;
+    private classes: Uint32Vector;
+    private forward: Graph;
+    private widened: PairIndex;
+
+    constructor(count: uint32) {
+        this.positions = zeros(count);
+        this.nodes = new Uint32Vector(count);
+        this.types = new Uint32Vector(count);
+        this.classes = new Uint32Vector(count);
+        this.forward = new Graph(0);
+        this.widened = new PairIndex();
+    }
+
+    private include(this: mut<Origins>, node: uint32, type: TypeId): void {
+        if (this.positions.at(node) === 0) {
+            this.nodes.append(node);
+            this.positions.replace(node, this.nodes.count());
+            this.types.append(type.position);
+            this.classes.append(0);
+            this.forward.addNode();
+        }
+    }
+
+    private add(this: mut<Origins>, at: uint32, bits: uint32): void {
+        const value = this.classes.at(at) | bits;
+        this.classes.replace(at, value);
+    }
+
+    fields(this: mut<Origins>, program: Program, facts: Facts): void {
+        for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
+            const field = new Id<Field>(i);
+            const row = program.field(field);
+            if (!row.content.owned() && program.types.kind(row.type).same(kindUnion)) {
+                this.include(facts.loans.nodes.field(field), row.type);
+            }
+        }
+    }
+
+    slots(this: mut<Origins>, program: Program, facts: Facts, selected: SelectedBody): void {
+        const number = selected.number;
+        const code = facts.bodies.code(program, number);
+        const body: borrow<Body> = code.body;
+        const result = selected.signature.result;
+        if (program.types.kind(result.type).same(kindUnion)) {
+            this.include(facts.loans.nodes.slots.result(program, facts.bodies, number), result.type);
+        }
+        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+            const id = new Id<Slot>(i);
+            const slot = body.slot(id);
+            if (!slot.content.owned() && program.types.kind(slot.type).same(kindUnion)) {
+                this.include(facts.loans.nodes.slot(number, id), slot.type);
+            }
+        }
+    }
+
+    // An implicit copy behind a read does not establish a new stored
+    // source. A named local, a field or an explicit copy does.
+    private copied(this: mut<Origins>, facts: Facts, owner: Body, number: uint32, op: Copy): void {
+        if (!isTemporary(owner.slot(op.result))) {
+            return;
+        }
+        const place = owner.place(op.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root) || place.steps.count !== 1 || !is<TargetStep>(owner.step(owner.at(place.steps, 0)))) {
+            return;
+        }
+        const input = this.positions.at(facts.loans.nodes.slot(number, root));
+        if (input === 0 || this.types.at(input - 1) !== place.type.position) {
+            return;
+        }
+        const node = facts.loans.nodes.slot(number, op.result);
+        this.include(node, place.type);
+        this.forward.connect(input - 1, this.positions.at(node) - 1);
+    }
+
+    // A widened loan carries a payload, even when the original loan names a
+    // whole field. That field is of the source type, not the destination type.
+    private conversions(this: mut<Origins>, program: Program, facts: Facts, selected: SelectedBody): void {
+        const number = selected.number;
+        const code = facts.bodies.code(program, number);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const row = code.body.row(id);
+            const op = row.operation;
+            if (is<Copy>(op) && row.origin.role.same(roleImplicitCopy)) {
+                this.copied(facts, code.body, number, op);
+                continue;
+            }
+            if (!is<Widen>(op) || op.from.same(op.to) || !program.types.kind(op.to).same(kindUnion)) {
+                continue;
+            }
+            const node = facts.loans.nodes.slot(number, op.result);
+            const slot = code.body.slot(op.result);
+            if (slot.content.owned() && isTemporary(slot)) {
+                this.include(node, op.to);
+                const index = this.positions.at(node) - 1;
+                const point = rowAt(code.body.structure().links, id.position).point;
+                const bits = program.types.kind(op.from).same(kindUnion)
+                    ? smaller
+                    : convertedAt(program, selected, point);
+                this.add(index, bits);
+            } else if (!slot.content.owned()) {
+                const input = op.value;
+                if (is<Id<Slot>>(input)) {
+                    this.widened.insert(facts.loans.nodes.slot(number, input), node, 1);
+                }
+                const at = this.positions.at(node) - 1;
+                this.add(at, program.types.kind(op.from).same(kindUnion) ? smaller : lent);
+            }
+        }
+    }
+
+    private delivery(this: mut<Origins>, program: Program, body: SelectedBody, use: Use, at: uint32): void {
+        const value = body.expression(use.expression);
+        const expected = this.types.at(at);
+        if (value.type.position !== expected) {
+            this.add(at, payload(program, body, use));
+            return;
+        }
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
+        if (is<Cast<Use>>(kind) && body.expression(kind.value.expression).type.position !== expected) {
+            this.add(at, payload(program, body, kind.value));
+        } else if (use.mode.owned()) {
+            this.add(at, stored);
+        }
+    }
+
+    private argumentsOf(
+        this: mut<Origins>,
+        program: Program,
+        facts: Facts,
+        body: SelectedBody,
+        call: Call<Use, Invocation>,
+    ): void {
+        const target = direct(facts, call.target);
+        if (target === null) {
+            return;
+        }
+        const first: uint32 = call.receiver === null ? 0 : 1;
+        const owner: borrow<Body> = facts.bodies.code(program, target).body;
+        for (let i: uint32 = 0; i < owner.inputs.count; i += 1) {
+            const slot = owner.at(owner.inputs, i);
+            if (!owner.slot(slot).content.read()) {
+                continue;
+            }
+            const index = this.positions.at(facts.loans.nodes.slot(target, slot));
+            if (index === 0) {
+                continue;
+            }
+            if (i === 0 && call.receiver !== null) {
+                this.delivery(program, body, call.receiver, index - 1);
+            } else if (i >= first && i - first < rowCount(call.inputs)) {
+                this.delivery(program, body, rowAt(call.inputs, i - first), index - 1);
+            } else {
+                this.add(index - 1, unresolved);
+            }
+        }
+    }
+
+    private returned(this: mut<Origins>, program: Program, facts: Facts, body: SelectedBody, use: Use): void {
+        const at = this.positions.at(facts.loans.nodes.slots.result(program, facts.bodies, body.number)) - 1;
+        const value = body.expression(use.expression);
+        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
+        if (use.mode.owned() && value.type.position === this.types.at(at) && is<Call<Use, Invocation>>(call)) {
+            const target = direct(facts, call.target);
+            if (target !== null) {
+                const node = facts.loans.nodes.slots.result(program, facts.bodies, target);
+                const index = this.positions.at(node);
+                if (index !== 0 && this.types.at(index - 1) === this.types.at(at)) {
+                    this.forward.connect(index - 1, at);
+                    return;
+                }
+            }
+            this.add(at, unresolved);
+            return;
+        }
+        this.delivery(program, body, use, at);
+    }
+
+    uses(this: mut<Origins>, program: Program, facts: Facts, body: SelectedBody): void {
+        const tree = facts.bodies.code(program, body.number).body.structure();
+        this.conversions(program, facts, body);
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const value = body.expression(new ExpressionRef(body.owner, i));
+            if (value.reachable && is<Call<Use, Invocation>>(value.kind)) {
+                this.argumentsOf(program, facts, body, value.kind);
+            }
+        }
+        const result = this.positions.at(facts.loans.nodes.slots.result(program, facts.bodies, body.number));
+        if (result === 0) {
+            return;
+        }
+        for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+            const statement = body.statement(new StatementRef(body.owner, i));
+            const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
+            if (statement.reachable && is<ReturnValue<Use>>(kind) && kind.value !== null) {
+                this.returned(program, facts, body, kind.value);
+            }
+        }
+    }
+
+    private edge(this: mut<Origins>, program: Program, facts: Facts, position: uint32, at: uint32): void {
+        const edge = facts.loans.edge(position);
+        const type = new Id<TypeRow>(this.types.at(at));
+        const bits = source(program, facts, position, type, this.positions.at(edge.from) !== 0);
+        if (bits !== 0) {
+            this.add(at, bits);
+            return;
+        }
+        if (edge.same && this.widened.lookup(edge.from, edge.to) !== null) {
+            return;
+        }
+        if (
+            this.positions.at(edge.from) === 0 &&
+            edge.from >= facts.loans.nodes.slots.count &&
+            edge.from !== facts.loans.nodes.outside &&
+            edge.same
+        ) {
+            // Function and interface positions join actuals with implementations.
+            // Keep their known deliveries as well as the unknown caller.
+            this.include(edge.from, type);
+            const added = this.positions.at(edge.from) - 1;
+            this.add(added, unresolved);
+        }
+        const index = this.positions.at(edge.from);
+        if (index !== 0 && this.types.at(index - 1) === type.position) {
+            this.forward.connect(index - 1, at);
+        } else {
+            this.add(at, unresolved);
+        }
+    }
+
+    private spread(this: mut<Origins>): void {
+        let pending = new Uint32Vector(this.nodes.count());
+        let queued = zeros(this.nodes.count());
+        for (let i: uint32 = 0; i < this.nodes.count(); i += 1) {
+            if (this.classes.at(i) !== 0) {
+                queued.replace(i, 1);
+                pending.append(i);
+            }
+        }
+        while (pending.count() !== 0) {
+            const at = pending.pop();
+            queued.replace(at, 0);
+            const bits = this.classes.at(at);
+            for (let edge = this.forward.first(at); edge !== 0; edge = this.forward.next(edge)) {
+                const next = this.forward.target(edge);
+                const before = this.classes.at(next);
+                if ((before | bits) !== before) {
+                    this.add(next, bits);
+                    if (queued.at(next) === 0) {
+                        queued.replace(next, 1);
+                        pending.append(next);
+                    }
+                }
+            }
+        }
+    }
+
+    solve(this: mut<Origins>, program: Program, facts: Facts): void {
+        const outside = loanBoundaries(program, facts);
+        for (let i: uint32 = 0; i < this.nodes.count(); i += 1) {
+            const node = this.nodes.at(i);
+            if (outside.at(node) !== 0 || facts.loans.owned(node)) {
+                this.add(i, unresolved);
+            }
+            for (let cursor = facts.loans.firstTo(node); cursor !== 0; cursor = facts.loans.nextTo(cursor)) {
+                this.edge(program, facts, cursor - 1, i);
+            }
+        }
+        this.spread();
+        // A source-free cycle can also feed a node with a known supplier.
+        let changed = false;
+        for (let i: uint32 = 0; i < this.nodes.count(); i += 1) {
+            if (this.classes.at(i) === 0) {
+                this.add(i, unresolved);
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.spread();
+        }
+    }
+
+    answer(facts: Facts, node: uint32): UnionSupply {
+        return new UnionSupply(this.classes.at(this.positions.at(node) - 1), facts.lifetimes.escapes(node));
+    }
+}
+
+function selected(facts: Facts, body: SelectedBody): boolean {
+    return is<Host>(body.domain) && body.number < facts.bodies.count;
+}
+
+export class UnionSuppliers {
+    private readonly positions: PairIndex;
+    private readonly answers: List<UnionSupply>;
+
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+        let origins = new Origins(facts.loans.nodes.count());
+        origins.fields(program, facts);
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const body = rowAt(bodies, i);
+            if (selected(facts, body)) {
+                origins.slots(program, facts, body);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const body = rowAt(bodies, i);
+            if (selected(facts, body)) {
+                origins.uses(program, facts, body);
+            }
+        }
+        origins.solve(program, facts);
+        let positions = new PairIndex();
+        let answers = createList<UnionSupply>();
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const body = rowAt(bodies, i);
+            if (!selected(facts, body)) {
+                continue;
+            }
+            const code: borrow<Body> = facts.bodies.code(program, body.number).body;
+            if (program.types.kind(body.signature.result.type).same(kindUnion)) {
+                positions.insert(body.number, 0, rowCount(answers));
+                const result = facts.loans.nodes.slots.result(program, facts.bodies, body.number);
+                appendRow(answers, origins.answer(facts, result));
+            }
+            for (let j: uint32 = 0; j < code.inputs.count; j += 1) {
+                const slot = code.at(code.inputs, j);
+                const input = code.slot(slot);
+                if (input.content.read() && program.types.kind(input.type).same(kindUnion)) {
+                    positions.insert(body.number, j + 1, rowCount(answers));
+                    appendRow(answers, origins.answer(facts, facts.loans.nodes.slot(body.number, slot)));
+                }
+            }
+        }
+        this.positions = move(positions);
+        this.answers = move(answers);
+    }
+
+    input(body: uint32, position: uint32): UnionSupply | null {
+        const index = this.positions.lookup(body, position + 1);
+        return index === null ? null : rowAt(this.answers, index);
+    }
+
+    result(body: uint32): UnionSupply | null {
+        const index = this.positions.lookup(body, 0);
+        return index === null ? null : rowAt(this.answers, index);
+    }
+}
+
 export class Selection {
     readonly facts: Facts;
+    readonly unions: UnionSuppliers;
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
     private readonly frames: Frames;
@@ -126,6 +609,7 @@ export class Selection {
         this.positions = move(positions);
         this.frames = new Frames(program, facts.bodies);
         this.environments = new Environments(program, facts, bodies);
+        this.unions = new UnionSuppliers(program, facts, bodies);
         this.facts = move(facts);
         this.rows = move(bodies);
     }
