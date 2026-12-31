@@ -336,7 +336,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
 }
 
 export function writeFieldChoice(link: mut<Link>, type: TypeId, binding: Id<Binding>, name: string): void {
-    const companion = link.common(name);
+    const companion = link.companion(type, name);
     writeFields(link, type, companion, companion, true);
     writeFields(link, type, binding, companion, false);
 }

@@ -1,6 +1,6 @@
 import { convertView } from "./view.js";
 import { Choice } from "../../tree/expression.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import {
     reference,
     binary,
@@ -307,7 +307,7 @@ export function typedInput(
             if (!followed(frame.link.tree, value)) {
                 // Resolve the origin before extracting any nested Optional[Pointer[...]].
                 const form = loanType(frame.link, source, false);
-                const name = frame.link.tree.bindings.add(new Binding(null));
+                const name = frame.link.tree.bindings.add(temporary("loan", 1));
                 frame.statement(new Variable(name, form, value));
                 input = reference(frame.link.tree, name);
             }

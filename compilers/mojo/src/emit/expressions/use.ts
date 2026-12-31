@@ -12,7 +12,7 @@ import { loanBacking, originalRead, readsOriginal, savedOperand, observe, called
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
-import { movedOut } from "../slots/moved.js";
+import { movedOut, onward } from "../slots/moved.js";
 import { typedInput } from "../values/union.js";
 import { scalar } from "../../layout/union.js";
 
@@ -56,7 +56,9 @@ export function received(
     if (saved !== null) {
         const storage = reading.body.binding(saved);
         const widens = storage.mode.owned() && !lentConstant(reading, frame, use, saved);
-        const received = widens ? typedInput(frame, node.type, storage.type, true, observed) : observed;
+        // A wider constructor takes the payload, even when the call only borrows its backing.
+        const payload = widens && selects(use) ? onward(frame.link, node.type, observed) : observed;
+        const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
         result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);

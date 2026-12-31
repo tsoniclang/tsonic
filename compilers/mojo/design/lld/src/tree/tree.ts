@@ -68,6 +68,11 @@ export class Tree {
         design();
     }
     /** [lld] The creation-time form of this value. */
+    // Unwrap only the literal constructor for a type already fixed by its context.
+    contextual(id: Id<Expression>, expected: string): Id<Expression> {
+        design();
+    }
+
     form(id: Id<Expression>): NativeForm {
         design();
     }

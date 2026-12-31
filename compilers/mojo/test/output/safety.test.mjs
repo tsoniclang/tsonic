@@ -146,7 +146,7 @@ test("Lowering §4 keeps a direct call and a returned function distinct", () => 
     }`);
     const code = direct.map(f => f.text).join("\n");
     assert.match(code, /twice_closure\(n\)/);
-    assert.doesNotMatch(code, /noobject|forget\(|\.call\(|Function_|UnsafeAnyOrigin/);
+    assert.doesNotMatch(code, /noobject|forget\(|\.call\(|Callable(?:_|\b)|UnsafeAnyOrigin/);
     assert.ok(!direct.some(f => f.path === "tsonic_types.mojo"));
     const returned = emit(`export function make(): (n: int32) => int32 {
         const f = (x: int32): int32 => x + x;

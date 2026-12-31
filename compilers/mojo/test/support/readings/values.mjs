@@ -126,7 +126,7 @@ export function runReading(number, files) {
     let imports = "from tsonic_program.app.entry import " + names + "\n" + extra;
     const boundary = files.some(file => file.text.includes("from boundary import started"));
     if (number === 10 || boundary) {
-        const [sequence] = types.text.matchAll(/^struct (Sequence_[0-9a-f]+)\b/gm);
+        const [sequence] = types.text.matchAll(/^struct (Sequence)\b/gm);
         if (boundary) {
             write(folder, "boundary.mojo", "from std.os import abort\n" + started(sequence[1]));
         }

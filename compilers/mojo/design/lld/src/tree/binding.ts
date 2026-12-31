@@ -1,12 +1,24 @@
+/** [lld] Keep the requested declaration name separate from a generated suggestion and the first suffix. A null wanted name remains an unnamed temporary for ownership. The stem changes neither reference identity nor transfer. */
 import { design } from "../../design.js";
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
+    fixed: boolean;
+    suggestion: string;
+    firstSuffix: uint32;
 
     capture: boolean;
 
     constructor(wanted: string | null) {
         design();
     }
+}
+
+export function definition(name: string): Binding {
+    design();
+}
+
+export function temporary(suggestion: string, firstSuffix: uint32): Binding {
+    design();
 }

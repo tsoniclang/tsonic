@@ -41,7 +41,7 @@ import {
     runtimeStepitem,
     runtimeStepwaits,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Specialize, receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -217,7 +217,7 @@ export function awaitTask(
 }
 
 function resultVariable(frame: mut<Frame>, form: Id<Type>): ExpressionId {
-    const name = frame.link.tree.bindings.add(new Binding(null));
+    const name = frame.link.tree.bindings.add(temporary("result", 1));
     frame.statement(new Variable(name, form, null));
     return reference(frame.link.tree, name);
 }

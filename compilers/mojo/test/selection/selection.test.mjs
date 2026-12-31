@@ -568,20 +568,45 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         const only = emit(program, select(program, "pair")).manifest.types;
         assert.equal(only.length, 2);
         const row = only.find(type => type.name === "Row");
-        assert.equal(row.module, "tsonic_types");
+        assert.equal(row.module, "tsonic_program.app.entry");
         assert.deepEqual(row.aliases, ["Second"]);
         assert.deepEqual(row.parts, ["grams: uint32"]);
         assert.match(row.origin, /^entry:/);
         assert.equal(row.extended, false);
         const pair = only.find(type => type !== row);
-        assert.match(pair.name, /^Record_[0-9a-f]{8}$/);
+        assert.equal(pair.name, "Record_cost_item");
+        assert.equal(pair.module, "tsonic_types");
         assert.equal(pair.origin, null);
         const union = manifest.types.find(type => type.kind === "Union");
-        assert.match(union.name, /^Union_[0-9a-f]{8}$/);
+        assert.equal(union.name, "Union");
         assert.ok(manifest.types.some(type => type.name === pair.name));
         return [pair.name, union.name];
     });
     assert.deepEqual(projects[0], projects[1]);
+});
+
+test("a unit step becomes a range only with an isolated counter and stable bound", () => {
+    const program = checked(`
+        export function run(count: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < count; i += 1) {
+                sum += i;
+            }
+            let bound: int32 = count;
+            for (let j: int32 = 0; j < bound; j += 1) {
+                bound -= 1;
+            }
+            for (let k: int32 = 0; k < count; k += 1) {
+                k += 1;
+            }
+            return sum + bound;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /for i in range\(Int32\(0\), count\):/);
+    assert.match(text, /while j < bound:/);
+    assert.match(text, /while k < count:/);
+    assert.doesNotMatch(text, /var i:|i \+=|[a-z]_[0-9a-f]{8}\b/);
 });
 
 test("a recursive component cannot embed its own frame", () => {
@@ -595,11 +620,15 @@ test("a recursive component cannot embed its own frame", () => {
     assert.doesNotMatch(text, /Space\[run_frame/);
 });
 
-test("a comparison written into the next test stays in a flat switch", () => {
+test("a constant switch matches the subject directly and retains all labels in source order", () => {
     const arms = Array.from({ length: 24 }, (_, i) => "case " + i + ": return " + (24 - i) + ";").join("\n");
     const program = checked(
         "export function run(key: int32): int32 { switch (key) {" + arms + "default: return -1; } }",
     );
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/^    elif /gm)?.length, 23);
+    assert.match(text, /^    match key:$/m);
+    assert.deepEqual(
+        [...text.matchAll(/^        case (\d+|_):$/gm)].map(match => match[1]),
+        [...Array.from({ length: 24 }, (_, i) => String(i)), "_"],
+    );
 });

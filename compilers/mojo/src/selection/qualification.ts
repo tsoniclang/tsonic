@@ -1,8 +1,6 @@
 import type { TextIndex } from "@base/text/text-index";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
-import type { Program } from "@program/rows/program";
-import type { ModuleId } from "@source/project";
 import { concat } from "../platform/format.js";
 
 const folder = "tsonic_program";
@@ -29,23 +27,9 @@ function exchanged(text: string, old: string, other: string): string {
     }
 }
 
-// The defining path disambiguates public spellings, including two roots that export different types by one name.
-export function qualified(program: Program, module: ModuleId, name: string): string {
-    const home = program.module(module);
-    const path = pathOf(home.packageInstance, home.name);
-    return concat(concat(exchanged(path, ".", "_"), "_"), name);
-}
-
-// `src/a.b.ts` of the package `@x/y` is `tsonic_program.@x.y.src.a_b`. A point can only separate names, and the names are
-// written in backticks, which they cannot contain.
-export function pathOf(packageInstance: string, module: string): string {
-    // The declarations of the language itself.
-    if (module === "") {
-        return concat(folder, ".library");
-    }
-    const length = unitLength(module);
-    const source = length > 3 && part(module, length - 3, length) === ".ts" ? part(module, 0, length - 3) : module;
-    const plain = exchanged(exchanged(concat(concat(packageInstance, "/"), source), ".", "_"), "`", "_");
+// A dot separates native components. A backtick cannot occur within a quoted identifier.
+export function pathOf(path: string): string {
+    const plain = exchanged(exchanged(path, ".", "_"), "`", "_");
     return concat(concat(folder, "."), exchanged(plain, "/", "."));
 }
 
