@@ -302,7 +302,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
     } else if (is<Element<Use>>(part)) {
         const event = eventAt(source.body, part.bounds);
         const local =
-            is<CopyValue>(use.access) &&
+            (is<CopyValue>(use.access) || takes(frame, use, takesOriginal)) &&
             quiet(frame, source, part.bounds) &&
             localIndex(frame, source, event, part.selector);
         if (!local || !frame.link.tree.isName(value)) {

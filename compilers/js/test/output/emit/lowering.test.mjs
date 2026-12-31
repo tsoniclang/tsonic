@@ -372,6 +372,7 @@ test("a checked local index and a push keep their operands and fault order", asy
             rows.push(9);
             rows.push(15);
             let index = n;
+            rows[index] = 11;
             const first = rows[index];
             let position = index;
             const second = rows[next(position)];
@@ -383,11 +384,12 @@ test("a checked local index and a push keep their operands and fault order", asy
             return sum;
         }
     `);
-    assert.equal(api.choose(0), 25);
+    assert.equal(api.choose(0), 27);
     assert.throws(() => api.choose(1));
     assert.throws(() => api.choose(2));
     assert.match(text, /pushItem\(rows, 9\)/);
-    assert.match(text, /rows\[index\]/);
+    assert.match(text, /rows\[index\] = 11;/);
+    assert.match(text, /const first = rows\[index\]/);
     assert.equal(api.divide(4, 2), 6);
     assert.throws(() => api.divide(3, 0));
     assert.doesNotMatch(text, /const sum_\d+ = sum;/);

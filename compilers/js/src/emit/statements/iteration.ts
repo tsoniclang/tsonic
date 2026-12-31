@@ -29,7 +29,7 @@ import {
 } from "@core/bodies/statements";
 import { rowAt, rowCount } from "@platform/list";
 import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
+import { CopyValue, Lend, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
 import { runtimeOpen, runtimeOpenAsync } from "../../runtime/catalog.js";
 import { operatorAdd, operatorAwait, operatorEqual, operatorLess, operatorNot } from "../../tree/operator.js";
@@ -37,6 +37,7 @@ import { Break, If, Variable } from "../../tree/statement.js";
 import { copied, same } from "../values/copy.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { decision, protectedOperation } from "../expressions/result.js";
+import { wholeBinding } from "../expressions/places.js";
 import { writeUse, writeWhole } from "../expressions/expression.js";
 import { eventAt, loopLimit } from "../frame/events.js";
 import {
@@ -349,7 +350,13 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const supply = foreign ? opened(frame, source, loop, collection.value) : collection.value;
     // A native loop reads its iterable once.
     const once = direct || is<Cursor<Use> | Scalars>(protocol) || (is<Producer>(protocol) && !controlled);
-    const stable = controlled && !foreign && loop.source.save !== null && frame.link.tree.isName(supply);
+    const root = wholeBinding(loop.source);
+    const lent =
+        is<Elements>(protocol) &&
+        is<Lend>(loop.source.access) &&
+        root !== null &&
+        source.body.binding(root).mode.owned();
+    const stable = (lent || (controlled && !foreign && loop.source.save !== null)) && frame.link.tree.isName(supply);
     const sequence = once || stable ? supply : frame.keep(supply, "items");
     frame.enter();
     if (!controlled) {

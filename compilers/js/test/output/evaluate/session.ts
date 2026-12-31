@@ -1,13 +1,11 @@
 import type { NumericBits } from "@platform/bits";
 import { Id } from "@base/identity/id";
-import { PairIndex } from "@base/identity/pair-index";
-import { ModuleConstantKey } from "@core/storage/key";
 import { Account } from "@evaluate/state/account";
 import { Machine } from "@evaluate/state/machine";
 import { Escaped, Produced, Refused } from "@evaluate/state/outcome";
 import { type Cell, type ObjectId, ObjectMark } from "@evaluate/state/value";
 import { run } from "@evaluate/control/run";
-import { Evaluation } from "@program/evaluation/evaluation";
+import { ClosedSource } from "@../test/evaluate/client/closed.tsonic";
 import { Error, is, move, type owned, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { Scalar } from "@types/domains/value";
@@ -40,11 +38,7 @@ function object(cell: Cell): ObjectId {
 
 export function evaluateEntry(request: JavaScriptRequest, position: uint32): Answer {
     const entry = rowAt(request.selection.facts.entries, position);
-    let ready = new PairIndex();
-    for (let i: uint32 = 0; i < request.program.constants(); i += 1) {
-        ready.insert(i, 0, request.program.constant(new Id<ModuleConstantKey>(i)).value.position);
-    }
-    const source = new Evaluation(request.program.rows, request.program.types, entry.instance, false, ready);
+    const source = new ClosedSource(request.program.rows, request.program.types, entry.instance);
     let account = new Account(4000000, 1024, 64000000);
     let machine = new Machine();
     const outcome = run(machine, source, account);
