@@ -802,3 +802,62 @@ test("source modules keep stable paths and accurate call locations", () => {
         timeout: 90000,
     });
 });
+
+test("source folders, same-stem modules, type homes and counted loops survive C# emission", () => {
+    const cwd = temporaryDirectory("csharp source layout ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    const src = join(cwd, "src");
+    for (const folder of ["left", "right", "model"]) mkdirSync(join(src, folder), { recursive: true });
+    writeFileSync(join(src, "model/result.ts"), "export class Result { amount: int32; }");
+    writeFileSync(
+        join(src, "left/work.ts"),
+        `import { Result } from "../model/result";
+export function total(count: int32): Result {
+    let sum: int32 = 0;
+    for (let i: int32 = 0; i < count; i += 1) {
+        sum += i;
+    }
+    const answer: Result = { amount: sum };
+    return answer;
+}`,
+    );
+    writeFileSync(
+        join(src, "right/work.ts"),
+        `export function extra(executor: int32): int32 {
+    const small: uint8 = 8;
+    return executor + int32(small);
+}`,
+    );
+    writeFileSync(
+        join(src, "main.ts"),
+        `import { total } from "./left/work";
+import { extra } from "./right/work";
+export function main(): void {
+    const result = total(4);
+    if (extra(result.amount) !== 14) throw new Error("wrong sum");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const out = join(cwd, "out/csharp");
+    const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+    const read = suffix => {
+        const names = files.filter(name => name.startsWith("generated/") && name.endsWith("/" + suffix + ".cs"));
+        assert.equal(names.length, 1, suffix + " in " + files.join(", "));
+        return readFileSync(join(out, names[0]), "utf8").replace(/^#line .*\n/gm, "");
+    };
+    const left = read("left/work");
+    const right = read("right/work");
+    assert.match(read("model/result"), /struct Result\b[\s\S]*\bint amount\b/);
+    assert.doesNotMatch(left, /struct Result\b|\bcount_2\b/);
+    assert.match(left, /\btotal\(int count\)/);
+    assert.match(left, /for \(int i = 0; i < count; i\+\+\)/);
+    assert.match(left, /sum \+= i;/);
+    assert.match(right, /\bextra\(int executor\)/);
+    assert.match(right, /byte small = 8;/);
+    assert.deepEqual([left, right].map(text => /static class (work_\d+)\b/.exec(text)?.[1]).sort(), [
+        "work_1",
+        "work_2",
+    ]);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});

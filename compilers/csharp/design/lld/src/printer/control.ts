@@ -70,6 +70,8 @@ class Piece {
     readonly node: uint32 | null;
     /** [lld] The method containing this node. Literal pieces need no owner. */
     owner: uint32 | null;
+    /** [lld] Append a trailing comment after all of this node’s children. Count continuation lines in the source mapping. */
+    append: boolean;
     /** [lld] The source of a statement that stands inside the literal text, such as a short finally block. */
     site: Line | null;
     constructor(indent: string, text: string, node: uint32 | null) {

@@ -342,6 +342,10 @@ export class Symbols {
             }
         }
         let inputs = new Set<uint32>();
+        const receiver = row.receiver;
+        if (receiver !== null) {
+            inputs.insert(receiver);
+        }
         for (const id of row.inputs) {
             inputs.insert(id);
         }
@@ -349,13 +353,7 @@ export class Symbols {
         let many = new Set<string>();
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
-            if (
-                slot.suggestion.isEmpty() ||
-                slot.captured ||
-                !slot.backing.isEmpty() ||
-                inputs.contains(i) ||
-                row.receiver === i
-            ) {
+            if (slot.suggestion.isEmpty() || slot.captured || !slot.backing.isEmpty() || inputs.contains(i)) {
                 continue;
             }
             taken.remove(slot.name);
@@ -370,8 +368,7 @@ export class Symbols {
                 !slot.suggestion.isEmpty() &&
                 !slot.captured &&
                 slot.backing.isEmpty() &&
-                !inputs.contains(i) &&
-                row.receiver !== i;
+                !inputs.contains(i);
             let name = slot.name;
             if (generated) {
                 const stem = slot.suggestion;
