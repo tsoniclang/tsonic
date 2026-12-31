@@ -1,10 +1,15 @@
-import { ConstructorBody, Host } from "@program/targets/control/bodies";
+import { Cleanup } from "@core/storage/layout";
+import { AggregateConstant } from "@core/storage/constant";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import type { Selection } from "@program/targets/control/select";
+import { kindArray } from "@types/domains/domains";
+import { type Order, orderOf } from "./order.js";
+import { ConstructorBody, Host, Device, type SelectedBody } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Layout } from "../layout/layout.js";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
@@ -19,7 +24,7 @@ export class Constructors {
     // By type how many it has, and one if it is assembled from fields.
     private counts: Uint32Vector;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout) {
+    constructor(program: Program, order: OutputOrder, records: RecordUses) {
         const count = program.instances();
         this.types = zeros(count);
         this.numbers = zeros(count);
@@ -40,6 +45,11 @@ export class Constructors {
             const number = this.counts.at(type);
             this.numbers.replace(position, number);
             this.counts.replace(type, number + 1);
+        }
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            if (this.counts.at(i) !== 0 && !records.builds(new Id<TypeRow>(i))) {
+                this.counts.replace(i, 0);
+            }
         }
         for (let position = count; position > 0; position -= 1) {
             const type = this.types.at(position - 1);
@@ -77,4 +87,104 @@ export class Constructors {
 
 function constructorAt(link: uint32): InstanceId | null {
     return link === 0 ? null : new Id<InstanceKey>(link - 1);
+}
+
+// Bodies in different modules can request the same member of a struct.
+// Keep the source order for emission so that selecting these members costs no second walk.
+export class RecordUses {
+    private rows: List<Order>;
+    private hosts: Uint32Vector;
+    private devices: Uint32Vector;
+    private made: Uint32Vector;
+    private taken: Uint32Vector;
+
+    constructor(program: Program, selection: Selection) {
+        const count = selection.facts.bodies.count + selection.facts.kernels.additionalHosts();
+        this.rows = createList<Order>();
+        this.hosts = zeros(count);
+        this.devices = zeros(selection.facts.kernels.devices.count());
+        this.made = zeros(program.types.count());
+        this.taken = zeros(program.types.count());
+        for (let i: uint32 = 0; i < selection.facts.index.constantCount(); i += 1) {
+            const constant = program.value(selection.facts.index.constantAt(i));
+            if (is<AggregateConstant>(constant)) {
+                this.made.replace(constant.type.position, 1);
+            }
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (i < selection.facts.bodies.count && !selection.facts.index.body(i)) {
+                continue;
+            }
+            this.hosts.replace(i, rowCount(this.rows));
+            this.collect(program, selection.body(i, new Host()));
+        }
+        for (let i: uint32 = 0; i < selection.facts.kernels.devices.count(); i += 1) {
+            this.devices.replace(i, rowCount(this.rows));
+            this.collect(program, selection.body(i, new Device()));
+        }
+    }
+
+    private collect(this: mut<RecordUses>, program: Program, body: SelectedBody): void {
+        let walk = orderOf(body);
+        for (let i: uint32 = 0; i < walk.assemblies.count(); i += 1) {
+            this.made.replace(walk.assemblies.at(i), 1);
+        }
+        if (is<Host>(body.domain)) {
+            for (let i: uint32 = 0; i < walk.transfers.count(); i += 1) {
+                this.taken.replace(walk.transfers.at(i), 1);
+            }
+            const form = body.form;
+            if (is<ConstructorBody>(form)) {
+                const type = body.binding(form.receiver).type;
+                if (is<Cleanup>(program.cleanup(type))) {
+                    this.made.replace(type.position, 1);
+                }
+            }
+            if (!body.canSuspend) {
+                for (let i: uint32 = 0; i < walk.moves.count(); i += 1) {
+                    const binding = rowAt(body.bindings, walk.moves.at(i));
+                    if (binding.storage.partial && binding.mode.owned()) {
+                        this.taken.replace(binding.type.position, 1);
+                        if (is<Cleanup>(program.cleanup(binding.type))) {
+                            this.made.replace(binding.type.position, 1);
+                        }
+                    }
+                }
+            }
+        } else {
+            for (let i: uint32 = 0; i < walk.zeros.count(); i += 1) {
+                deviceZero(program, this.made, new Id<TypeRow>(walk.zeros.at(i)));
+            }
+        }
+        appendRow(this.rows, move(walk));
+    }
+
+    order(body: SelectedBody): borrow<Order, this> {
+        const position = is<Host>(body.domain) ? this.hosts.at(body.number) : this.devices.at(body.number);
+        return rowAt(this.rows, position);
+    }
+
+    builds(type: TypeId): boolean {
+        return this.made.at(type.position) !== 0;
+    }
+
+    opens(type: TypeId): boolean {
+        return this.taken.at(type.position) !== 0;
+    }
+}
+
+// The zero of a Plain device element is made from the zeros of its fields.
+function deviceZero(program: Program, made: mut<Uint32Vector>, type: TypeId): void {
+    if (program.types.kind(type).same(kindArray)) {
+        deviceZero(program, made, program.types.argument(type, 0));
+        return;
+    }
+    const fields = program.fieldsOf(type);
+    if (fields === null) {
+        return;
+    }
+    made.replace(type.position, 1);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        deviceZero(program, made, program.field(program.at(fields, i)).type);
+    }
 }

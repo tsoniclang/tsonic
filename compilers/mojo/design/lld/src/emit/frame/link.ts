@@ -58,7 +58,6 @@ export class Link {
     textRange: Id<Binding> | null;
     descriptors: IdList<TypeRow>;
     /** [lld] Structural initializer requests made by this module, before Descriptors.collect. */
-    initializers: IdList<TypeRow>;
 
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         design();

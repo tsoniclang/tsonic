@@ -1,7 +1,8 @@
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List } from "../../platform/list.js";
+import { appendRow, createList, type List, rowCount } from "../../platform/list.js";
 import type { PlaceStart } from "./place.js";
 
 // A place in one body that is lent.
@@ -40,9 +41,23 @@ export class LoanEdge implements ImplicitlyCopyable {
     }
 }
 
+// The next site in the same chain is previous - 1, with zero for the end.
+export class LoanWrite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    readonly previous: uint32;
+
+    constructor(body: uint32, operation: OperationId, previous: uint32) {
+        this.body = body;
+        this.operation = operation;
+        this.previous = previous;
+    }
+}
+
 // The edges while they are collected.
 export class LoanTable {
     edges: List<LoanEdge>;
+    writes: List<LoanWrite>;
     // What is done through the loan of a node.
     replaced: Uint32Vector;
     changed: Uint32Vector;
@@ -56,6 +71,7 @@ export class LoanTable {
         this.compared = zeros(nodes);
         this.owned = zeros(nodes);
         this.edges = createList<LoanEdge>();
+        this.writes = createList<LoanWrite>();
     }
 
     same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
@@ -80,14 +96,20 @@ export class LoanTable {
         appendRow(this.edges, new LoanEdge(from, to, false, crosses, null));
     }
 
-    write(this: mut<LoanTable>, start: PlaceStart): void {
-        if (!start.lent) {
-            return;
-        }
-        if (start.whole) {
-            this.replaced.replace(start.node, 1);
+    change(this: mut<LoanTable>, node: uint32, whole: boolean, body: uint32, operation: OperationId): void {
+        const previous = whole ? this.replaced.at(node) : this.changed.at(node);
+        appendRow(this.writes, new LoanWrite(body, operation, previous));
+        const head = rowCount(this.writes);
+        if (whole) {
+            this.replaced.replace(node, head);
         } else {
-            this.changed.replace(start.node, 1);
+            this.changed.replace(node, head);
+        }
+    }
+
+    write(this: mut<LoanTable>, start: PlaceStart, body: uint32, operation: OperationId): void {
+        if (start.lent) {
+            this.change(start.node, start.whole, body, operation);
         }
     }
 }

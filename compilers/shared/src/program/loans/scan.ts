@@ -55,7 +55,7 @@ import {
     FieldPart,
     partType,
 } from "../../core/storage/layout.js";
-import type { Operation } from "../../core/operations/operation.js";
+import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { type Parts, Unpack, type UnpackList } from "../../core/operations/parts.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
 import { type Action, EndRemaining, Lose, Range, RunEnd } from "../../core/bodies/release.js";
@@ -202,7 +202,7 @@ function returnedActuals(table: mut<LoanTable>, at: LoanBody, call: Call, result
     }
 }
 
-function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside): void {
+function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside, id: OperationId): void {
     const both = mixed(at, call, outside);
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
         const loan = at.loan(at.taken(call, position));
@@ -243,7 +243,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         return;
     }
     if (is<ReplaceValue>(action)) {
-        table.replaced.replace(receiver, 1);
+        table.change(receiver, true, at.number, id);
         return;
     }
     const access = elementUse(target);
@@ -253,7 +253,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
             const source = at.loan(other);
             if (source !== null) {
                 table.same(receiver, source);
-                table.changed.replace(source, 1);
+                table.change(source, false, at.number, id);
             }
         } else if (access === null) {
             return;
@@ -261,7 +261,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     } else if (!is<ListAction>(action) || listLen.same(action.action)) {
         return;
     }
-    table.changed.replace(receiver, 1);
+    table.change(receiver, false, at.number, id);
     if (access === null || !access.use.releases) {
         return;
     }
@@ -356,7 +356,13 @@ function widen(table: mut<LoanTable>, at: LoanBody, operation: Widen): void {
     table.same(at.nodes.functionResult(at.program, from), at.nodes.functionResult(at.program, to));
 }
 
-function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation, outside: Outside): void {
+function scanOperation(
+    table: mut<LoanTable>,
+    at: LoanBody,
+    operation: Operation,
+    outside: Outside,
+    id: OperationId,
+): void {
     if (is<Borrow>(operation)) {
         const start = at.places.start(operation.place);
         table.lend(start, at.nodes.slot(at.number, operation.result), at.number, operation.place);
@@ -367,17 +373,17 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
         if (held !== null) {
             table.same(held, at.nodes.slot(at.number, operation.result));
         } else {
-            table.write(at.places.start(operation.place));
+            table.write(at.places.start(operation.place), at.number, id);
         }
     } else if (is<Write>(operation)) {
         const held = at.places.held(operation.place);
         if (held !== null) {
             table.same(at.loan(operation.value), held);
         } else {
-            table.write(at.places.start(operation.place));
+            table.write(at.places.start(operation.place), at.number, id);
         }
     } else if (is<Call>(operation)) {
-        scanCall(table, at, operation, outside);
+        scanCall(table, at, operation, outside, id);
     } else if (is<Widen>(operation)) {
         widen(table, at, operation);
     } else if (is<Unpack>(operation)) {
@@ -678,7 +684,7 @@ export function scanLoans(
             const row = at.body.row(id).operation;
             const operation = selected !== null && is<Call>(row) ? selected.call(number, id, row) : row;
             const first = rowCount(table.edges);
-            scanOperation(table, at, operation, outside);
+            scanOperation(table, at, operation, outside, id);
             checkResults(table, at, first, operation);
             if (is<ClosureBuild>(operation)) {
                 others.share(table, at.body.rows.slots.at(operation.result).type, bodies.closure(operation.body));

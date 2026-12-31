@@ -708,6 +708,7 @@ test("a direct local and a field grow in place when the only replacement is inst
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /\n    output\.write\(piece\)/);
     assert.match(code, /\n        self\.output\.write\(piece\)/);
+    assert.doesNotMatch(code, /var \w+: String = (?:self\.)?output(?:\.copy\(\))?\n/);
     assert.doesNotMatch(code, /exchangeplace\(/);
 });
 
@@ -788,4 +789,86 @@ test("a traversal borrows the selected union element before advancing", () => {
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
+});
+
+test("read union fields, elements and call results remain with the source when the result changes width", () => {
+    const program = checked(`
+class A implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+class B implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+type Token = A | B;
+class Box { current: Token | null; constructor(token: Token) { this.current = token; } }
+function tap(value: Token | null): boolean { return value !== null; }
+function check(box: Box): boolean {
+    const prior: borrow<Token | null> = box.current;
+    if (prior !== null) { return tap(prior); }
+    return false;
+}
+function field(row: Box): Token {
+    if (row.current === null) throw new Error("empty");
+    return row.current;
+}
+function element(items: (Token | null)[]): Token {
+    if (items[0] === null) throw new Error("empty");
+    return items[0];
+}
+function source(items: Token[]): borrow<Token, items> { return items[0]; }
+function first(items: Token[]): Token | null { return source(items); }
+export function run(text: string): boolean {
+    const row = new Box(new A(text));
+    const items: (Token | null)[] = [new A(text)];
+    const tokens: Token[] = [new B(text)];
+    return check(row) && is<A>(field(row)) && is<A>(element(items)) && first(tokens) !== null;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
+    assert.match(code, /source\(items\)\.copied\(\)/);
+    assert.match(code, /present\(TokenRead\[.*\]\(prior\.tag, .*\)\.copied\(\)\)/);
+});
+
+test("a class used through its source constructor and field reads needs no whole-record helpers", () => {
+    const program = checked(`class Label {
+        text: string;
+        constructor(text: string) { this.text = text; }
+    }
+    export function run(text: string): boolean {
+        const label = new Label(text);
+        return label.text === text;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /struct Label/);
+    assert.doesNotMatch(code, /def unpack\(|Which\[/);
+});
+
+test("author labels belong to native loops through counting and traversal", () => {
+    const program = checked(`export function run(count: int32, rows: int32[]): int32 {
+        let total: int32 = 0;
+        outer: for (let i: int32 = 0; i < count; i += 1) {
+            values: for (const row of rows) {
+                if (row === i) break outer;
+                total += row;
+            }
+        }
+        return total;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# outer:\n +(?:for|while) /);
+    assert.match(code, /# values:\n +(?:for|while) /);
+});
+
+test("successive tests of a narrowed union read inspect one stable tag", () => {
+    const program = checked(`
+class A { text: string; constructor(text: string) { this.text = text; } }
+class B { text: string; constructor(text: string) { this.text = text; } }
+class C { text: string; constructor(text: string) { this.text = text; } }
+class D { text: string; constructor(text: string) { this.text = text; } }
+type Item = A | B | C | D;
+export function run(value: Item): int32 {
+    if (is<A>(value)) return 1;
+    if (is<B>(value)) return 2;
+    if (is<C>(value)) return 3;
+    return 4;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(code.match(/if value\.tag == /g)?.length, 3);
+    assert.doesNotMatch(code, /\)\.tag == /);
 });

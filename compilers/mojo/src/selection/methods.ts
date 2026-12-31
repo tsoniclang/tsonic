@@ -1,3 +1,4 @@
+import type { RecordUses } from "./constructors.js";
 import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
 import { Cleanup } from "@core/storage/layout";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -70,7 +71,7 @@ function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): 
     }
 }
 
-function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
+function needsTransfer(program: Program, type: TypeId): boolean {
     if (!ownStruct(program, type) || program.fieldsOf(type) === null) {
         return false;
     }
@@ -96,7 +97,7 @@ export class Methods {
     private offsets: Uint32Vector;
     private requirements: List<string>;
 
-    constructor(program: Program, layout: Layout, structs: OutputStructs) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
@@ -153,7 +154,7 @@ export class Methods {
                     }
                 }
             }
-            if (needsTransfer(program, layout, type)) {
+            if (records.opens(type) && needsTransfer(program, type)) {
                 if (this.heads.at(i) === 0) {
                     reserveFields(program, names, type);
                 }

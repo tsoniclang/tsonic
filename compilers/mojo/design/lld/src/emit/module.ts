@@ -10,7 +10,6 @@ import type { Program } from "@program/rows/program";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Layout } from "../layout/layout.js";
 import type { OutputNames } from "../selection/names.js";
-import type { TypeId } from "@types/rows/type-rows";
 import type { Refusal } from "@program/targets/refusal";
 import { Tree } from "../tree/tree.js";
 import { Link } from "./frame/link.js";
@@ -19,11 +18,6 @@ export class Descriptors {
     readonly test: boolean;
 
     constructor(test: boolean, count: uint32) {
-        design();
-    }
-
-    /** [lld] Request one structural initializer from a construct, constant or device encoding. Emit it once when sealing types. */
-    initializer(this: mut<Descriptors>, type: TypeId): void {
         design();
     }
 

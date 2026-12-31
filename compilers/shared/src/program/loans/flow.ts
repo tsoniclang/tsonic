@@ -9,8 +9,10 @@ import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
 import { scanLoans } from "./scan.js";
 import type { LoanEdge, LoanTable } from "./table.js";
+import type { Outline } from "../rows/outline.js";
 import type { Program } from "../rows/program.js";
 import type { BodyRows } from "../../core/bodies/body.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 export { type LentField } from "./place.js";
 import { type LentField, LoanPlaces } from "./place.js";
@@ -57,6 +59,25 @@ export class LoanFlow {
     terminalField(program: Program, body: uint32, rows: BodyRows, place: PlaceId): LentField | null {
         const places = new LoanPlaces(program, this.nodes, rows, body);
         return places.terminalField(place);
+    }
+
+    private active(head: uint32, body: uint32, outline: Outline, loop: OperationId): boolean {
+        let at = head;
+        while (at !== 0) {
+            const site = rowAt(this.table.writes, at - 1);
+            if (site.body !== body || outline.contains(loop, site.operation)) {
+                return true;
+            }
+            at = site.previous;
+        }
+        return false;
+    }
+
+    changedDuring(node: uint32, body: uint32, outline: Outline, loop: OperationId): boolean {
+        return (
+            this.active(this.table.changed.at(node), body, outline, loop) ||
+            this.active(this.table.replaced.at(node), body, outline, loop)
+        );
     }
 
     // Something puts another value in the place of everything that the loan of the node refers to.

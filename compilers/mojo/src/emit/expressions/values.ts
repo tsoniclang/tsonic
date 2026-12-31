@@ -179,7 +179,10 @@ export function castValue(
     }
     const moves = use !== null && is<MoveValue>(use.access) && selects(node.value);
     // What a loan shows stays with its owner. The value then gets a copy of the selected arm.
-    const shows = moves && deliveredRead(reading, frame, node.value);
+    const from = deliveredType(reading, node.value);
+    const reads =
+        node.value.mode.read() && reading.program.types.kind(from).same(kindUnion) && reading.program.implicit(from);
+    const shows = moves && (reads || deliveredRead(reading, frame, node.value));
     const leaves = moves && !shows;
     const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);
@@ -198,7 +201,6 @@ export function castValue(
             const visible = view(frame, delivery, value, node.value.mode.owned());
             result = typedInput(frame, seen, expression.type, node.value.mode.owned(), visible);
         } else {
-            const from = deliveredType(reading, node.value);
             const owned = leaves || node.value.mode.owned();
             const loan =
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);

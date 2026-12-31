@@ -15,7 +15,7 @@ import { concat } from "../platform/format.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
 import { Methods } from "./methods.js";
-import { Constructors } from "./constructors.js";
+import { Constructors, RecordUses } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
 import { OutputModules } from "./modules.js";
@@ -28,6 +28,7 @@ export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
+    readonly records: RecordUses;
     readonly constructors: Constructors;
     readonly methods: Methods;
     readonly closures: ClosureNames;
@@ -46,7 +47,8 @@ export class OutputNames {
         for (let position: uint32 = 0; position < program.modules(); position += 1) {
             names.take(position, "main");
         }
-        const constructors = new Constructors(program, order, layout);
+        const records = new RecordUses(program, order.selection);
+        const constructors = new Constructors(program, order, records);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow<string | null>(this.instances, null);
         }
@@ -74,7 +76,8 @@ export class OutputNames {
             }
         }
         const structs = new OutputStructs(program, order, layout, names);
-        const methods = new Methods(program, layout, structs);
+        const methods = new Methods(program, layout, structs, records);
+        this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
         let stems = new Stems();
         let pending = new IdList<InstanceKey>();

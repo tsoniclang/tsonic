@@ -1,10 +1,12 @@
+import type { Cast } from "@core/bodies/expressions";
+/** [lld] When direct growth has queued the installation, retain the place and finish the events without a save. An owning save of a selected read union receives a copy of its payload before widening. */
 /** [lld] Transfer a selected anonymous temporary into an owning save before building its wider representation. This leaves the payload and its backing in the same ownership chain. Do not consume a named loan or a saved loan carrier. */
 /** [lld]
  * Owns: The observation, the save and the transfer of a value at its use.
  * Excludes: The writing of the expression that gives the value.
  */
 import { design } from "../../../design.js";
-import { type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import { type Use } from "@program/targets/control/events";
 import { type ExpressionId } from "../frame/expression.js";
 import { type Frame } from "../frame/frame.js";
@@ -23,5 +25,10 @@ export function received(
 
 /** [lld] Whether an operand is only selected or lent. */
 export function selects(use: Use): boolean {
+    design();
+}
+
+/** [lld] For an unsaved test of a read narrowed between two field-based union reads, retain the original tag and visit both handoffs in order. Every other operand uses its selected conversion. */
+export function sameTag(reading: Reading, frame: Frame, use: Use, cast: Cast<Use>): boolean {
     design();
 }
