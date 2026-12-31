@@ -1,4 +1,5 @@
-import { roleTaskBackground, roleTaskSuspend } from "../../../source/facts.js";
+import type { ExternalRules } from "../../../source/external.js";
+import { boundReceiver, roleTaskBackground, roleTaskSuspend } from "../../../source/facts.js";
 import { frameBody, ReadyTasks, retainedCalls } from "./ready.js";
 import { Jobs } from "./jobs.js";
 import {
@@ -444,6 +445,13 @@ export class Discovery {
         const external = externalOfTarget(op.target);
         if (external !== null) {
             this.put(external, host, at);
+            const rules: borrow<ExternalRules> = context.program.external(external).rules;
+            if (rules.receiver !== null && rules.parameterCount() === 1) {
+                const region = rules.parameter(0).bound;
+                if (region !== null && region.same(boundReceiver)) {
+                    this.jobs.bounded(at);
+                }
+            }
         }
         const target = op.target;
         if (is<MachineTarget>(target)) {
@@ -717,7 +725,9 @@ export class Discovery {
         for (let i = first; i < count; i += 1) {
             const choice = this.jobs.choice(i);
             const site = this.jobs.site(i);
-            this.instance(context, choice, site);
+            if (choice !== null) {
+                this.instance(context, choice, site);
+            }
         }
         this.expandFrom(context, before);
         return true;

@@ -432,7 +432,17 @@ the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
-For a fresh worker input, inspect the possible suppliers at
+A receiver-bound job starts on a different thread under its original
+region. Apply the same worker choice at that submission, using the job
+after the receiver. Keep the original callable visible to the transfer
+proof and the region owner. A plain submission calls it directly. For a
+submission needing an executor, the selected invocation names a private
+entry with the bounded input type. On the worker thread the entry moves
+that input into the registered worker. It never returns a callable or
+borrows the submitting executor. Keep rejection and its cleanup on the
+submitting side. An immediate fresh-region body still runs on its caller.
+
+For a fresh or receiver-bound worker input, inspect the possible suppliers at
 the selected call and input through its attached supplier answer. Keep each
 supplier's source, its invoked body and the executor demands of invoking
 it and of ending the owned captures without invocation. An unresolved

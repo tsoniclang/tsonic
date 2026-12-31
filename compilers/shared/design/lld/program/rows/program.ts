@@ -62,6 +62,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    /** [lld] Entry consuming a receiver-bound job on its own thread, only with a registered worker. */
+    scopedJob: InstanceId | null;
     // BodyList numbers tied to the program thread by the completed verification.
     programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;

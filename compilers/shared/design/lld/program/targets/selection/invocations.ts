@@ -1,4 +1,5 @@
 /** [lld]
+ * A receiver-bound worker satisfies its invocation demand on its own thread. Keep rejection ends in the caller.
  * Owns: Propagate effects over calls, adapters, callbacks and release edges using one supplier graph
  * In the selected executor graph, connect asynchronous work, retained roots and
  * background transfers to the invocation of both checked frame inputs, poll and end.

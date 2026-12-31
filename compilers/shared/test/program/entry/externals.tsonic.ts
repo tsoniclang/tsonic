@@ -1,3 +1,4 @@
+import type { ExternalRules } from "../../../src/source/external.js";
 import { ExpressionRef } from "../../../src/core/bodies/structure.js";
 import { Call as InvocationNode } from "../../../src/core/bodies/expressions.js";
 import { Host, type Invocation } from "../../../src/program/targets/control/bodies.js";
@@ -839,6 +840,56 @@ export function suppliedActions(program: Program): string {
                 }
                 appendText(result, item.callExecutor ? "C" : "-");
                 appendText(result, item.endExecutor ? "E" : "-");
+            }
+        }
+    }
+    return finishText(result);
+}
+
+export function scopedWorkers(assembly: mut<Assembly>): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const program: borrow<Program> = assembly.program;
+    if (selected.facts.needsExecutor(selected.facts.bodies.instance(program.entry(0).instance))) {
+        return "Caller needs an executor";
+    }
+    let result = createText();
+    for (let n: uint32 = 0; n < selected.facts.bodies.count; n += 1) {
+        if (!selected.facts.index.body(n)) {
+            continue;
+        }
+        const body = selected.body(n, new Host());
+        const tree = selected.facts.bodies.code(program, n).body.structure();
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const row = body.expression(new ExpressionRef(body.owner, i));
+            if (!is<InvocationNode<Use, Invocation>>(row.kind)) {
+                continue;
+            }
+            const call: borrow<Invocation> = row.kind.target;
+            if (!is<Id<ExternalKey>>(call.target)) {
+                continue;
+            }
+            const rules: borrow<ExternalRules> = program.external(call.target).rules;
+            if (rules.receiver === null || rules.parameterCount() !== 1 || rules.parameter(0).bound === null) {
+                continue;
+            }
+            const worker = call.scopedWorker;
+            if (worker !== null) {
+                const expected = program.rows.scopedJob;
+                if (
+                    expected === null ||
+                    !worker.same(expected) ||
+                    !selected.facts.index.body(selected.facts.bodies.instance(worker))
+                ) {
+                    return "Wrong driver entry";
+                }
+                appendText(result, "W");
+            } else {
+                appendText(result, "P");
             }
         }
     }

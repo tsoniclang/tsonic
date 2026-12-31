@@ -6,7 +6,9 @@
  * Advance the input cursor by requests, independently of the distinct modules added to discovery.
  * Include each distinct module once across public roots, private inputs and driver requests.
  * Admit eight distinct driver slots. Require the worker, if present, in the launch module.
- * Generate start with launch and fresh with worker. Without worker omit fresh and its import.
+ * Generate start with launch. With a worker generate fresh and the bounded entry scoped.
+ * The bounded entry consumes the original reusable job once on the receiving thread.
+ * Without a worker omit both entries and the import.
  * Excludes: following imports
  */
 
