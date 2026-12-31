@@ -60,19 +60,7 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
             continue;
         }
         const source: borrow<Expression> = row.expressions[item.initial];
-        if (
-            !is<Reference>(source) ||
-            source.constant ||
-            source.fields.len() !== 0 ||
-            source.lend ||
-            source.address ||
-            source.borrowed ||
-            source.descriptor ||
-            source.arm !== null ||
-            source.materialize !== null ||
-            source.scalarArm ||
-            rebound.contains(source.slot)
-        ) {
+        if (!is<Reference>(source) || !source.plainLocal() || source.scalarArm || rebound.contains(source.slot)) {
             continue;
         }
         const local = row.variables[source.slot];

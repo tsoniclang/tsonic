@@ -101,11 +101,10 @@ export class Symbols {
         let containers = new Map<uint32, string>();
         const repeated = methodContainers(tree, this.modules, containers);
         for (const row of tree.methods) {
-            const receiverSlot = row.receiver;
-            if (row.constructs && !row.explicitReceiver && receiverSlot !== null) {
-                constructors.set(row.method, row.variables[receiverSlot].type.keyword);
-            }
             const formal = row.receiver;
+            if (row.constructs && !row.explicitReceiver && formal !== null) {
+                constructors.set(row.method, row.variables[formal].type.keyword);
+            }
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
                 if (extension(row, formal)) {
@@ -125,8 +124,7 @@ export class Symbols {
             if (row.authored.isEmpty()) {
                 continue;
             }
-            const receiver = row.receiver;
-            if (receiver !== null && !row.explicitReceiver) {
+            if (formal !== null && !row.explicitReceiver) {
                 names.set(row.method, row.authored);
             } else {
                 const owner = containers.get(row.method);
@@ -187,9 +185,9 @@ export class Symbols {
         this.absent = new Set<string>();
         this.constantCells = new Set<uint32>();
         this.supportImports = "";
-        this.defineConstants(tree, scopes);
         this.overloaded = overloads(tree);
         this.constructorsByArm = new Map<string, Map<uint32, string>>();
+        this.defineConstants(tree, scopes);
         this.installTypes(types);
         this.positions(tree);
     }

@@ -71,6 +71,7 @@ export class Symbols {
 
     /** [lld] Seed each member scope with its container, then resolve all uses against the same module and member names. */
     /** [lld] Index the receiver convention of every selected method even when a sibling supplies its declaration. */
+    /** [lld] Classify the one receiver slot of each routine for constructors, methods, extension calls and their source naming scopes. A lexical routine keeps its own name. */
     constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
         design();
     }
