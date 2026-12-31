@@ -1,3 +1,4 @@
+import { WalkState } from "./walk-state.js";
 import { Application } from "../../diagnostics/made.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { appliedText } from "../types/type-text.js";
@@ -6,7 +7,6 @@ import { noArguments, SelectedCall, StaticCalculation, StaticValue } from "../..
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueCONST03, issueKIND01, issueKIND03 } from "../../diagnostics/codes.js";
 import { chargeDependency } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -15,7 +15,7 @@ import type { Declaration, DeclarationId } from "../../names/declarations/declar
 import { bodyOf } from "../../names/bindings/locals.js";
 import { evaluation } from "../../names/declarations/destructuring.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
@@ -59,7 +59,7 @@ import type { Initializers } from "../templates/initializers.js";
 import type { Intact } from "../rows/intact.js";
 import { decides, Needs, outlook, running } from "../templates/needs.js";
 import { acceptsAnswer, type Evaluations } from "./outcomes.js";
-import { Asked, groupOnlyCalls, Reached, requestsIn } from "./private.js";
+import { Asked, Reached } from "./private.js";
 import { ask, check, declareCheck, generic, Question, request } from "../applications/translation.js";
 import type { Waiting } from "../search/waiting.js";
 import { followMember, headersOf, unread, Walk } from "../search/walk.js";
@@ -74,16 +74,7 @@ const reading: uint32 = 4;
 export class Order {
     private work: List<Step>;
     private path: Path;
-    // The position on the path after a source that is being checked, or a value that is being asked for.
-    private active: PairIndex;
-    // What this walk has seen: declarations at its number, types at the number after it. Each request walks through
-    // its own code.
-    private followed: PairIndex;
-    private walks: Uint32Vector;
-    private serial: uint32;
-    private constants: IdList<Declaration>;
-    private helpers: IdList<Declaration>;
-    private questions: List<Asked>;
+    private state: WalkState;
     private answered: PairIndex;
     // The functions that were proposed in a circle.
     private tried: PairIndex;
@@ -96,13 +87,7 @@ export class Order {
     constructor(evaluations: mut<Evaluations>, bodies: mut<Bodies>, inputs: mut<Initializers>) {
         this.work = createList<Step>();
         this.path = new Path();
-        this.active = new PairIndex();
-        this.followed = new PairIndex();
-        this.walks = new Uint32Vector(0xffff_ffff);
-        this.serial = 0;
-        this.constants = new IdList<Declaration>();
-        this.helpers = new IdList<Declaration>();
-        this.questions = createList<Asked>();
+        this.state = new WalkState();
         this.answered = new PairIndex();
         this.tried = new PairIndex();
         this.evaluations = evaluations;
@@ -110,42 +95,12 @@ export class Order {
         this.inputs = inputs;
         this.joining = false;
     }
-    private walk(): uint32 {
-        const count = this.walks.count();
-        return count === 0 ? 0 : this.walks.at(count - 1);
-    }
-
-    private marks(): Marks {
-        return new Marks(
-            this.active.count(),
-            this.followed.count(),
-            new Found(this.constants.count(), this.helpers.count()),
-            this.walks.count(),
-            rowCount(this.questions),
-        );
-    }
-
-    private restore(this: mut<Order>, marks: Marks): void {
-        while (this.active.count() > marks.active) {
-            this.active.pop();
-        }
-        while (this.followed.count() > marks.followed) {
-            this.followed.pop();
-        }
-        this.constants.truncate(marks.found.constants);
-        this.helpers.truncate(marks.found.helpers);
-        this.walks.truncate(marks.walks);
-        while (rowCount(this.questions) > marks.sources) {
-            popRow(this.questions);
-        }
-    }
-
     // Leaves a step with everything that was begun for it.
     private giveUp(this: mut<Order>, entry: Entry): boolean {
         while (rowCount(this.work) >= entry.depth) {
             popRow(this.work);
         }
-        this.restore(entry.marks);
+        this.state.restore(entry.marks);
         return true;
     }
 
@@ -183,7 +138,7 @@ export class Order {
 
     // Execution came to a constant that waits for this value.
     private unreached(bindings: Bindings, id: DeclarationId, calls: List<Span>, reports: mut<Reports>): boolean {
-        const first = this.path.after(id) ?? this.active.lookup(id.position, typing) ?? this.path.count();
+        const first = this.path.after(id) ?? this.state.active.lookup(id.position, typing) ?? this.path.count();
         return this.path.cycle(bindings, id, first, calls, reports);
     }
 
@@ -198,7 +153,7 @@ export class Order {
         const node = bindings.definition(id);
         const data = syntax.production(node);
         const body = is<ModuleConstant>(data) ? evaluation(syntax, node, data) : bodyOf(syntax, node);
-        this.active.insert(id.position, typing, this.path.count());
+        this.state.active.insert(id.position, typing, this.path.count());
         if (body !== null) {
             const end = bindings.extent(id);
             if (!reports.admitWork(chargeDependency, end - body.position, syntax.span(node))) {
@@ -233,8 +188,8 @@ export class Order {
         entering: boolean,
         reports: mut<Reports>,
     ): boolean {
-        const walk = this.walk();
-        if (this.followed.lookup(id.position, walk) !== null) {
+        const walk = this.state.walk();
+        if (this.state.followed.lookup(id.position, walk) !== null) {
             return this.done();
         }
         if (tasks.refusedBody(id)) {
@@ -242,7 +197,7 @@ export class Order {
         }
         if (!this.bodies.has(id)) {
             if (entering) {
-                const first = this.active.lookup(id.position, typing);
+                const first = this.state.active.lookup(id.position, typing);
                 return first === null
                     ? this.needs(bindings, tasks, id, reports)
                     : this.blocked(bindings, id, first, reports);
@@ -259,10 +214,10 @@ export class Order {
                 return false;
             }
             this.bodies.keep(id, move(source));
-            this.active.pop();
+            this.state.active.pop();
         }
-        this.followed.insert(id.position, walk, 0);
-        this.helpers.append(id);
+        this.state.followed.insert(id.position, walk, 0);
+        this.state.helpers.append(id);
         let headers = tasks.view();
         let code = new Walk(bindings, headers, this.inputs);
         return code.follow(this.bodies.source(id).body, this.work, reports);
@@ -288,7 +243,7 @@ export class Order {
             return false;
         }
         if (entering) {
-            const first = this.active.lookup(id.position, typing);
+            const first = this.state.active.lookup(id.position, typing);
             if (step.proposed && (first !== null || this.tried.lookup(id.position, 0) !== null)) {
                 return this.done();
             }
@@ -310,7 +265,7 @@ export class Order {
         const type = source.result();
         let returns = source.returns();
         this.bodies.keep(id, move(source));
-        this.active.pop();
+        this.state.active.pop();
         return tasks.completeResult(bindings, id, type, move(returns), reports) && tasks.at(id) !== null && this.done();
     }
 
@@ -326,7 +281,7 @@ export class Order {
             if (this.inputs.refused(id)) {
                 return false;
             }
-            const first = this.active.lookup(id.position, typing);
+            const first = this.state.active.lookup(id.position, typing);
             return first === null
                 ? this.needs(bindings, tasks, id, reports)
                 : this.blocked(bindings, id, first, reports);
@@ -358,7 +313,7 @@ export class Order {
         } else if (!tasks.resolved(bindings.syntax(), id)) {
             tasks.inferConstant(bindings.syntax(), id, type);
         }
-        this.active.pop();
+        this.state.active.pop();
         return true;
     }
 
@@ -371,10 +326,10 @@ export class Order {
         reports: mut<Reports>,
     ): boolean {
         const id = step.id;
-        const walk = this.walk();
+        const walk = this.state.walk();
         // The requests of the project run again, also those of a constant that has its value.
         const known = tasks.term(id) !== null && (walk !== 0 || !this.inputs.has(id));
-        if (known || this.followed.lookup(id.position, walk) !== null) {
+        if (known || this.state.followed.lookup(id.position, walk) !== null) {
             return this.done();
         }
         if (step.site !== null && this.inputs.refused(id)) {
@@ -383,8 +338,8 @@ export class Order {
         if (!this.inputs.has(id)) {
             return this.initializer(bindings, tasks, id, entering, reports);
         }
-        this.followed.insert(id.position, walk, 0);
-        this.constants.append(id);
+        this.state.followed.insert(id.position, walk, 0);
+        this.state.constants.append(id);
         let headers = tasks.view();
         let code = new Walk(bindings, headers, this.inputs);
         return code.follow(this.inputs.source(id).body, this.work, reports);
@@ -400,8 +355,8 @@ export class Order {
         reports: mut<Reports>,
     ): boolean {
         const position = step.type.position;
-        const walk = this.walk() + 1;
-        if (this.followed.lookup(position, walk) !== null) {
+        const walk = this.state.walk() + 1;
+        if (this.state.followed.lookup(position, walk) !== null) {
             return this.done();
         }
         if (entering) {
@@ -411,27 +366,13 @@ export class Order {
                 return true;
             }
         }
-        this.followed.insert(position, walk, 0);
+        this.state.followed.insert(position, walk, 0);
         let headers = tasks.view();
         let code = new Walk(bindings, headers, this.inputs);
         return code.parts(step, this.work, reports);
     }
 
     // What this request has reached since it began.
-    private reached(bindings: Bindings, tasks: mut<HeaderTasks>, marks: Marks, waiting: owned<List<Waiting>>): Reached {
-        let constants = new IdList<Declaration>();
-        for (let i = marks.found.constants; i < this.constants.count(); i += 1) {
-            constants.append(this.constants.at(i));
-        }
-        let helpers = new IdList<Declaration>();
-        for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) {
-            helpers.append(this.helpers.at(i));
-        }
-        const headers = tasks.view();
-        const applied = requestsIn(bindings, headers, helpers);
-        return new Reached(move(constants), move(helpers), applied, move(waiting), groupOnlyCalls);
-    }
-
     // What the texts of one round of `code` can run. Null after a finding.
     texts(
         this: mut<Order>,
@@ -440,8 +381,8 @@ export class Order {
         waiting: List<Waiting>,
         reports: mut<Reports>,
     ): Reached | null {
-        this.begin();
-        const marks = this.marks();
+        this.state.begin();
+        const marks = this.state.marks();
         let rows = createList<Waiting>();
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
             const row = rowAt(waiting, i);
@@ -458,12 +399,7 @@ export class Order {
                 }
             }
         }
-        return this.reached(bindings, tasks, marks, move(rows));
-    }
-
-    private begin(this: mut<Order>): void {
-        this.serial += 2;
-        this.walks.append(this.serial);
+        return this.state.reached(bindings, tasks, marks, move(rows));
     }
 
     private constant(
@@ -480,15 +416,15 @@ export class Order {
         }
         const entry = this.path.top();
         if (entering) {
-            const first = this.active.lookup(id.position, asking);
+            const first = this.state.active.lookup(id.position, asking);
             if (first !== null) {
                 return this.blocked(bindings, id, first, reports);
             }
             if (this.inputs.refused(id)) {
                 return is<Useful>(step) && this.inputs.has(id) && this.done();
             }
-            this.begin();
-            this.active.insert(id.position, asking, this.path.count());
+            this.state.begin();
+            this.state.active.insert(id.position, asking, this.path.count());
             appendRow<Step>(this.work, new Reach(null, bindings.whole(id)));
             appendRow<Step>(this.work, new NeedType(null, bindings.whole(id)));
             return true;
@@ -505,7 +441,7 @@ export class Order {
             );
             return false;
         }
-        const reached = this.reached(bindings, tasks, entry.marks, createList<Waiting>());
+        const reached = this.state.reached(bindings, tasks, entry.marks, createList<Waiting>());
         const nothing: Asked | null = null;
         let early = new Early(bindings, reached, nothing, id);
         let headers = tasks.view();
@@ -564,7 +500,7 @@ export class Order {
             return false;
         }
         appendRow(
-            this.questions,
+            this.state.questions,
             new Asked(step.owner, step.node, move(source), step.request === null ? null : step.request.site),
         );
         return true;
@@ -600,14 +536,14 @@ export class Order {
                 this.answered.insert(node.position, step.key(), 0);
                 return this.done();
             }
-            this.begin();
+            this.state.begin();
             if (step.request !== null) {
-                const cycle = this.active.insert(step.request.term.position, calculating, this.path.count());
+                const cycle = this.state.active.insert(step.request.term.position, calculating, this.path.count());
                 if (cycle !== null) {
                     return this.blocked(bindings, step.owner, cycle, reports);
                 }
             } else if (step.needed) {
-                const first = this.active.insert(node.position, selecting, this.path.count());
+                const first = this.state.active.insert(node.position, selecting, this.path.count());
                 if (first !== null) {
                     return this.blocked(bindings, node, first, reports);
                 }
@@ -617,11 +553,11 @@ export class Order {
             needs.push(this.work);
             return true;
         }
-        if (rowCount(this.questions) === entry.marks.sources) {
+        if (rowCount(this.state.questions) === entry.marks.sources) {
             return this.wording(bindings, tasks, step, reports);
         }
-        const asked = popRow(this.questions);
-        const reached = this.reached(bindings, tasks, entry.marks, createList<Waiting>());
+        const asked = popRow(this.state.questions);
+        const reached = this.state.reached(bindings, tasks, entry.marks, createList<Waiting>());
         let early = new Early(bindings, reached, asked, null);
         // The ordinary request has the same findings again.
         const quiet: TrialFindings | null = step.needed ? null : reports.beginTrial();
@@ -668,13 +604,13 @@ export class Order {
         }
         if (is<Finished>(state)) {
             if (!entering) {
-                this.active.pop();
+                this.state.active.pop();
             }
             return this.done();
         }
         if (entering) {
-            const key = reading + this.walk();
-            const first = this.active.insert(id.position, key, this.path.count());
+            const key = reading + this.state.walk();
+            const first = this.state.active.insert(id.position, key, this.path.count());
             if (first !== null) {
                 return this.blocked(bindings, state.site(), first, reports);
             }
@@ -873,7 +809,7 @@ export class Order {
             if (!reports.admitWork(chargeDependency, 1, charged)) {
                 return false;
             }
-            const marks = this.marks();
+            const marks = this.state.marks();
             const entering = this.path.enter(new Entry(depth, next, marks));
             tasks.editTypes().calculations.resolving = true;
             const done = this.step(bindings, tasks, next, entering, reports);
@@ -922,7 +858,7 @@ export class Order {
         while (this.path.count() !== 0) {
             this.path.leave();
         }
-        this.restore(new Marks(0, 0, new Found(0, 0), 0, 0));
+        this.state.restore(new Marks(0, 0, new Found(0, 0), 0, 0));
     }
 
     headers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
@@ -934,13 +870,13 @@ export class Order {
             const need = tasks.argument(i);
             const consumer = tasks.consumer(need.site);
             if (consumer !== null) {
-                this.active.insert(consumer, typing, 0);
+                this.state.active.insert(consumer, typing, 0);
             }
             if (!this.run(bindings, tasks, need, reports)) {
                 return false;
             }
             if (consumer !== null) {
-                this.active.pop();
+                this.state.active.pop();
             }
         }
         for (let i: uint32 = 0; i < tasks.types().calculations.checks.count(); i += 1) {
@@ -1065,13 +1001,8 @@ export class Order {
         return true;
     }
 
-    // The functions that were followed since the last failure.
     followedHelpers(): IdList<Declaration> {
-        let result = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < this.helpers.count(); i += 1) {
-            result.append(this.helpers.at(i));
-        }
-        return move(result);
+        return this.state.followedHelpers();
     }
 
     select(this: mut<Order>, bindings: Bindings, headers: Headers): void {

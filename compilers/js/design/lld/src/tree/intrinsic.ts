@@ -1,4 +1,3 @@
-import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
 class Intrinsic implements ImplicitlyCopyable {
@@ -41,7 +40,3 @@ export const intrinsicAtomicsAdd = new Intrinsic("Atomics", "add");
 export const intrinsicAtomicsCompareExchange = new Intrinsic("Atomics", "compareExchange");
 export const intrinsicAtomicsStore = new Intrinsic("Atomics", "store");
 export const intrinsicError = new Intrinsic("Error", null);
-
-export function intrinsicRoot(name: string): boolean {
-    design();
-}

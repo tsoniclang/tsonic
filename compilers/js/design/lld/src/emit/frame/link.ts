@@ -1,3 +1,4 @@
+import type { TypeNames } from "@program/types/public-names";
 import { design } from "../../../design.js";
 import type { Stored } from "./address.js";
 import { Id } from "@base/identity/id";
@@ -61,7 +62,8 @@ export class Link {
     readonly links: borrow<Links, links>;
     subject: TypeId | null;
 
-    constructor(program: Program, links: Links, file: uint32) {
+    /** [lld] Name copy, release and step helpers from the shared type name, retaining one helper per needed operation and type. */
+    constructor(program: Program, links: Links, file: uint32, names: TypeNames) {
         design();
     }
 

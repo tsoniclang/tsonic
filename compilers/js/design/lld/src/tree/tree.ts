@@ -44,6 +44,16 @@ export class Tree {
         design();
     }
 
+    /** [lld] Record each referenced intrinsic in the module and in the current source routine, including its closures. */
+    requireRoot(this: mut<Tree>, name: string): void {
+        design();
+    }
+
+    /** [lld] Whether this module or source routine needs the global. */
+    needsRoot(name: string, routine: uint32 | null): boolean {
+        design();
+    }
+
     /** [lld] Mark a binding fixed before constructing any repeatable reads of it. */
     settle(this: mut<Tree>, binding: Id<Binding>): void {
         design();

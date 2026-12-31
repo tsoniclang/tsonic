@@ -41,8 +41,8 @@ export function formatted(frame: mut<Frame>, source: Source, type: TypeId, value
     return show === null ? value : frame.link.invoke1(show, value);
 }
 
-export function joined(frame: mut<Frame>, parts: List<Stored>, firstString: boolean): ExpressionId {
-    const direct = firstString && rowCount(parts) !== 0;
+export function joined(frame: mut<Frame>, parts: List<Stored>, startsAsText: boolean): ExpressionId {
+    const direct = startsAsText && rowCount(parts) !== 0;
     let result = direct ? rowAt(parts, 0).value : text(frame.link.tree, "");
     for (let i: uint32 = direct ? 1 : 0; i < rowCount(parts); i += 1) {
         result = binary(frame.link.tree, operatorAdd, result, rowAt(parts, i).value);

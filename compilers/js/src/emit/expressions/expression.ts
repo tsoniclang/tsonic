@@ -621,21 +621,22 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): Stored {
     let parts = createList<Stored>();
     let first: uint32 = 0;
-    let firstString = false;
+    let startsAsText = false;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const type = source.body.expression(part.expression).type;
-        if (i === 0) {
-            firstString = source.program.types.kind(type).same(kindString);
-        }
         frame.enter();
         const value = writeWhole(frame, source, part);
         const text = formatted(frame, source, type, value.value);
+        // A formatter converts a character or float to text. Other operands pass through.
+        if (i < 2 && (text.position !== value.value.position || source.program.types.kind(type).same(kindString))) {
+            startsAsText = true;
+        }
         const prefix = frame.leave();
         first = passInputs(frame, parts, first, prefix);
         appendRow(parts, new Stored(text, null));
     }
-    return new Stored(joined(frame, parts, firstString), null);
+    return new Stored(joined(frame, parts, startsAsText), null);
 }
 
 export function writeFunctionValue(

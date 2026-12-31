@@ -1,6 +1,6 @@
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Request as CalculationRequest } from "../../types/rows/environments.js";
+import { CalculationSite, Request as CalculationRequest } from "../../types/rows/environments.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -351,7 +351,9 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId, marker
         }
     }
     const environment = application ?? types.environment(declaration, argumentsList, null);
-    types.calculations.request(new CalculationRequest(term, environment, marker ?? node, site, marker !== null, null));
+    types.calculations.request(
+        new CalculationRequest(term, environment, new CalculationSite(marker ?? node, site), marker !== null, null),
+    );
 }
 
 // Both argument and expression reads use the projected identity.

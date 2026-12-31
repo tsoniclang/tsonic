@@ -15,7 +15,7 @@ export class Code {
     names: Names;
     out: Writer;
 
-    /** [lld] Reserve authored label spellings before selecting a free loop name for each active generated label. */
+    /** [lld] Reserve legal authored labels first. At entry, record a legal name, a fixed escape or an available loop name with the active label id. Reuse by id until scope exit. */
     constructor(tree: Tree) {
         design();
     }
