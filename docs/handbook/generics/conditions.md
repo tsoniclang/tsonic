@@ -4,6 +4,8 @@ description: "A bound is a condition on a type. Join conditions with `&` or a ve
 spec: ["GENERICS.md"]
 ---
 
+Use [where](where.md) when a function must check a static value or a description of a type. Use the bounds below to grant operations to the body.
+
 ## Accept one of several classes
 
 A vertical bar in a bound means that one of the alternatives must hold. The caller gives a circle or a square, and the function keeps that exact type.
