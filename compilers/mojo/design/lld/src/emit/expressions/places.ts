@@ -1,3 +1,4 @@
+/** [lld] Reuse an unchanged place directly if it already supplies the whole union. If a whole union is required and the place supplies a copied arm, construct the owner from that selected copy. Do not construct a read view first. */
 /** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */
 /** [lld] Classify a direct whole result as a place, even when its signature specifies a read. A view still carries an arm. */
 /** [lld] A whole read uses the tag and fields of the original union. Preserve exact saved and declared references when shared and the selected storage allow. */
@@ -90,7 +91,7 @@ export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 
-/** [lld] A constant with a place of its own that a call reads as a union. savedOperand makes the loan of the union directly from that place, binds the operand to it and marks it in Frame.views. An owned union would copy the constant, and nobody would release it. */
+/** [lld] A constant with a place of its own that a call reads as a union. The observation makes the loan of the union directly from that place, binds the operand to it and marks it in Frame.views. An owned union would copy the constant, and nobody would release it. */
 export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
     design();
 }
@@ -232,7 +233,13 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
 }
 
 /** [lld] The loan of the original place in the type of the input. A narrower value gets no copy of its own for that. */
-export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+export function originalRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    value: ExpressionId,
+    whole: boolean,
+): ExpressionId {
     design();
 }
 

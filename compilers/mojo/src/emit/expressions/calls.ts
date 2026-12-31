@@ -1,6 +1,6 @@
-import { received, sameTag } from "./use.js";
+import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
-import { deliveredType, earlier, readInput, splitRead } from "./places.js";
+import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
 import { typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
@@ -138,6 +138,17 @@ function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32,
     return wholeUnion(frame.link, type, frame.link.layout.selected.unions.input(body, index));
 }
 
+export function argumentDemand(reading: Reading, frame: Frame, call: Call<Use, Invocation>, position: uint32): uint32 {
+    const input = rowAt(call.inputs, position);
+    if (input.sourceUnchanged || input.save !== null) {
+        const formal = formalInput(reading, call, position);
+        if (formal !== null && formal.lent && takesWhole(frame, call, position, formal.type)) {
+            return wholeOperand;
+        }
+    }
+    return deliverOperand;
+}
+
 export function readDestination(
     reading: Reading,
     frame: Frame,
@@ -177,7 +188,7 @@ export function deliverRead(
     }
     const loan = readInput(reading, frame, kind.value, given);
     complete(reading, frame, kind.value.handoff);
-    const observed = received(reading, frame, input, loan, true);
+    const observed = received(reading, frame, input, loan, inspectOperand);
     const source = deliveredType(reading, kind.value);
     return convertRead(frame, source, node.type, to, observed);
 }
@@ -196,7 +207,11 @@ export function argumentValue(
     }
     const actual = deliveredType(reading, input);
     if (formal.lent && takesWhole(frame, call, position, formal.type)) {
-        return typedInput(frame, actual, formal.type, true, value);
+        const payload =
+            !actual.same(formal.type) && readsOriginal(reading, frame, input)
+                ? copiedRead(reading, frame, actual, value, false)
+                : value;
+        return typedInput(frame, actual, formal.type, true, payload);
     }
     const operand = formal.lent ? readInput(reading, frame, input, value) : value;
     const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);

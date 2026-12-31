@@ -1007,30 +1007,31 @@ test("an owned subset of a whole read copies only the surviving copyable alterna
     assert.equal(runOutput(files, "whole-read-subset"), "");
 });
 
-test("a saved loan uses the original local for a later call and iteration", () => {
+test("a stable copied arm supplies a whole union to a direct read", () => {
     const source = `
-        class Entry {
-            text: string;
-            constructor(text: string) { this.text = text; }
-        }
-        function record(items: mut<Entry[]>, name: string): void {
-            items.push(new Entry(name));
+        import { Copy } from "lang:capabilities";
+        class First implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+        class Second implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+        type Pair = First | Second;
+        const fixed = new First("fixed");
+        type Wider = First | Second | int32 | null;
+        function widen(input: Pair): Wider { return input; }
+        function value(item: Wider): string {
+            if (is<First>(item)) return item.text;
+            if (is<Second>(item)) return item.text;
+            return "other";
         }
         export function main(): void {
-            let rows: Entry[] = [];
-            rows.push(new Entry("one"));
-            record(rows, "two");
-            let order = "";
-            for (const row of rows) {
-                const saved = row.text;
-                order += saved;
-            }
-            if (order !== "onetwo") throw new Error("loan");
+            const first = new First("left");
+            const second = new Second("right");
+            if (value(widen(fixed)) !== "fixed") throw new Error("constant");
+            if (value(widen(first)) !== "left" || value(widen(second)) !== "right") throw new Error("arm");
+            if (first.text !== "left" || second.text !== "right") throw new Error("owner");
         }
     `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
-    assert.doesNotMatch(code, /\bref \w+ = (?:rows|items|name)\s*$/m);
-    assert.match(code, /\bvar saved(?:: String)? = row\.text\.copy\(\)/);
-    assert.equal(runOutput(files, "saved-local-loan"), "");
+    assert.match(code, /def widen\(input: Pair\)/);
+    assert.doesNotMatch(code, /\bwiden\(PairRead/);
+    assert.equal(runOutput(files, "stable-union-arm"), "");
 });

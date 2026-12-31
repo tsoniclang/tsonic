@@ -49,6 +49,7 @@ import {
     handoff,
     argumentValue,
     readDestination,
+    argumentDemand,
     deliverRead,
     beforeHandoff,
     beforeArguments,
@@ -97,7 +98,7 @@ import {
     settle,
     partName,
 } from "./places.js";
-import { initialOperand, received, sameTag } from "./use.js";
+import { needed, initialOperand, received, sameTag, inspectOperand, deliverOperand } from "./use.js";
 import {
     writeLiteral,
     writeRead,
@@ -164,12 +165,12 @@ export function initialValue(
 }
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
-    return receiveUse(reading, frame, use, false);
+    return receiveUse(reading, frame, use, deliverOperand);
 }
 
-function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, demand: uint32): ExpressionId | null {
     const value = writeExpression(reading, frame, use.expression, use);
-    return value === null ? null : received(reading, frame, use, value, inspect);
+    return value === null ? null : received(reading, frame, use, value, demand);
 }
 
 export function writeExpression(
@@ -312,7 +313,7 @@ function writeTypeTest(
         const given = required(reading, frame, kind.value);
         const loan = readInput(reading, frame, kind.value, given);
         complete(reading, frame, kind.value.handoff);
-        value = received(reading, frame, node.value, loan, true);
+        value = received(reading, frame, node.value, loan, inspectOperand);
     } else {
         value = required(reading, frame, node.value);
     }
@@ -346,11 +347,7 @@ function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId 
         return value;
     }
     // A comparison only reads its operands, so a saved one stays in its name.
-    const value = receiveUse(reading, frame, use, true);
-    if (value === null) {
-        throw new Error("Missing operand");
-    }
-    return value;
+    return needed(receiveUse(reading, frame, use, inspectOperand));
 }
 
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
@@ -515,7 +512,7 @@ function writeCoalesce(
 ): ExpressionId | null {
     const source = node.left.save;
     const kept = source !== null && frame.kept(source);
-    const first = receiveUse(reading, frame, node.left, kept);
+    const first = receiveUse(reading, frame, node.left, kept ? inspectOperand : deliverOperand);
     if (first === null) {
         return null;
     }
@@ -731,11 +728,14 @@ function writeCall(
         const start = frame.written();
         const loud = frame.loud;
         const to = readDestination(reading, frame, node, i);
+        const demand = argumentDemand(reading, frame, node, i);
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
             input.expression,
         ).kind;
         const value =
-            to !== null && is<Cast<Use>>(kind) ? required(reading, frame, kind.value) : required(reading, frame, input);
+            to !== null && is<Cast<Use>>(kind)
+                ? required(reading, frame, kind.value)
+                : needed(receiveUse(reading, frame, input, demand));
         const ready = frame.loud === loud ? value : beforeHandoff(reading, frame, node, i, value);
         const delivered =
             to === null ? argumentValue(reading, frame, node, i, ready) : deliverRead(reading, frame, input, to, ready);
@@ -806,11 +806,7 @@ function writeWait(
 }
 
 export function required(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
-    const result = writeUse(reading, frame, use);
-    if (result === null) {
-        throw new Error("A value operand has no native value");
-    }
-    return result;
+    return needed(writeUse(reading, frame, use));
 }
 
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
@@ -873,7 +869,7 @@ export function writeConstruct(
             } else {
                 const last = i + 1 === rowCount(node.parts);
                 const item = last ? value : partName(reading, frame, node.receiver, part.position, value);
-                record.add(frame, part, item, fields);
+                record.add(reading, frame, part, item, fields);
                 complete(reading, frame, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
@@ -904,7 +900,7 @@ export function writeConstruct(
                     return null;
                 }
                 const named = partName(reading, frame, node.receiver, field.position, item);
-                record.add(frame, field, named, fields);
+                record.add(reading, frame, field, named, fields);
                 complete(reading, frame, field.install);
             }
         }

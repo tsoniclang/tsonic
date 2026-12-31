@@ -14,7 +14,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { viewed } from "../adapters/view.js";
 import { complete } from "../cleanup/entries.js";
-import { save, projectField, deliveredType, settle } from "./places.js";
+import { save, projectField, deliveredType, settle, readInput } from "./places.js";
 import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -132,10 +132,17 @@ export class RecordInputs {
         this.reordered = reordered(frame, type, node);
     }
 
-    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+    add(
+        reading: Reading,
+        frame: mut<Frame>,
+        field: Initializer<Use>,
+        value: ExpressionId,
+        fields: mut<IdList<Expression>>,
+    ): void {
         const row = fieldAt(frame.link.program, this.type, field.position);
         const held = heldAs(frame.link, row.type, row.content);
-        const given = holding(frame.link, value, held);
+        const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
+        const given = holding(frame.link, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;

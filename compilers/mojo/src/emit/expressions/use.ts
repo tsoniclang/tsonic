@@ -4,8 +4,8 @@ import { fieldChoice } from "../values/fields.js";
 import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { samePoint } from "@core/bodies/structure";
-import { is } from "@platform/core";
-import type { borrow, mut } from "@platform/core";
+import { is, Error } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
@@ -32,16 +32,28 @@ import { movedOut, onward } from "../slots/moved.js";
 import { typedInput } from "../values/union.js";
 import { scalar } from "../../layout/union.js";
 
+export const deliverOperand: uint32 = 0;
+export const inspectOperand: uint32 = 1;
+export const wholeOperand: uint32 = 2;
+
+export function needed(value: ExpressionId | null): ExpressionId {
+    if (value === null) {
+        throw new Error("A value operand has no native value");
+    }
+    return value;
+}
+
 export function received(
     reading: Reading,
     frame: mut<Frame>,
     use: Use,
     value: ExpressionId,
-    inspect: boolean,
+    demand: uint32,
 ): ExpressionId {
     const node = reading.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
-    const consumes = !inspect && use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
+    const consumes =
+        demand !== inspectOperand && use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
     if (frame.grown.count() !== 0) {
         complete(reading, frame, use.observe);
         if (use.convert !== null) {
@@ -73,23 +85,31 @@ export function received(
         use.wholeBacking !== null
     ) {
         result = readsOriginal(reading, frame, use)
-            ? originalRead(reading, frame, use, observed)
+            ? originalRead(reading, frame, use, observed, demand === wholeOperand)
             : loanBacking(reading, frame, use, observed);
     }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
-        const widens = storage.mode.owned() && !lentConstant(reading, frame, use, saved);
+        const fixed = lentConstant(reading, frame, use, saved);
+        const borrowConstant = fixed && demand !== wholeOperand;
+        const widens = storage.mode.owned() && !borrowConstant;
         // A wider constructor takes the payload, even when the call only borrows its backing.
         let payload = observed;
         if (widens && selects(use)) {
             const view = reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, frame, use);
             payload =
-                view || borrowedUnionCall(reading, use)
+                fixed || view || borrowedUnionCall(reading, use)
                     ? copiedRead(reading, frame, node.type, observed, view)
                     : onward(frame.link, node.type, observed);
         }
-        const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
-        result = savedOperand(reading, frame, use, saved, received);
+        if (borrowConstant) {
+            result = typedInput(frame, node.type, storage.type, false, observed);
+            frame.bind(saved, result);
+            frame.useView(saved, true);
+        } else {
+            const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
+            result = savedOperand(reading, frame, use, saved, received);
+        }
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);
         }
@@ -139,7 +159,7 @@ export function initialOperand(
     use: Use,
     source: ExpressionId,
 ): ExpressionId {
-    const value = received(reading, frame, use, source, false);
+    const value = received(reading, frame, use, source, deliverOperand);
     const local = reading.body.binding(id);
     if (local.lendInitial && local.mode.owned() && is<Lend>(use.access) && use.mode.read()) {
         const read = deliveredRead(reading, frame, use);

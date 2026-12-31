@@ -1,3 +1,4 @@
+/** [lld] Ask the ordinary union arm test and projection about the same read carrier for a host failure code. The adapter never selects a discriminator representation. */
 import { design } from "../../../design.js";
 import { type RuntimeRole } from "@source/facts";
 import { IdList } from "@base/identity/list";

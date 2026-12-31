@@ -1,3 +1,4 @@
+/** [lld] When a record stores a read field, adapt a whole native union to the read representation of the field before storing it. Retain an existing view, the original owner and any selected reordering. Apply the same rule to spread fields. */
 /** [lld]
  * Owns: The parts of a constructed object, list and array: fields, runs of elements and their events.
  * Excludes: The operands and their order, which expression.ts owns.
@@ -61,7 +62,13 @@ export class RecordInputs {
         design();
     }
 
-    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+    add(
+        reading: Reading,
+        frame: mut<Frame>,
+        field: Initializer<Use>,
+        value: ExpressionId,
+        fields: mut<IdList<Expression>>,
+    ): void {
         design();
     }
 }

@@ -146,13 +146,27 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
 }
 
 // The loan of the place itself in the type that the call wants. A narrower value gets no copy of its own for that.
-export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+export function originalRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    value: ExpressionId,
+    whole: boolean,
+): ExpressionId {
     const type = reading.body.expression(use.expression).type;
     const owner = backingOwner(reading, use);
-    if (owner === null || reading.body.binding(owner).type.same(type)) {
+    const target = owner === null ? type : reading.body.binding(owner).type;
+    if (whole) {
+        const view = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, frame, use);
+        if (type.same(target) && !view) {
+            return value;
+        }
+        const payload = copiedRead(reading, frame, type, value, view);
+        return typedInput(frame, type, target, true, payload);
+    }
+    if (type.same(target)) {
         return value;
     }
-    const target = reading.body.binding(owner).type;
     let place = value;
     if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
         place = lentValue(frame.link, type, loanForm(reading.program, type, false), value);
@@ -693,13 +707,6 @@ export function savedOperand(
     if (stableScalar(reading, frame, use, id, value)) {
         frame.bind(id, value);
         return value;
-    }
-    if (lentConstant(reading, frame, use, id)) {
-        const given = reading.body.expression(use.expression).type;
-        const loan = typedInput(frame, given, reading.body.binding(id).type, false, value);
-        frame.bind(id, loan);
-        frame.useView(id, true);
-        return loan;
     }
     if (fixedOperand(reading, frame, use, id)) {
         frame.bind(id, value);

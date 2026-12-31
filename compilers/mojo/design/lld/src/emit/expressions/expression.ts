@@ -1,3 +1,4 @@
+/** [lld] Pass the consumer's demand into observation before constructing a stable loan. Evaluate once and retain the original operand order. */
 /** [lld] Evaluate a read cast and the immediate rewrap for a call as one conversion through the verified subset. Order previous operands before preparation of the delivered argument. A negation consumes its single value once. A cast visits the operand and passes its native value to castValue at the original handoff. */
 /** [lld] Preserve pending argument places through later field transfers before assembling the invocation. */
 /** [lld] Finish a two-text addition before replacing storage it reads. Move that result into the store. A native append already follows its own checked route. */
@@ -34,7 +35,7 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Join } from "./joins.js";
@@ -81,7 +82,7 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
 }
 
 /** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. A discarded call result can have one point for both Call.invoke and Use.observe (135). Bind its result before the completion. Compare the supplied points with samePoint and complete that shared point once at observation. Distinct invocation and observation points remain ordered. For list.pop() the removed owner must end once before the next statement. */
-function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, demand: uint32): ExpressionId | null {
     design();
 }
 
