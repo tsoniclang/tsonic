@@ -11,19 +11,15 @@ const classes = `
     }}
 `;
 
-function project(result: string, actual: string) {
+function project(result: string, actual: string, mode: "read" | "owned" | "independent" = "read") {
+    const input = (type: string) => (mode === "owned" ? `owned<${type}>` : type);
+    const output = (type: string) => (mode === "independent" ? `origins<${type}, never>` : type);
     const { bindings, syntax, headers, reports } = resolved(
         classes +
-            "function open<T>(x:" +
-            result +
-            "):" +
-            result +
-            "{while(true){}}" +
-            "function closed(x:" +
-            actual +
-            "):" +
-            actual +
-            "{while(true){}}",
+            `
+            function open<T>(x: ${input(result)}): ${output(result)} { while (true) {} }
+            function closed(x: ${input(actual)}): ${output(actual)} { while (true) {} }
+        `,
     );
     assert.equal(reports.errorCount(), 0, actual);
     const owner = bindings.declarationAt(bindings.count() - 2);
@@ -58,9 +54,13 @@ test("stored grants and closure environments retain the input that supplies them
         const binding = types.resultBinding(image);
         assert.equal(binding.count(), 1);
         assert.equal(binding.at(0).parameter, 0);
-        assert.equal(image.position, closed.position);
+        // A checked generic can carry backing stored in T. The concrete
+        // read signature also permits a direct loan of its argument.
+        assert.notEqual(image.position, closed.position);
+        assert.equal(types.resultBinding(closed).at(0).inputDepth, null);
         const path = binding.at(0);
         if (value === "View") {
+            assert.equal(path.inputDepth, 1);
             assert.ok(path.shape.leaf());
             assert.ok(path.access.read());
             assert.equal(path.fieldCount(), 1);
@@ -69,6 +69,19 @@ test("stored grants and closure environments retain the input that supplies them
             assert.ok(path.access.value());
             assert.equal(path.fieldCount(), 0);
         }
+    }
+});
+
+test("projection agrees with the same carried or explicitly independent result contract", () => {
+    for (const value of ["View", "()=>int8"]) {
+        const kept = project("T", value, "owned");
+        assert.equal(kept.image.position, kept.closed.position);
+        const binding = kept.types.resultBinding(kept.image);
+        assert.equal(binding.count(), 1);
+        assert.equal(binding.at(0).parameter, 0);
+        const free = project("T", value, "independent");
+        assert.equal(free.image.position, free.closed.position);
+        assert.equal(free.types.resultBinding(free.image).count(), 0);
     }
 });
 
@@ -84,13 +97,27 @@ test("substitution drops the empty field alone in a mixed result", () => {
     assert.equal(image.position, closed.position);
 });
 
-test("a nullable requirement keeps a shared origin only when its closed arm carries a loan", () => {
+test("a concrete receiver loan cannot replace a carried nullable interface result", () => {
     for (const value of ["int32", "View"]) {
-        const { reports } = resolved(
+        const { reports, syntax } = resolved(
             classes +
                 `
             interface Source<T> { next(): T | null; }
             class Counter implements Source<${value}> { next(): ${value} | null { return null; } }
+        `,
+        );
+        const codes = reports.hasErrors() ? reports.rejection(syntax).diagnostics.map(row => row.code) : [];
+        assert.deepEqual(codes, value === "View" ? ["IMPL02"] : [], value);
+    }
+});
+
+test("matching independent nullable results need no receiver loan", () => {
+    for (const value of ["int32", "View"]) {
+        const { reports } = resolved(
+            classes +
+                `
+            interface Source<T> { next(): origins<T | null, never>; }
+            class Counter implements Source<${value}> { next(): origins<${value} | null, never> { return null; } }
         `,
         );
         assert.equal(reports.errorCount(), 0, value);
