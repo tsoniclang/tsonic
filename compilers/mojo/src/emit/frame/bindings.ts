@@ -43,27 +43,7 @@ import { eventAt, outcomesAt } from "./events.js";
 import { Sequence } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
 
-export class Home {
-    readonly type: Id<Type> | null;
-    readonly field: uint32 | null;
-    readonly explicitEnd: boolean;
-    readonly guarded: boolean;
-    // The arrow of a local that is only called.
-    readonly arrow: ClosureId | null;
-    constructor(
-        type: Id<Type> | null,
-        field: uint32 | null,
-        explicitEnd: boolean,
-        guarded: boolean,
-        arrow: ClosureId | null,
-    ) {
-        this.arrow = arrow;
-        this.type = type;
-        this.field = field;
-        this.explicitEnd = explicitEnd;
-        this.guarded = guarded;
-    }
-}
+import { Home } from "./frame.js";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     return body.binding(id);

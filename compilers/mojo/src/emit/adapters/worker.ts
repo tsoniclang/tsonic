@@ -14,6 +14,7 @@ import { movedOut } from "../slots/moved.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
+import type { Block } from "../../tree/block.js";
 import { Binding } from "../../tree/binding.js";
 import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
@@ -81,8 +82,8 @@ function perform(
     result: Id<Type>,
     id: ExternalId,
     scopedWorker: InstanceId | null,
-    statements: mut<IdList<Statement>>,
-): void {
+): Block {
+    let statements = new IdList<Statement>();
     const place = field(link, "operation");
     // A consuming call or a selected worker entry owns release, including on failure.
     const ends =
@@ -128,12 +129,13 @@ function perform(
     const handler = new Handler(failure, link.tree.block(catchBody));
     if (last === null) {
         add(link, statements, new Protect(block, handler, null));
-        return;
+        return link.tree.block(statements);
     }
     let protectedCall = new IdList<Statement>();
     add(link, protectedCall, new Protect(block, null, last));
     const guarded = link.tree.block(protectedCall);
     add(link, statements, new Protect(guarded, handler, null));
+    return link.tree.block(statements);
 }
 
 function runMethod(
@@ -143,15 +145,13 @@ function runMethod(
     id: ExternalId,
     scopedWorker: InstanceId | null,
 ): Method {
-    let body = new IdList<Statement>();
     if (scopedWorker === null && link.layout.valueLooped(operation) && !link.layout.launched(operation)) {
         throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
     const report = link.typeOf1(name, result);
-    perform(link, operation, report, id, scopedWorker, body);
+    const block = perform(link, operation, report, id, scopedWorker);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
-    const block = link.tree.block(body);
     return new Method("run", conventionEnd, null, new Routine(empty, new Outcome(report, null), block, false, null));
 }
 
@@ -194,7 +194,6 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId, scopedWork
 export function boundedWorker(
     link: mut<Link>,
     id: ExternalId,
-    operation: TypeId,
     value: ExpressionId,
     input: uint32,
     scopedWorker: InstanceId | null,
@@ -204,6 +203,8 @@ export function boundedWorker(
     const key = input + 1 + offset;
     let position = link.localAdapters.lookup(id.position, key);
     if (position === null) {
+        const signature = link.program.external(id).signature;
+        const operation = link.program.input(link.program.at(signature.inputs, input)).type;
         position = transfer(link, id, operation, scopedWorker).position;
         link.localAdapters.insert(id.position, key, position);
     }

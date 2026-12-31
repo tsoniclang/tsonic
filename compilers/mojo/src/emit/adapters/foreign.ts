@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId, InstanceId } from "@core/storage/key";
-import { Error, is } from "@platform/core";
+import { Error, is, move } from "@platform/core";
 import type { mut, uint32 } from "@platform/core";
 import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
@@ -92,24 +92,18 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
 }
 
 // A native operation and its synchronous inputs have independent executor demands.
-function calling(
+function nativeInputs(
     link: mut<Link>,
     caller: ExpressionId | null,
-    loop: ExpressionId | null,
     id: ExternalId,
     given: IdList<Expression>,
     scopedWorker: InstanceId | null,
-): ExpressionId {
+): IdList<Expression> {
     const row = link.names.functions.at(id);
+    const signature = link.program.external(id).signature;
     let inputs = new IdList<Expression>();
-    let object: ExpressionId | null = null;
-    for (let position: uint32 = 0; position < given.count(); position += 1) {
+    for (let position: uint32 = signature.receiver ? 1 : 0; position < given.count(); position += 1) {
         const value = given.at(position);
-        const signature = link.program.external(id).signature;
-        if (position === 0 && signature.receiver) {
-            object = value;
-            continue;
-        }
         const input = link.program.input(link.program.at(signature.inputs, position));
         const type = input.type;
         const rule = link.program.external(id).rules.input(position);
@@ -118,7 +112,7 @@ function calling(
             // Fresh jobs already include launch. An entry receives the executor
             // from its native receiver at invocation, never from this call.
             if (executor.fresh) {
-                inputs.append(boundedWorker(link, id, type, value, position, null));
+                inputs.append(boundedWorker(link, id, value, position, null));
             } else {
                 inputs.append(receiverEntry(link, id, type, value, position));
             }
@@ -127,7 +121,7 @@ function calling(
         const grant = rule.bound;
         const conversion = link.names.functions.conversion(row, position);
         if ((grant !== null && grant.same(boundReceiver)) || conversion === convertTransfer) {
-            inputs.append(boundedWorker(link, id, type, value, position, scopedWorker));
+            inputs.append(boundedWorker(link, id, value, position, scopedWorker));
             continue;
         }
         const edge = link.names.functions.wrapper(id, position);
@@ -148,10 +142,16 @@ function calling(
             }
         }
     }
+    return move(inputs);
+}
+
+function invocation(
+    link: mut<Link>,
+    id: ExternalId,
+    object: ExpressionId | null,
+    inputs: IdList<Expression>,
+): ExpressionId {
     const signature = link.program.external(id).signature;
-    if (loop !== null) {
-        inputs.append(loop);
-    }
     const callee = nativeCallee(link, id, object);
     if (signature.content.owned()) {
         return invoke(link.tree, callee, inputs);
@@ -176,9 +176,14 @@ export function foreignCall(
     if (is<RuntimeLink>(binding)) {
         return runtimeExpression(link, id, binding.role, given, loop);
     }
-    const value = calling(link, caller, loop, id, given, scopedWorker);
+    let inputs = nativeInputs(link, caller, id, given, scopedWorker);
+    if (loop !== null) {
+        inputs.append(loop);
+    }
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
+    const object = signature.receiver ? given.at(0) : null;
+    const value = invocation(link, id, object, inputs);
     if (link.program.types.kind(signature.result).same(kindSequence)) {
         const at = method0(link.tree, value, "leave");
         const sequence = valueType(link, signature.result);

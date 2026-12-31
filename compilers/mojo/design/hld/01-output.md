@@ -286,6 +286,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         machine.test.mjs      closed machine operations
       runtime/                Mojo tests of runtime operations (fixtures)
         runtime.test.mjs        builds and runs the tests of the runtime
+        constants.supp          LeakSanitizer suppression for Mojo runtime constants
       self/
         self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)

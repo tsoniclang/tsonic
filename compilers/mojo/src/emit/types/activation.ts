@@ -1,8 +1,8 @@
 import type { ClosureKey } from "@core/storage/key";
-import { type Frame } from "../frame/frame.js";
+import type { Frame, Home } from "../frame/frame.js";
 import { concreteField, heldAs, heldChange, holding, fieldName } from "../frame/held.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
-import { fieldForm, type Home } from "../frame/bindings.js";
+import { fieldForm } from "../frame/bindings.js";
 import { capturedName, captureName, environmentPointer } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {

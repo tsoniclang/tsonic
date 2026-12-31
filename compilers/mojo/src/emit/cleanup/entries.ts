@@ -27,7 +27,7 @@ import { reference, member, truth, take, method1, invoke1, typeValue } from "../
 import type { ExpressionId } from "../frame/expression.js";
 import { Snapshot, ActiveRow, DeferredExit } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { failing, handled, disposition } from "../frame/signals.js";
+import { handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { partHome } from "../slots/split.js";
 import { updatePart } from "../values/packed.js";

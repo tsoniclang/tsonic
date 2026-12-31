@@ -13,7 +13,6 @@ import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
-import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
@@ -34,7 +33,28 @@ import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
 import { Assign, If, Stop, Variable, Inferred } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import { caught } from "../adapters/apply.js";
+
+export class Home {
+    readonly type: Id<Type> | null;
+    readonly field: uint32 | null;
+    readonly explicitEnd: boolean;
+    readonly guarded: boolean;
+    // The arrow of a local that is only called.
+    readonly arrow: ClosureId | null;
+    constructor(
+        type: Id<Type> | null,
+        field: uint32 | null,
+        explicitEnd: boolean,
+        guarded: boolean,
+        arrow: ClosureId | null,
+    ) {
+        this.arrow = arrow;
+        this.type = type;
+        this.field = field;
+        this.explicitEnd = explicitEnd;
+        this.guarded = guarded;
+    }
+}
 
 // How many expressions can be inside each other. A deeper one gets a name.
 

@@ -159,7 +159,7 @@ The shared compiler checks source loans. Mojo checks the represented origins and
 
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
-| G1 | A loan is made only by a selected Lend or a call that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/frame`, `emit/expressions/places`, `emit/expressions/calls`, `emit/operations/machine`. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
+| G1 | A loan is made only by a selected Lend or a call that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/held` represents the access and origin. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
 | G2 | Pass on equal or weaker access. Interior change needs the corresponding carrier instruction and caller proof of exclusion. | [part 10](10-machine.md) | inspect twice with no writer |
 | G3 | Respect the supplied observation and activation at each cut. Keep native claims on every intervening exit. | selected uses and cleanup actions | `a+b` before a later mutation |
 | G4 | Keep each granted right through its required interval. Bind the actual projections at the call. Never form new pairs of potential sources. | Use.access, support and activation | a branch exchanging two writers keeps the selected order |
@@ -379,7 +379,7 @@ For a Node, push its remaining fields before its hook. Take each child from its 
 
 | Proof | Group |
 | --- | --- |
-| Only the G1 paths may produce loans. Only the five files in G1 may refer to `runtimeLend`, `runtimeLendmut` or `runtimeLendstate`. Verify the actual origin and access on each ordinary projection. Reject a cast or untracked origin used as a loan, including through a renamed intrinsic. | structure |
+| Only the G1 paths may produce loans. Only the two files in G1 may refer to `runtimeLend`, `runtimeLendmut` or `runtimeLendstate`. Verify the actual origin and access on each ordinary projection. Reject a cast or untracked origin used as a loan, including through a renamed intrinsic. | structure |
 | called cases for loans in locals, results, fields and unions (sections 2 to 6), closures made in a round of a loop, the order of releases on every way out, errors of releases. Apply the [host memory check](08-tests.md#memory-checks) and require zero live blocks | cases: `loans`, `closures`, `failure`, `unions` |
 | a loan of a temporary that leaves its block, and a field that gets a value after its value was moved out | programs: `lent`, `holes` |
 | owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |

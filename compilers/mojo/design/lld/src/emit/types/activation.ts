@@ -9,12 +9,11 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
 import type { Routine } from "../../tree/routine.js";
-import type { Home } from "../frame/bindings.js";
 import type { List } from "@platform/list";
 import type { Reading } from "../frame/source.js";
 import type { Run } from "../../tree/run.js";
 import type { Parameter } from "../../tree/type.js";
-import type { Frame } from "../frame/frame.js";
+import type { Frame, Home } from "../frame/frame.js";
 
 /** [lld] Native task protocols. The driver consumes the common release suffix after a terminal result or failure and after cancellation. A suspension must leave the fields live. `captured` says that the frame holds the address of its environment, because the step reads a capture that has no field or fills a guarded one. The address has the origin parameter of the frame. */
 export class FrameMethods implements ImplicitlyCopyable {

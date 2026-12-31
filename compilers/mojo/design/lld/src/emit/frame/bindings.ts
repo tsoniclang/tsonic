@@ -23,29 +23,7 @@ import { frameField } from "../../selection/frames.js";
 import { scalar } from "../../layout/union.js";
 import type { Outcome } from "@program/targets/control/events";
 
-/** [lld] The physical representation chosen once for this binding. */
-export class Home {
-    /** [lld] Native storage type, absent for an elided name. */
-    readonly type: Id<Type> | null;
-    /** [lld] Field in the typed activation when storage crosses a pause. */
-    readonly field: uint32 | null;
-    /** [lld] This storage requires a consuming use at its projected end. */
-    readonly explicitEnd: boolean;
-    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
-    readonly guarded: boolean;
-    /** [lld] The arrow that this local names if every use of it is a direct call. The variable then holds the struct with the captures, or nothing. */
-    readonly arrow: ClosureId | null;
-    /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(
-        type: Id<Type> | null,
-        field: uint32 | null,
-        explicitEnd: boolean,
-        guarded: boolean,
-        arrow: ClosureId | null,
-    ) {
-        design();
-    }
-}
+import { Home } from "./frame.js";
 
 /** [lld] Use body.binding(id) for named and generated homes, preserving the owner stamp. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
