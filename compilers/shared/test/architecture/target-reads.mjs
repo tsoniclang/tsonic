@@ -298,6 +298,7 @@ const fieldTypes = new Map([
     ["program/rows/program.SourceSite", words("source instance start end")],
     ["program/rows/demand.Demand", words("subject reason origin home source body")],
     ["program/rows/demand.Source", words("origin position")],
+    ["program/targets/control/bodies.Narrowing", words("decision taken")],
     ["program/targets/selection/facts.ById", words("entry")],
     ["program/targets/selection/facts.ByName", words("root name")],
     ["program/targets/selection/facts.SelectionIssue", words("position reason site related")],
