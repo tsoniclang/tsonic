@@ -784,7 +784,10 @@ export function separated(code: Verified, points: PointUses, ref: ExpressionRef)
                 const at = tree.link(cut.boundary).point;
                 let index: uint32 = 0;
                 for (let prior: uint32 = 0; prior < i; prior += 1) {
-                    if (samePoint(tree.link(code.cut(prior).boundary).point, at)) {
+                    if (
+                        code.cut(prior).reads.count() !== 0 &&
+                        samePoint(tree.link(code.cut(prior).boundary).point, at)
+                    ) {
                         index += 1;
                     }
                 }

@@ -18,7 +18,10 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { Span } from "../../source/span.js";
 import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
 import type { Ledger } from "./access.js";
-import { type Journal, Misuse } from "./journal.js";
+import { dutyNothing } from "../state/evidence.js";
+import { FieldSubject, type Subjects } from "../state/subjects.js";
+import { ForkStep, type ListId, type ListRow, type ListStep, type Lists, OwnerStep } from "./lists.js";
+import { Departure, type Journal, Misuse, Replacement } from "./journal.js";
 
 // A loan reached through an input right belongs to its backing storage.
 // Only an owned aggregate can give up a field at a boundary of this body.
@@ -48,6 +51,62 @@ class Access implements ImplicitlyCopyable {
     }
 }
 
+// A departure is a point in its own right. Its operation can also
+// complete, fail or close along a different continuation.
+class EndPoint implements ImplicitlyCopyable {
+    readonly point: uint32;
+
+    constructor(point: uint32) {
+        this.point = point;
+    }
+}
+
+// Keep the immediate containing field of a partial release. Null means
+// that the entire installation is ending, possibly behind its own flag.
+function endingField(ledger: Ledger, step: OwnerStep): uint32 | null {
+    const subjects: borrow<Subjects> = ledger.records.subjects;
+    let part = step.subject;
+    let index: uint32 | null = null;
+    while (true) {
+        const row = subjects.at(part);
+        if (!is<FieldSubject>(row)) {
+            return index;
+        }
+        index = row.position;
+        part = row.object;
+    }
+}
+
+// Lists may share suffixes and nested conditional arms. Visit each list
+// once per departure and keep the original occupancy test on its end.
+function endingParts(ledger: Ledger, root: SlotId, start: ListId, reports: mut<Reports>, site: Span): PairIndex {
+    let pending = new PairIndex();
+    let parts = new PairIndex();
+    pending.insert(start.position, 0, 0);
+    const lists: borrow<Lists> = ledger.records.lists;
+    for (let i: uint32 = 0; i < pending.count(); i += 1) {
+        if (!reports.spend(1) && !reports.admitWork(chargeFlow, 1, site)) {
+            break;
+        }
+        const row: ListRow = lists.at(new Id<ListRow>(pending.leftAt(i)));
+        if (row.rest !== null) {
+            pending.insert(row.rest.position, 0, 0);
+        }
+        if (row.step === null) {
+            continue;
+        }
+        const step: ListStep = lists.step(row.step);
+        if (is<ForkStep>(step)) {
+            pending.insert(step.first.position, 0, 0);
+            pending.insert(step.second.position, 0, 0);
+        } else if (is<OwnerStep>(step) && ledger.records.subjects.root(step.subject).same(root)) {
+            const part = endingField(ledger, step);
+            parts.insert(part === null ? 0 : part + 1, 0, 0);
+        }
+    }
+    return move(parts);
+}
+
 // Follow the same caller on both sides of a finalizer. A reverse walk
 // starting in the finalizer has no pending return and can see any caller.
 function outer(points: Points, edge: uint32, stack: uint32, waits: mut<PairIndex>): uint32 | null {
@@ -72,15 +131,25 @@ class Before {
     readonly escaped: boolean;
     readonly reached: boolean;
 
-    constructor(holder: Holder, start: OperationId, stop: OperationId | null, reports: mut<Reports>, site: Span) {
+    constructor(
+        holder: Holder,
+        start: OperationId | EndPoint,
+        stop: OperationId | null,
+        reports: mut<Reports>,
+        site: Span,
+    ) {
         const points: borrow<Points> = holder.points;
         let pending = new PairIndex();
         let waits = new PairIndex();
         let seen = new PairIndex();
         let escaped = false;
         let reached = false;
-        for (let n = holder.first(start); n !== 0; n = holder.next(n)) {
-            pending.insert(holder.point(n), 0, 0);
+        if (is<EndPoint>(start)) {
+            pending.insert(start.point, 0, 0);
+        } else {
+            for (let n = holder.first(start); n !== 0; n = holder.next(n)) {
+                pending.insert(holder.point(n), 0, 0);
+            }
         }
         for (let i: uint32 = 0; i < pending.count(); i += 1) {
             const at = pending.leftAt(i);
@@ -215,22 +284,21 @@ class Holder {
     }
 }
 
-// The search starts from an actual read. Two reads of different values of
+// Search from a read or a checked release. Two installations of
 // the same variable need not have the same boundary.
 class Query {
     private readonly holder: borrow<Holder, holder>;
     private readonly conflicts: PairIndex;
     private readonly fields: PairIndex;
-    readonly access: OperationId;
+    readonly access: OperationId | EndPoint;
     readonly field: FieldStep;
     private readonly site: Span;
 
-    constructor(holder: Holder, access: OperationId, field: FieldStep, reports: mut<Reports>, site: Span) {
+    constructor(holder: Holder, access: OperationId | EndPoint, field: FieldStep, prior: Before, site: Span) {
         this.holder = holder;
         this.access = access;
         this.field = field;
         this.site = site;
-        const prior = new Before(holder, access, null, reports, site);
         let conflicts = new PairIndex();
         let fields = new PairIndex();
         for (let i: uint32 = 0; i < holder.conflicts.count(); i += 1) {
@@ -289,6 +357,13 @@ class Query {
                 }
             }
         }
+        const access = this.access;
+        if (is<EndPoint>(access)) {
+            const end = new Before(this.holder, access, cut, reports, this.site);
+            if (!end.dominates() || reports.stopped()) {
+                return null;
+            }
+        }
         // A use reached through only one arm cannot name a conditional
         // separation. Try an earlier common boundary in that case.
         let reads = new IdList<OperationRow>();
@@ -303,7 +378,7 @@ class Query {
             if (reports.stopped()) {
                 return null;
             }
-            if (row.at.same(this.access) && !path.dominates()) {
+            if (is<Id<OperationRow>>(access) && row.at.same(access) && !path.dominates()) {
                 return null;
             }
             if (path.reached || row.at.same(cut)) {
@@ -314,6 +389,78 @@ class Query {
             }
         }
         return new FieldCut(cut, this.holder.root, this.field, move(reads));
+    }
+}
+
+// A read can already have separated this installation. A different
+// installation of the same slot must supply its own boundary.
+function supplied(holder: Holder, cuts: Arena<FieldCut>, prior: Before, field: uint32): boolean {
+    for (let i: uint32 = 0; i < cuts.count(); i += 1) {
+        const cut = cuts.at(new Id<FieldCut>(i));
+        if (
+            cut.root.same(holder.root) &&
+            cut.field.position === field &&
+            prior.operations.lookup(cut.boundary.position, 0) !== null
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function releaseFields(ledger: Ledger, holder: Holder, cuts: mut<Arena<FieldCut>>, reports: mut<Reports>): void {
+    const type = ledger.body.slot(holder.root).type;
+    const fields = ledger.evidence.fieldCount(type);
+    const entries: borrow<Journal> = ledger.records.journal;
+    let seen = new PairIndex();
+    for (let i: uint32 = 0; i < entries.count() && !reports.stopped(); i += 1) {
+        const entry = entries.at(i);
+        let operation: OperationId;
+        let releases: ListId;
+        if (is<Departure>(entry)) {
+            if (!entry.scope.same(ledger.body.slot(holder.root).scope)) {
+                continue;
+            }
+            operation = entry.edge.operation;
+            releases = entry.releases;
+        } else if (is<Replacement>(entry)) {
+            operation = entry.operation;
+            releases = entry.releases;
+        } else {
+            continue;
+        }
+        const point = entries.pointAt(i);
+        if (releases.position === 0 || seen.insert(point, releases.position, 0) !== null) {
+            continue;
+        }
+        const site = ledger.evidence.place(ledger.body.row(operation).origin);
+        const parts = endingParts(ledger, holder.root, releases, reports, site);
+        if (parts.count() === 0) {
+            continue;
+        }
+        const end = new EndPoint(point);
+        const prior = new Before(holder, end, null, reports, site);
+        for (let j: uint32 = 0; j < fields && !reports.stopped(); j += 1) {
+            if (parts.lookup(0, 0) === null && parts.lookup(j + 1, 0) === null) {
+                continue;
+            }
+            const field = ledger.evidence.field(type, j);
+            if (
+                !field.content.owned() ||
+                ledger.evidence.duty(field.type).same(dutyNothing) ||
+                supplied(holder, cuts, prior, j)
+            ) {
+                continue;
+            }
+            const query = new Query(holder, end, new FieldStep(j, field.type), prior, site);
+            const by = query.first();
+            if (by !== null) {
+                const cut = query.choose(by, reports);
+                if (cut !== null) {
+                    cuts.add(move(cut));
+                }
+            }
+        }
     }
 }
 
@@ -332,7 +479,8 @@ function solve(
             continue;
         }
         const site = ledger.evidence.place(ledger.body.row(read.at).origin);
-        const query = new Query(holder, read.at, part, reports, site);
+        const prior = new Before(holder, read.at, null, reports, site);
+        const query = new Query(holder, read.at, part, prior, site);
         if (reports.stopped()) {
             return false;
         }
@@ -372,6 +520,10 @@ export function separateFields(ledger: Ledger, journal: mut<Journal>, reports: m
         }
         const holder = new Holder(ledger, root);
         if (!solve(ledger, holder, cuts, journal, reports)) {
+            return null;
+        }
+        releaseFields(ledger, holder, cuts, reports);
+        if (reports.stopped()) {
             return null;
         }
     }

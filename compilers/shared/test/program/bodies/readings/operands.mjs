@@ -261,6 +261,76 @@ export async function separatedFields(api) {
     assert.equal(wanted.size, 0);
 }
 
+// A target can require a physical end even when no method of the
+// holder is called at scope exit. The guard remains on the release.
+export function separatedEnds(api) {
+    const rows = bodyText => {
+        const source = `
+            class Holder {
+                slot: mut<int32>;
+                tag: int32;
+                data: int32[];
+                other: int32[];
+                constructor(slot: mut<int32>) {
+                    this.slot = slot;
+                    this.tag = 12;
+                    this.data = [4, 5];
+                    this.other = [6];
+                }
+                bump(this: mut<Holder>): void { this.slot += 1; }
+            }
+            function consume(h: owned<Holder>): void {}
+            export function run(skip: boolean): int32 {
+                let value: int32 = 1;
+                let holder = new Holder(value);
+                holder.bump();
+                ${bodyText}
+            }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        return [...body.rows.statements, ...body.rows.expressions]
+            .flatMap(row => row.events)
+            .filter(event => event.separations.length !== 0);
+    };
+    for (const code of [
+        "return value;",
+        "if (skip) consume(move(holder)); return value;",
+        "if (skip) return 1; return value;",
+        "if (skip) { value += 1; } else { value += 2; } return value;",
+    ]) {
+        const events = rows(code);
+        assert.equal(events.length, 1, code);
+        assert.equal(events[0].releaseFrom, 0, code);
+        assert.deepEqual(
+            events[0].separations.map(p => p.path[0].value.index),
+            [2, 3],
+            code,
+        );
+    }
+    const replaced = rows(`
+        value += 1;
+        let second: int32 = 7;
+        holder = new Holder(second);
+        holder.bump();
+        return second;
+    `);
+    assert.equal(replaced.length, 2);
+    for (const event of replaced) {
+        assert.equal(event.releaseFrom, 0);
+        assert.deepEqual(
+            event.separations.map(p => p.path[0].value.index),
+            [2, 3],
+        );
+    }
+    const [mixed] = rows("value += 1; return holder.tag + value;");
+    assert.equal(mixed.releaseFrom, 1);
+    assert.deepEqual(
+        mixed.separations.map(p => p.path[0].value.index),
+        [1, 2, 3],
+    );
+    assert.deepEqual(rows("consume(move(holder)); return value;"), []);
+}
+
 export async function nestedFieldLoans(api) {
     const cases = await readCases(["ownership/activation/hook-receivers"]);
     const { content } = cases.find(row => row.name.endsWith(":drop-hook-field-mutation-observable"));
