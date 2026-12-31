@@ -1,3 +1,4 @@
+/** [lld] For a direct update without packing, snapshot the old value before a right side that can change it. A scalar expression built from literals and reads alone has no write, call or suspension. An explicit checked save still takes priority. */
 /** [lld]
  * Owns: Destructuring, pattern checks, stores, updates and splits as statements.
  * Excludes: The installation of a value in its place, which stores.ts owns.

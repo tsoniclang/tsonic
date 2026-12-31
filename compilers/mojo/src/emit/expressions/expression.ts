@@ -53,7 +53,6 @@ import {
     reserveBackings,
     readInput,
     observe,
-    called,
     directCallee,
     save,
     settle,
@@ -74,7 +73,6 @@ import {
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
     integer,
-    take,
     binary,
     reference,
     member,
@@ -107,15 +105,15 @@ import { typedInput, test, widen } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { tagged, onlyArm } from "../../layout/union.js";
+import { scalar, tagged, onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Subscript } from "../../tree/expression.js";
+import { Choice, Subscript, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { absent, AbsentLiteral } from "../../tree/literal.js";
 import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
-import { If, Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     return receiveUse(reading, frame, use, false);
@@ -337,6 +335,14 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     return writeUse(reading, frame, node.result);
 }
 
+function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {
+    if (body.count !== 1) {
+        return null;
+    }
+    const row = frame.link.tree.statement(body, 0);
+    return is<Assign>(row) && row.target.same(result) ? row.value : null;
+}
+
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -369,6 +375,7 @@ function writeConditional(
     }
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
+    const before = frame.written();
     const result = joinPlace(reading, frame, id, access);
     const mode = heldAs(frame.link, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
@@ -379,6 +386,18 @@ function writeConditional(
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
     const first = endOther(reading, frame, movedArm(reading, node.no), yes);
     const second = endOther(reading, frame, movedArm(reading, node.yes), no);
+    if (result !== null && !waits && scalar(reading.program.types.kind(reading.body.expression(id).type))) {
+        const chosen = simpleArm(frame, first, result);
+        const other = simpleArm(frame, second, result);
+        if (chosen !== null && other !== null && frame.takeDeclaration(before) !== null) {
+            const native = frame.link.tree.addExpression(new Choice(condition, chosen, other));
+            const at = frame.written();
+            if (node.test.decision !== null) {
+                complete(reading, frame, node.test.decision);
+            }
+            return frame.answered(at, native);
+        }
+    }
     branch(frame, start, middle, new If(condition, first, second));
     if (node.test.decision !== null) {
         complete(reading, frame, node.test.decision);
@@ -708,21 +727,20 @@ function writeWait(
     const saved = node.task.save;
     const outstanding = activeCase(frame, node.waiting).outstanding;
     if (saved !== null && outstanding !== null && saved.position === outstanding.position) {
-        const task = writeExpression(reading, frame, node.task.expression, null);
-        if (task === null) {
-            throw new Error("Task observation without a value");
+        const observation = eventAt(reading.body, node.task.observe);
+        const transfer = eventAt(reading.body, node.task.handoff);
+        const observed = outcomesAt(observation, frame.contextAt(observation));
+        const handed = outcomesAt(transfer, frame.contextAt(transfer));
+        if (!is<Path>(observed.completed) && !is<Path>(handed.completed)) {
+            const task = writeExpression(reading, frame, node.task.expression, null);
+            if (task === null) {
+                throw new Error("Task observation without a value");
+            }
+            const value = observe(reading, frame, node.task, task);
+            complete(reading, frame, node.task.observe);
+            complete(reading, frame, node.task.handoff);
+            return awaitTask(reading, frame, node.waiting, value);
         }
-        const value = observe(reading, frame, node.task, task);
-        const event = eventAt(reading.body, node.task.observe);
-        const edges = outcomesAt(event, frame.contextAt(event));
-        const pending = is<Path>(edges.completed);
-        const child = pending ? frame.temporary(value, false) : value;
-        const start = frame.written();
-        complete(reading, frame, node.task.observe);
-        complete(reading, frame, node.task.handoff);
-        const type = reading.body.expression(node.task.expression).type;
-        const given = pending ? take(frame.link.tree, child) : called(frame, type, node.task.mode, start, child);
-        return awaitTask(reading, frame, node.waiting, given);
     }
     const task = required(reading, frame, node.task);
     complete(reading, frame, node.task.handoff);
@@ -986,10 +1004,18 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
         }
         const source = deliveredType(reading, part.value);
         const item = typedInput(frame, source, element, true, value);
-        const name = frame.link.tree.bindings.add(new Binding(null));
-        frame.statement(new Variable(name, form, item));
-        const place = reference(frame.link.tree, name);
-        items.append(movedOut(frame.link, element, place));
+        const row = frame.link.tree.expressions.at(item);
+        // A later failure still names the prepared element. Move it only when
+        // all elements have evaluated and the literal takes ownership.
+        if (is<Take>(row) && temporaryName(frame.link.tree, row.place)) {
+            items.append(item);
+        } else {
+            const expression = reading.body.expression(part.value.expression);
+            const name = frame.link.tree.bindings.add(temporary(expression.suggestion, expression.firstSuffix));
+            frame.statement(new Variable(name, form, item));
+            const place = reference(frame.link.tree, name);
+            items.append(movedOut(frame.link, element, place));
+        }
         complete(reading, frame, part.install);
     }
     const array = list(frame.link.tree, items);

@@ -32,9 +32,9 @@ import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { partHome } from "../slots/split.js";
 import { updatePart } from "../values/packed.js";
-import { concat, decimal } from "../../platform/format.js";
+import { flagField } from "../frame/held.js";
 import { runtimeFromnative, runtimeFillplace } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
@@ -42,10 +42,6 @@ import { Variable, Assign, If, Protect, Evaluate, Handler } from "../../tree/sta
 
 export function projectCleanup(body: SelectedBody, retained: List<BindingRef>, through: Uint32Vector): Cleanup {
     return body.cleanup(retained, through);
-}
-
-export function flagField(scope: uint32, position: uint32): string {
-    return concat(concat(concat("flag_", decimal(scope)), "_"), decimal(position));
 }
 
 export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
@@ -62,7 +58,7 @@ export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: 
                 const flag = member(frame.link.tree, self, flagField(key.scope.position, key.position));
                 frame.flags.insert(key.scope.position, key.position, flag.position);
             } else if (region.enter !== null || !initial.initialRead) {
-                const name = frame.link.tree.bindings.add(new Binding(null));
+                const name = frame.link.tree.bindings.add(temporary("occupied", 1));
                 const type = frame.link.plain(intrinsicBool);
                 frame.statement(new Variable(name, type, null));
                 const flag = reference(frame.link.tree, name);

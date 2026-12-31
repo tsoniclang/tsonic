@@ -9,7 +9,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { copiedRead, settle } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
-import { guardFlagged, guardJumps, homes, retained, guardFinalizers } from "./frame/bindings.js";
+import { guardFlagged, guardJumps, homes, nameFields, retained, guardFinalizers } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
@@ -39,6 +39,9 @@ export function writeBody(
     guardFlagged(link, body, cleanup, storage, loose);
     guardJumps(link, body, order, storage);
     guardFinalizers(link, body, cleanup, order, storage);
+    if (suspended) {
+        nameFields(body, cleanup, storage);
+    }
     const reading = new Reading(program, body, move(cleanup));
     let frame = new Frame(link, body, move(storage), reading.cleanup);
     frame.splits = splitsOf(body, order, loose);

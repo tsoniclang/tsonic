@@ -422,7 +422,7 @@ test("a native listener can register the same type during a call and during rele
     assert.equal(out, "2\n1\n0\n4\n1\n0\n");
     const types = readFileSync(join(at, "out/mojo/tsonic_types.mojo"), "utf8");
     // Both listeners have one type, and the native file gets one edge for it.
-    assert.equal(types.match(/^struct Function_[a-f0-9]+/gm)?.length, 1);
+    assert.equal(types.match(/^struct Callable\b/gm)?.length, 1);
     assert.equal(types.match(/^struct Edge_\d+/gm)?.length, 1);
 });
 

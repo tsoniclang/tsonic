@@ -290,6 +290,21 @@ A field that leaves an owned local record for good is different: no later statem
 
 The split stands before the outermost statement that contains the move and that no use of the whole record can follow. A use in the same loop counts as a use that follows. So the arms of a branch and the code behind it read the same variables. If there is no such statement, the split stands before the statement that moves the field out. `selection/splits` decides this once for each routine from the order of the uses (`selection/order`), and `emit/slots/split` writes it. A place whose root is taken apart starts at the variable of its first field.
 
+For example, after the last use of a cursor as a whole, transferring
+its position and reading its number takes this form.
+
+```mojo
+var at, id = child^.unpack()
+p.at = at^
+p.id = id
+```
+
+A returning branch may consume the current record even if a different
+branch replaces it and goes round the loop. A write to a field can
+restore that field. A write of the whole record starts a new value.
+For nested moves, take apart the containing record before the child.
+Apply the same rule to a saved result that has no source name.
+
 A field that is there on some ways only has a flag in the cleanup, and Mojo follows no such field. Each of these fields is a `Keep` with the name of the field. A record is taken apart as above, and the field goes into its `Keep`: `value.fill(self^.unpack())`, later `value.take()`. That holds for `self` of a consuming method too. A constructor that can fail in this state writes all its fields into such variables from its start: `var left = Keep[Int32]()`, `left.fill(Int32(2))`. Where the flags say that the object is whole, its end is `Item(Which[1](), left.take(), right.take()).release()`. Where the constructor ends normally, `self.left = left.take()` fills the object. A use of the whole object, such as `this.tell()`, needs it earlier: then these lines stand before the outermost statement with the first such use, and `self` holds the fields from there on. That needs no store into a field from this statement on. Otherwise the constructor keeps writing into `self`. A constructor whose fields are there on every way writes into `self` directly.
 
 A method that gives up one arm of a union consumes the union. It moves the arm out of the payload with `self.payload^.unwrap[T]()` and copies nothing.

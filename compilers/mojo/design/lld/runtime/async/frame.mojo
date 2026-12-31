@@ -12,3 +12,10 @@ def _revoke[E: AnyType](at: Address, loop: E, cancel: Bool) raises Failure:
 # closed. It does not prove occupancy. The generated drop checks
 # Base.value.there(). The hand-written Call fixture must also distinguish
 # an empty failure from a present value and reject a missing success.
+
+# A step can take over a new branch whose leaf already received a
+# delivery under its old registration. Descend again in the same poll.
+# Return pending only at an unanswered leaf. Propagate each answer to
+# its waiter once, taking the link before the waiter runs.
+def pollframe[E: AnyType](root: Address, loop: E, step: StepFrame[E]) -> Bool:
+    ...

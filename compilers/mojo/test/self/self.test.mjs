@@ -20,11 +20,10 @@ import { limited, runMojo } from "../support/build.mjs";
 import { command, folder, javascript, placed } from "../support/command.mjs";
 import { environment } from "../support/environment.mjs";
 
-const platform = {
-    name: "node",
-    version: JSON.parse(readFileSync("package.json", "utf8")).version,
-    tsonic: "test/support/platform",
-};
+const platform = [
+    { tsonic: "../../libs/modules/node/native" },
+    { tsonic: "../../libs/modules/js/native", direct: false },
+];
 const skip = process.env.TSONIC_SELF !== "1",
     own = join(folder, "compiler"),
     finished = join(folder, "finished");
@@ -105,7 +104,7 @@ test("the native compiler platform preserves words, float bits and character bou
 
 test("the compiler that Mojo built gives the same output as Node over two generations", { skip }, async context => {
     await commandPackage("mojo", own);
-    environment(own, [platform]);
+    environment(own, platform, { common: true });
     await nativeCommand(own, finished, command);
     const output = join(own, "out/mojo"),
         reference = contents(output, "node-output");
@@ -162,7 +161,7 @@ test("the JavaScript compiler built by Mojo runs the JavaScript command suite", 
     const project = join(folder, "javascript"),
         output = join(folder, "js-install");
     await commandPackage("mojo", project, javascript);
-    environment(project, [platform]);
+    environment(project, platform, { common: true });
     await nativeCommand(project, output, command, javascript);
     const env = { ...process.env, TSONIC_JS_NATIVE: join(output, "bin/tsonic-js") };
     const result = limited(process.execPath, ["--test", "test/command/command-js.test.mjs"], { cwd: javascript, env });

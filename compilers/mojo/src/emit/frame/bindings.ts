@@ -17,7 +17,7 @@ import { captureIndex, frameField, needsFrame, directArrow, placeOnly } from "..
 import { markJumps, type Order } from "../../selection/order.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
-import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
+import { createList, editRow, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
 import { is, move, type borrow, type mut, type uint32, Error } from "@platform/core";
 import { Loose } from "../../selection/splits.js";
 import { fixedLayout } from "../types/fixed.js";
@@ -44,6 +44,8 @@ import { Sequence } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
 
 import { Home } from "./frame.js";
+import { flagField } from "./held.js";
+import { TakenNames } from "../../selection/taken.js";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     return body.binding(id);
@@ -62,7 +64,7 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
             continue;
         }
         const rights: borrow<Storage> = row.storage;
-        const field: uint32 | null = suspended && frameField(body, position) ? position : null;
+        const field: string | null = suspended && frameField(body, position) ? (row.name ?? row.suggestion) : null;
         if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
             appendRow(result, new Home(null, null, false, false, null));
             continue;
@@ -115,7 +117,7 @@ function unread(link: Link, body: SelectedBody, order: Order, position: uint32):
 }
 
 // An arrow without captures needs no place. The captures of another one stand in the struct itself, without a heap object.
-function arrowHome(link: mut<Link>, arrow: ClosureId, field: uint32 | null, conditional: boolean): Home {
+function arrowHome(link: mut<Link>, arrow: ClosureId, field: string | null, conditional: boolean): Home {
     if (captureCount(link, arrow) === 0) {
         return new Home(null, null, false, false, arrow);
     }
@@ -402,4 +404,49 @@ export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id
         return form;
     }
     return row.mode.owned() ? keepType(link, row.type, form) : storeType(link, form, true);
+}
+
+// Frame fields have one scope across all its steps. All paths use the spelling selected here.
+export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+    let names = new TakenNames();
+    names.take(0, "base");
+    names.take(0, "step");
+    names.take(0, "drop");
+    names.take(0, "close");
+    names.take(0, "captured");
+    names.take(0, "StepInput");
+    names.take(0, "Executor");
+    for (let i: uint32 = 0; i < rowCount(cleanup.regions); i += 1) {
+        const region = rowAt(cleanup.regions, i);
+        if (region === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const key = rowAt(region.initial, j).guard;
+            names.take(0, flagField(key.scope.position, key.position));
+        }
+    }
+    let seen = new TakenNames();
+    let repeated = new TakenNames();
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        const field = rowAt(storage, i).field;
+        if (field === null) {
+            continue;
+        }
+        if (rowAt(body.bindings, i).name !== null) {
+            const chosen = names.suggested(0, field, 2, false);
+            let home = editRow(storage, i);
+            home.field = chosen;
+        } else if (!seen.take(0, field)) {
+            repeated.take(0, field);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        const field = rowAt(storage, i).field;
+        if (field !== null && rowAt(body.bindings, i).name === null) {
+            const chosen = names.suggested(0, field, rowAt(body.bindings, i).firstSuffix, repeated.has(0, field));
+            let home = editRow(storage, i);
+            home.field = chosen;
+        }
+    }
 }

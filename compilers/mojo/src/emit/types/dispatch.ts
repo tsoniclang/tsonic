@@ -54,7 +54,7 @@ import {
     valueType,
 } from "./typing.js";
 import { plainType } from "../../layout/shape.js";
-import { memberName, releaseName } from "../../layout/view.js";
+import { releaseName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import {
     runtimeFailure,
@@ -67,7 +67,7 @@ import type { Callable } from "../../selection/callables.js";
 import { needsFrame } from "../../selection/frames.js";
 import { ArchiveLink, RuntimeLink } from "../../selection/links.js";
 import type { Edge } from "../../selection/links.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -144,7 +144,7 @@ class Dispatch {
     }
 
     takes(this: mut<Dispatch>, type: TypeId, content: PassingMode, token: boolean): void {
-        const binding = this.link.tree.bindings.add(new Binding(null));
+        const binding = this.link.tree.bindings.add(temporary("argument", 1));
         const form = inputForm(this.link, type, content);
         const mode = token ? conventionRead : form.convention;
         this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, form.type)));
@@ -504,7 +504,7 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
     return dispatch.link.layout.loans.cell(concrete) ? holding(dispatch.link, value, heldRead) : value;
 }
 
-// def call_0(self, …) raises Failure -> R
+// Use the same native method for direct and interface calls.
 function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: CallSignature): Method {
     const result = givenType(link, signature.result, signature.content.owned(), signature.content.mutable());
     const gives = resultOf(link, signature.result);
@@ -535,25 +535,32 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const taken = first.content.owned();
         const concrete = delivery.concrete;
         const count = dispatch.link.names.callables.receivers(type);
-        inputs.append(
-            count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete),
-        );
+        const receiver =
+            count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete);
+        const method = dispatch.link.names.methods.name(id);
+        let name: ExpressionId;
+        if (method === null) {
+            inputs.append(receiver);
+            const callee = dispatch.link.instance(id);
+            name = reference(dispatch.link.tree, callee);
+        } else {
+            name = member(dispatch.link.tree, receiver, method);
+        }
         dispatch.passes(inputs, own.inputs.count - 1, false);
-        const callee = dispatch.link.instance(id);
-        const name = reference(dispatch.link.tree, callee);
         const value = invoke(dispatch.link.tree, name, inputs);
         dispatch.calls(row, !incoming && index + 1 === rowCount(rows), value, gives);
     }
+    const methodName = dispatch.link.names.methods.requirement(type, position);
     if (incoming) {
         const first = dispatch.link.program.at(signature.inputs, 0);
         const consume = dispatch.link.program.input(first).content.owned();
-        dispatch.incoming(type, memberName(position), consume, false, gives);
+        dispatch.incoming(type, methodName, consume, false, gives);
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
     const requirement = dispatch.link.program.requirementAt(type, position);
     const fails = dispatch.link.layout.selected.facts.failures.requirement(requirement);
-    return dispatch.finish(memberName(position), conventionRead, result, fails);
+    return dispatch.finish(methodName, conventionRead, result, fails);
 }
 
 // The end of an environment or of an object in its block, or null if there is no block.

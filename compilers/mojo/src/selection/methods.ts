@@ -1,11 +1,11 @@
 import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
 import { Cleanup } from "@core/storage/layout";
-import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { type borrow, move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { appendRow, createList, type List, rowAt } from "@platform/list";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
@@ -14,7 +14,7 @@ import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
-import { TakenNames } from "./taken.js";
+import { Stems, TakenNames } from "./taken.js";
 
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
@@ -93,14 +93,19 @@ export class Methods {
     private next: Uint32Vector;
     private names: List<string | null>;
     private transfers: List<string | null>;
+    private offsets: Uint32Vector;
+    private requirements: List<string>;
 
     constructor(program: Program, layout: Layout, structs: OutputStructs) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
         this.transfers = createList<string | null>();
+        this.offsets = zeros(program.types.count());
+        this.requirements = createList<string>();
         const blocked = separate(program);
         let names = new TakenNames();
+        let stems = new Stems();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const eligible =
@@ -123,10 +128,31 @@ export class Methods {
             }
             this.next.replace(i, this.heads.at(group));
             this.heads.replace(group, i + 1);
-            appendRow<string | null>(this.names, names.free(group, program.instance(id).name));
+            stems.request(group, program.instance(id).name, layout.selected.facts.names.instance(id));
+            appendRow<string | null>(this.names, null);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
+            for (let at = this.heads.at(i); at !== 0; at = this.next.at(at - 1)) {
+                const id = new Id<InstanceKey>(at - 1);
+                const name = stems.choose(
+                    names,
+                    i,
+                    program.instance(id).name,
+                    layout.selected.facts.names.instance(id),
+                );
+                exchangeRow<string | null>(this.names, at - 1, name);
+            }
+            if (structs.uses(type)) {
+                const view = program.interfaceLayout(type);
+                if (view !== null) {
+                    this.offsets.replace(i, rowCount(this.requirements));
+                    for (let k: uint32 = 0; k < view.requirements.count; k += 1) {
+                        const requirement = program.requirement(program.requirementAt(type, k));
+                        appendRow(this.requirements, names.suggested(i, requirement.name, 2, false));
+                    }
+                }
+            }
             if (needsTransfer(program, layout, type)) {
                 if (this.heads.at(i) === 0) {
                     reserveFields(program, names, type);
@@ -136,6 +162,10 @@ export class Methods {
                 appendRow<string | null>(this.transfers, null);
             }
         }
+    }
+
+    requirement(type: TypeId, position: uint32): string {
+        return rowAt(this.requirements, this.offsets.at(type.position) + position);
     }
 
     transfer(type: TypeId): string | null {
@@ -158,12 +188,6 @@ export function separate(program: Program): Uint32Vector {
         const value = program.value(new Id<Constant>(i));
         if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) {
             blocked.replace(value.target.position, 1);
-        }
-    }
-    for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-        const functions = program.delivery(new Id<DeliveryKey>(i)).functions;
-        for (let k: uint32 = 0; k < functions.count; k += 1) {
-            blocked.replace(program.at(functions, k).position, 1);
         }
     }
     return move(blocked);

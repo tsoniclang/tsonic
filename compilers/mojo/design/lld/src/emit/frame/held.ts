@@ -48,8 +48,8 @@ export function exposed(link: mut<Link>, value: ExpressionId, held: Held): Expre
     design();
 }
 
-/** [lld] Spell the positional field of a native aggregate. */
-export function fieldName(position: uint32): string {
+/** [lld] Name the Boolean field with the published scope and guard coordinates. */
+export function flagField(scope: uint32, position: uint32): string {
     design();
 }
 

@@ -1,10 +1,9 @@
 import type { ClosureKey } from "@core/storage/key";
 import type { Frame, Home } from "../frame/frame.js";
-import { concreteField, heldAs, heldChange, holding, fieldName } from "../frame/held.js";
+import { concreteField, heldAs, heldChange, holding, flagField } from "../frame/held.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
 import { fieldForm } from "../frame/bindings.js";
 import { capturedName, captureName, environmentPointer } from "./environment.js";
-import { flagField } from "../cleanup/entries.js";
 import {
     load,
     truth,
@@ -109,7 +108,7 @@ export function activation(
         }
         const row = rowAt(body.bindings, i);
         const type = fieldForm(link, row, field);
-        rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
+        rows.append(link.tree.fields.add(new StructField(field.field, type)));
     }
     const key = body.id;
     if (is<Id<ClosureKey>>(key) && routines.captured) {
@@ -222,7 +221,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
             const key = body.id;
             const kept = is<Id<ClosureKey>>(key) && frame.link.layout.environments.kept(key, captured);
             const input = kept ? method0(frame.link.tree, place, "take") : place;
-            args.append(named(frame.link.tree, fieldName(field.field), input));
+            args.append(named(frame.link.tree, field.field, input));
             continue;
         }
         const source = inputFor(sig, i);
@@ -230,7 +229,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
             if (field.guarded) {
                 ready = false;
             } else {
-                const key = fieldName(field.field);
+                const key = field.field;
                 const value = wrapperInput(reading, frame, source, new BindingRef(body.owner, i));
                 args.append(named(frame.link.tree, key, value));
                 continue;
@@ -238,7 +237,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
         }
         const make = typeValue(frame.link.tree, field.type);
         const value = invoke0(frame.link.tree, make);
-        args.append(named(frame.link.tree, fieldName(field.field), value));
+        args.append(named(frame.link.tree, field.field, value));
     }
     const outside = frame.environment;
     if (outside !== null && readsCaptured(frame, sig)) {
@@ -299,7 +298,7 @@ function inputField(
     const input = wrapperInput(reading, frame, source, id);
     const form = frameType(frame.link, reading.body.number);
     const storage = applied(frame.link, runtimePlaceat, form, target);
-    const place = member(frame.link.tree, storage, fieldName(field));
+    const place = member(frame.link.tree, storage, field);
     const fill = method1(frame.link.tree, place, "fill", input);
     frame.statement(new Evaluate(fill, true));
 }
