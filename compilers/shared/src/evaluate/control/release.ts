@@ -8,6 +8,7 @@ import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../../core/storage/layout.js";
 import {
+    type Site,
     FailedEnd,
     Possible,
     Replace,
@@ -324,7 +325,7 @@ function finishAction(machine: mut<Machine>, code: Verified, draining: Draining,
     while (is<Selected>(machine.top())) {
         machine.pop();
     }
-    const site = new FailedEnd(id);
+    const site: Site = new FailedEnd(id);
     machine.depart(code, site, draining.detached, error);
     const current = machine.top();
     if (!is<Draining>(current) || !current.departure.route.same(failed.route)) {

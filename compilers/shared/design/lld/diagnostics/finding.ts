@@ -42,7 +42,7 @@ export class Finding {
     /** [lld] Ordered applications at the use of the failed check, separate from related declaration sites. */
     applications: List<Application> | null;
 
-    private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
+    private constructor(span: Span, detail: owned<Detail>, evidence: owned<Related>) {
         design();
     }
 
@@ -109,8 +109,8 @@ export class Finding {
         code: Code<Difference>,
         span: Span,
         related: Span | null,
-        expected: Expected,
-        actual: Actual,
+        expected: owned<Expected>,
+        actual: owned<Actual>,
     ): Finding {
         design();
     }

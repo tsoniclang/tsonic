@@ -25,6 +25,7 @@ import {
     type LoopNext,
     loopStep,
     propagate,
+    advanceWaits,
     suspends,
 } from "../../core/bodies/walk.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
@@ -68,7 +69,7 @@ import {
     ScopeFrame,
 } from "../effects/frames.js";
 import { Outcome } from "../../core/bodies/verified.js";
-import { entered, nowhere, outcomeOf } from "../effects/outcome.js";
+import { advanceOutcome, entered, nowhere, outcomeOf } from "../effects/outcome.js";
 import { Continuations, routeOf, waitingReason } from "./continuations.js";
 import {
     afterOperation,
@@ -358,7 +359,7 @@ export class Forward<K, V> {
         rule: mut<R>,
         reports: mut<Reports>,
     ): boolean {
-        const outcome = outcomeOf(course, form);
+        const outcome = advanceOutcome(course, form);
         exchangeRow(this.outcomes, id.position, outcome);
         if (
             outcome.fails &&
@@ -367,7 +368,7 @@ export class Forward<K, V> {
             return false;
         }
         if (
-            suspends(form) &&
+            advanceWaits(form) &&
             !this.branch(course, new Passage(new Edge(id, wayClosed), null, true, false), rule, reports)
         ) {
             return false;

@@ -543,6 +543,7 @@ export class Forms {
     member(sides: Sides, owner: DeclarationId, id: DeclarationId): Family | null {
         const node = sides.bindings.definition(id);
         const data = sides.bindings.syntax().production(node);
+        const isStatic = beside(data);
         if (is<Constructor>(data)) {
             const found = sides.bindings.initializer(owner);
             return found === null ? null : sides.bindings.siblings(found);
@@ -555,9 +556,7 @@ export class Forms {
             return sides.bindings.operatorFamily(owner, group.slot);
         }
         const site = sides.bindings.nameNode(id);
-        const found = beside(data)
-            ? sides.bindings.staticMember(owner, site)
-            : sides.bindings.instanceMember(owner, site);
+        const found = isStatic ? sides.bindings.staticMember(owner, site) : sides.bindings.instanceMember(owner, site);
         return found === null ? null : sides.bindings.siblings(found);
     }
 

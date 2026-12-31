@@ -8,7 +8,7 @@ import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
 import {
     CopyTarget,
-    elementUse,
+    machineElementUse,
     EvaluationTarget,
     RequirementTarget,
     SlotTarget,
@@ -569,7 +569,7 @@ export class BodyEvidence implements Evidence {
 
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<MachineTarget>(target)) {
-            const access = elementUse(target);
+            const access = machineElementUse(target);
             // A miss can return null even if no element can exist.
             if (access === null || !access.use.takes || access.use.misses) {
                 return true;

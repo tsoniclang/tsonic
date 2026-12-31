@@ -152,8 +152,9 @@ export function hook(
     if (slots === null) {
         return;
     }
-    const body = codeOf(source, id).body.inputs;
-    machine.memory.write(slots, codeOf(source, id).body.rows.pool.at(body, 0).position, plainCell(value));
+    const destination: CodeId = id;
+    const callee = codeOf(source, destination);
+    machine.memory.write(slots, callee.body.rows.pool.at(callee.body.inputs, 0).position, plainCell(value));
     machine.push(new Hooked());
     begin(machine, source, id, slots, null);
 }
@@ -185,10 +186,12 @@ function enter(
     const target = call.target;
     const environment = is<ValueTarget>(target) ? functionOf(machine, source, from, target).environment : null;
     const seen = is<SlotTarget>(target) ? shown(machine, from, call) : null;
+    const destination: CodeId = id;
+    const callee = codeOf(source, destination);
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
         const taken = from.body.rows.taken.at(from.body.rows.pool.at(call.inputs, position));
-        const into = codeOf(source, id).body.rows.pool.at(codeOf(source, id).body.inputs, position);
-        const content = codeOf(source, id).body.rows.slots.at(into).content;
+        const into = callee.body.rows.pool.at(callee.body.inputs, position);
+        const content = callee.body.rows.slots.at(into).content;
         // Taking an owned constant with parts can exhaust the allocation allowance.
         const cell = lentConstant(taken, content) ?? take(machine, source, account, from, taken);
         if (cell === null) {
@@ -212,13 +215,13 @@ export function grow(machine: mut<Machine>, source: Source, account: mut<Account
     if (!account.takeSteps(1) || !account.takeElements(1)) {
         return;
     }
-    const id = growth.clone;
+    const id: CodeId = growth.clone;
     const slots = open(machine, source, account, id);
     if (slots === null) {
         return;
     }
-    const inputs = codeOf(source, id).body.inputs;
-    machine.memory.write(slots, codeOf(source, id).body.rows.pool.at(inputs, 0).position, growth.fill);
+    const callee = codeOf(source, id);
+    machine.memory.write(slots, callee.body.rows.pool.at(callee.body.inputs, 0).position, growth.fill);
     machine.push(new Calling(null, growth));
     begin(machine, source, id, slots, null);
 }

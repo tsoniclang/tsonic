@@ -925,11 +925,12 @@ export class Homes {
         if (!is<Call>(call) || immediateInput(program, selected, code, call, use) === null || !code.reached(maker)) {
             return false;
         }
-        const op = code.body.row(maker).operation;
+        const instruction = code.body.row(maker);
+        const op = instruction.operation;
         if (!is<Arithmetic | Unary | Not | Compare | Test | Call>(op)) {
             return false;
         }
-        const value = filled(code.body, op);
+        const value = filled(code.body, instruction.operation);
         if (value === null || !isTemporary(code.body.slot(value)) || !isTemporary(code.body.slot(loan))) {
             return false;
         }

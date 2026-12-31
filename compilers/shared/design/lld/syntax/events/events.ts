@@ -64,7 +64,7 @@ export class Completions {
         design();
     }
 
-    leaf(this: mut<Completions>, data: Content, span: Span): void {
+    leaf(this: mut<Completions>, data: owned<Content>, span: Span): void {
         design();
     }
 

@@ -4,7 +4,16 @@ import { issuePATTERN01 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    move,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
 import { ArrayLiteral } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -123,12 +132,12 @@ export class Steps {
         context: mut<Context>,
         rows: mut<TypedRows>,
         node: NodeId,
-        action: Action,
+        action: owned<Action>,
         reports: mut<Reports>,
     ): void {
-        const id = rows.statement(node, action);
         const root = installed(action);
         const kept = is<Evaluation>(action) ? null : root;
+        const id = rows.statement(node, move(action));
         const site = context.bindings.syntax().span(node);
         const temporary = root !== null && leaves(context, rows, this.first, kept);
         if (temporary) {
@@ -139,12 +148,14 @@ export class Steps {
         }
         this.first = rows.expressions.count();
         this.statements.append(id);
-        if (!holds(context, rows, action)) {
+        const stored: borrow<Action> = rows.statements.at(id).action;
+        if (!holds(context, rows, stored)) {
             return;
         }
-        rows.hold(id);
         // What a name holds belongs to the block around the pattern.
-        if (!is<Declaration>(action) || rows.locals.at(action.local).name === null) {
+        const unnamed = !is<Declaration>(stored) || rows.locals.at(stored.local).name === null;
+        rows.hold(id);
+        if (unnamed) {
             context.exits.hold();
         }
     }

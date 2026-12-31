@@ -378,6 +378,7 @@ class Search {
 
     private visit(this: mut<Search>, id: OperationId): void {
         const row = this.body.rows.operations.at(id).operation;
+        const operation: borrow<Operation> = row;
         if (is<Choose>(row)) {
             this.choose(id, row);
             return;
@@ -399,7 +400,7 @@ class Search {
             this.reached = false;
             return;
         }
-        const blocks = blocksOf(row);
+        const blocks = blocksOf(operation);
         let count = rowCount(blocks);
         if (count === 0) {
             this.reached = this.evidence.completes(id);

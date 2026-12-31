@@ -7,7 +7,7 @@
 
 import { design } from "../design.js";
 import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production } from "../platform/vocabulary.js";
-import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
 export class DiagnosticCode implements ImplicitlyCopyable {
     readonly name: SourceCode;
@@ -72,7 +72,7 @@ export class Difference implements ImplicitlyCopyable {
     readonly expected: Expected;
     readonly actual: Actual;
 
-    constructor(code: DiagnosticCode, expected: Expected, actual: Actual) {
+    constructor(code: DiagnosticCode, expected: owned<Expected>, actual: owned<Actual>) {
         design();
     }
 }

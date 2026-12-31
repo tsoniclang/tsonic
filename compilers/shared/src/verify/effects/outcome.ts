@@ -1,4 +1,4 @@
-import { cloneOf, ListAction, machineFails, MachineTarget, Resize } from "../../core/operations/machine.js";
+import { ListAction, machineFails, MachineTarget, Resize } from "../../core/operations/machine.js";
 import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, Call, CopyTarget, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
@@ -54,13 +54,13 @@ function callOutcome(course: Course, row: Call): Outcome {
         const operation = target.operation;
         if (is<ListAction>(operation) && is<Resize>(operation.action)) {
             // No new element may be needed, even if the selected copy cannot return.
-            const clone = cloneOf(operation);
+            const clone = operation.action.clone;
             return continuing(clone === null ? course.opens() : course.fails(clone));
         }
         const fails = machineFails(operation, row.inputs.count);
         return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false);
     }
-    const external = externalOfTarget(target);
+    const external = externalOfTarget(row.target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
     return new Outcome(true, fails, course.evidence.returns(target, calleeOf(course.body, row)));
@@ -81,6 +81,10 @@ export function readPlace(operation: Operation): PlaceId | null {
 }
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
+export function advanceOutcome(course: Course, operation: Advance): Outcome {
+    return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));
+}
+
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) {
         return callOutcome(course, operation);
@@ -101,7 +105,7 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         return new Outcome(true, course.executionMayFail(task), result === null || !course.evidence.isNever(result));
     }
     if (is<Advance>(operation)) {
-        return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));
+        return advanceOutcome(course, operation);
     }
     if (is<Split>(operation)) {
         return continuing(operation.fails && !course.before());

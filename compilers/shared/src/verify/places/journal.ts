@@ -163,8 +163,8 @@ class Noted implements ImplicitlyCopyable {
     readonly entry: Entry;
     readonly point: uint32 | null;
 
-    constructor(entry: Entry, point: uint32 | null) {
-        this.entry = entry;
+    constructor(entry: owned<Entry>, point: uint32 | null) {
+        this.entry = move(entry);
         this.point = point;
     }
 }
@@ -195,8 +195,8 @@ export class Journal {
         appendRow(this.entries, new Noted(finding, null));
     }
 
-    note(this: mut<Journal>, point: uint32, entry: Entry): void {
-        appendRow(this.entries, new Noted(entry, point));
+    note(this: mut<Journal>, point: uint32, entry: owned<Entry>): void {
+        appendRow(this.entries, new Noted(move(entry), point));
     }
 
     rewind(this: mut<Journal>, count: uint32): void {

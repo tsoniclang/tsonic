@@ -3,7 +3,7 @@ import { slotClone } from "../../syntax/tokens/operators.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Annotations } from "../inputs/type-syntax.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
-import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
+import { contractExternalClass, contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { typeParameterCount, headOf } from "../../names/bindings/inputs.js";
 import { TypeBinder, typeSource } from "../../names/declarations/symbol.js";
@@ -262,7 +262,7 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 if (!threadClaim(bindings, types, claim, claimSite, reports)) {
                     return null;
                 }
-                if (claimSite.same(name) && !externalClass(declaration)) {
+                if (claimSite.same(name) && !declaration.role.same(contractExternalClass)) {
                     appendRow(claims, move(claim));
                 }
                 continue;

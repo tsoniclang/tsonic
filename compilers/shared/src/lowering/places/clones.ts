@@ -56,16 +56,18 @@ export interface Components {
 
 function source(builder: mut<Builder>, input: SlotId, part: FieldStep | ArmStep | null, lent: boolean): PlaceId {
     let path = new IdList<Step>();
-    const type = builder.rows.slots.at(input).type;
+    let type = builder.rows.slots.at(input).type;
     path.append(builder.rows.steps.add(new TargetStep(type)));
     if (part !== null) {
-        path.append(builder.rows.steps.add(part));
+        const step: Step = part;
+        type = stepType(step);
+        path.append(builder.rows.steps.add(step));
         if (lent) {
-            path.append(builder.rows.steps.add(new TargetStep(stepType(part))));
+            path.append(builder.rows.steps.add(new TargetStep(type)));
         }
     }
     const steps = builder.rows.pool.run(path);
-    return builder.rows.places.add(new Place(input, steps, part === null ? type : stepType(part)));
+    return builder.rows.places.add(new Place(input, steps, type));
 }
 
 class Construction {
@@ -101,9 +103,9 @@ class Construction {
         const lent = this.parts.lent(position);
         const target = this.parts.target(position);
         const origin = this.origin;
-        const type = stepType(part);
         const scope = builder.root;
         const place = source(builder, this.input, part, lent);
+        const type = builder.rows.places.at(place).type;
         if (target !== null) {
             nodes.expression(builder, origin, type);
         }

@@ -9,7 +9,15 @@ import type { ClosureId, DeliveryId, DeliveryKey, InstanceId, InstanceKey } from
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
 import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import {
     kindString,
@@ -118,8 +126,8 @@ export class TypeEdge implements ImplicitlyCopyable {
     readonly exposure: boolean;
     readonly access: PassingMode | null;
 
-    constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
-        this.path = path;
+    constructor(path: owned<PartPath>, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
+        this.path = move(path);
         this.type = type;
         this.access = access;
         this.owned = access !== null && access.owned() && !signature;

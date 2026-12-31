@@ -44,6 +44,10 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
     design();
 }
 
+export function advanceWaits(operation: Advance): boolean {
+    design();
+}
+
 export function suspends(operation: Operation): boolean {
     design();
 }

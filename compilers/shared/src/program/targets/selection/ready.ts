@@ -136,7 +136,8 @@ function retained(program: Program, code: Verified, takes: Uint32Vector, result:
         if (next === 0 || next === 0xffff_ffff) {
             return true;
         }
-        const op = code.body.row(new Id<OperationRow>(next - 1)).operation;
+        const instruction = code.body.row(new Id<OperationRow>(next - 1));
+        const op = instruction.operation;
         if (is<Await | Background>(op) || (is<Leave>(op) && is<ReturnExit>(op.exit))) {
             return false;
         }
@@ -147,7 +148,7 @@ function retained(program: Program, code: Verified, takes: Uint32Vector, result:
         if (!is<Move | Write | Widen>(op)) {
             return true;
         }
-        const filledSlot = filled(code.body, op);
+        const filledSlot = filled(code.body, instruction.operation);
         if (filledSlot === null) {
             return true;
         }

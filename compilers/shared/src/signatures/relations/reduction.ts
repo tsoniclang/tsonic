@@ -105,7 +105,8 @@ class Positions {
 
     private descend(term: TypeId, pending: mut<List<Search>>): void {
         const types = this.headers.types();
-        const shape = types.at(term).shape;
+        const definition: borrow<TypeRow> = types.at(term);
+        const shape = definition.shape;
         if (is<Claim>(shape)) {
             const owner = types.nominalOwner(shape.contract);
             for (let i: uint32 = 0; i < types.argumentCount(shape.contract); i += 1) {
@@ -118,11 +119,11 @@ class Positions {
         if (is<Application | ConstructorType | StaticCalculation>(shape)) {
             return;
         }
-        const extra = singleChild(shape);
+        const extra = singleChild(definition.shape);
         if (extra !== null) {
             appendRow<Search>(pending, extra);
         }
-        const parts = children(shape);
+        const parts = children(definition.shape);
         if (parts !== null) {
             for (let i: uint32 = 0; i < parts.count; i += 1) {
                 appendRow<Search>(pending, types.argument(parts, i));
@@ -320,13 +321,14 @@ class Reduction {
         if (this.answers.lookup(0, key.position) !== null) {
             return true;
         }
-        const shape = this.headers.types().at(key).shape;
+        const definition: borrow<TypeRow> = this.headers.types().at(key);
+        const shape = definition.shape;
         if (!this.headers.types().open(key) || is<ConstructorType>(shape)) {
             this.complete(key, key);
             return true;
         }
-        const parts = children(shape);
-        const extra = singleChild(shape);
+        const parts = children(definition.shape);
+        const extra = singleChild(definition.shape);
         if (parts === null && extra === null) {
             this.complete(key, key);
             return true;

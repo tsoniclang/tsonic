@@ -379,7 +379,7 @@ export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly action: Action;
 
-    constructor(node: NodeId, action: Action) {
+    constructor(node: NodeId, action: owned<Action>) {
         design();
     }
 }

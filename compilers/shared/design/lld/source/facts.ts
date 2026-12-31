@@ -7,7 +7,7 @@
 import { design } from "../design.js";
 import { type Condition, None, Required, Stated } from "./conditions.js";
 import { SourceText } from "../platform/text.js";
-import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
 // Separate location keys for writable loans, writable slices and shared loans of interior storage.
 export class NativeSlots implements ImplicitlyCopyable {
@@ -486,7 +486,7 @@ export class Statement implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly fact: Fact;
 
-    constructor(subject: Subject, position: uint32, fact: Fact) {
+    constructor(subject: Subject, position: uint32, fact: owned<Fact>) {
         design();
     }
 }

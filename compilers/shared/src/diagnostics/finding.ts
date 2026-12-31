@@ -54,10 +54,10 @@ export class Finding {
     private requests: uint32 | null;
     applications: List<Application> | null;
 
-    private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
+    private constructor(span: Span, detail: owned<Detail>, evidence: owned<Related>) {
         this.span = span;
         this.site = span;
-        this.detail = detail;
+        this.detail = move(detail);
         this.evidence = move(evidence);
         this.requests = null;
         this.applications = null;
@@ -136,10 +136,10 @@ export class Finding {
         code: Code<Difference>,
         span: Span,
         related: Span | null,
-        expected: Expected,
-        actual: Actual,
+        expected: owned<Expected>,
+        actual: owned<Actual>,
     ): Finding {
-        return new Finding(span, new Difference(code.diagnostic, expected, actual), related);
+        return new Finding(span, new Difference(code.diagnostic, move(expected), move(actual)), related);
     }
 
     static advised(advice: Advice, span: Span, related: Span | null): Finding {

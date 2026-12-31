@@ -7,7 +7,15 @@ import { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Library, ThreadCapability } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
-import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import {
+    move,
+    type owned,
+    is,
+    type ImplicitlyCopyable,
+    type borrow,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, rowAt, type List } from "../../platform/list.js";
 import {
     Kind,
@@ -597,9 +605,9 @@ export class TypeRow implements ImplicitlyCopyable {
 
     readonly contract: ValueContract | null;
 
-    constructor(shape: Type, open: boolean, patterned: boolean, contract: ValueContract | null) {
+    constructor(shape: owned<Type>, open: boolean, patterned: boolean, contract: ValueContract | null) {
         this.contract = contract;
-        this.shape = shape;
+        this.shape = move(shape);
         this.open = open;
         this.patterned = patterned;
     }

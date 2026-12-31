@@ -225,7 +225,8 @@ export function publishLayouts(
         if (!is<AggregateConstant | FilledConstant>(value)) {
             continue;
         }
-        const type = storedType(value);
+        const constant: Constant = value;
+        const type = storedType(constant);
         if (!rows.hasEvidence(type)) {
             layouts.include(headers, type);
         }
