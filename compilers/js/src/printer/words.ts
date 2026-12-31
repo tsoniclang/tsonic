@@ -8,106 +8,151 @@ import type { Writer } from "./writer.js";
 
 // ECMAScript §§12.7.2, 13.1.1 and 14.1.1. A Unicode escape cannot make a reserved binding legal.
 export function escaped(text: string): string | null {
-    switch (text) {
-        case "arguments":
-            return "_arguments";
-        case "await":
-            return "_await";
-        case "break":
-            return "_break";
-        case "case":
-            return "_case";
-        case "catch":
-            return "_catch";
-        case "class":
-            return "_class";
-        case "const":
-            return "_const";
-        case "continue":
-            return "_continue";
-        case "debugger":
-            return "_debugger";
-        case "default":
-            return "_default";
-        case "delete":
-            return "_delete";
-        case "do":
-            return "_do";
-        case "else":
-            return "_else";
-        case "enum":
-            return "_enum";
-        case "eval":
-            return "_eval";
-        case "export":
-            return "_export";
-        case "extends":
-            return "_extends";
-        case "false":
-            return "_false";
-        case "finally":
-            return "_finally";
-        case "for":
-            return "_for";
-        case "function":
-            return "_function";
-        case "if":
-            return "_if";
-        case "implements":
-            return "_implements";
-        case "import":
-            return "_import";
-        case "in":
-            return "_in";
-        case "instanceof":
-            return "_instanceof";
-        case "interface":
-            return "_interface";
-        case "let":
-            return "_let";
-        case "new":
-            return "_new";
-        case "null":
-            return "_null";
-        case "package":
-            return "_package";
-        case "private":
-            return "_private";
-        case "protected":
-            return "_protected";
-        case "public":
-            return "_public";
-        case "return":
-            return "_return";
-        case "static":
-            return "_static";
-        case "super":
-            return "_super";
-        case "switch":
-            return "_switch";
-        case "this":
-            return "_this";
-        case "throw":
-            return "_throw";
-        case "true":
-            return "_true";
-        case "try":
-            return "_try";
-        case "typeof":
-            return "_typeof";
-        case "var":
-            return "_var";
-        case "void":
-            return "_void";
-        case "while":
-            return "_while";
-        case "with":
-            return "_with";
-        case "yield":
-            return "_yield";
-        default:
-            return null;
+    if (text === "arguments") {
+        return "_arguments";
     }
+    if (text === "await") {
+        return "_await";
+    }
+    if (text === "break") {
+        return "_break";
+    }
+    if (text === "case") {
+        return "_case";
+    }
+    if (text === "catch") {
+        return "_catch";
+    }
+    if (text === "class") {
+        return "_class";
+    }
+    if (text === "const") {
+        return "_const";
+    }
+    if (text === "continue") {
+        return "_continue";
+    }
+    if (text === "debugger") {
+        return "_debugger";
+    }
+    if (text === "default") {
+        return "_default";
+    }
+    if (text === "delete") {
+        return "_delete";
+    }
+    if (text === "do") {
+        return "_do";
+    }
+    if (text === "else") {
+        return "_else";
+    }
+    if (text === "enum") {
+        return "_enum";
+    }
+    if (text === "eval") {
+        return "_eval";
+    }
+    if (text === "export") {
+        return "_export";
+    }
+    if (text === "extends") {
+        return "_extends";
+    }
+    if (text === "false") {
+        return "_false";
+    }
+    if (text === "finally") {
+        return "_finally";
+    }
+    if (text === "for") {
+        return "_for";
+    }
+    if (text === "function") {
+        return "_function";
+    }
+    if (text === "if") {
+        return "_if";
+    }
+    if (text === "implements") {
+        return "_implements";
+    }
+    if (text === "import") {
+        return "_import";
+    }
+    if (text === "in") {
+        return "_in";
+    }
+    if (text === "instanceof") {
+        return "_instanceof";
+    }
+    if (text === "interface") {
+        return "_interface";
+    }
+    if (text === "let") {
+        return "_let";
+    }
+    if (text === "new") {
+        return "_new";
+    }
+    if (text === "null") {
+        return "_null";
+    }
+    if (text === "package") {
+        return "_package";
+    }
+    if (text === "private") {
+        return "_private";
+    }
+    if (text === "protected") {
+        return "_protected";
+    }
+    if (text === "public") {
+        return "_public";
+    }
+    if (text === "return") {
+        return "_return";
+    }
+    if (text === "static") {
+        return "_static";
+    }
+    if (text === "super") {
+        return "_super";
+    }
+    if (text === "switch") {
+        return "_switch";
+    }
+    if (text === "this") {
+        return "_this";
+    }
+    if (text === "throw") {
+        return "_throw";
+    }
+    if (text === "true") {
+        return "_true";
+    }
+    if (text === "try") {
+        return "_try";
+    }
+    if (text === "typeof") {
+        return "_typeof";
+    }
+    if (text === "var") {
+        return "_var";
+    }
+    if (text === "void") {
+        return "_void";
+    }
+    if (text === "while") {
+        return "_while";
+    }
+    if (text === "with") {
+        return "_with";
+    }
+    if (text === "yield") {
+        return "_yield";
+    }
+    return null;
 }
 
 // An IdentifierName of ECMAScript.
