@@ -278,19 +278,28 @@ export function cursorDecisions(api) {
 
     // for await uses the producer protocol. Its request carries exhaustion directly.
     const source = `
+        function* numbers(): Sequence<int32> { yield 2; }
         async function* values(): AsyncSequence<int32> { yield 1; }
         export async function run(): Task<int32> {
-            for await (const item of values()) { return item; }
-            return 0;
+            let total: int32 = 0;
+            for (const n of numbers()) total += n;
+            for await (const item of values()) { return total + item; }
+            return total;
         }
     `;
     const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
     const checked = api.checkSource(build(api, project));
     assert.deepEqual(checked.diagnostics, []);
     const body = api.textBody(api.textSelection(checked.assembly, "run"), "run", null);
-    const row = body.rows.statements.find(row => api.variantStatement(row.kind) === "Traversal");
+    const producers = body.rows.statements.filter(row => api.variantStatement(row.kind) === "Traversal");
+    assert.equal(producers.length, 2);
+    for (const { kind } of producers) {
+        const loop = kind.value;
+        assert.equal(api.variantProtocol(loop.protocol), "Producer");
+        assert.equal(api.textBinding(body, loop.source.save.position).suggestion, "sequence");
+    }
+    const row = producers.find(row => row.kind.value.waiting !== null);
     const loop = row.kind.value;
-    assert.equal(api.variantProtocol(loop.protocol), "Producer");
     assert.ok(loop.waiting);
     const request = row.events[loop.request.phase];
     assert.deepEqual(request.point, loop.request);

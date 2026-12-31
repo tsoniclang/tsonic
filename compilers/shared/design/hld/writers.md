@@ -808,6 +808,8 @@ Shared supplies the logical package and source path without the final TypeScript
 
 Keep authored names. For an anonymous shape prefer a selected alias, then a local alias, then its field names. Only applications that meet in one native scope need their closed arguments to distinguish them. For a saved call result try its authored destination (local, field or parameter), a noun from the operation, the result type, then the operation followed by the word result. An element can take the singular of its collection. Shared supplies the ordered choices. Keep an authored name intact. Join generated words in the native style of the target. An added input starts with its role, for example `executor`. A spelling never justifies an extra copy or alters when an expression runs.
 
+A retained external adapter uses the written parameter names of its selected overload. Read `External.parameterName` in signature input order. A receiver or an input without a single identifier has no parameter spelling. Choose its native name by role. An internal alias for an omitted input in a described module has no name in the module and cannot supply a type spelling. Identify it from the declaration, never from a prefix.
+
 A writer knows which names meet after native spelling. Reserve authored names first. Try each choice before adding a number. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
 
 ## Loop labels

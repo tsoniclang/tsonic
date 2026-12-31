@@ -63,7 +63,7 @@ import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
 import { type Immediate, makerOf, ready, type ReadyTasks } from "../../../src/program/targets/selection/ready.js";
-import type { Assembly, Program } from "../../../src/program/rows/program.js";
+import type { AliasName, Assembly, Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
@@ -365,6 +365,21 @@ export function requirementCount(program: Program, position: uint32): uint32 {
 export function requirement(program: Program, position: uint32, slot: uint32): string | null {
     const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
     return program.rows.requirements.at(program.rows.pool.at<Requirement>(layout.requirements, slot)).external;
+}
+
+export function nativeParameterName(program: Program, position: uint32, input: uint32): string | null {
+    return program.rows.externals.at(new Id<ExternalKey>(position)).parameterName(input);
+}
+
+export function aliasesNamed(program: Program, name: string): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < program.rows.aliasNames.count(); i += 1) {
+        const alias = program.rows.aliasNames.at(new Id<AliasName>(i));
+        if (program.name(alias.declaration) === name) {
+            count += 1;
+        }
+    }
+    return count;
 }
 
 export function externalOverload(program: Program, position: uint32): uint32 {
