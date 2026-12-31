@@ -5,7 +5,7 @@ import type { Binding } from "../../tree/binding.js";
 import { Parts, type ImportNames } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "../files.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { arrowType, generics, printType, published, renderType } from "../types.js";
+import { arrowType, generics, inputType, printType, published, renderType } from "../types.js";
 import { queues } from "../release/work.js";
 import { driverModule } from "../driver.js";
 import { binding } from "../names.js";
@@ -391,7 +391,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text("a");
         out.text(decimal(i));
         out.text(": ");
-        printType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
+        inputType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
     }
     out.text(") -> ");
     if (fails) {

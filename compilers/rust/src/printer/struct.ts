@@ -25,7 +25,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { declaredLifetimes, lifetimeArguments } from "./names.js";
-import { closeCall, generics, openCall, printType, renderType, typeParameters } from "./types.js";
+import { closeCall, generics, openCall, inputType, printType, renderType, typeParameters } from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -398,7 +398,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text(!dispatch && call !== null && n >= call.count ? ", _a" : ", a");
         out.text(decimal(n));
         out.text(": ");
-        printType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
+        inputType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
     }
     out.text(item.plain ? ") -> " : ") -> Result<");
     printType(out, tree, item.result);

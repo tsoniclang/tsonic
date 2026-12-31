@@ -34,7 +34,28 @@ A later input can write or fail. A local can have been overwritten before the ca
 
 ### The lifetimes of a struct and of a signature
 
-The struct of a class or a record names one lifetime for each loan that it holds, and takes over every name of the types inside of it:
+A struct names the independent lifetimes of its fields. Start with a distinct
+name for each loan and the names of each nested type. Give read loans a
+common name only where shared proves the loans are used together through
+the holder. This requires that no field can supply a loan used independently
+of the other fields or be replaced with a loan of a different extent.
+Every supporting place must remain available through the last use of
+any sibling, including through calls and back edges. For example, if
+`b` can change before the final read of `pair.left` in the backing test
+`rule-40a-l14`, keep the loans of `a` and `b` separate. The absence of
+an escaping result alone does not establish this property. Rust
+must also be able to shorten every lifetime in the group. Public or unknown
+uses, a loan taken out of the holder, and a lifetime fixed by an exclusive
+reference or opaque representation keep their independent names. Never
+join an address to a lifetime behind an exclusive reference. An owned
+field can carry several such independent names into its enclosing struct.
+When no such separation is needed, two fields read only through the same
+holder can use a single name. Shared currently supplies no such proof, so the writer keeps separate names.
+
+    struct Inspection<'a> { left: &'a Text, right: &'a Text }
+
+For example, when a loan of the left field is returned separately, or the
+stored type fixes its inner lifetime, keep the distinctions below.
 
     struct Pair<'a, 'b> { left: &'a Text, right: &'b Text }
     struct W<'a, 'b> { x: &'a mut H<'b> }
@@ -59,7 +80,13 @@ A signature names the lifetimes of its result and gives them to the inputs that 
 
 A result that is a reference names its content apart from its address if it is exclusive, or if an exclusive reference or a native type fixes a lifetime inside of it. Another reference for reading keeps one name, because Rust shortens what is inside. Where the binding does not say the field, all names of the result are one.
 
-A name that no result needs is not written. Types say `'_` for it, once for each lifetime of the struct, and a reference says nothing. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
+In an input or local type, omit a whole list of inferred lifetime arguments.
+Retain every position when any argument binds a name. Spell all inferred
+positions as `'_` in a result or implementation header. Keep required
+object lifetime bounds, permanent lifetimes and explicit reference
+relationships. Use short lower-case names in order of first occurrence.
+The number of distinct lifetimes follows from the required relationships,
+without a fixed limit. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
 
 This holds for functions, methods, traits and function types. A trait object has one lifetime for its content, so a method of a trait whose result comes out of its receiver has one name for everything. The wrapper of a public entry names the same lifetimes as the function that it calls where it lends a reference, and one name otherwise.
 

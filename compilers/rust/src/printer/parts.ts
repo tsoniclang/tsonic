@@ -41,7 +41,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
-import { printType } from "./types.js";
+import { inputType } from "./types.js";
 import { assembledPart } from "./access.js";
 import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName, payloadBinding } from "./names.js";
@@ -236,7 +236,7 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     const annotation = row.annotation;
     if (annotation !== null) {
         out.text(": ");
-        printType(out, tree, annotation);
+        inputType(out, tree, annotation);
     }
     out.text(" = ");
     const arm = row.variant;
@@ -282,7 +282,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     out.text("let mut ");
     out.text(name);
     out.text(": Option<");
-    printType(out, tree, row.variable.type);
+    inputType(out, tree, row.variable.type);
     out.text("> = ");
     if (initial !== null) {
         out.text("Some(");
@@ -395,7 +395,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     const type = row.annotation;
     if (type !== null) {
         out.text("let _: ");
-        printType(out, tree, type);
+        inputType(out, tree, type);
         out.text(" = ");
         return expression(out, tree, row.value);
     }

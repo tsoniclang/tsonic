@@ -261,7 +261,7 @@ export function insideCount(program: Program, layout: Layout, type: TypeId): uin
     design();
 }
 
-/** [lld] Walk the fields in order up to this one. */
+/** [lld] Number fields in order. Reuse the first common name only for read loans proven by shared to have no independent use or replacement and live unchanged backing through every sibling use, with covariant Rust representation. Keep independent ranges for mutable or invariant contents and for unknown facts. The current shared interface provides no sibling proof. Preserve distinct names. The last position yields the resulting arity. */
 export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, position: uint32): FieldLifetimes {
     design();
 }

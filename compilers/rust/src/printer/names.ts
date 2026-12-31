@@ -1,3 +1,4 @@
+import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
 import { appendRow } from "@platform/list";
 import { Authored } from "./files.js";
@@ -22,16 +23,12 @@ export function lifetimeName(number: uint32): string {
     if (number === 0) {
         return "'_";
     }
-    if (number === 1) {
-        return "'a";
-    }
-    if (number === 2) {
-        return "'b";
-    }
-    if (number === 3) {
-        return "'c";
-    }
-    return number === 4 ? "'d" : concat("'l", decimal(number));
+    // A second pass through the alphabet adds a numeric suffix. It
+    // cannot produce a Rust keyword or collide with a single letter.
+    const offset: uint32 = (number - 1) % 26;
+    const letter = sliceUnits("abcdefghijklmnopqrstuvwxyz", offset, offset + 1) ?? "a";
+    const name = concat("'", letter);
+    return number <= 26 ? name : concat(name, decimal((number - 1) / 26 + 1));
 }
 
 export function declaredLifetimes(count: uint32): string {

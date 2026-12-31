@@ -11,7 +11,7 @@ import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
 import { type Export, Module, Notice } from "../tree/item.js";
-import { printType } from "../printer/types.js";
+import { inputType } from "../printer/types.js";
 import { NestedBlocks, Writer } from "../printer/writer.js";
 import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
@@ -303,7 +303,7 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         let writer = new Writer(blocks);
         writer.surface = true;
-        printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
+        inputType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
         appendRow(row.types, writer.finish());
     }
     return move(row);

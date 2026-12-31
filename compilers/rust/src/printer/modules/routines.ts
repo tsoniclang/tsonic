@@ -9,7 +9,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
 import { binding, lifetimeArguments, lifetimeName } from "../names.js";
-import { argumentsOf, generics, parameter, printType, typeParameters } from "../types.js";
+import { argumentsOf, generics, parameter, inputType, printType, typeParameters } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
@@ -197,7 +197,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
             out.callerName = binding(tree, input.name);
             out.beginExecutor();
             out.text(": ");
-            printType(out, tree, input.type);
+            inputType(out, tree, input.type);
         } else {
             parameter(out, tree, input);
         }
@@ -343,7 +343,7 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
         out.text("a");
         out.text(decimal(i));
         out.text(": ");
-        printType(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).type);
+        inputType(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).type);
     }
     out.text(") -> ");
     printType(out, tree, row.result);

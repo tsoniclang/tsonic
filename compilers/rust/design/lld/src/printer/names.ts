@@ -4,6 +4,7 @@
  * Mark each source occurrence before the printer resolves optional line breaks.
  * Use the word of the particular source arm in a match pattern.
  * Only a real unused environment is a wildcard, irrespective of the words chosen for projections.
+ * Use short lower-case lifetime names in declaration order without imposing an arity limit.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

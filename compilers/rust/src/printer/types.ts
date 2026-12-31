@@ -39,7 +39,7 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     }
     out.text(binding(tree, row.name));
     out.text(": ");
-    printType(out, tree, row.type);
+    inputType(out, tree, row.type);
 }
 
 // The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
@@ -50,8 +50,10 @@ class Names implements ImplicitlyCopyable {
     readonly several: uint32 | null;
 
     readonly permanent: boolean;
+    readonly inferred: boolean;
 
-    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean) {
+    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
+        this.inferred = inferred;
         this.permanent = permanent;
         this.address = address;
         this.content = content;
@@ -60,7 +62,7 @@ class Names implements ImplicitlyCopyable {
 
     // Behind a reference.
     inside(): Names {
-        return new Names(this.content, this.content, this.several, this.permanent);
+        return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
     }
 
     // A value that holds its loan itself has one name for both.
@@ -71,6 +73,16 @@ class Names implements ImplicitlyCopyable {
 
 function namedArguments(tree: Tree, type: Type, names: Names): string {
     const several = names.several;
+    if (
+        names.inferred &&
+        !names.permanent &&
+        !type.permanent &&
+        names.address === 0 &&
+        names.content === 0 &&
+        several === null
+    ) {
+        return "";
+    }
     if (several === null || type.lifetimes < 2) {
         return lifetimeArguments(type.lifetimes, names.one());
     }
@@ -97,18 +109,27 @@ function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, 
     out.text("]");
 }
 
+export function inputType(out: mut<Writer>, tree: Tree, type: Type): void {
+    spellType(out, tree, type, type.bound, true);
+}
+
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     renderType(out, tree, type, type.bound);
 }
 
 // The lifetimes that a function with this result declares, with their brackets.
 export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>): void {
+    typeArguments(out, tree, args, false);
+}
+
+function typeArguments(out: mut<Writer>, tree: Tree, args: Run<Type>, inferred: boolean): void {
     out.text("<");
     for (let i: uint32 = 0; i < args.count; i += 1) {
         if (i !== 0) {
             out.text(", ");
         }
-        printType(out, tree, tree.types.at(tree.types.item(args, i)));
+        const argument = tree.types.at(tree.types.item(args, i));
+        spellType(out, tree, argument, argument.bound, inferred);
     }
     out.text(">");
 }
@@ -137,10 +158,14 @@ function quantifier(result: Type): string {
 }
 
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
+    spellType(out, tree, type, bound, false);
+}
+
+function spellType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean, inferred: boolean): void {
     const address: uint32 = bound && type.address ? type.letter : 0;
     const content: uint32 = bound && type.content ? type.inside : 0;
     const several: uint32 | null = bound && type.content ? type.names : null;
-    render(out, tree, type, new Names(address, content, several, type.permanent));
+    render(out, tree, type, new Names(address, content, several, type.permanent, inferred));
 }
 
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
@@ -152,7 +177,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
         const box = type.name === "boxed-object";
         out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
-        render(out, tree, tree.types.at(inner), new Names(0, 0, null, false));
+        render(out, tree, tree.types.at(inner), new Names(0, 0, null, false, names.inferred));
         if (type.lifetimes !== 0) {
             out.text(concat(" + ", names.one()));
         } else if (!box) {
@@ -187,7 +212,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
                 out,
                 tree,
                 tree.types.at(target),
-                bound ? new Names(1, 1, null, false) : new Names(0, 0, null, false),
+                bound ? new Names(1, 1, null, false, names.inferred) : new Names(0, 0, null, false, names.inferred),
             );
         }
         out.text(">");
@@ -209,7 +234,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     }
     const actuals = type.actuals;
     if (actuals !== null) {
-        argumentsOf(out, tree, actuals);
+        typeArguments(out, tree, actuals, names.inferred);
         return;
     }
     out.text(namedArguments(tree, type, names));
@@ -248,7 +273,7 @@ function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void 
         if (names && i === 0 && row.scoped && group !== null) {
             out.text(concat("&", concat(tree.types.at(group).name, "<'scope, '_>")));
         } else {
-            printType(out, tree, type);
+            inputType(out, tree, type);
         }
     }
 }

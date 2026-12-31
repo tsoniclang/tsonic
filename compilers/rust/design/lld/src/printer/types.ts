@@ -21,6 +21,12 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     design();
 }
 
+/** [lld] For a parameter or local annotation omit all-inferred path lifetimes. Keep every position in a mixed list, and preserve every object bound. */
+export function inputType(out: mut<Writer>, tree: Tree, type: Type): void {
+    design();
+}
+
+/** [lld] Results and other explicit type contexts preserve anonymous lifetime positions. */
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
