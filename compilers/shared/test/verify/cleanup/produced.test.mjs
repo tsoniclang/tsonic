@@ -59,7 +59,7 @@ test("a shared inner finalizer resumes the caller that entered the outer finaliz
 export function run(c: boolean): int32 {
     try { if (c) return 1; throw new Error("other"); }
     finally {
-        try { if (c) return 2; }
+        try { if (c) throw new Error("replacement"); }
         finally { let local = 3; }
     }
 }`),
@@ -67,12 +67,12 @@ export function run(c: boolean): int32 {
     );
 });
 
-test("a continue displaced by an unconditional break still names the update phase", () => {
+test("a continue displaced by an unconditional throw still names the update phase", () => {
     assert.equal(
         source(`
 export function run(): int32 {
     for (let i = 0; i < 3; i += 1) {
-        try { continue; } finally { break; }
+        try { continue; } finally { throw new Error("step"); }
     }
     return 1;
 }`),

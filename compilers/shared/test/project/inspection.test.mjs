@@ -489,3 +489,35 @@ test("a proof of an uncalled generic definition does not publish a concrete inst
         assert.equal(info.actuals.length, 0);
     }
 });
+
+test("jumps out of finally are refused at the complete statement, including dead paths", () => {
+    const loop = body => `export function run(): void { outer: while (true) { try {} finally { ${body} } } }`;
+    for (const [source, jump] of [
+        ["export function f(): int32 { try { return 0; } finally { return 7; } }", "return 7;"],
+        ["export function f(): void { try {} finally { { return; } } }", "return;"],
+        [loop("break;"), "break;"],
+        [loop("continue;"), "continue;"],
+        [loop("while (true) { break outer; }"), "break outer;"],
+        [loop("while (true) { continue outer; }"), "continue outer;"],
+        [loop("if (false) { break; }"), "break;"],
+        [loop("switch (1) { case 1: continue outer; }"), "continue outer;"],
+        [loop("try {} finally { break outer; }"), "break outer;"],
+        [loop("while (true) { try {} finally { continue; } }"), "continue;"],
+        [loop("try {} finally {} continue;"), "continue;"],
+        ['export function f(): void { try {} finally { throw new Error("dead"); return; } }', "return;"],
+        ["export class C { f(this: C): void { try {} finally { return; } } }", "return;"],
+        ["export function f(): void { const g = (): void => { try {} finally { return; } }; g(); }", "return;"],
+        ["export async function f(): Task<void> { try {} finally { return; } }", "return;"],
+        ["export function* f(): Sequence<int32> { try {} finally { return; } }", "return;"],
+        ["export async function* f(): AsyncSequence<int32> { try {} finally { return; } }", "return;"],
+        ["export function f<T>(x: T): T { try { return x; } finally { return x; } }", "return x;"],
+    ]) {
+        const start = source.lastIndexOf(jump);
+        const view = c.inspectProject(project(source));
+        assert.deepEqual(
+            c.findings(view).map(({ code, message, site }) => [code, message, site.start, site.end]),
+            [["FINALLY01", "A return, break or continue cannot leave a finally block.", start, start + jump.length]],
+            source,
+        );
+    }
+});
