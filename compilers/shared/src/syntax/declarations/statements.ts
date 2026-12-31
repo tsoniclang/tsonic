@@ -50,7 +50,7 @@ import {
 import { issueLOOP04, issueSYN12 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { rowCount } from "../../platform/list.js";
 import { assignment, stepping } from "../tokens/assignment.js";
 import { Children, type Completions } from "../events/events.js";
@@ -105,14 +105,14 @@ class Body {
         return new Start(this.events.count(), this.scanner.start(), this.scanner.end());
     }
 
-    private close(this: mut<Body>, form: Command, mark: Start): void {
+    private close(this: mut<Body>, form: owned<Command>, mark: Start): void {
         const end = mark.first === this.events.count() ? mark.keywordEnd : this.events.lastEnd();
-        this.events.close(form, this.scanner.range(mark.start, end), mark.first);
+        this.events.close(move(form), this.scanner.range(mark.start, end), mark.first);
     }
 
-    private terminated(this: mut<Body>, form: Command, mark: Start, production: Production): boolean {
+    private terminated(this: mut<Body>, form: owned<Command>, mark: Start, production: Production): boolean {
         if (this.scanner.kind().same(tokenSemicolon)) {
-            this.events.close(form, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+            this.events.close(move(form), this.scanner.range(mark.start, this.scanner.end()), mark.first);
             return this.next();
         }
         const boundary =
@@ -122,7 +122,7 @@ class Body {
         if (!boundary) {
             return failure(this.scanner, this.reports, "Semicolon", production);
         }
-        this.close(form, mark);
+        this.close(move(form), mark);
         return true;
     }
 
@@ -161,13 +161,13 @@ class Body {
         }
         const data = write(new Children(this.events, mark.first), simpleAssignment);
         if (!group) {
-            this.close(data, mark);
+            this.close(move(data), mark);
             return true;
         }
         if (!this.scanner.kind().same(tokenRParen)) {
             return failure(this.scanner, this.reports, "RParen", "ExpressionStatement");
         }
-        this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        this.events.close(move(data), this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return this.next();
     }
 
@@ -180,7 +180,7 @@ class Body {
         const end = this.events.lastEnd();
         this.events.leaf(stepLiteral, site);
         const data = write(new Children(this.events, mark.first), operator);
-        this.events.close(data, this.scanner.range(mark.start, end), mark.first);
+        this.events.close(move(data), this.scanner.range(mark.start, end), mark.first);
         return true;
     }
 
@@ -212,7 +212,7 @@ class Body {
             return false;
         }
         const data = write(new Children(this.events, mark.first), operator);
-        this.close(data, mark);
+        this.close(move(data), mark);
         return true;
     }
 
@@ -261,7 +261,7 @@ class Body {
             return false;
         }
         const value = new ModuleConstant(local.name, local.annotation, local.value, exported, false);
-        return this.terminated(value, mark, "Local");
+        return this.terminated(move(value), mark, "Local");
     }
 
     private returned(this: mut<Body>, depth: uint32): boolean {
@@ -292,7 +292,7 @@ class Body {
                 return false;
             }
             const result = new Return(new Children(this.events, mark.first).optional(0));
-            return this.terminated(result, mark, "Return");
+            return this.terminated(move(result), mark, "Return");
         }
         if (throwing || yielding) {
             const production: Production = throwing ? "Throw" : "Yield";
@@ -310,7 +310,7 @@ class Body {
                 throwing ? evaluateThrow : relaying ? evaluateRelay : evaluateYield,
                 new Child(1),
             );
-            return this.terminated(command, mark, production);
+            return this.terminated(move(command), mark, production);
         }
         let loops: uint32 = 0;
         const named = !this.scanner.lineBefore() && word(this.scanner.kind()) && !reserved(this.scanner);
@@ -327,7 +327,7 @@ class Body {
             }
         }
         const exit = new LoopExit(breaking, loops, named);
-        return this.terminated(exit, new Start(mark.first, mark.start, end), breaking ? "Break" : "Continue");
+        return this.terminated(move(exit), new Start(mark.first, mark.start, end), breaking ? "Break" : "Continue");
     }
 
     private mislabelled(this: mut<Body>, site: Span, other: Span | null, reason: string): boolean {
@@ -392,7 +392,7 @@ class Body {
         const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : close;
         const parts = new Children(this.events, mark.first);
         const command = new DoLoop(parts.at(0), parts.at(1), label);
-        this.events.close(command, this.scanner.range(mark.start, end), mark.first);
+        this.events.close(move(command), this.scanner.range(mark.start, end), mark.first);
         return end === close || this.next();
     }
 
@@ -400,7 +400,7 @@ class Body {
         const mark = this.start();
         if (keyword(this.scanner, "let") || keyword(this.scanner, "const")) {
             const value = this.local(depth);
-            return value !== null && this.terminated(value, mark, "Local");
+            return value !== null && this.terminated(move(value), mark, "Local");
         }
         if (
             keyword(this.scanner, "return") ||
@@ -434,7 +434,7 @@ class Body {
             }
         }
         const data = new Block(new Children(this.events, mark.first).from(0));
-        this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        this.events.close(move(data), this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return true;
     }
 
@@ -469,7 +469,7 @@ class Body {
                 return failure(this.scanner, this.reports, "RParen", "Catch");
             }
             const data = catchInput(new Children(this.events, mark.first), catchParameterRole);
-            this.events.close(data, parameter, mark.first);
+            this.events.close(move(data), parameter, mark.first);
             if (!this.next()) {
                 return false;
             }
@@ -479,7 +479,7 @@ class Body {
         }
         const parts = new Children(this.events, mark.first);
         const data = new Handler(parts.count === 2 ? parts.at(0) : null, parts.last());
-        this.close(data, mark);
+        this.close(move(data), mark);
         return true;
     }
 
@@ -510,7 +510,7 @@ class Body {
             return failure(this.scanner, this.reports, "CatchOrFinally", "Try");
         }
         const data = new Protected(new Child(1), handler, last);
-        this.close(data, mark);
+        this.close(move(data), mark);
         return true;
     }
 
@@ -537,7 +537,7 @@ class Body {
         if (!this.scanner.kind().same(tokenSemicolon)) {
             return failure(this.scanner, this.reports, "Semicolon", "For");
         }
-        return this.terminated(form, mark, "For");
+        return this.terminated(move(form), mark, "For");
     }
 
     private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean, label: string | null): boolean {
@@ -559,13 +559,13 @@ class Body {
         }
         const end = this.events.lastEnd();
         const item = catchInput(new Children(this.events, first), loopItemRole);
-        this.events.close(item, this.scanner.range(start, end), first);
+        this.events.close(move(item), this.scanner.range(start, end), first);
         if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) {
             return false;
         }
         const parts = new Children(this.events, mark.first);
         const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits, label);
-        this.close(data, mark);
+        this.close(move(data), mark);
         return true;
     }
 
@@ -686,10 +686,10 @@ class Body {
             }
         }
         const block = new Block(new Children(this.events, body.first).from(0));
-        this.close(block, body);
+        this.close(move(block), body);
         const parts = new Children(this.events, mark.first);
         const data = new Clause(new Siblings(0, parts.count - 1), parts.last());
-        this.close(data, mark);
+        this.close(move(data), mark);
         return last;
     }
 
@@ -723,7 +723,7 @@ class Body {
         }
         const parts = new Children(this.events, mark.first);
         const data = new Switch(parts.at(0), parts.from(1));
-        this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        this.events.close(move(data), this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return this.next();
     }
 
@@ -781,7 +781,7 @@ class Body {
         const result: Statement = branch
             ? new Branch(parts.at(0), parts.at(1), parts.optional(2))
             : new WhileLoop(parts.at(0), parts.at(1), label);
-        this.close(result, mark);
+        this.close(move(result), mark);
         return true;
     }
 

@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { Child, Siblings } from "../nodes/children.js";
 import type { NameRole } from "../tokens/leaves.js";
@@ -26,7 +26,8 @@ export class Completion implements ImplicitlyCopyable {
     readonly span: Span;
     readonly width: uint32;
 
-    constructor(data: Content, span: Span, width: uint32) {
+    /** [lld] Take the supplied payload into this event once. */
+    constructor(data: owned<Content>, span: Span, width: uint32) {
         design();
     }
 }
@@ -71,11 +72,13 @@ export class Completions {
         design();
     }
 
-    replace(this: mut<Completions>, slot: uint32, data: Production): void {
+    /** [lld] Transfer the replacement production while keeping the existing span and width. */
+    replace(this: mut<Completions>, slot: uint32, data: owned<Production>): void {
         design();
     }
 
-    close(this: mut<Completions>, data: Production, span: Span, first: uint32): void {
+    /** [lld] Transfer the completed production into its parent event in postorder. */
+    close(this: mut<Completions>, data: owned<Production>, span: Span, first: uint32): void {
         design();
     }
 }

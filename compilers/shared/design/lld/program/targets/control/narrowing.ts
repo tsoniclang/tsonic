@@ -18,12 +18,22 @@ export class Narrowings {
     }
 
     /** [lld]
-     * Return the nearest sufficient decision for this ArmValue. Include both
-     * children of an AND known true or an OR known false. Negation inverts
-     * the required truth, not the identity of the decision. Use the checked
-     * binding and fixed field positions of an unchanged place. Exclude other
-     * alternatives using closed type tests or a null comparison. Reject
-     * unstable, captured or suspended storage and computed selectors.
+     * Prove this ArmValue on its enclosing path. From the nearest decision
+     * outwards, each other alternative must be excluded by a required
+     * outcome. Never exclude the selected alternative. Return the nearest
+     * contributing decision with its original polarity. Ignore unrelated
+     * tests and tests without a decision point.
+     *
+     * For true AND and false OR, both operands have the required outcome.
+     * Either operand can therefore exclude an alternative. For false AND
+     * and true OR, one operand can decide the result alone. Require both
+     * operands to exclude the alternative for that outcome. Negation
+     * inverts the required outcome while preserving the decision.
+     *
+     * Use closed type tests and null comparisons on the same unchanged
+     * binding and fixed field positions. Reject unstable, captured or
+     * suspended storage and computed selectors. A fact holds only on the
+     * established path. It permits no test omission or change of access.
      */
     at(view: Observations, id: ExpressionRef): Narrowing | null {
         design();

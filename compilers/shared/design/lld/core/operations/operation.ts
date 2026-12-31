@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { ImplicitlyCopyable, owned } from "../../platform/core.js";
 import type { Build } from "./build.js";
 import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
@@ -20,7 +20,7 @@ export class OperationRow implements ImplicitlyCopyable {
     readonly origin: Origin;
     readonly operation: Operation;
 
-    constructor(origin: Origin, operation: Operation) {
+    constructor(origin: Origin, operation: owned<Operation>) {
         design();
     }
 }

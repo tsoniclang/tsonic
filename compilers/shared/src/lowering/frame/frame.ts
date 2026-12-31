@@ -439,14 +439,14 @@ export class Frame {
         return this.builder.temporary(type, scope);
     }
 
-    emit(this: mut<Frame>, origin: Origin, operation: Operation, phase: Phase): OperationId {
-        const point = this.builder.point(phase);
-        return this.emitAt(origin, operation, point);
+    emit(this: mut<Frame>, origin: Origin, operation: owned<Operation>, phase: owned<Phase>): OperationId {
+        const point = this.builder.point(move(phase));
+        return this.emitAt(origin, move(operation), point);
     }
 
-    emitAt(this: mut<Frame>, origin: Origin, operation: Operation, point: Point): OperationId {
+    emitAt(this: mut<Frame>, origin: Origin, operation: owned<Operation>, point: Point): OperationId {
         const index = rowCount(this.blocks) - 1;
-        return this.builder.append(editRow(this.blocks, index).operations, origin, operation, point);
+        return this.builder.append(editRow(this.blocks, index).operations, origin, move(operation), point);
     }
 
     begin(this: mut<Frame>, scope: ScopeId, loop: LoopId | null): void {

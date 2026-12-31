@@ -70,6 +70,16 @@ export class AliasName implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One selected local spelling. Only an explicit rename in the importing file sets renamed. */
+export class LocalSpelling implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly renamed: boolean;
+
+    constructor(text: string, renamed: boolean) {
+        design();
+    }
+}
+
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
@@ -167,6 +177,7 @@ export class ProgramRows {
         design();
     }
 
+    /** [lld] Keep the first explicit rename, or the first named import when none is renamed. */
     addImport(
         this: mut<ProgramRows>,
         from: ModuleId,
@@ -177,7 +188,8 @@ export class ProgramRows {
         design();
     }
 
-    imported(from: ModuleId, declaration: Origin | TypeId): string | null {
+    /** [lld] Read the chosen spelling and its rename flag together from the direct key. */
+    imported(from: ModuleId, declaration: Origin | TypeId): LocalSpelling | null {
         design();
     }
 
@@ -367,8 +379,12 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         design();
     }
-    /** [lld] The importing file’s chosen name for a selected definition or closed type. Never a runtime key. */
-    importName(from: ModuleId, declaration: Origin | TypeId): string | null {
+    /** [lld]
+     * Return the selected text and rename flag as one value. A direct closed type alias
+     * takes precedence over the class or interface declaration behind it. A re-export
+     * alone does not rename a local import. No local spelling is a runtime key.
+     */
+    importName(from: ModuleId, declaration: Origin | TypeId): LocalSpelling | null {
         design();
     }
 

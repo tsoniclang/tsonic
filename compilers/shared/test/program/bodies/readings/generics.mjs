@@ -145,6 +145,7 @@ export function writtenDefinitions(api) {
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
     listDefinitions(api);
+    literalDefinitions(api);
 }
 
 // The list constructor has an installation and an implicit return. Its caller
@@ -180,5 +181,38 @@ function listDefinitions(api) {
         assert.equal(base[a], base[b], "equivalent " + rows.find(row => row.number === a - 1).definition.name);
         assert.notEqual(layouts[a], layouts[b]);
         assert.equal(split[a] === split[b], group === counters);
+    }
+}
+
+// The same zero is both a saved selector and an operand of the bounds check.
+// A projected static input also becomes a literal, but its value belongs to the application.
+function literalDefinitions(api) {
+    const source = `
+        import { comptime } from "lang:comptime";
+        class Rows<T> {
+            data: T[];
+            constructor() { this.data = []; }
+        }
+        function first<T>(rows: Rows<T>): borrow<T, rows> { return rows.data[0]; }
+        function at<T>(rows: Rows<T>, i: uint32): borrow<T, rows> { return rows.data[i]; }
+        function size<N extends comptime<uint32>>(): uint32 { return N; }
+        export function run(a: Rows<int32>, b: Rows<boolean>): uint32 {
+            if (first<int32>(a) === at<int32>(a, 0) && first<boolean>(b) === at<boolean>(b, 0)) {
+                return size<1>();
+            }
+            return size<2>();
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    for (const name of ["first", "at", "size"]) {
+        const pair = rows.filter(b => b.definition.name === name);
+        assert.equal(pair.length, 2, name);
+        const [a, b] = pair.map(body => groups[body.number + 1]);
+        assert.equal(a === b, name !== "size", name);
     }
 }

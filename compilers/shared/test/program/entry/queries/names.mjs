@@ -41,8 +41,8 @@ export function nameQueries(client, compile) {
     function importNames(program) {
         const rows = client().importNames(program);
         const results = [];
-        for (let i = 0; i < rows.length; i += 3) {
-            results.push(rows[i] + ":" + rows[i + 1] + ":" + rows[i + 2]);
+        for (let i = 0; i < rows.length; i += 4) {
+            results.push(rows.slice(i, i + 4).join(":"));
         }
         return results;
     }
@@ -61,13 +61,13 @@ export function nameQueries(client, compile) {
         assert.deepEqual(
             importNames(compile(files, ["b.ts", "a.ts"]).program).sort(),
             [
-                "a:type:-",
-                "a:size:measure",
-                "a:size:measure",
-                "a:amount:base",
-                "b:type:-",
-                "b:size:extent",
-                "b:size:extent",
+                "a:type:-:plain",
+                "a:size:measure:renamed",
+                "a:size:measure:renamed",
+                "a:amount:base:renamed",
+                "b:type:-:plain",
+                "b:size:extent:plain",
+                "b:size:extent:plain",
             ].sort(),
         );
     });
@@ -78,7 +78,7 @@ export function nameQueries(client, compile) {
             "entry.ts":
                 'import {size, size as measure, size as another} from "./source.ts"; export function run(): int32 {return size() + measure() + another();}',
         };
-        assert.deepEqual(importNames(compile(files).program), ["run:type:-", "run:size:measure"]);
+        assert.deepEqual(importNames(compile(files).program), ["run:type:-:plain", "run:size:measure:renamed"]);
     });
 
     test("type imports name a class application or its closed alias only in the consuming file", () => {
@@ -87,11 +87,20 @@ export function nameQueries(client, compile) {
                 "export class Box<T> {constructor(){}} export type NumberBox = Box<int32>; export function make(): NumberBox {return new Box<int32>();}",
             "a.ts": 'import type {Box as Package} from "./source.ts"; import {make} from "./source.ts"; export function one(): Package<int32> {return make();}',
             "b.ts": 'import type {NumberBox as LocalBox} from "./source.ts"; import {make} from "./source.ts"; export function two(): LocalBox {return make();}',
+            "d.ts": 'import type {Box} from "./source.ts"; import {make} from "./source.ts"; export function four(): Box<int32> {return make();}',
             "c.ts": 'import * as source from "./source.ts"; export function three(): source.NumberBox {return source.make();}',
         };
         assert.deepEqual(
-            importNames(compile(files, ["a.ts", "b.ts", "c.ts"]).program).sort(),
-            ["one:type:Package", "one:make:make", "two:type:LocalBox", "two:make:make", "three:type:-"].sort(),
+            importNames(compile(files, ["a.ts", "b.ts", "c.ts", "d.ts"]).program).sort(),
+            [
+                "one:type:Package:renamed",
+                "one:make:make:plain",
+                "two:type:LocalBox:renamed",
+                "two:make:make:plain",
+                "three:type:-:plain",
+                "four:type:Box:plain",
+                "four:make:make:plain",
+            ].sort(),
         );
     });
 

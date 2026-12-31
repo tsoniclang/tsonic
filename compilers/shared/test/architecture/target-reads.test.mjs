@@ -48,16 +48,18 @@ test("writers can split a definition family without reading its proof rows", () 
     );
 });
 
-test("writers can style the local spelling of an imported declaration", () => {
-    check(`
+test("writers can read the rename flag and style the selected local spelling", () => {
+    const read = `
         import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "@base/text/name-style";
         import type { Program } from "@program/rows/program";
         function names(program: Program, from, origin) {
-            const name = program.importName(from, origin);
-            if (name === null) return null;
-            return [pascalCase(name), camelCase(name), snakeCase(name), upperSnakeCase(name)];
-        }
-    `);
+            const local = program.importName(from, origin);
+            if (local === null) return null;
+            const name = local.text;
+            return [local.renamed, pascalCase(name), camelCase(name), snakeCase(name), upperSnakeCase(name)];
+        }`;
+    check(read);
+    assert.throws(() => check(read.replace("local.renamed", "local.origin")), /unlisted member/);
 });
 
 test("writers can number collisions without importing the producer of suggestions", () => {

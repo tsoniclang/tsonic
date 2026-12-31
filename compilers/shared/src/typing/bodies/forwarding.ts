@@ -61,7 +61,7 @@ export function forwarded(context: mut<Context>, reports: mut<Reports>): TypedBo
         inputs.append(local.content.owned() ? rows.expression(local.site, local.type, new Transfer(read, true)) : read);
     }
     const call = rows.call(target, null, inputs, null, false);
-    const value = rows.expression(name, output.type, call);
+    const value = rows.expression(name, output.type, move(call));
     const exit = rows.statement(name, new Return(value));
     const root = expressionBody(rows, name, exit);
     return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));

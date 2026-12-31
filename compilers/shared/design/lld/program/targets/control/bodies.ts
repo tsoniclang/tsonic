@@ -407,7 +407,11 @@ export class Submissions {
     }
 }
 
-/** [lld] The controlling test and its outcome as written, in this selected body. */
+/** [lld]
+ * The innermost contributing test and its outcome as written in this body.
+ * The selected payload is proved under that test's enclosing path. This
+ * fact alone does not prove that a set of native patterns is exhaustive.
+ */
 export class Narrowing implements ImplicitlyCopyable {
     readonly decision: Point;
     readonly taken: boolean;

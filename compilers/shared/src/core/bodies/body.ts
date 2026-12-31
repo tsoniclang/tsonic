@@ -195,14 +195,14 @@ export class BodyRows {
         return rowAt(state, 0).next(point);
     }
 
-    record(this: mut<BodyRows>, row: OperationRow, link: Link): OperationId {
+    record(this: mut<BodyRows>, row: owned<OperationRow>, link: Link): OperationId {
         this.checkOwner(link.point);
         let state: mut<List<Recording> | Structure> = this.state;
         if (is<Structure>(state)) {
             throw new Error("Cannot record in a foreign or sealed body");
         }
         editRow(state, 0).add(link, this.operations.count());
-        return this.operations.add(row);
+        return this.operations.add(move(row));
     }
 
     seal(
