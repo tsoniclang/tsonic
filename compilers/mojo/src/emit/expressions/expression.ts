@@ -73,7 +73,6 @@ import {
 } from "./values.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
-    integer,
     binary,
     reference,
     member,
@@ -102,18 +101,18 @@ import { filled } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
-import { typedInput, test, widen } from "../values/union.js";
+import { typedInput, test, widen, presentTest } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { scalar, tagged, onlyArm } from "../../layout/union.js";
+import { scalar, onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { absent, AbsentLiteral } from "../../tree/literal.js";
-import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
+import { AbsentLiteral } from "../../tree/literal.js";
+import { operatorIs, operatorIsNot } from "../../tree/operator.js";
 import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
@@ -459,16 +458,6 @@ function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use
     }
 }
 
-function presentTest(frame: mut<Frame>, value: ExpressionId, tagTest: boolean): ExpressionId {
-    if (tagTest) {
-        const tag = member(frame.link.tree, value, "tag");
-        const zero = integer(frame.link.tree, 0);
-        return binary(frame.link.tree, operatorNotEqual, tag, zero);
-    }
-    const none = frame.link.tree.addExpression(absent);
-    return binary(frame.link.tree, operatorIsNot, value, none);
-}
-
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -496,8 +485,8 @@ function writeCoalesce(
     const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
-    const transfer =
-        ownedLeft && !deliveredRead(reading, frame, node.left) && (!hasFallback || node.fallback.mode.owned());
+    const readLeft = deliveredRead(reading, frame, node.left);
+    const transfer = ownedLeft && !readLeft && (!hasFallback || node.fallback.mode.owned());
     let inner = value;
     if (transfer) {
         if (kept && source !== null) {
@@ -512,7 +501,7 @@ function writeCoalesce(
     } else if (payload !== null && needsPayload) {
         inner = shown(frame.link.tree, value, "value");
         const arm = loanForm(reading.program, payload, false);
-        if (deliveredRead(reading, frame, node.left) && !arm.whole) {
+        if (readLeft && !arm.whole) {
             inner = load(frame.link.tree, inner, false);
         }
         if (hasFallback && node.fallback.mode.owned() && !plainType(reading.program, payload)) {
@@ -525,14 +514,13 @@ function writeCoalesce(
             inner = copiedArm(frame.link, target, lent, inner);
         }
     } else if (hasFallback && !transfer && node.fallback.mode.owned()) {
-        const lent = deliveredRead(reading, frame, node.left);
-        inner = copiedRead(reading, frame, type, inner, lent);
+        inner = copiedRead(reading, frame, type, inner, readLeft);
     }
     if (!hasFallback) {
         completePresent(reading, frame, node);
         return inner;
     }
-    const present = presentTest(frame, value, tagged(reading.program, type));
+    const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
     const result = joinPlace(reading, frame, id, node.fallback.mode);
     const mode = heldAs(frame.link, target, node.fallback.mode);

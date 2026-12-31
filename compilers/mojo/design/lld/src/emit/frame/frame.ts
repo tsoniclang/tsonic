@@ -248,6 +248,10 @@ export class Frame {
         design();
     }
 
+    /** [lld] Native identity at this offset of the current open block, for source attachment. */
+    writtenId(position: uint32): Id<Statement> {
+        design();
+    }
     written(): uint32 {
         design();
     }

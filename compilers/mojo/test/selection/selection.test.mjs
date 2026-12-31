@@ -649,3 +649,45 @@ test("an optional that stays live across a coalescing read gives the owned join 
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /if local is not None:\s+\w+ = copymaybe\(local\)/);
 });
+
+test("leading and trailing author comments stay with the emitted declarations and control flow", () => {
+    const program = checked(`/** Offset of the first row. */
+const offset: int32 = 3;
+/** Read a row.
+ * Empty rows give zero.
+ */
+export function run(size: int32): int32 {
+    // Exclude empty rows.
+    if (size === 0) {
+        // Keep the guard.
+        return 0; // Empty.
+    }
+    return size + offset; // The next row.
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# Offset of the first row\.\ncomptime offset/);
+    assert.match(code, /# Read a row\.\n# Empty rows give zero\.\ndef run\(/);
+    assert.match(
+        code,
+        /    # Exclude empty rows\.\n    if [^\n]+:\n        # Keep the guard\.\n        return [^\n]+  # Empty\./,
+    );
+    assert.match(code, /    return [^\n]+  # The next row\./);
+});
+
+test("class, field, constructor and method comments follow the selected members", () => {
+    const program = checked(`/** A box. */
+class Box {
+    // Current value.
+    value: int32;
+    /** Start here. */
+    constructor(value: int32) { this.value = value; }
+    // Read once.
+    get(): int32 { return this.value; }
+}
+export function run(value: int32): int32 { const box = new Box(value); return box.get(); }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# A box\.\nstruct Box/);
+    assert.match(code, /    # Current value\.\n    var value:/);
+    assert.match(code, /    # Start here\.\n    def __init__\(/);
+    assert.match(code, /    # Read once\.\n    def get\(/);
+});

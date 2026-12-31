@@ -29,7 +29,13 @@ export class Code {
         design();
     }
 
-    routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
+    routine(
+        this: mut<Code>,
+        routine: Routine,
+        method: Method | null,
+        nested: Capturing | null,
+        trailing: Id<Binding> | Id<Method> | null,
+    ): void {
         design();
     }
 

@@ -47,6 +47,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           use.ts                 The observation, save and transfer of a written value
           values.ts              The value of an expression whose operands are written
         frame/                the state of the writer for one body
+          comments.ts          Source remarks at the first and last native rows of a selected construct
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           ends.ts                Whether native control can reach the end of a written block
           events.ts              Direct phase and context reads in the current activation
@@ -172,6 +173,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         taken.ts              the names that are taken in several places
       tree/                   Mojo as data
         binding.ts            bindings: a wanted name, or none
+        comments.ts           source lines at typed row identities
         block.ts              the statements of a block
         expression.ts         expressions
         intrinsic.ts          names of Mojo and its library that generated code uses
@@ -379,7 +381,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
@@ -390,7 +392,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
 | `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
-| `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
+| `src/tree` | `binding.ts`, `block.ts`, `comments.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |
 | --- | --- |
@@ -617,3 +619,12 @@ A reference has a real origin, the storage that remains live for its use. A save
 | Ownership transfer | Compiler for an owned last use | `consume(x^)` |
 
 Before changing the native tree, read the closed type and selected binding. Copy a field number, count, binding or operation out of a table before calling code that mutates that table. Hold the checked body on loan while reading it. Transfer each local mutable table to its sole owner once complete. For a signed value up to 32 bits, extend the declared sign bit before decimal printing.
+
+## Source comments
+
+    # Count completed entries.
+    def count(rows: List[Row]) -> Int32:
+        # Only the final entry may be unfinished.
+        return rows.size  # Includes the header.
+
+Shared selects comments for each source site and removes directives. The writer carries their lines on the corresponding declaration, method, field or statement. The first emitted statement receives leading lines and the last receives trailing lines. If a construct emits nothing it has no place for a comment. Reusing a statement reuses its identity and its comments. The printer writes Mojo comment markers at the indentation of the destination. Both ordinary and documentation comments stay outside the executable expressions. A statement with comments keeps its own line when a single-line conditional would hide its comments.

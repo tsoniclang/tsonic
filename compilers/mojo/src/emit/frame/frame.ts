@@ -91,8 +91,7 @@ export class Frame {
     // The statements of a finished block, in the block that is being written.
     include(this: mut<Frame>, block: Block): void {
         for (let i: uint32 = 0; i < block.count; i += 1) {
-            const row = this.link.tree.statement(block, i);
-            this.statement(row);
+            this.statements.append(this.link.tree.statementId(block, i));
         }
     }
     // Whether Mojo can come to the end of the block that is being written.
@@ -401,6 +400,10 @@ export class Frame {
         return row;
     }
 
+    writtenId(position: uint32): Id<Statement> {
+        return this.statements.at(position);
+    }
+
     written(): uint32 {
         return this.statements.count();
     }
@@ -472,7 +475,7 @@ export class Frame {
                 test = binary(this.link.tree, operatorOr, test, delivery);
             }
             const first = this.link.tree.statementAt(items.at(0));
-            if (items.count() === 1 && is<If>(first) && first.no === null) {
+            if (items.count() === 1 && is<If>(first) && first.no === null && !this.link.tree.remarks.has(items.at(0))) {
                 const combined = binary(this.link.tree, operatorAnd, test, first.test);
                 this.statement(new If(combined, first.yes, null));
             } else {

@@ -1,3 +1,5 @@
+import { attach } from "../frame/comments.js";
+import { siteOf } from "@program/targets/refusal";
 import { Host } from "@program/targets/control/bodies";
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
@@ -48,8 +50,7 @@ function withIdentity(link: mut<Link>, routine: Routine): Routine {
     const value = truth(link.tree, false);
     statements.append(link.tree.addStatement(new Assign(place, value)));
     for (let i: uint32 = 0; i < routine.body.count; i += 1) {
-        const statement = link.tree.statement(routine.body, i);
-        statements.append(link.tree.addStatement(statement));
+        statements.append(link.tree.statementId(routine.body, i));
     }
     const body = link.tree.block(statements);
     return new Routine(routine.parameters, routine.outcome, body, routine.inlined, routine.labels);
@@ -69,11 +70,13 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         const logical = plan === null ? position : plan.at(position).logical;
         const field: Field = fieldAt(link.program, type, logical);
         const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);
-        rows.append(link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form)));
+        const property = link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form));
+        rows.append(property);
         const origin = field.origin;
         if (origin === null) {
             continue;
         }
+        attach(link.tree.properties, link.program.comments(siteOf(link.program, origin)), property, property);
         const old = link.program.attributes.find(origin, attrDeprecated);
         if (old !== null) {
             notes.append(link.tree.notes.add(new Deprecation(position, field.name, link.program.attributes.text(old))));
@@ -206,6 +209,10 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
 // The struct of a class or a record, with its constructors and its release.
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     const binding = link.struct(type);
+    const declaration = program.classLayout(type);
+    if (declaration !== null) {
+        attach(link.tree.declarations, program.comments(siteOf(program, declaration.origin)), binding, binding);
+    }
     // Mojo copies the constants of a module into static memory.
     const copies = link.program.implicit(type) || link.layout.bits.has(type) ? copyWritten : copyNever;
     const form = structForm(link, type, copies);
@@ -214,7 +221,9 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     let methods = new IdList<Method>();
     for (let next = link.names.constructors.first(type); next !== null; next = link.names.constructors.after(next)) {
         const method = making(link, program, layout, next, type);
-        methods.append(link.tree.methods.add(method));
+        const memberId = link.tree.methods.add(method);
+        attach(link.tree.members, program.comments(siteOf(program, program.instance(next).origin)), memberId, memberId);
+        methods.append(memberId);
     }
     if (methods.count() === 0 && emptyReference(link, type)) {
         const parameters = link.tree.parameters.run(new IdList<Parameter>());
@@ -239,7 +248,9 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
         const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
         const method = new Method(name, convention, null, body);
-        methods.append(link.tree.methods.add(method));
+        const memberId = link.tree.methods.add(method);
+        attach(link.tree.members, program.comments(siteOf(program, program.instance(id).origin)), memberId, memberId);
+        methods.append(memberId);
     }
     const whole = link.names.constructors.whole(type);
     if (whole !== null) {

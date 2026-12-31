@@ -268,7 +268,13 @@ export class Code {
     }
 
     // Everything of a function after its name. A function of a struct has `self` first.
-    routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
+    routine(
+        this: mut<Code>,
+        routine: Routine,
+        method: Method | null,
+        nested: Capturing | null,
+        trailing: Id<Binding> | Id<Method> | null,
+    ): void {
         const mark = this.text.names.enter();
         this.text.out.text("(");
         if (method !== null) {
@@ -308,6 +314,13 @@ export class Code {
             this.text.type(value);
         }
         this.text.out.text(":");
+        if (trailing !== null) {
+            if (is<Id<Method>>(trailing)) {
+                this.text.out.after(this.tree.members.at(trailing, true));
+            } else {
+                this.text.out.after(this.tree.declarations.at(trailing, true));
+            }
+        }
         this.block(routine.body);
         this.text.names.leave(mark);
         if (method !== null) {
@@ -342,6 +355,7 @@ export class Code {
         this.text.out.text("struct ");
         this.name(item.binding);
         structHead(this.text, item.form);
+        this.text.out.after(this.tree.declarations.at(item.binding, true));
         this.text.out.depth += 1;
         this.fields(item);
         if (item.fields.count === 0 && item.methods.count === 0) {
@@ -351,11 +365,13 @@ export class Code {
         for (let position: uint32 = 0; position < item.methods.count; position += 1) {
             this.text.out.text("\n");
             this.text.out.line();
-            const method = this.method(item, position);
+            const id = this.tree.methods.item(item.methods, position);
+            const method = this.tree.methods.at(id);
+            this.text.out.before(this.tree.members.at(id, false));
             this.labels(method.routine);
             this.text.out.text("def ");
             identifier(this.text.out, method.name);
-            this.routine(method.routine, method, null);
+            this.routine(method.routine, method, null, id);
         }
         this.text.out.depth -= 1;
     }
@@ -412,11 +428,14 @@ export class Code {
                     next += 1;
                 }
             }
-            const field = this.tree.fields.at(this.tree.fields.item(item.fields, position));
+            const id = this.tree.fields.item(item.fields, position);
+            const field = this.tree.fields.at(id);
+            this.text.out.before(this.tree.properties.at(id, false));
             this.text.out.text("var ");
             identifier(this.text.out, field.name);
             this.text.out.text(": ");
             this.text.type(field.type);
+            this.text.out.after(this.tree.properties.at(id, true));
         }
     }
 
@@ -451,8 +470,11 @@ export class Code {
                 continue;
             }
             empty = false;
+            const id = this.tree.statementId(block, position);
             this.text.out.line();
+            this.text.out.before(this.tree.remarks.at(id, false));
             this.statement(row);
+            this.text.out.after(this.tree.remarks.at(id, true));
         }
         if (empty) {
             this.text.out.line();
@@ -475,7 +497,7 @@ export class Code {
         if (is<Capturing>(row)) {
             this.text.out.text("def ");
             this.name(row.binding);
-            return this.routine(row.routine, null, row);
+            return this.routine(row.routine, null, row, null);
         }
         if (is<Destructure>(row)) {
             this.text.out.text("var ");
@@ -610,7 +632,7 @@ export class Code {
             this.expression(row.test, choiceStrength);
             this.text.out.text(":");
             const no = row.no;
-            if (no === null && row.yes.count === 1) {
+            if (no === null && row.yes.count === 1 && !this.tree.remarks.has(this.tree.statementId(row.yes, 0))) {
                 const action = this.tree.statement(row.yes, 0);
                 if (is<Return>(action) || is<Stop>(action) || (is<Evaluate>(action) && action.used)) {
                     this.text.out.text(" ");
@@ -622,7 +644,10 @@ export class Code {
                 return;
             }
             this.text.out.line();
-            const only = no.count === 1 ? this.tree.statement(no, 0) : null;
+            const only =
+                no.count === 1 && !this.tree.remarks.has(this.tree.statementId(no, 0))
+                    ? this.tree.statement(no, 0)
+                    : null;
             if (only === null || !is<If>(only) || only.compileTime !== first.compileTime) {
                 this.text.out.text("else:");
                 return this.block(no);

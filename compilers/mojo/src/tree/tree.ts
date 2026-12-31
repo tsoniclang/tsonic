@@ -1,3 +1,4 @@
+import { Comments } from "./comments.js";
 import { Arena } from "@base/identity/arena";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
@@ -43,6 +44,10 @@ export class NativeForm implements ImplicitlyCopyable {
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    declarations: Comments<Binding>;
+    members: Comments<Method>;
+    properties: Comments<StructField>;
+    remarks: Comments<Statement>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     private forms: Arena<NativeForm>;
@@ -65,6 +70,10 @@ export class Tree {
 
     constructor() {
         this.usesIdentity = false;
+        this.declarations = new Comments<Binding>();
+        this.members = new Comments<Method>();
+        this.properties = new Comments<StructField>();
+        this.remarks = new Comments<Statement>();
         this.bindings = new Rows<Binding>();
         this.expressions = new Rows<Expression>();
         this.forms = new Arena<NativeForm>();
@@ -153,7 +162,10 @@ export class Tree {
         return new Block(run.first, run.count);
     }
 
+    statementId(block: Block, position: uint32): Id<Statement> {
+        return this.statements.item(new Run<Statement>(block.first, block.count), position);
+    }
     statement(block: Block, position: uint32): Statement {
-        return this.statements.at(this.statements.item(new Run<Statement>(block.first, block.count), position));
+        return this.statements.at(this.statementId(block, position));
     }
 }

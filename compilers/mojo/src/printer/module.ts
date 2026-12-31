@@ -41,22 +41,27 @@ function link(out: mut<Writer>, module: string, name: string, own: string): void
     out.text("\n");
 }
 
-function printItem(code: mut<Code>, item: Item): void {
+function printItem(code: mut<Code>, tree: Tree, item: Item): void {
     if (is<Deprecation>(item)) {
         return code.notice(item);
     }
     if (is<Import>(item)) {
         return link(code.text.out, item.module, item.name, code.text.names.of(item.binding));
     }
-    if (is<StructItem>(item)) {
+    if (is<StructItem>(item) || is<FunctionItem>(item)) {
         code.text.out.text("\n\n");
+    }
+    const binding = declaredBinding(item);
+    if (binding !== null) {
+        code.text.out.before(tree.declarations.at(binding, false));
+    }
+    if (is<StructItem>(item)) {
         code.structure(item);
     } else if (is<FunctionItem>(item)) {
-        code.text.out.text("\n\n");
         code.labels(item.routine);
         code.text.out.text("def ");
         code.name(item.binding);
-        code.routine(item.routine, null, null);
+        code.routine(item.routine, null, null, item.binding);
     } else if (is<AliasItem>(item)) {
         code.text.out.text("comptime ");
         code.name(item.binding);
@@ -69,6 +74,7 @@ function printItem(code: mut<Code>, item: Item): void {
         code.text.type(item.type);
         code.text.out.text(" = ");
         code.expression(item.value, choiceStrength);
+        code.text.out.after(tree.declarations.at(item.binding, true));
     }
     code.text.out.text("\n");
 }
@@ -135,7 +141,7 @@ export function printModule(tree: Tree): string {
             code.text.out.text("\n");
         }
         linked = is<Import>(item);
-        printItem(code, item);
+        printItem(code, tree, item);
     }
     let text = createText();
     appendText(text, hidden(code));
