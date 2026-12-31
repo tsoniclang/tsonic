@@ -1,3 +1,4 @@
+import { fieldChoice } from "../values/fields.js";
 import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { samePoint } from "@core/bodies/structure";
@@ -9,6 +10,7 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
 import {
+    deliveredType,
     readCarrier,
     copiedRead,
     loanBacking,
@@ -110,4 +112,17 @@ export function received(
 // The operand names a place, and nothing has left it yet.
 export function selects(use: Use): boolean {
     return is<SelectOnly>(use.access) || is<Lend>(use.access);
+}
+
+// A narrower read keeps the same arm numbers. A tag test never needs the other fields.
+export function sameTag(reading: Reading, frame: Frame, use: Use, cast: Cast<Use>): boolean {
+    return (
+        use.save === null &&
+        selects(use) &&
+        cast.delivery === null &&
+        cast.numeric === null &&
+        cast.value.mode.read() &&
+        fieldChoice(frame.link, reading.body.expression(use.expression).type) &&
+        fieldChoice(frame.link, deliveredType(reading, cast.value))
+    );
 }

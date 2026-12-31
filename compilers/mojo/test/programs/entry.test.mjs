@@ -76,7 +76,7 @@ export function main(): void {
     assert.equal(key(first), key(compile(source("first"))));
     assert.notEqual(key(first), key(compile(source("other"))));
     const output = first.files.map(file => file.text).join("\n");
-    assert.match(output, /constantplace\[String,/);
+    assert.match(output, /constantplace\[String, programkey \+ "constant_\d+",/);
     assert.doesNotMatch(output, /\.keep\(|tsonic_runtime\.loop/);
     const result = execute(first);
     assert.equal(result.code, 0, result.errors);

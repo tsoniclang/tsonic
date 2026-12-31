@@ -165,6 +165,13 @@ A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier
 
 A label test reads a named subject by its name. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
 
+A test of a narrowed read uses the original tag when both read layouts store the same global arm numbers. Reading the tag needs no construction of the smaller view. Keep the observation, conversion and handoff events. Converting a saved operand, a value or a different encoding still requires the selected representation.
+
+```mojo
+if value.tag == 811: return 1
+if value.tag == 812: return 2
+```
+
 Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
 
 ```mojo

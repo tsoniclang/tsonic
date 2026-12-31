@@ -234,6 +234,8 @@ The call of a consumed function value ends its environment on every way out of t
 
 Read the old value of a simple scalar destination directly in a calculation made only of reads, literals and scalar arithmetic. Snapshot before a possible change, a suspension or an aliased write. A computed owner in a local temporary already has a home. Reuse it at an identical save without an independent lifetime. When its new home is a wider type, transfer the original to the payload constructor before borrowing the wider value.
 
+For a formal already passed by read, a call may borrow a stable original when shared gives `sourceUnchanged` and the argument needs no save or end of its own. Turning a value formal into a read would additionally require `readOnlyInput`. A copy made inside the callee to retain the input is independent of passing the argument.
+
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
 
 Loop supplies initial, test, testAfterBody, body, step, onContinue and onBreak. Write a native while for a pretest with an expression condition: `while i < n:`. That holds when the test writes no statement of its own and its exit does nothing but leave. Otherwise the test stands at the head of `while True:` as `if not test: break`.

@@ -39,7 +39,7 @@ import type { Scalar } from "@types/domains/value";
 import { fieldInput } from "./packed.js";
 import { fieldAt } from "../../layout/class.js";
 import { numberKind } from "../../layout/shape.js";
-import { decimal } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
 import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
 import {
@@ -208,7 +208,7 @@ export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type
     const prefix = frame.link.library(identityModule, identityName);
     let types = new IdList<Type>();
     types.append(valueType(frame.link, type));
-    types.append(frame.link.plain(new TextName(decimal(id.position), prefix)));
+    types.append(frame.link.plain(new TextName(concat("constant_", decimal(id.position)), prefix)));
     types.append(frame.link.plain(maker));
     const args = frame.link.tree.types.run(types);
     const callee = frame.link.tree.addExpression(new Specialize(binding, args));

@@ -854,3 +854,21 @@ test("author labels belong to native loops through counting and traversal", () =
     assert.match(code, /# outer:\n +(?:for|while) /);
     assert.match(code, /# values:\n +(?:for|while) /);
 });
+
+test("successive tests of a narrowed union read inspect one stable tag", () => {
+    const program = checked(`
+class A { text: string; constructor(text: string) { this.text = text; } }
+class B { text: string; constructor(text: string) { this.text = text; } }
+class C { text: string; constructor(text: string) { this.text = text; } }
+class D { text: string; constructor(text: string) { this.text = text; } }
+type Item = A | B | C | D;
+export function run(value: Item): int32 {
+    if (is<A>(value)) return 1;
+    if (is<B>(value)) return 2;
+    if (is<C>(value)) return 3;
+    return 4;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(code.match(/if value\.tag == /g)?.length, 3);
+    assert.doesNotMatch(code, /\)\.tag == /);
+});
