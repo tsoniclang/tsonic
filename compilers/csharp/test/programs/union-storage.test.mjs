@@ -959,3 +959,39 @@ export function main(): void {
 }`);
     assert.match(code, /finally/);
 });
+
+test("physical releases after a transfer preserve returned rows, early absence and failures", () => {
+    const code = run(`type Item = { number: int32 };
+class Rows {
+    items: Item[];
+    constructor(n: int32) { this.items = [{ number: n }]; }
+}
+function item(rows: Rows): borrow<Item, rows> { return rows.items[0]; }
+function checkRows(fail: boolean): void { if (fail) throw new Error("failed"); }
+function collectRows(mode: int32): Rows | null {
+    let chosen = new Rows(13);
+    checkRows(mode === 1);
+    if (mode === 2) return null;
+    const extra = new Rows(18);
+    checkRows(mode === 3);
+    if (mode === 4) return move(extra);
+    return move(chosen);
+}
+export function main(): void {
+    for (let i: int32 = 0; i < 5; i += 1) {
+        try {
+            const result = collectRows(i);
+            if (i === 1 || i === 3) throw new Error("missing failure");
+            if (result === null) {
+                if (i !== 2) throw new Error("missing result");
+            } else if (item(result).number !== (i === 4 ? 18 : 13)) throw new Error("lost value");
+        } catch (error) {
+            if (error.message !== "failed" || (i !== 1 && i !== 3)) throw move(error);
+        }
+    }
+}`);
+    const body = code.match(/internal static [^\n]+ CollectRows\(int mode\)[\s\S]*?\n    \}/)?.[0];
+    assert.ok(body, "missing row factory");
+    assert.match(body, /finally/);
+    assert.doesNotMatch(body, /catch \([^)]*Fault/);
+});

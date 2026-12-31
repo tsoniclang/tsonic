@@ -1,13 +1,28 @@
 import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Arrive, type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
+import {
+    type Arrive,
+    Ordered,
+    OrderedStart,
+    StepRef,
+    type Region,
+    ReleaseStorage,
+    type GeneralRef,
+    Action,
+} from "@program/targets/control/cleanup";
 import { type Departure, EntryKey, FinalizeAt } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Try, If, Assign } from "../../tree/statement.js";
 import { flag, applyChanges, writeEnd } from "./ends.js";
-import { Declare } from "@core/bodies/statements";
-import type { Use } from "@program/targets/control/events";
+import { Direct } from "../../tree/routine.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { kindList } from "@types/domains/domains";
+import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
+import { armType } from "../../layout/shape.js";
+import { fieldStorage } from "../types/struct.js";
+import { Declare, type Sequence, type StatementKind } from "@core/bodies/statements";
+import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 import { Enter, type ScopeRef, StatementRef, samePoint } from "@core/bodies/structure";
 
 export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
@@ -81,7 +96,7 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
         if (
             rowCount(step.sample) !== 0 ||
             rowCount(step.changes) !== 0 ||
-            is<StepRef>(step.start) ||
+            (is<StepRef>(step.start) && (owner === null || owner.position === scope.position || first === null)) ||
             (is<OrderedStart>(work) &&
                 owner !== null &&
                 owner.position !== scope.position &&
@@ -97,7 +112,11 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
 export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef): boolean {
     for (let i: uint32 = 0; i < rowCount(source.cleanup.entries); i += 1) {
         const entry = rowAt(source.cleanup.entries, i);
-        if (entry.scope === null || entry.scope.position !== scope.position || !is<OrderedStart>(entry.start)) {
+        if (
+            entry.scope === null ||
+            entry.scope.position !== scope.position ||
+            !is<OrderedStart | StepRef>(entry.start)
+        ) {
             continue;
         }
         if (explicitTail(frame, source, scope, entry.success)) {
@@ -141,4 +160,195 @@ export function protectedStarts(source: Source, region: Ordered): (Enter | State
         return [];
     }
     return move(result);
+}
+
+export class Intervals {
+    starts: (Enter | StatementRef | null)[];
+    actions: uint32[];
+    constructor() {
+        this.starts = [];
+        this.actions = [];
+    }
+}
+
+// Inspect only the storage End actually visits. A cleared list has no
+// elements, a cleared union no active arm and a separate record no data.
+function inert(source: Source, root: TypeId): boolean {
+    let todo: TypeId[] = [root];
+    let seen = new Set<uint32>();
+    for (let i: uint32 = 0; i < todo.len(); i += 1) {
+        const id = todo[i];
+        if (!seen.insert(id.position)) {
+            continue;
+        }
+        if (source.layout.shapes.selected.facts.hasDuty(id) || source.program.types.carrier(id) !== null) {
+            return false;
+        }
+        const type = armType(source.layout.shapes, id);
+        if (!type.storage() || type.indirect || type.foreign()) {
+            return false;
+        }
+        if (type.union || (type.block && source.program.types.kind(id).same(kindList))) {
+            continue;
+        }
+        if (!ownStruct(source.program, id)) {
+            return false;
+        }
+        if (type.separate) {
+            continue;
+        }
+        const fields = fieldRun(source.program, id);
+        for (let f: uint32 = 0; f < fields.count; f += 1) {
+            const field = fieldStorage(source.layout, id, f);
+            if (field.storage() && !field.cell) {
+                todo.push(fieldAt(source.program, id, f).type);
+            }
+        }
+    }
+    return true;
+}
+
+function declared(frame: Frame, source: Source, node: Sequence): Map<uint32, uint32> {
+    let declarations = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
+        const ref = rowAt(node.children, i);
+        const statement = source.body.statement(ref);
+        const item: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
+        if (!is<Declare<Use>>(item) || item.initial === null) {
+            continue;
+        }
+        const slot = frame.homes.local(item.binding);
+        const local = frame.routine.variables[slot];
+        if (
+            !local.mode.isEmpty() ||
+            local.captured ||
+            local.conditional ||
+            !local.backing.isEmpty() ||
+            !local.type.storage()
+        ) {
+            continue;
+        }
+        declarations.set(item.binding.position, i);
+    }
+    return move(declarations);
+}
+
+// A general region can have a different last end on two exits. It
+// still has one native stack if the omitted homes are inert after Take.
+function physical(frame: Frame, source: Source, node: Sequence, ref: GeneralRef): Intervals {
+    const steps = rowAt(source.cleanup.generals, ref.position);
+    const positions = declared(frame, source, node);
+    let chosen = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < rowCount(steps.steps); i += 1) {
+        const step = rowAt(steps.steps, i);
+        if (
+            !is<Action>(step) ||
+            step.failure !== null ||
+            rowCount(step.before) !== 0 ||
+            !is<ReleaseStorage>(step.work)
+        ) {
+            return new Intervals();
+        }
+        const binding = step.work.binding;
+        const at = positions.get(binding.position);
+        if (at === null) {
+            return new Intervals();
+        }
+        const next = step.success;
+        if (next !== null) {
+            if (next.plan.position !== ref.position) {
+                return new Intervals();
+            }
+            const following = rowAt(steps.steps, next.position);
+            if (!is<Action>(following) || !is<ReleaseStorage>(following.work)) {
+                return new Intervals();
+            }
+            const prior = positions.get(following.work.binding.position);
+            if (prior === null || prior >= at) {
+                return new Intervals();
+            }
+        }
+        if (!chosen.containsKey(at)) {
+            if (!inert(source, source.body.binding(binding).type)) {
+                return new Intervals();
+            }
+            chosen.set(at, i);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(source.cleanup.entries); i += 1) {
+        const entry = rowAt(source.cleanup.entries, i);
+        if (entry.scope === null || entry.scope.position !== node.scope.position) {
+            continue;
+        }
+        if (
+            entry.install !== null ||
+            entry.onFailure !== null ||
+            rowCount(entry.sample) !== 0 ||
+            rowCount(entry.changes) !== 0 ||
+            (is<StepRef>(entry.start) && entry.start.plan.position !== ref.position)
+        ) {
+            return new Intervals();
+        }
+    }
+    let result = new Intervals();
+    let i = rowCount(node.children);
+    while (i !== 0) {
+        i -= 1;
+        const step = chosen.get(i);
+        if (step !== null) {
+            result.starts.push(rowAt(node.children, i));
+            result.actions.push(step);
+        }
+    }
+    return move(result);
+}
+
+export function intervals(frame: mut<Frame>, source: Source, node: Sequence, region: Region | null): Intervals {
+    let result = new Intervals();
+    if (region === null || explicitEnds(frame, source, node.scope)) {
+        return move(result);
+    }
+    if (is<Ordered>(region.form)) {
+        result.starts = protectedStarts(source, region.form);
+        if (is<Direct>(frame.routine.execution) && result.starts.len() !== 0) {
+            const positions = declared(frame, source, node);
+            for (let i: uint32 = 0; i < result.starts.len(); i += 1) {
+                const end = rowAt(region.form.ends, i);
+                if (
+                    result.starts[i] !== null ||
+                    end.fails ||
+                    end.condition !== null ||
+                    end.activeFrom !== null ||
+                    rowCount(end.before) !== 0 ||
+                    !is<ReleaseStorage>(end.work)
+                ) {
+                    continue;
+                }
+                const binding = end.work.binding;
+                const at = positions.get(binding.position);
+                if (at !== null && inert(source, source.body.binding(binding).type)) {
+                    result.starts[i] = rowAt(node.children, at);
+                }
+            }
+        }
+        return move(result);
+    }
+    if (!is<Direct>(frame.routine.execution) || rowCount(region.initial) !== 0) {
+        return move(result);
+    }
+    return physical(frame, source, node, region.form);
+}
+
+export function closePhysical(frame: mut<Frame>, source: Source, region: Region, index: uint32): void {
+    if (is<Ordered>(region.form)) {
+        throw new Error("Expected a physical step");
+    }
+    const step = rowAt(rowAt(source.cleanup.generals, region.form.position).steps, index);
+    if (!is<Action>(step) || !is<ReleaseStorage>(step.work)) {
+        throw new Error("Expected a physical release");
+    }
+    const prior = frame.line;
+    frame.line = mark(source, step.site);
+    writeEnd(frame, source, step.work);
+    frame.line = prior;
 }

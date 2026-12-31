@@ -84,7 +84,7 @@ export function enterCleanup(
             if (work.index < limit) {
                 writeOrdered(frame, source, entry, region.form, limit);
             }
-        } else if (is<StepRef>(work)) {
+        } else if (is<StepRef>(work) && (scope === null || !frame.protectedScopes.containsKey(scope.position))) {
             writeGeneral(frame, source, work, installation, null);
         }
         frame.samples = move(previous);

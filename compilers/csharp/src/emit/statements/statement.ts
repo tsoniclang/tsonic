@@ -64,7 +64,7 @@ import {
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
-import { protectedStarts, suffix, explicitEnds } from "../cleanup/ordered.js";
+import { intervals, suffix, closePhysical } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
@@ -182,10 +182,8 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         frame.emit(new If(interrupted, unopened, null));
     }
     completeAt(frame, source, node.enter);
-    const starts: (Enter | StatementRef | null)[] =
-        region !== null && is<Ordered>(region.form) && !explicitEnds(frame, source, node.scope)
-            ? protectedStarts(source, region.form)
-            : [];
+    const plan = intervals(frame, source, node, region);
+    const starts = plan.starts;
     let blocks: uint32[] = [];
     let limits: uint32[] = [];
     let remaining = starts.len();
@@ -220,7 +218,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     if (exit.reachable) {
         writeFallthrough(frame, source, id, exit);
     }
-    if (blocks.len() !== 0 && region !== null && is<Ordered>(region.form)) {
+    if (blocks.len() !== 0 && region !== null) {
         frame.protectedScopes.remove(node.scope.position);
         let depth = blocks.len();
         while (depth !== 0) {
@@ -228,7 +226,11 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             frame.routine.leave();
             const finalizer = frame.routine.child();
             frame.routine.enter(finalizer);
-            suffix(frame, source, region.form, remaining, limits[depth]);
+            if (is<Ordered>(region.form)) {
+                suffix(frame, source, region.form, remaining, limits[depth]);
+            } else {
+                closePhysical(frame, source, region, plan.actions[remaining]);
+            }
             frame.routine.leave();
             frame.emit(new Try(blocks[depth], null, null, finalizer));
             remaining = limits[depth];

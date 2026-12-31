@@ -31,6 +31,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 /** [lld] Enter the given scope, initialize guards, use lexical intervals only when both cleanup successors permit them, visit each child once and retain the exact exit even for an empty block. Apply residual cleanup at a resumed wait without dispatching its saved transfer a second time. */
+/** [lld] Open physical or ordered intervals at their proved points. Leave unprotected steps at departures. Close inside out with the original sites and retire the active scope. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }

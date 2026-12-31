@@ -698,3 +698,27 @@ receiver on every successful exit. Preserve explicit exits, including
 a final bare return, after the selected cleanup. Supply a fallthrough
 return only when the body can fall through. An instance constructor
 keeps the native bare return form. A failing exit never returns a value.
+
+### Physical releases after a transfer
+
+A direct routine may express a selected sequence of physical releases
+with nested CLR finalizers. Shared still owns the obligations and the
+transfer decisions. A finalizer starts after a direct initialized local
+declaration. Each chain must be a subsequence of reverse acquisition
+order. Keep every residual entry and its continuation in that order.
+Use the original release and its site once at the end of the interval.
+
+A gap in such a chain is admissible only for the very same local home
+whose CLR representation is cleared by taking it. The writer emits a
+Take on the stored place, leaving default there. A later installation
+reuses the same home. A default dynamic list has zero live elements,
+a default union has no active arm, and a default separate record has
+no storage. A generated inline record qualifies only when the stored
+parts visited by its End qualify recursively. Null cells are skipped.
+Prove this from the selected layout. Require no language duty and no
+user hook on the owner. No general property of default(T) is assumed.
+
+Leave partial places, arbitrary resources, captures, stored addresses,
+suspension, guards, installs, selector changes, user hooks, failing
+ends and chains with an unprotected successor on their existing paths.
+Do not derive permissions from a method name or from printed code.

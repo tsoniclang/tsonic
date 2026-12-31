@@ -1,7 +1,9 @@
+import type { Sequence } from "@core/bodies/statements";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
-import type { Arrive, Ordered } from "@program/targets/control/cleanup";
+import type { Arrive, Ordered, Region } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
 import type { Enter, ScopeRef, StatementRef } from "@core/bodies/structure";
 
@@ -27,5 +29,29 @@ export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef)
 
 /** [lld] Preserve the original end indices. A null excludes that end and every preceding end from the common suffix. Validate the complete point, including the phase, against the selected declaration. Do not split a failing chain. */
 export function protectedStarts(source: Source, region: Ordered): (Enter | StatementRef | null)[] {
+    design();
+}
+
+/** [lld] An empty list gives the ordinary explicit path. The parallel action indices identify original general steps only for a fully covered physical region. */
+export class Intervals {
+    starts: (Enter | StatementRef | null)[];
+    actions: uint32[];
+    constructor() {
+        design();
+    }
+}
+
+/** [lld] Prove a zero home inert from its actual list, union or generated record layout. Examine only stored parts, and reject an unknown end, carrier, address or user duty. */
+function inert(source: Source, root: TypeId): boolean {
+    design();
+}
+
+/** [lld] Select direct initialized physical homes of this sequence. Verify all native routes are infallible reverse subsequences, with no samples, changes, replacement, branching or pending explicit successor. Preserve the ordered suffix solution for the other ordered scopes. */
+export function intervals(frame: mut<Frame>, source: Source, node: Sequence, region: Region | null): Intervals {
+    design();
+}
+
+/** [lld] Emit the original end and site for one protected physical step. */
+export function closePhysical(frame: mut<Frame>, source: Source, region: Region, index: uint32): void {
     design();
 }
