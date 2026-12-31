@@ -1,3 +1,4 @@
+/** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
 /** [lld]
  * Owns: The native routine, current block and named joins under construction.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
@@ -25,7 +26,7 @@ import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
-import type { Statement } from "../../tree/statement.js";
+import type { Statement, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] The physical representation chosen once for this binding. */
@@ -33,7 +34,7 @@ export class Home {
     /** [lld] Native storage type, absent for an elided name. */
     readonly type: Id<Type> | null;
     /** [lld] Field in the typed activation when storage crosses a pause. */
-    readonly field: uint32 | null;
+    field: string | null;
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
     /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
@@ -43,7 +44,7 @@ export class Home {
     /** [lld] Record only native choices. The selected binding retains its own rights. */
     constructor(
         type: Id<Type> | null,
-        field: uint32 | null,
+        field: string | null,
         explicitEnd: boolean,
         guarded: boolean,
         arrow: ClosureId | null,
@@ -242,6 +243,11 @@ export class Frame {
         design();
     }
     /** [lld] The number of statements written so far, as a mark for `answered`. */
+    // Take a single declaration, retaining the complete sequence otherwise.
+    takeDeclaration(this: mut<Frame>, start: uint32): Variable | null {
+        design();
+    }
+
     written(): uint32 {
         design();
     }

@@ -17,14 +17,14 @@ import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
-import { heldAs, exposed, fieldName, concreteField } from "./held.js";
+import { heldAs, exposed, concreteField } from "./held.js";
 import type { Link } from "./link.js";
 import { valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Reference, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -36,14 +36,14 @@ import type { Type } from "../../tree/type.js";
 
 export class Home {
     readonly type: Id<Type> | null;
-    readonly field: uint32 | null;
+    field: string | null;
     readonly explicitEnd: boolean;
     readonly guarded: boolean;
     // The arrow of a local that is only called.
     readonly arrow: ClosureId | null;
     constructor(
         type: Id<Type> | null,
-        field: uint32 | null,
+        field: string | null,
         explicitEnd: boolean,
         guarded: boolean,
         arrow: ClosureId | null,
@@ -235,7 +235,9 @@ export class Frame {
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const name = this.link.tree.bindings.add(new Binding(row.name));
+        const name = this.link.tree.bindings.add(
+            row.name === null ? temporary(row.suggestion, row.firstSuffix) : new Binding(row.name),
+        );
         this.names.replace(id.position, name.position + 1);
         return name;
     }
@@ -262,7 +264,7 @@ export class Frame {
         if (field !== null) {
             this.fields.replace(id.position, 1);
             const self = this.link.tree.addExpression(receiver);
-            const place = member(this.link.tree, self, fieldName(field));
+            const place = member(this.link.tree, self, field);
             const type = rowAt(this.storage, id.position).type;
             return type === null ? place : concreteField(this.link, type, place);
         }
@@ -270,7 +272,7 @@ export class Frame {
         return reference(this.link.tree, name);
     }
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
-        const name = this.link.tree.bindings.add(new Binding(null));
+        const name = this.link.tree.bindings.add(temporary("condition", 1));
         const initial = truth(this.link.tree, false);
         this.prefix.append(this.link.tree.addStatement(new Inferred(name, initial, false)));
         const selected = reference(this.link.tree, name);
@@ -290,7 +292,7 @@ export class Frame {
         if (is<Take>(row) && !loan && temporaryName(this.link.tree, row.place)) {
             return row.place;
         }
-        const name = this.link.tree.bindings.add(new Binding(null));
+        const name = this.link.tree.bindings.add(temporary("value", 1));
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);
     }
@@ -309,7 +311,7 @@ export class Frame {
         if (known !== null) {
             return new Id<Expression>(known);
         }
-        const name = this.link.tree.bindings.add(new Binding(null));
+        const name = this.link.tree.bindings.add(temporary("constant", 1));
         this.prefix.append(this.link.tree.addStatement(new Variable(name, type, value)));
         const result = reference(this.link.tree, name);
         this.constants.insert(id.position, 0, result.position);
@@ -386,6 +388,19 @@ export class Frame {
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));
     }
+    // Take a single declaration, retaining the complete sequence otherwise.
+    takeDeclaration(this: mut<Frame>, start: uint32): Variable | null {
+        if (this.statements.count() !== start + 1) {
+            return null;
+        }
+        const row = this.link.tree.statementAt(this.statements.at(start));
+        if (!is<Variable>(row)) {
+            return null;
+        }
+        this.statements.truncate(start);
+        return row;
+    }
+
     written(): uint32 {
         return this.statements.count();
     }
@@ -396,7 +411,7 @@ export class Frame {
         if (count <= start || is<Reference>(row) || this.link.tree.form(value).literal) {
             return value;
         }
-        const name = this.link.tree.bindings.add(new Binding(null));
+        const name = this.link.tree.bindings.add(temporary("result", 1));
         let items = new IdList<Statement>();
         items.append(this.link.tree.addStatement(new Inferred(name, value, false)));
         for (let i = start; i < count; i += 1) {

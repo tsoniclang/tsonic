@@ -6,8 +6,6 @@
 import { design } from "../../design.js";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import type { origins, owned, uint32 } from "@platform/core";
-import type { List } from "@platform/list";
-import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
@@ -31,13 +29,7 @@ export class OutputNames {
     frames: FrameNames;
 
     /** [lld] Reserve launch names for the selected kernel hosts only. Index by the original instance and resolve each through hostNumber. */
-    constructor(
-        program: Program,
-        order: OutputOrder,
-        layout: Layout,
-        functions: owned<FunctionLinks>,
-        entries: List<Entry>,
-    ) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>) {
         design();
     }
 

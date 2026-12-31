@@ -100,7 +100,9 @@ function writeStructs(
         }
         if (kind.same(kindCallable)) {
             // Public names are roots even when the body makes only direct calls.
-            if (row.origin !== null || rowCount(row.aliases) !== 0 || layout.outside.gives(row.type)) {
+            if (own !== null) {
+                writeDispatch(link, row.type);
+            } else if (row.origin !== null || rowCount(row.aliases) !== 0 || layout.outside.gives(row.type)) {
                 link.struct(row.type);
             }
         } else if (dispatched(kind)) {
@@ -115,7 +117,7 @@ function writeStructs(
             writeStruct(link, program, layout, row.type);
         }
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
-            const alias = link.common(rowAt(row.aliases, i));
+            const alias = link.companion(row.type, rowAt(row.aliases, i));
             const target = link.struct(row.type);
             link.item(new AliasItem(alias, target));
         }
@@ -124,7 +126,9 @@ function writeStructs(
         // Registering a signature can reach another descriptor. Link.struct interns every type once.
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             const type = link.descriptors.at(i);
-            writeDispatch(link, type);
+            if (names.structs.at(type).module === null) {
+                writeDispatch(link, type);
+            }
         }
     }
 }
@@ -213,6 +217,7 @@ export function emitTypes(
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const type = names.structs.row(i).type;
         if (
+            names.structs.row(i).module === null &&
             program.types.kind(type).same(kindCallable) &&
             (descriptors.uses(type.position) || visible.at(type.position) !== 0)
         ) {

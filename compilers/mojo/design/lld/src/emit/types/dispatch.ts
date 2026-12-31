@@ -4,6 +4,7 @@
  * Excludes: Searching for possible calls among emitted bodies.
  */
 
+/** [lld] Use the selected requirement for both the descriptor and native callback. A delivery to an ordinary method uses its receiver, with the implicit executor first among remaining arguments. */
 import { design } from "../../../design.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { mut, uint32 } from "@platform/core";

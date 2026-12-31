@@ -1,14 +1,9 @@
 import { design } from "../../design.js";
 import type { TextIndex } from "@base/text/text-index";
 import { type mut } from "@platform/core";
-import type { Program } from "@program/rows/program";
-import type { ModuleId } from "@source/project";
 
-export function qualified(program: Program, module: ModuleId, name: string): string {
-    design();
-}
-
-export function pathOf(packageInstance: string, module: string): string {
+// Map the logical components supplied by selection into Mojo modules.
+export function pathOf(path: string): string {
     design();
 }
 

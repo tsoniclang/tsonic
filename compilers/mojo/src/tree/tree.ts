@@ -3,7 +3,8 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { IntegerLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
-import { Choice, Load, Member, Receiver, Reference, ListLiteral, type Expression } from "./expression.js";
+import { Intrinsic } from "./intrinsic.js";
+import { Choice, Invoke, Load, Member, Receiver, Reference, ListLiteral, type Expression } from "./expression.js";
 import type { IdList } from "@base/identity/list";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
@@ -97,6 +98,21 @@ export class Tree {
         const home = this.keeps.lookup(content.position, 0);
         return home === null ? null : new Id<Expression>(home);
     }
+    // Unwrap only the literal constructor for a type already fixed by its context.
+    contextual(id: Id<Expression>, expected: string): Id<Expression> {
+        const call = this.expressions.at(id);
+        if (!is<Invoke>(call) || call.inputs.count !== 1) {
+            return id;
+        }
+        const callee = this.expressions.at(call.callee);
+        if (!is<Intrinsic>(callee) || callee.name !== expected) {
+            return id;
+        }
+        const argument = this.expressions.item(call.inputs, 0);
+        const literal = this.expressions.at(argument);
+        return is<IntegerLiteral | FloatLiteral>(literal) ? argument : id;
+    }
+
     form(id: Id<Expression>): NativeForm {
         return this.forms.at(new Id<NativeForm>(id.position));
     }

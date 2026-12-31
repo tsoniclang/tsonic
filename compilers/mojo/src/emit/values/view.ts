@@ -2,7 +2,7 @@ import { readView, valueOf, descriptor, subject } from "../types/receiver.js";
 import { requirePlace, runtimeCall } from "../adapters/apply.js";
 import { Error, is, type uint32, type mut } from "@platform/core";
 import { kindCallable, kindSlice } from "@types/domains/domains";
-import { memberName } from "../../layout/view.js";
+import { CallSignature } from "@core/storage/signature";
 import { runtimeNewobject, runtimeObjectof, runtimeViewobject } from "../../runtime/catalog.js";
 import { counted } from "../adapters/view.js";
 import { invoke, member, binary, integer, type ExpressionId } from "../frame/expression.js";
@@ -110,7 +110,14 @@ export function viewCall(
     values: IdList<Expression>,
     target: DispatchSlot,
 ): ExpressionId | null {
-    const method = member(frame.link.tree, values.at(0), memberName(target.position));
+    const signature = call.signature;
+    if (!is<CallSignature>(signature)) {
+        throw new Error("Expected an interface method");
+    }
+    const first = frame.link.program.at(signature.inputs, 0);
+    const type = frame.link.program.input(first).type;
+    const name = frame.link.names.methods.requirement(type, target.position);
+    const method = member(frame.link.tree, values.at(0), name);
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 1; i < values.count(); i += 1) {
         inputs.append(values.at(i));

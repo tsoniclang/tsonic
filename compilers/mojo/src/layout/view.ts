@@ -5,14 +5,8 @@ import type { borrow, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { concat, decimal } from "../platform/format.js";
 
 export const releaseName = "release";
-
-// The function of a requirement in the table of an interface.
-export function memberName(position: uint32): string {
-    return concat("call_", decimal(position));
-}
 
 // The interface types.
 export class Views {

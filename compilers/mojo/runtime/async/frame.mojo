@@ -357,19 +357,24 @@ comptime CloseFrame[E: AnyType] = def(Address, E) raises Failure thin -> None
 
 
 def pollframe[E: AnyType](root: Address, loop: E, step: StepFrame[E]) -> Bool:
-    """Follow one pending branch, then deliver ready answers without recursive calls."""
+    """Descend to a pending leaf and deliver its answer up the waiting chain."""
     var at = root
-    while headat(at).inner:
-        at = headat(at).inner.value()
     while True:
-        ref head = headat(at)
-        if not head.answered:
-            step(at, loop)
-        if not head.answered:
-            return False
-        if not head.waiter:
-            return True
-        at = head.waiter.take()
+        while headat(at).inner:
+            at = headat(at).inner.value()
+        while True:
+            ref head = headat(at)
+            if not head.answered:
+                step(at, loop)
+            if not head.answered:
+                if not head.inner:
+                    return False
+                # A new child may have a delivery whose queued poll
+                # ended with its old registration at takeover.
+                break
+            if not head.waiter:
+                return True
+            at = head.waiter.take()
 
 
 def endframe[E: AnyType](home: FrameRef, loop: E, close: CloseFrame[E]) raises Failure:

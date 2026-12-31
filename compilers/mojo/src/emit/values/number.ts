@@ -137,8 +137,10 @@ export function operands(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId {
-    const first = link.tree.form(right).literal ? typed(link, domain, left) : left;
-    return binary(link.tree, operator, first, right);
+    const expected = numberType(domain).name;
+    const second = link.tree.contextual(right, expected);
+    const first = link.tree.form(second).literal ? typed(link, domain, left) : link.tree.contextual(left, expected);
+    return binary(link.tree, operator, first, second);
 }
 
 function runtime(

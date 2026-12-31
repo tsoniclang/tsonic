@@ -10,7 +10,7 @@ import { type Attribute, attrDeprecated, attrField, attrRecord } from "@program/
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId, ModuleKey } from "@source/project";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
 import type { OutputStructs } from "./structs.js";
 
 // An output file and what is defined in it, in the order of the program.
@@ -79,17 +79,16 @@ export class OutputModules {
             if (groups.at(position) === 0) {
                 continue;
             }
-            const row = program.module(new Id<ModuleKey>(position));
-            folders(known, pathOf(row.packageInstance, row.name));
+            const id = new Id<ModuleKey>(position);
+            folders(known, pathOf(order.selection.facts.names.path(id)));
         }
         for (let position: uint32 = 0; position < count; position += 1) {
             if (groups.at(position) === 0) {
                 continue;
             }
             const id = new Id<ModuleKey>(position);
-            const row = program.module(id);
             const file = rowCount(this.rows);
-            const path = freePath(known, pathOf(row.packageInstance, row.name));
+            const path = freePath(known, pathOf(order.selection.facts.names.path(id)));
             appendRow(this.rows, new OutputModule(id, path));
             this.positions.replace(position, file + 1);
         }
@@ -151,7 +150,7 @@ export class OutputModules {
 function freePath(known: mut<TextIndex>, wanted: string): string {
     let path = wanted;
     for (let number: uint32 = 1; known.lookup(path) !== null; number += 1) {
-        path = concat(concat(wanted, "_"), decimal(number));
+        path = numberedName(wanted, number);
     }
     known.intern(path);
     return path;

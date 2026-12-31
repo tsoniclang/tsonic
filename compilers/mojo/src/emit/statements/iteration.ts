@@ -50,7 +50,7 @@ import {
     runtimeCharacterat,
     runtimeCharacterwidth,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { type Binding, temporary } from "../../tree/binding.js";
 import { Subscript } from "../../tree/expression.js";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
@@ -143,7 +143,7 @@ export function eachItem(
     direct: boolean,
 ): Id<Binding> {
     const itemType = reading.body.binding(loop.item).type;
-    const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(new Binding(null));
+    const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(temporary("item", 1));
     frame.begin();
     complete(reading, frame, loop.request);
     const item = reference(frame.link.tree, name);
@@ -300,7 +300,7 @@ function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: Expr
     const failed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).failed;
     const address = frame.link.runtimeType(runtimeAddress);
     const optional = frame.link.typeOf1(intrinsicOptional, address);
-    const name = frame.link.tree.bindings.add(new Binding(null));
+    const name = frame.link.tree.bindings.add(temporary("cursor", 1));
     frame.statement(new Variable(name, optional, null));
     const result = reference(frame.link.tree, name);
     if (failed !== null && is<Path>(failed) && passThrough(reading, frame, failed.transfer)) {

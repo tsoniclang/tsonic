@@ -11,7 +11,7 @@ import {
     runtimeTryright,
     runtimeTrywhole,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { Evaluate, If, Inferred, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -22,7 +22,7 @@ import { noted } from "./checks.js";
 // Evaluate once. A failed calculation carries a harmless result so the lane
 // still reaches the same barriers as the rest of the group.
 export function deviceResult(frame: mut<Frame>, origin: SourceSite, value: ExpressionId, code: uint32): ExpressionId {
-    const binding = frame.link.tree.bindings.add(new Binding(null));
+    const binding = frame.link.tree.bindings.add(temporary("operand", 1));
     frame.statement(new Inferred(binding, value, false));
     const result = reference(frame.link.tree, binding);
     const failed = member(frame.link.tree, result, "failed");

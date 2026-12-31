@@ -48,7 +48,7 @@ export class Loose {
     }
 }
 
-/** [lld] For each owner with partial storage that has a name or a loose field, and whose fields no store writes: the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
+/** [lld] For each owner with partial storage, including an unnamed result, whose fields no store restores: the statements that contain a move of a field at any depth. A replacement of the entire owner does not restore a field of the previous value. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
 export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits | null {
     design();
 }
