@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ClosureId, InstanceId, ExternalId } from "@core/storage/key";
 
@@ -59,6 +59,16 @@ export class RustNames {
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
+        design();
+    }
+
+    /** [lld] Count competing stems in this Rust scope before requesting a longer spelling. */
+    repeated(scope: string, source: string): boolean {
+        design();
+    }
+
+    /** [lld] Skip the plain spelling only for competing generated names. */
+    generated(this: mut<RustNames>, scope: string, source: string, firstSuffix: uint32): string {
         design();
     }
 

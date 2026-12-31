@@ -6,7 +6,8 @@
 import { design } from "../../design.js";
 import { IdList } from "@base/identity/list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { type owned } from "@platform/core";
+import type { NativeAlias, Struct } from "../tree/item.js";
+import { type mut, type owned } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -15,17 +16,15 @@ import type { Link } from "./links.js";
 import type { OutputStructs } from "./structs.js";
 import { RustNames } from "./names.js";
 
-export function filePath(id: ModuleId): string {
-    design();
-}
-
 export class OutputModule {
     readonly id: ModuleId;
+    readonly declarations: List<Struct | NativeAlias>;
+    path: string;
     name: string;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
-    constructor(id: ModuleId, name: string) {
+    constructor(id: ModuleId, name: string, path: string) {
         design();
     }
 }
@@ -37,7 +36,18 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 export class OutputModules {
     files: List<OutputModule>;
 
-    constructor(program: Program, selection: Selection, roots: owned<RustNames>, prefix: string) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        structs: OutputStructs,
+        roots: owned<RustNames>,
+        prefix: string,
+    ) {
+        design();
+    }
+
+    /** [lld] Keep only the declaration in its home. Fields, bodies and usage belong to the single type tree. */
+    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias): void {
         design();
     }
 
