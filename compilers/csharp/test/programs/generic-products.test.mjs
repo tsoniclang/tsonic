@@ -722,3 +722,28 @@ export function main(): void {
     assert.match(code, /Key<uint>/);
     assert.doesNotMatch(code, /Cell<Root>/);
 });
+
+test("authored parameterless methods take priority over generated storage names", () => {
+    const code = run(`class Buffer {
+    rows: int32[];
+    constructor() { this.rows = [3]; }
+    take(this: mut<this>): int32 { this.rows[0] += 1; return this.rows[0]; }
+    end(): int32 { return this.rows[0]; }
+    takeStorage(): int32 { return this.rows[0]; }
+}
+class Packet {
+    inner: Buffer;
+    constructor(value: owned<Buffer>) { this.inner = move(value); }
+}
+export function main(): void {
+    let b = new Buffer();
+    if (b.take() !== 4 || b.end() !== 4 || b.takeStorage() !== 4) throw new Error("method");
+    const packet = new Packet(move(b));
+    if (packet.inner.end() !== 4) throw new Error("move");
+}`);
+    assert.match(code, /internal int Take\(\)/);
+    assert.match(code, /internal readonly int End\(\)/);
+    assert.match(code, /internal readonly int TakeStorage\(\)/);
+    assert.match(code, /internal Buffer TakeStorage2\(\)/);
+    assert.match(code, /\.EndStorage2\(\)/);
+});

@@ -311,15 +311,7 @@ export function initialAddress(symbols: Symbols, row: Routine, index: uint32): s
         const place = initialAddress(symbols, row, item.receiver);
         return place === null ? null : place + "." + symbols.field(item.owner, item.field);
     }
-    if (
-        !is<Reference>(item) ||
-        item.constant ||
-        item.lend ||
-        item.take ||
-        item.retain ||
-        item.arm !== null ||
-        item.materialize !== null
-    ) {
+    if (!is<Reference>(item) || item.constant || item.lend || item.arm !== null || item.materialize !== null) {
         return null;
     }
     const variable = row.variables[item.slot];
@@ -779,8 +771,6 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         a.constant === b.constant &&
         a.fields.len() === 0 &&
         b.fields.len() === 0 &&
-        !a.take &&
-        !b.take &&
         a.arm === null &&
         b.arm === null
     ) {
@@ -938,7 +928,7 @@ function viewBinding(symbols: Symbols, value: View): string {
     if (!value.own) {
         return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
     }
-    const argument = value.type.storage() ? source + ".Take()" : source;
+    const argument = value.type.storage() ? source + value.type.operation("Take") : source;
     const types = `${symbols.spelling(typeName(value.type))}, CompilerServices.Unwind${symbols.executor.endNames[value.concrete]}`;
     return `${symbols.support("Binding")}.Box<${types}>(${value.armIndex}U, ${argument})`;
 }

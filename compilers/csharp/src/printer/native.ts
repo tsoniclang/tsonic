@@ -7,7 +7,7 @@ import { typeName } from "./types.js";
 
 export function converted(symbols: Symbols, input: Transport, name: string): string {
     if (input.conversion === "Transfer") {
-        return name + ".Take()";
+        return name + input.type.operation("Take");
     }
     if (input.conversion === "Descriptor") {
         return name;
@@ -427,8 +427,8 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
     if (!product.storage()) {
         return "record";
     }
-    before.push("return record.Take();");
-    before.push("} finally { record.End(); }");
+    before.push(`return record${product.operation("Take")};`);
+    before.push(`} finally { record${product.operation("End")}; }`);
     return "";
 }
 
@@ -486,7 +486,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
             signature.push("global::System.Action<global::Tsonic.Runtime.Binding>? launch = null");
         }
         if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") {
-            cleanup.push(`a${i}.End();`);
+            cleanup.push(`a${i}${input.type.operation("End")};`);
         }
     }
     const result = typeName(row.result.type);

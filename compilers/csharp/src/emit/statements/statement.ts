@@ -353,7 +353,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
         const origin = frame.add(new Reference(staged));
         const value =
             type.storage() && source.body.binding(delivery.staged).mode.owned()
-                ? frame.add(new Syntax(["", ".Take()"], [origin]))
+                ? frame.add(new Syntax(["", type.operation("Take")], [origin]))
                 : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;

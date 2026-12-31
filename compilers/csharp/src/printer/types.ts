@@ -209,11 +209,7 @@ export class Symbols {
             let members: string[] = [];
             let names = new Set<string>();
             if (type.type.retained) {
-                reserveStorage(names);
-                if (type.type.copyMethod()) {
-                    names.insert("Release");
-                    names.insert("Duplicate");
-                }
+                reserveStorage(names, type.type.storageSuffix);
             }
             for (const name of type.names) {
                 names.insert(identifierKey(name));

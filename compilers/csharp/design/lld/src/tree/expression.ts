@@ -30,8 +30,6 @@ export class Reference {
     fields: Member[];
     borrowed: boolean;
     address: boolean;
-    take: boolean;
-    retain: boolean;
     constructor(slot: uint32) {
         design();
     }

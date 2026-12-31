@@ -56,7 +56,7 @@ export class Struct {
     }
 }
 
-export function reserveStorage(taken: mut<Set<string>>): void {
+export function reserveStorage(taken: mut<Set<string>>, suffix: string): void {
     design();
 }
 

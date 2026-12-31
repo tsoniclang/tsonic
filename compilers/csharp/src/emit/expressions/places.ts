@@ -100,12 +100,7 @@ function fieldPlace(frame: Frame, index: uint32): boolean {
             cursor = part.children[0];
         } else {
             return (
-                is<Reference>(part) &&
-                !part.take &&
-                !part.lend &&
-                !part.descriptor &&
-                part.arm === null &&
-                part.materialize === null
+                is<Reference>(part) && !part.lend && !part.descriptor && part.arm === null && part.materialize === null
             );
         }
     }
@@ -167,7 +162,6 @@ export function directInput(frame: mut<Frame>, source: Source, use: Use, value: 
         result.slot !== frame.homes.local(saved) ||
         result.fields.len() !== 0 ||
         result.arm !== null ||
-        result.take ||
         result.lend ||
         result.descriptor
     ) {
@@ -224,7 +218,6 @@ export function directInput(frame: mut<Frame>, source: Source, use: Use, value: 
         !is<Reference>(original) ||
         original.fields.len() !== 0 ||
         original.arm !== null ||
-        original.take ||
         original.lend ||
         original.descriptor ||
         original.materialize !== null ||
@@ -307,10 +300,10 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return item;
     }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
-        return frame.add(new Syntax(["", ".Copy()"], [item]));
+        return frame.add(new Syntax(["", type.operation("Copy")], [item]));
     }
     if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
-        let transfer = new Syntax(["", ".Take()"], [item]);
+        let transfer = new Syntax(["", type.operation("Take")], [item]);
         transfer.transfer = true;
         return frame.add(move(transfer));
     }

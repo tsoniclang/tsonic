@@ -118,7 +118,7 @@ export function close(
     } else if (is<Producer>(loop.protocol)) {
         const finish =
             loop.waiting === null
-                ? frame.add(new Syntax(["", ".End()"], [value]))
+                ? frame.add(new Syntax(["", frame.routine.expressionTypes[value].operation("End")], [value]))
                 : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
@@ -277,9 +277,9 @@ export function cursorItem(
     let suffix = "";
     if (type.storage()) {
         if (is<MoveValue>(access)) {
-            suffix = ".Take()";
+            suffix = type.operation("Take");
         } else if (is<CopyValue>(access) && type.copyMethod()) {
-            suffix = ".Copy()";
+            suffix = type.operation("Copy");
         }
     }
     const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));

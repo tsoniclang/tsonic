@@ -22,7 +22,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { className, title } from "./platform.js";
-import { Shapes, ShapeTable, separate, fits, circularApplications } from "./size.js";
+import { Shapes, ShapeTable, separate, fits, circularApplications, nameStorage } from "./size.js";
 import {
     identity,
     clrHandle,
@@ -209,7 +209,7 @@ export function prepareShapes(
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
-    reserveStorage(used);
+    reserveStorage(used, "");
     let products: TypeId[] = [];
     let carriers: TypeId[] = [];
     let aliases = new Map<uint32, TypeId>();
@@ -297,6 +297,7 @@ export function prepareShapes(
         table.aggregates[entry.key] = entry.value;
     }
     table.products = move(families);
+    nameStorage(program, selected, table);
     return move(table);
 }
 

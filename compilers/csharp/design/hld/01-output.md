@@ -711,3 +711,15 @@ Applications outside the cycle remain eligible to share.
 A shared layout key can also describe a union. Read class arguments only
 after establishing that the declaration is a class. Union members belong
 to the union layout and do not form a class argument list.
+
+### Authored methods and storage operations
+
+An authored ordinary method keeps its instance receiver and name when
+its signature would otherwise collide with the writer's parameterless
+storage operations. Choose the storage names once per emitted record
+declaration. Reserve the same names for its fields and use them at every
+move, copy and end, including in generated adapters and enclosing fields.
+An overload with arguments can coexist with the ordinary storage names.
+Explicit implementations of StoredValue use the selected operations.
+A reference describes a place. Only the access selected for its use may
+request a copy or move.

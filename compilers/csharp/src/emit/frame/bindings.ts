@@ -390,10 +390,6 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
     row.explicitReceiver =
         (row.inputs.len() !== 0 && row.inputs[0] === receiver) ||
         type.address ||
-        (type.retained &&
-            !row.constructs &&
-            key === type.keyword + "." + row.authored + "()" &&
-            (row.authored === "End" || row.authored === "Take" || (type.copyMethod() && row.authored === "Copy"))) ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
         (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||

@@ -132,7 +132,9 @@ export function replace(
                 const old = frame.keep(swap);
                 frame.type = outer;
                 completeAt(frame, source, node.install);
-                const close = frame.add(new Syntax(["", ".End()"], [old]));
+                const close = frame.add(
+                    new Syntax(["", frame.routine.expressionTypes[prepared].operation("End")], [old]),
+                );
                 frame.emit(new NativeEvaluate(close));
             } else {
                 const held = count > 1 || saved ? prepared : frame.keep(prepared);
@@ -187,7 +189,7 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
             if (base === target) {
                 return target;
             }
-            if (!operand.constant && !operand.address && !operand.take && operand.fields.len() === 0) {
+            if (!operand.constant && !operand.address && operand.fields.len() === 0) {
                 const root = frame.routine.variables[operand.slot];
                 if (root.localStorage && root.mode.isEmpty() && !root.captured && !root.type.address) {
                     return target;

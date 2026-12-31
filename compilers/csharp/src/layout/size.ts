@@ -13,7 +13,7 @@ import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Type } from "../tree/type.js";
-import type { Declarations } from "./platform.js";
+import { type Declarations, title, valueName } from "./platform.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -336,4 +336,73 @@ export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
     const size = shapes.table.sizes.at(element.position);
     const width: uint32 = size <= 3 || identity(shapes.program, element) ? 1 : size - 2;
     return count <= inlinePlaces / width;
+}
+
+function storageOwner(table: ShapeTable, type: uint32): uint32 {
+    const product = table.products.get(type);
+    return product === null ? type : product.primary;
+}
+
+function storageSuffix(names: Set<string>, copy: boolean): string {
+    let suffix = "";
+    for (let n: uint32 = 1; ; n += 1) {
+        if (
+            !names.contains("Take" + suffix) &&
+            !names.contains("End" + suffix) &&
+            (!copy || !names.contains("Copy" + suffix))
+        ) {
+            return suffix;
+        }
+        suffix = n === 1 ? "Storage" : `Storage${n}`;
+    }
+}
+
+// A parameterless author method wins even when only another application
+// of this record supplies the declaration printed by the writer.
+export function nameStorage(program: Program, selected: Selection, table: mut<ShapeTable>): void {
+    let names = new Map<uint32, Set<string>>();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (!selected.facts.index.body(i)) {
+            continue;
+        }
+        const body = selected.body(i, new Host());
+        const owner = body.definition.owner;
+        const source = body.definition.name;
+        if (
+            owner === null ||
+            source === null ||
+            body.signature.receiver === null ||
+            rowCount(body.signature.parameters) !== 0 ||
+            selected.facts.needsExecutor(i)
+        ) {
+            continue;
+        }
+        const index = table.indices.at(owner.position);
+        if (index === 0 || !table.aggregates[index - 1].storage()) {
+            continue;
+        }
+        const name = valueName(title(source, table.styleNames));
+        if (!name.startsWith("Take") && !name.startsWith("End") && !name.startsWith("Copy")) {
+            continue;
+        }
+        const id = storageOwner(table, owner.position);
+        if (!names.containsKey(id)) {
+            names.set(id, new Set<string>());
+        }
+        names[id].insert(name);
+    }
+    if (names.len() === 0) {
+        return;
+    }
+    for (let p: uint32 = 0; p < program.types.count(); p += 1) {
+        const index = table.indices.at(p);
+        if (index === 0) {
+            continue;
+        }
+        const methods = names.get(storageOwner(table, p));
+        if (methods !== null) {
+            const suffix = storageSuffix(methods, table.aggregates[index - 1].copyMethod());
+            table.aggregates[index - 1].storageSuffix = suffix;
+        }
+    }
 }

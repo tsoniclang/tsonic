@@ -104,7 +104,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         if (!owner.storage()) {
             return;
         }
-        const call = endOwner(frame, source, end.type, value, ".End()");
+        const call = endOwner(frame, source, end.type, value, owner.operation("End"));
         frame.emit(new Evaluate(call));
         return;
     }
@@ -138,7 +138,10 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const index = frame.homes.local(owner);
     const type = source.body.binding(owner).type;
     const carrier = source.program.types.carrier(type);
-    const release = carrier !== null && carrierBlock.same(carrier.kind) ? ".Free()" : ".End()";
+    const release =
+        carrier !== null && carrierBlock.same(carrier.kind)
+            ? ".Free()"
+            : frame.routine.variables[index].type.operation("End");
     const reference = frame.add(new Reference(index));
     const call = endOwner(frame, source, type, reference, release);
     frame.emit(new Evaluate(call));

@@ -51,7 +51,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             names.insert("data");
         }
         if (payload.storage()) {
-            reserveStorage(names);
+            reserveStorage(names, payload.storageSuffix);
         }
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {

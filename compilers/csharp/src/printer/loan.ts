@@ -148,13 +148,7 @@ function projection(symbols: Symbols, base: string, value: Reference): string {
     if (materialize !== null) {
         return `${symbols.qualifier(symbols.product(materialize))}.Read(${name})`;
     }
-    if (native && value.fields.len() === 0) {
-        return name;
-    }
-    if (value.retain) {
-        return name + ".Copy()";
-    }
-    return value.take ? name + ".Take()" : name;
+    return name;
 }
 
 function indexAccess(symbols: Symbols, member: Member, index: uint32, native: boolean): string {

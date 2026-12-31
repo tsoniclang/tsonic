@@ -80,8 +80,12 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (stored) {
         const name = item.definition;
-        lines.push(`    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value.Copy();`);
-        lines.push(`    static void StoredValue<${name}>.Release(ref ${name} value) => value.End();`);
+        lines.push(
+            `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
+        );
+        lines.push(
+            `    static void StoredValue<${name}>.Release(ref ${name} value) => value${item.type.operation("End")};`,
+        );
     }
     if (item.type.retained && item.tags.len() === 0) {
         recordStorage(lines, item);
@@ -186,7 +190,9 @@ function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): v
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const armIndex = item.tags[i];
         if (item.fields[i].storage()) {
-            lines.push(`            case ${symbols.tag(armIndex)}: Data.${item.names[i]}.End(); break;`);
+            lines.push(
+                `            case ${symbols.tag(armIndex)}: Data.${item.names[i]}${item.fields[i].operation("End")}; break;`,
+            );
         }
     }
     lines.push("        }");
@@ -237,22 +243,24 @@ function endCondition(item: Struct): string {
 
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.definition;
-    lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
+    lines.push(
+        `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
+    );
     if (item.type.copyMethod()) {
-        lines.push(`    internal readonly ${name} Copy()`);
+        lines.push(`    internal readonly ${name} Copy${item.type.storageSuffix}()`);
         lines.push("    {");
         if (item.type.separate) {
             lines.push("        if (data == null) return default;");
         }
         lines.push(`        var value = new ${name}();`);
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-            const copy = item.fields[i].storage() ? ".Copy()" : "";
+            const copy = item.fields[i].storage() ? item.fields[i].operation("Copy") : "";
             lines.push(`        value.${item.names[i]} = this.${item.names[i]}${copy};`);
         }
         lines.push("        return value;");
         lines.push("    }");
     }
-    lines.push("    internal void End()");
+    lines.push(`    internal void End${item.type.storageSuffix}()`);
     lines.push("    {");
     if (item.type.separate) {
         lines.push("        if (data == null) return;");
@@ -268,7 +276,9 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
         if (item.fields[n].storage()) {
             const field = item.names[n];
             lines.push(
-                item.fields[n].cell ? `        if (${field} != null) ${field}.value.End();` : `        ${field}.End();`,
+                item.fields[n].cell
+                    ? `        if (${field} != null) ${field}.value${item.fields[n].operation("End")};`
+                    : `        ${field}${item.fields[n].operation("End")};`,
             );
         }
     }
@@ -304,7 +314,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols:
                 ? `loan.Read<${typeName(part)}>()`
                 : `loan.As<${typeName(part)}>()`
             : `Data.${item.names[i]}`;
-        const copy = part.storage() ? ".Copy()" : "";
+        const copy = part.storage() ? part.operation("Copy") : "";
         const store = item.type.separate
             ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
             : `result.Data.${item.names[i]} = ${source}${copy}`;

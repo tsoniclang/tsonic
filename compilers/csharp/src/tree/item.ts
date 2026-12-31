@@ -76,10 +76,10 @@ export class Struct {
     }
 }
 
-export function reserveStorage(taken: mut<Set<string>>): void {
-    taken.insert("Copy");
-    taken.insert("Take");
-    taken.insert("End");
+export function reserveStorage(taken: mut<Set<string>>, suffix: string): void {
+    taken.insert("Copy" + suffix);
+    taken.insert("Take" + suffix);
+    taken.insert("End" + suffix);
 }
 
 export function distinct(stem: string, taken: mut<Set<string>>): string {

@@ -21,8 +21,6 @@ export function captureHome(frame: mut<Frame>, value: uint32, names: Suggestion)
         item.materialize === null &&
         !item.borrowed &&
         !item.address &&
-        !item.take &&
-        !item.retain &&
         item.fields.len() === 0
             ? item.slot
             : null;

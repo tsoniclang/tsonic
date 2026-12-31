@@ -76,3 +76,8 @@ export function largePayload(shapes: Shapes, root: TypeId): boolean {
 export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
     design();
 }
+
+/** [lld] Group selected parameterless instance names by the final physical record declaration. Give its storage operations one unoccupied suffix when a signature clashes. */
+export function nameStorage(program: Program, selected: Selection, table: mut<ShapeTable>): void {
+    design();
+}

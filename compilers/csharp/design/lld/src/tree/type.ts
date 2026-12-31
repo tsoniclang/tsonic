@@ -3,6 +3,11 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    /** [lld] Selected once for every application of the same record declaration. */
+    storageSuffix: string;
+    operation(name: string): string {
+        design();
+    }
     parameter: string;
     /** [lld] Pair the selected expression's open and closed types so a dependent field which is never bound still selects the correct nominal family. */
     origin: uint32 | null;

@@ -34,8 +34,6 @@ export class Reference {
     fields: Member[];
     borrowed: boolean;
     address: boolean;
-    take: boolean;
-    retain: boolean;
     constructor(slot: uint32) {
         this.descriptor = false;
         this.scalarArm = false;
@@ -47,17 +45,13 @@ export class Reference {
         this.fields = [];
         this.borrowed = false;
         this.address = false;
-        this.take = false;
-        this.retain = false;
     }
 
     plainLocal(): boolean {
         return (
             !this.constant &&
             this.fields.len() === 0 &&
-            !this.take &&
             !this.address &&
-            !this.retain &&
             !this.lend &&
             !this.borrowed &&
             !this.descriptor &&

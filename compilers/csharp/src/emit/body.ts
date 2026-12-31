@@ -163,7 +163,8 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         const id = source.body.binding(pair.home).type;
         const value = type.union ? deliverValue(frame, source, id, id, place) : loaded(frame, place);
         frame.type = type;
-        const initial = type.storage() && type.copyMethod() ? frame.add(new Syntax(["", ".Copy()"], [value])) : value;
+        const initial =
+            type.storage() && type.copyMethod() ? frame.add(new Syntax(["", type.operation("Copy")], [value])) : value;
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;

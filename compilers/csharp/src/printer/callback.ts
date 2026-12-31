@@ -192,7 +192,7 @@ function receive(
             values.push(`new ${input.native}(cb${i}.Invoke)`);
         }
         if (input.type.storage() && input.mode === "") {
-            releases.push(`a${i}.End();`);
+            releases.push(`a${i}${input.type.operation("End")};`);
         }
     }
     const output = call.result.type.keyword;
