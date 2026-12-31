@@ -115,6 +115,11 @@ export function argumentBody(source: Source, node: Call<Use, Invocation>): uint3
     design();
 }
 
+/** [lld] Without a selected body, use the same callable or interface dispatch key as its signature to decide whether the indexed input carries a stable location. A missing receiver, callee or requirement has no dispatch storage. */
+export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
+    design();
+}
+
 /** [lld] Pass address, view and dispatch receivers as values. A read with no addressable place or a direct value representation needs no byref. Otherwise follow the formal access mode. */
 function receiverMode(receiver: Use, type: Type, dispatch: boolean): string {
     design();

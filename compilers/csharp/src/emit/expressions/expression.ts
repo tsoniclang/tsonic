@@ -55,8 +55,6 @@ import {
     type Submissions,
     signalCompleted,
     type Target,
-    Callable,
-    DispatchSlot,
     Host,
 } from "@program/targets/control/bodies";
 import { completeAt } from "../cleanup/entries.js";
@@ -68,9 +66,9 @@ import {
     handoff,
     invoke,
     argumentBody,
+    dispatchLocation,
     recordOrigin,
 } from "./calls.js";
-import { dispatchKey } from "../../layout/view.js";
 import { retainedLoan, storedInput, wholeUnion } from "../../layout/loan.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
@@ -783,15 +781,8 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
             }
             return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
         }
-    } else if (!use.mode.owned() && is<Callable | DispatchSlot>(target)) {
-        const binding: borrow<Use | null> = is<DispatchSlot>(target) ? node.receiver : node.callee;
-        if (binding !== null) {
-            const identity = source.body.expression(binding.expression).type.position;
-            const key = dispatchKey(identity, is<DispatchSlot>(target) ? target.position : null);
-            if (source.layout.locations.containsKey(key) && source.layout.locations[key].contains(index)) {
-                return writeStoredLoan(frame, source, use);
-            }
-        }
+    } else if (!use.mode.owned() && dispatchLocation(source, node, index)) {
+        return writeStoredLoan(frame, source, use);
     }
     if (use.mode.owned()) {
         const value = writeInto(frame, source, use, type);

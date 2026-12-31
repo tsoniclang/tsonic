@@ -1,3 +1,4 @@
+import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
@@ -545,6 +546,20 @@ export function argumentBody(source: Source, node: Call<Use, Invocation>): uint3
             : selection.facts.bodies.closure(formalTarget);
     }
     return null;
+}
+
+export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
+    const target: borrow<Target> = node.target.target;
+    if (!is<Callable | DispatchSlot>(target)) {
+        return false;
+    }
+    const binding: borrow<Use | null> = is<DispatchSlot>(target) ? node.receiver : node.callee;
+    if (binding === null) {
+        return false;
+    }
+    const identity = source.body.expression(binding.expression).type.position;
+    const key = dispatchKey(identity, is<DispatchSlot>(target) ? target.position : null);
+    return source.layout.locations.containsKey(key) && source.layout.locations[key].contains(index);
 }
 
 function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {
