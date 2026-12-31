@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { Application } from "../../core/bodies/function.js";
@@ -15,13 +16,20 @@ import type { ExternalRules } from "../../source/external.js";
 import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
 
-export class Overload implements ImplicitlyCopyable {
+export class Overload {
     readonly declaringClass: DeclarationId | null;
     readonly position: uint32;
 
     readonly deviceBody: InstanceId | null;
+    /** [lld] One for opaque transport at each signature input including the receiver, then the result. */
+    readonly opaque: Uint32Vector;
 
-    constructor(declaringClass: DeclarationId | null, position: uint32, deviceBody: InstanceId | null) {
+    constructor(
+        declaringClass: DeclarationId | null,
+        position: uint32,
+        deviceBody: InstanceId | null,
+        opaque: owned<Uint32Vector>,
+    ) {
         design();
     }
 }
@@ -35,11 +43,13 @@ export class External {
     readonly application: Application;
     readonly signature: CallSignature;
     readonly deviceBody: InstanceId | null;
+    /** [lld] One for opaque transport at each signature input including the receiver, then the result. */
+    readonly opaque: Uint32Vector;
     readonly rules: ExternalRules;
 
     constructor(
         definition: Definition,
-        overload: Overload,
+        overload: owned<Overload>,
         application: Application,
         signature: CallSignature,
         rules: owned<ExternalRules>,
