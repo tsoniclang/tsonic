@@ -72,7 +72,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 }
 
 /** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. An arm without a guard whose decision is `settled` is written directly and ends the search, or is left out, and its test stays only as an effect. Rust and C# decide the same way. An arm without a key and without a guard is the rest and is written without a test. */
-function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
+function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: LabelSubject, at: uint32): void {
     design();
 }
 
@@ -98,6 +98,17 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
 
 /** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the paused close on rejection. Delegation is a shared traversal with this ordinary item offer. */
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}
+
+/** [lld] The switch as a native match: one case for each label, and the rest behind `case _`. */
+function writeMatch(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: StatementRef,
+    node: Choose<Use>,
+    subject: ExpressionId,
+): void {
     design();
 }
 
