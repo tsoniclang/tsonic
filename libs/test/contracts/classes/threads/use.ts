@@ -18,7 +18,7 @@ function submit(needsSlot: boolean): void {
               };
         group.spawn(move(job));
     });
-    if (count.load() !== (needsSlot ? 1 : 2)) {
+    if (needsSlot ? count.load() !== 1 : count.load() !== 2) {
         throw new Error("Wrong scoped job or executor");
     }
 }
