@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Typed expression recursion and the consumption of each operand at its use.
+ * Deliver the same native representation from both arms of a choice, including optional borrowed results.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

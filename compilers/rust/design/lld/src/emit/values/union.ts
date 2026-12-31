@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust enum tests and widening.
+ * Read the type and loan form of the actual operand. A saved conversion supplies its target directly.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The native call boundary after child evaluation.
+ * At handoff use saved operand types before taking addresses. Keep deferred selections at their activation.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

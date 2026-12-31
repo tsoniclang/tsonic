@@ -570,3 +570,34 @@ For a Cursor use the named source once. Evaluate advance once per request. Destr
 A directly returned native close result is possible when the selected close consumes just the outstanding child, optionally followed by one unguarded final release. Both success and failure of the last action must finish closing directly. Preserve every prior change, sample, failure edge and guard by using the ordinary plan whenever these conditions fail. This choice concerns only the native expression for the given departure.
 
 Record lazy construction at the producing constant, including a boxed payload, callable adaptation or dynamic list in a nested constant. Publish named constants with their layout. Intern anonymous constants where they are emitted. Never walk a completed module or expression interval to rediscover initialization requirements.
+
+### Observing, saving and delivering one operand
+
+Shared chooses the observation, activation, storage and handoff. Rust must
+respect the native representation at each of those points. A saved
+operand has the type and passing mode of its storage. An unsaved operand
+retains the representation of its source until conversion. A selection
+deferred to handoff is still a place, with its selectors already evaluated.
+
+- Give a changing input a fresh reborrow when binding its address as
+  another loan. A Rust assignment of a bare mutable reference transfers
+  the original permission. This is only correct when the source transfers
+  it too. Keep direct calls eligible for Rust's implicit reborrow.
+- Convert to the saved type once. When delivering that value, inspect the
+  saved form before selecting a payload, adapting a union or supplying a
+  Rust address. An already widened read enum contains the loans of its
+  payloads. Never borrow the enum as a substitute for one of its arms.
+  An owned snapshot going to a reading parameter is lent from its home.
+- At an optional choice each reachable arm must supply the actual result
+  form. A value read through a returned loan stays borrowed until the
+  selected use acquires its own copy. Taking a payload from an owned
+  option requires the permission to consume its storage. Test a borrowed
+  option without moving its owner or extending its mutable access.
+- Keep the full scalar code conversion grouped. A following comparison
+  or shift must consume the cast result and cannot open a Rust generic
+  argument list.
+
+Exercise these rules with saved mutable inputs used again in a loop,
+a converted nullable argument and a tagged argument each evaluated before
+a later effect, optional calls returning loans, and comparisons on scalar
+codes. Require the generated client to compile and preserve evaluation order.

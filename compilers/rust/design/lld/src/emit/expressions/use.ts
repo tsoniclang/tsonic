@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The observation of a place and the consumption of a value at its use.
+ * When saving a loan, reborrow a changing source. Convert to the saved form at the selected observation.
  * Excludes: The selection of the place itself.
  */
 

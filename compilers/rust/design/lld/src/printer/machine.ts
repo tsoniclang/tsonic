@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Print the closed operations of part 10 with the expression printer.
+ * Group the entire scalar code cast so it remains an operand of comparison and shift operators.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
