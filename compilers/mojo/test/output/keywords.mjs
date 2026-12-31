@@ -51,7 +51,9 @@ export function keywordProgram(api, write) {
     }
     write("arguments.mojo", api.print(parameters));
     write("functions.mojo", api.print(functions));
-    for (const statement of calls) api.gatherStatement(main, statement);
+    for (const statement of calls) {
+        api.gatherStatement(main, statement);
+    }
     api.functionItem(main, api.nameBinding(main, "main"), null, null, api.takeBlock(main));
     write("main.mojo", api.print(main));
     return keywordNames.map((_, i) => i + 1 + "\n").join("");
