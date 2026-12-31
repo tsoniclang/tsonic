@@ -1,3 +1,4 @@
+/** [lld] Print a returned reference with its explicit origin followed by the referent. */
 /** [lld] Use the same allocated name at every type parameter reference, qualified by Self inside its owner. */
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";

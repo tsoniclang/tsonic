@@ -167,7 +167,17 @@ export class VariableName implements ImplicitlyCopyable {
     }
 }
 
+export class ReadReference implements ImplicitlyCopyable {
+    readonly origin: Id<Type>;
+    readonly target: Id<Type>;
+    constructor(origin: Id<Type>, target: Id<Type>) {
+        this.origin = origin;
+        this.target = target;
+    }
+}
+
 export type TypeName =
+    | ReadReference
     | VariableName
     | InteriorOrigin
     | TraitPair

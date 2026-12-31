@@ -41,7 +41,6 @@ import { keptType } from "../frame/bindings.js";
 import {
     temporaryName,
     binary,
-    reference,
     integer,
     load,
     member,
@@ -58,7 +57,7 @@ import { heldValue, heldAs, holding, exposed } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copiedArm, lentValue } from "../values/arm.js";
-import { constantOperand } from "../values/constant.js";
+import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
@@ -442,8 +441,7 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
         const value = frame.local(root);
         return selectPlace(reading, frame, place, value);
     }
-    const name = frame.link.constant(root);
-    const value = reference(frame.link.tree, name);
+    const value = declaredPlace(frame, root, true);
     return selectPlace(reading, frame, place, value);
 }
 

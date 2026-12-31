@@ -1,3 +1,4 @@
+/** [lld] The declaration owns the accessor, the initializer and the publication key of a kept constant. */
 /** [lld] A free method of a generic owner binds the owner parameters as local variables. */
 /** [lld] Emit a host function once at its representative. A generic struct and its constructors form one declaration. Each generic declaration has its own parameter scope. */
 /** [lld]

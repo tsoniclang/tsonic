@@ -603,3 +603,101 @@ test("native loop headers keep the advance on each continue and after cleanup", 
     assert.match(text, /while [^\n]+ < len\([^\n]+\.as_bytes\(\)\):/);
     assert.equal(runOutput(files, "native-loop-headers"), "");
 });
+
+test("the publication key chooses the constant even with another maker", () => {
+    const program = `from tsonic_runtime.place import constantplace
+
+def first() -> String:
+    return "first"
+
+def second() -> String:
+    return "second"
+
+def main():
+    print(constantplace[String, "same-key", first]()[])
+    print(constantplace[String, "same-key", second]()[])
+    print(constantplace[String, "other-key", second]()[])
+`;
+    assert.equal(runOutput([], "constant-keys", program), "first\nfirst\nsecond\n");
+});
+
+test("two modules can declare and lend constants of the same name", () => {
+    const input = (module, text) => ({ instance: "app", module, logical: module + ".ts", text });
+    const choice = (name, word) => `
+        const fallback = "${word} is longer than a short string";
+        export function ${name}(s: string, take: boolean): borrow<string, s> {
+            return take ? s : fallback;
+        }
+    `;
+    const { files } = projectsOf({
+        modules: [
+            input(
+                "entry",
+                `
+                import { first } from "./left";
+                import { second } from "./right";
+                export function main(): void {
+                    const text = "local";
+                    if(first(text,false) !== "first is longer than a short string" ||
+                       second(text,false) !== "second is longer than a short string") throw new Error("same key");
+                }`,
+            ),
+            input("left", choice("first", "first")),
+            input("right", choice("second", "second")),
+        ],
+        roots: [["app", "entry"]],
+    }).projects[0];
+    const keys = files.flatMap(file =>
+        Array.from(file.text.matchAll(/programkey \+ "([^"\n]+\.fallback)"/g), match => match[1]),
+    );
+    assert.equal(keys.length, 2);
+    assert.equal(new Set(keys).size, 2);
+    assert.equal(runOutput(files, "constant-modules"), "");
+});
+
+test("identical module and class names in two package instances keep distinct addresses", () => {
+    const definition = (instance, word) => ({
+        instance,
+        module: "tokens",
+        logical: "tokens.ts",
+        text: `
+            class Token<T> {
+                static readonly fallback: string = "${word} is longer than a short string";
+                readonly value: T;
+                constructor(value: owned<T>) { this.value=move(value); }
+            }
+            export function choose(s: string, take: boolean): borrow<string, s> {
+                return take ? s : Token.fallback;
+            }
+        `,
+    });
+    const { files } = projectsOf({
+        modules: [
+            {
+                instance: "app",
+                module: "entry",
+                logical: "entry.ts",
+                text: `
+                import { choose as first } from "earlier";
+                import { choose as second } from "later";
+                export function main(): void {
+                    const local = "local";
+                    if(first(local,false) !== "first is longer than a short string" ||
+                       second(local,false) !== "second is longer than a short string") throw new Error("wrong version");
+                }`,
+            },
+            definition("lib-one", "first"),
+            definition("lib_one", "second"),
+        ],
+        maps: [
+            ["app", "earlier", ["lib-one", "tokens"]],
+            ["app", "later", ["lib_one", "tokens"]],
+        ],
+    }).projects[0];
+    const keys = files.flatMap(file =>
+        Array.from(file.text.matchAll(/programkey \+ "([^"\n]+\.token_fallback:[^"\n]+)"/g), match => match[1]),
+    );
+    assert.equal(keys.length, 2);
+    assert.equal(new Set(keys).size, 2);
+    assert.equal(runOutput(files, "constant-packages"), "");
+});

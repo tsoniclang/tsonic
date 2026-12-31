@@ -6,6 +6,7 @@ import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import {
+    ReadReference,
     VariableName,
     InteriorOrigin,
     Associated,
@@ -48,6 +49,11 @@ export class TypePrinter {
         const name = row.name;
         if (is<Id<Binding>>(name)) {
             this.name(name);
+        } else if (is<ReadReference>(name)) {
+            this.out.text("ref[");
+            this.type(name.origin);
+            this.out.text("] ");
+            this.type(name.target);
         } else if (is<VariableName>(name)) {
             if (name.member) {
                 this.out.text("Self.");

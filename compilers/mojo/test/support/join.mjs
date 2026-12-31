@@ -697,7 +697,7 @@ function runEach(program, rows, refused, lifetime, check) {
 // The setup process and call process execute the very same accessors.
 function constantSetup(text, module, name) {
     const accessors = new Set();
-    for (const match of text.matchAll(/\bconstantplace\[[^\n]*?, programkey \+ "constant_\d+", [^\]\n]+\]\(\)/g)) {
+    for (const match of text.matchAll(/\bconstantplace\[[^\n]*?, programkey \+ "(?:[^"\\\n]|\\.)+", [^\]\n]+\]\(\)/g)) {
         accessors.add(match[0]);
     }
     if (accessors.size === 0) {

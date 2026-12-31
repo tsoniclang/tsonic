@@ -25,7 +25,7 @@ import { concat } from "../platform/format.js";
 import { Tree } from "../tree/tree.js";
 import { writeSubmissions } from "./adapters/kernel.js";
 import { writeClosure } from "./types/arrow.js";
-import { constantValue, writeMaker } from "./values/constant.js";
+import { constantValue, writeAccessor } from "./values/constant.js";
 import { writeDispatch } from "./types/dispatch.js";
 import { Link, placeText } from "./frame/link.js";
 import { writeFrames } from "./types/frames.js";
@@ -61,7 +61,7 @@ function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId):
     const binding = link.constant(id);
     attach(link.tree.declarations, program.comments(siteOf(program, row.origin)), binding, binding);
     if (link.layout.bits.home(program, row.value).same(homeKept)) {
-        return writeMaker(link, binding, row.type, value);
+        return writeAccessor(link, binding, id, value);
     }
     const text = is<TextConstant>(program.value(row.value));
     const type = text ? link.plain(intrinsicStaticString) : valueType(link, row.type);

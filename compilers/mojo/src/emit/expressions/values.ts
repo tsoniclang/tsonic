@@ -28,7 +28,7 @@ import type { Submissions, Invocation } from "@program/targets/control/bodies";
 import { MoveValue, SelectOnly, Lend } from "@program/targets/control/events";
 import type { Location, Suspension, Use } from "@program/targets/control/events";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
+import { kindUnion, floating, kindArray, kindList } from "@types/domains/domains";
 import { division } from "../adapters/checks.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { deviceNumber } from "../adapters/numeric.js";
@@ -56,13 +56,12 @@ import { valueType } from "../types/typing.js";
 import { armOut, copiedArm } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { settleCaptures } from "../values/captures.js";
-import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
+import { constantLoan, declaredPlace, constantOperand } from "../values/constant.js";
 import { typedAs, single, convert, arithmetic } from "../values/number.js";
 import { typedInput, widen } from "../values/union.js";
 import { UnionBase, armPlace, sharedPlace } from "../values/unions.js";
 import { view } from "../values/view.js";
 import { fieldAt } from "../../layout/class.js";
-import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
 import { absence } from "../../layout/union.js";
 import type { Expression } from "../../tree/expression.js";
@@ -83,7 +82,7 @@ export function writeLiteral(
         (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
-        return constantLoan(frame, reading.program, node.constant, actual, !use.literalLoanEscapes);
+        return constantLoan(frame, reading, node.constant, id, !use.literalLoanEscapes);
     }
     const value = constantOperand(frame.link, reading.program, node.constant);
     if (!frame.link.tree.form(value).literal) {
@@ -98,20 +97,7 @@ export function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use:
     if (is<BindingRef>(root)) {
         return frame.local(root);
     }
-    const binding = frame.link.constant(root);
-    const row = frame.link.program.constant(root);
-    const home = frame.link.layout.bits.home(frame.link.program, row.value);
-    if (home.same(homeKept)) {
-        return kept(frame, binding, row.value, row.type);
-    }
-    if (home.same(homeStatic)) {
-        return inMemory(frame.link, binding);
-    }
-    const value = reference(frame.link.tree, binding);
-    if (use !== null && !use.mode.owned() && frame.link.program.types.kind(row.type).same(kindString)) {
-        return textPlace(frame, row.value, row.type, value);
-    }
-    return value;
+    return declaredPlace(frame, root, use !== null && !use.mode.owned());
 }
 
 // The variable of a field whose record has been taken apart.

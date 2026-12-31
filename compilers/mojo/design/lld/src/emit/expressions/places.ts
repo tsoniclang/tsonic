@@ -1,3 +1,4 @@
+/** [lld] Use the declaring accessor for a location rooted at a kept constant before selecting fields. */
 /** [lld] A cleanup or later store follows nested split field homes in order, beginning at the source binding. A refill writes its own field variable. */
 /** [lld] The source proof that a local may be lent does not extend the lifetime of a native field across an unpack. Retain the selected value for a local initialized from a record still due to split. A field already in its own home may be lent normally. */
 /** [lld] Keep a proven local initialized by Lend or implicit copy as a reference to its stable place. Record a read carrier for a union independently of the declared value mode. Resolve subsequent reads and projections from that same binding. */
