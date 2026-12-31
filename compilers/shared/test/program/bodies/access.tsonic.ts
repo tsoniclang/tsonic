@@ -25,9 +25,8 @@ import { CaptureSlot, isTemporary, Slot } from "../../../src/core/storage/slot.j
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { Homes } from "../../../src/program/targets/control/homes.js";
-import { optionalPayload } from "../../../src/program/types/type-contents.js";
 import { Transfers } from "../../../src/program/targets/selection/transfers.js";
-import { kindBoolean, kindChar } from "../../../src/types/domains/domains.js";
+import { kindBoolean, kindChar, kindUnion } from "../../../src/types/domains/domains.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Device, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
 import type { Event } from "../../../src/program/targets/control/events.js";
@@ -109,9 +108,18 @@ function copied(program: Program, code: Verified, transfers: Transfers, id: Oper
         if (is<FieldStep>(part)) {
             owner = part.type;
         } else if (is<ArmStep>(part) && i + 1 === place.steps.count) {
-            const payload = optionalPayload(program, owner);
-            if (payload === null || !payload.same(place.type)) {
-                throw new Error("Moved through a non-optional arm");
+            if (!program.types.kind(owner).same(kindUnion) || !part.type.same(place.type)) {
+                throw new Error("Moved through an arm with the wrong owner or result");
+            }
+            // A narrowed subunion is not one of the original alternatives.
+            let matches: uint32 = 0;
+            for (let j: uint32 = 0; j < program.types.alternativeCount(owner); j += 1) {
+                if (program.types.alternative(owner, j).same(place.type)) {
+                    matches += 1;
+                }
+            }
+            if (matches !== 1) {
+                throw new Error("Moved through an arm absent from its union");
             }
         } else {
             throw new Error("Moved from a dependent path");
