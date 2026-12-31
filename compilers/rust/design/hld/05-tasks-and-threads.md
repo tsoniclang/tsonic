@@ -534,3 +534,11 @@ the worker group that joins inside the loan. The stored function has
 the scoped parameter type. Separately exercise a stored job with an
 independent Send guarantee and no local captures. A scoped invocation
 cannot justify an independent Send claim on a borrowed environment.
+
+At a receiver-bound input the bridge accepts a native scoped job. Build
+it once from the supplied callable and its own invocation and release
+policies. This is the input's final representation. The ordinary
+function conversion to a wider parameter would wrap the job in a
+callable enum whose payload still expects the original function.
+Keep the supplied value in its original representation during operand
+evaluation, including any temporary needed by a deferred loan.
