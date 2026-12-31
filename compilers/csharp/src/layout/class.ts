@@ -1,5 +1,20 @@
 import { assemblyInstance } from "./platform.js";
-import { kindStaticValue, kindUInt32 } from "@types/domains/domains";
+import {
+    kindStaticValue,
+    kindBoolean,
+    kindFloat64,
+    kindInt64,
+    kindUInt64,
+    kindInt128,
+    kindUInt128,
+    kindFloat32,
+    kindInt32,
+    kindUInt32,
+    kindChar,
+    kindInt8,
+    kindUInt8,
+    type Kind,
+} from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
@@ -116,4 +131,20 @@ export function ownStruct(program: Program, type: TypeId): boolean {
 export function identity(program: Program, type: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && layout.form.reference;
+}
+
+export function scalarWidth(kind: Kind): uint32 {
+    if (kind.same(kindInt128) || kind.same(kindUInt128)) {
+        return 16;
+    }
+    if (kind.same(kindBoolean) || kind.same(kindInt8) || kind.same(kindUInt8)) {
+        return 1;
+    }
+    if (kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindChar) || kind.same(kindFloat32)) {
+        return 4;
+    }
+    if (kind.same(kindInt64) || kind.same(kindUInt64) || kind.same(kindFloat64)) {
+        return 8;
+    }
+    return 2;
 }

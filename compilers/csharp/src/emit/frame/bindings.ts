@@ -1,3 +1,4 @@
+import type { Representatives } from "@program/targets/definitions";
 import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { comments } from "../comments.js";
 import {
@@ -40,7 +41,13 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     const facts: borrow<Storage> = binding.storage;
-    if (type.view && !facts.requiresBacking && !retainedLoan(facts) && !facts.escapes && !binding.mode.owned()) {
+    if (
+        type.view &&
+        !facts.requiresBacking &&
+        !retainedLoan(layout.shapes.table.definitions.groups, facts) &&
+        !facts.escapes &&
+        !binding.mode.owned()
+    ) {
         return spanType(type, binding.mode.mutable());
     }
     const needs = binding.storage.list;
@@ -310,7 +317,8 @@ export class Homes {
         let names: string[] = [row.variables[this.local(id)].name];
         for (let i: uint32 = 0; i < rowCount(op.captures); i += 1) {
             const capture = nested.binding(rowAt(nested.signature.captures, i));
-            if (capture.storage.storedLoan || capture.storage.interfaceLoan) {
+            const groups: borrow<Representatives> = layout.shapes.table.definitions.groups;
+            if (groups.storedLoan(capture.storage) || groups.interfaceLoan(capture.storage)) {
                 return null;
             }
             const name = this.capturedName(body, row, rowAt(op.captures, i));
@@ -436,7 +444,7 @@ function memberKey(row: Routine, receiver: uint32): string {
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     const row = body.binding(id);
     const actual = listHome(layout, row, type);
-    const whole = actual.union && row.mode.read() && unionInput(layout.shapes, body, id);
+    const whole = actual.union && row.mode.read() && unionInput(layout, body, id);
     let local = whole
         ? new Variable(actual, "in ", row.scope.position)
         : parameter(

@@ -1,41 +1,11 @@
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
-import {
-    kindArray,
-    kindFloat64,
-    kindInt64,
-    kindUInt64,
-    kindInt128,
-    kindUInt128,
-    kindFloat32,
-    kindInt32,
-    kindUInt32,
-    kindChar,
-    kindInt8,
-    kindUInt8,
-    type Kind,
-} from "@types/domains/domains";
-import { fieldAt, fieldRun, ownStruct, identity, inlineCount } from "./class.js";
+import { kindArray } from "@types/domains/domains";
+import { fieldAt, fieldRun, ownStruct, identity, inlineCount, scalarWidth } from "./class.js";
 import { armType, packedLanes } from "./shape.js";
 import type { Layout } from "./layout.js";
 import { PlainRow } from "../tree/binding.js";
 import type { Placement, Struct } from "../tree/item.js";
-
-function width(kind: Kind): uint32 {
-    if (kind.same(kindInt128) || kind.same(kindUInt128)) {
-        return 16;
-    }
-    if (kind.same(kindInt8) || kind.same(kindUInt8)) {
-        return 1;
-    }
-    if (kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindChar) || kind.same(kindFloat32)) {
-        return 4;
-    }
-    if (kind.same(kindInt64) || kind.same(kindUInt64) || kind.same(kindFloat64)) {
-        return 8;
-    }
-    return 2;
-}
 
 // Closed records use the generated field names and the checked field order.
 // The storage selected for the managed value never supplies a native stride.
@@ -49,7 +19,7 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
             return null;
         }
         row.leaf = true;
-        row.alignment = width(kind);
+        row.alignment = scalarWidth(kind);
     } else if (kind.same(kindArray)) {
         const count = layout.shapes.program.types.size(layout.shapes.program.types.extent(id));
         if (count === null) {

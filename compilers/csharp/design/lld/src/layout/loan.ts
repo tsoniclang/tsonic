@@ -2,6 +2,8 @@ import type { UnionSupply } from "@program/targets/control/select";
 import type { Result } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";
+import type { Layout } from "./layout.js";
+import type { Representatives } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Shapes } from "./size.js";
@@ -21,8 +23,8 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
-/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. All widening payloads must fit the small-copy budget. */
-export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
+/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. Reject missing sources, retained fields and unknown layouts. */
+export function unionInput(layout: Layout, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 
@@ -32,7 +34,7 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 }
 
 /** [lld] Use the selected result suppliers for direct bodies. Keep an exact whole read as a reference, using Loan<U> for selected result storage or interface delivery. When only the original supplier outlives the call, a direct ref readonly return preserves the loan. Function and interface calls without an exact answer use the common descriptor. Preserve the existing convention for other types. */
-export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
+export function selectedResult(groups: Representatives, type: Type, result: Result, supply: UnionSupply | null): Type {
     design();
 }
 
@@ -42,7 +44,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, desc
 }
 
 /** [lld] A binding that supplies a stored or interface loan, is captured or crosses suspension needs a durable representation of any byref. Use this test for formals, saved operands, declarations, ranges and iteration items. It does not turn an owned binding into a loan. */
-export function retainedLoan(storage: Storage): boolean {
+export function retainedLoan(groups: Representatives, storage: Storage): boolean {
     design();
 }
 

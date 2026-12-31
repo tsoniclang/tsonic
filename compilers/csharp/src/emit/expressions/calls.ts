@@ -237,8 +237,9 @@ function writeInvocation(
     } else if (!is<Id<ExternalKey>>(target)) {
         const selected: borrow<Selection> = source.layout.shapes.selected;
         const output = is<Callable | DispatchSlot>(target)
-            ? selectedResult(frame.type, target.result, null)
+            ? selectedResult(source.layout.shapes.table.definitions.groups, frame.type, target.result, null)
             : selectedResult(
+                  source.layout.shapes.table.definitions.groups,
                   frame.type,
                   selected.body(code.method, new Host()).signature.result,
                   selected.unions.result(code.method),
@@ -478,7 +479,9 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     const place: borrow<Location | null> = use.place;
     const through =
         place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
-    const held = saved !== null && retainedLoan(source.body.binding(saved).storage);
+    const held =
+        saved !== null &&
+        retainedLoan(source.layout.shapes.table.definitions.groups, source.body.binding(saved).storage);
     // A selected place can be the loan itself, so that a store gives it another location.
     const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
     let operand = loads ? loaded(frame, value) : value;

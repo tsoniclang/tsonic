@@ -449,7 +449,7 @@ function readInputs(
             open !== null &&
             is<Variable>(program.types.at(open).shape) &&
             binding.mode.read() &&
-            !retainedLoan(binding.storage)
+            !retainedLoan(table.definitions.groups, binding.storage)
         ) {
             plan.reads.insert(slot);
         }

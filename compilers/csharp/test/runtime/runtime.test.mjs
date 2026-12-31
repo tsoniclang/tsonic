@@ -151,7 +151,7 @@ class Probe
         var text = Text.Concat([Text.Part.Of(1000000000000000.25), Text.Part.Of(false), Text.Part.Of(-0.0),
             Text.Part.Of(1e-6), Text.Part.Of(1e21), Text.Part.Of(ulong.MaxValue), Text.Part.Brain(0x3dcd),
             Text.Part.Of(double.Epsilon)]);
-        if (!Text.Equal(text, Text.Literal("1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")))
+        if (text != "1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")
             throw new Exception();
     }
 }`,

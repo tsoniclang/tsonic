@@ -279,7 +279,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         const binding = source.body.binding(node.binding);
         if (
             initial !== null &&
-            retainedLoan(binding.storage) &&
+            retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage) &&
             !frame.routine.variables[home].mode.isEmpty() &&
             (initial.save === null || initial.save.position !== node.binding.position)
         ) {

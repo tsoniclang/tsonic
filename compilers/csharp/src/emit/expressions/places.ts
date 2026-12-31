@@ -136,7 +136,7 @@ function confinedInput(source: Source, use: Use, field: boolean): boolean {
         storage.escapes ||
         storage.requiresBacking ||
         storage.sharedCell ||
-        retainedLoan(storage) ||
+        retainedLoan(source.layout.shapes.table.definitions.groups, storage) ||
         rowCount(storage.support) !== 0 ||
         (!field && source.layout.shapes.selected.facts.hasDuty(binding.type))
     ) {
@@ -355,7 +355,7 @@ export function absentInput(source: Source, use: Use, saved: BindingRef, declara
         !destination.storage.escapes &&
         !destination.storage.sharedCell &&
         !destination.storage.suspended &&
-        !retainedLoan(destination.storage) &&
+        !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
         rowCount(destination.storage.support) === 0 &&
         rowCount(use.support) === 0 &&
         use.wholeBacking === null &&
@@ -400,7 +400,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         !transientRange &&
         input.view &&
         frame.routine.variables[index].type.view &&
-        (!input.stackOnly || !retainedLoan(destination.storage));
+        (!input.stackOnly || !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage));
     const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
     if (
         (input.address || keepSlice || keepUnion) &&
@@ -431,7 +431,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         !destination.mutable &&
         !destination.storage.addressRequired &&
         !destination.storage.requiresBacking &&
-        !retainedLoan(destination.storage) &&
+        !retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
         !destination.storage.escapes &&
         !target.storage() &&
         !source.layout.shapes.selected.facts.hasDuty(destination.type)
@@ -441,7 +441,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
-    if (address && retainedLoan(destination.storage) && !frame.routine.variables[index].mode.isEmpty()) {
+    if (
+        address &&
+        retainedLoan(source.layout.shapes.table.definitions.groups, destination.storage) &&
+        !frame.routine.variables[index].mode.isEmpty()
+    ) {
         frame.type = target;
         frame.type.address = true;
         let home = "";

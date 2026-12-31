@@ -231,7 +231,10 @@ export function writeTarget(
     const previous = frame.resultHome;
     const saved = use.save;
     frame.storedResult = stored;
-    if (saved !== null && retainedLoan(source.body.binding(saved).storage)) {
+    if (
+        saved !== null &&
+        retainedLoan(source.layout.shapes.table.definitions.groups, source.body.binding(saved).storage)
+    ) {
         const home = frame.routine.variables[frame.homes.local(saved)];
         frame.storedResult = new StoredResult(home.type.keyword === "global::Tsonic.Runtime.UnionLoan");
     }
@@ -771,7 +774,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         if (storedInput(source.layout.shapes, body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, id)) {
+        if (formal.union && input.mode.read() && unionInput(source.layout, body, id)) {
             return writeInto(frame, source, use, type);
         }
         if (!use.mode.owned() && formal.view) {

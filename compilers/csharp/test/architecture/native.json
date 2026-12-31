@@ -33,7 +33,7 @@
     ["runtime/storage/Word.cs", 74, "c20a45bbed3a25cda38e7c608e4146bfe53cd991c0c05f03fe99754b9c4e78ed", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/text/Boundary.cs", 62, "56963788f2da0b289b332454b9a0fe422680471e45b2d55247a386b2481601be", "Noor and Kira, 31 December 2026, Kira 084. Optional fault origins without generated site tables."],
     ["runtime/text/Message.cs", 18, "0862e2bc28ebc539a772ffa209a5aacf872c64bb545a13bf20f62b808fce3c15", "Noor and Kira, 31 December 2026, Kira 084. Optional fault origins without generated site tables."],
-    ["runtime/text/Text.cs", 70, "21df91311bd36c2e04cca15877c6762122d2c12f1c965b96185613c30b803f86", "Lena and Noor, 31 December 2026, lena2/from-noor-006. Identical immutable ranges short-circuit comparisons."],
+    ["runtime/text/Text.cs", 81, "c473aeafd08526faf13cc8ef605251c40d8dcca0cd08fa17cad95c2af2945b5e", "Noor and Ada, 1 January 2027, Ada 135. Compare text and string ranges by ordinal units without converting native strings. Hash only the visible range."],
     ["runtime/sharing/Bounded.cs", 44, "fb99b5bc3ee7da8443ebbfa197ad8fec6940b77c2ee20780948fc6c5eb5d8a85", "Claude and Ada, 31 December 2026, A-3433, Owner is an interface."],
     ["runtime/storage/ForeignValue.cs", 35, "0c24d8eebae15b34c68fee67967550772ad135e6656f15adf335cd4ad9ac64c9", "Claude and Ada, 31 December 2026, A-3441, a struct owner in place, ended through IDisposable."],
     ["reader/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],

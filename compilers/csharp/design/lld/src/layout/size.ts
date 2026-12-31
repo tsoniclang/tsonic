@@ -33,6 +33,7 @@ export class ShapeTable {
     /** [lld] One stem per closed type, shared by its whole end and pending action. */
     endNames: Map<uint32, string>;
     products: Map<uint32, Product>;
+    /** [lld] Select the exact partition at construction and keep that choice for every target refinement. */
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;

@@ -1,3 +1,7 @@
+import type { Representatives } from "@program/targets/definitions";
+import type { Layout } from "./layout.js";
+import { attrAlign } from "@program/rows/attributes";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { UnionSupply } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import type { Field } from "@core/storage/layout";
@@ -5,7 +9,7 @@ import { LentField } from "@program/loans/place";
 import { fieldSuppliers, type FieldSuppliers } from "@program/targets/selection/loan-suppliers";
 import type { TypeRow } from "@types/rows/type-rows";
 import { type Shapes, separate } from "./size.js";
-import { fieldRun } from "./class.js";
+import { fieldRun, identity, ownStruct, scalarWidth } from "./class.js";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import {
@@ -20,9 +24,9 @@ import type { ResultBinding } from "@types/rows/origins";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
+import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { scalarName } from "./shape.js";
-import { tagged } from "./union.js";
+import { absence, tagged } from "./union.js";
 
 // Shared prepares a scalar read independently unless its result can
 // refer to the parameter. Result origins number parameters after this.
@@ -68,7 +72,8 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 
 // Binding facts include locals and results. Only a read input can use a
 // temporary whose lifetime ends with the invocation.
-export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
+export function unionInput(layout: Layout, body: SelectedBody, id: BindingRef): boolean {
+    const shapes: borrow<Shapes> = layout.shapes;
     const supply = shapes.selected.unions.binding(body.number, id.position);
     if (wholeUnion(supply)) {
         return true;
@@ -84,7 +89,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     }
     const input = body.binding(id);
     if (
-        retainedLoan(input.storage) ||
+        retainedLoan(shapes.table.definitions.groups, input.storage) ||
         input.storage.escapes ||
         is<SequenceBody | AsyncSequence>(body.form) ||
         (is<Task>(body.form) && body.canSuspend)
@@ -93,14 +98,128 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         if (rowAt(body.signature.parameters, i).position === id.position) {
-            return !supply.narrower;
+            const position: uint32 = body.signature.receiver === null ? i : i + 1;
+            return !supply.narrower || smallSources(layout, body.number, position);
         }
     }
     return false;
 }
 
-export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
-    const stored = result.storedLoan || result.interfaceLoan;
+function smallSources(layout: Layout, body: uint32, position: uint32): boolean {
+    const program: borrow<Program> = layout.shapes.program;
+    const sources = layout.shapes.selected.unions.narrowerSources(body, position);
+    for (let i: uint32 = 0; i < sources.count(); i += 1) {
+        const source = sources.at(i);
+        for (let k: uint32 = 0; k < program.types.memberCount(source); k += 1) {
+            const arm = program.types.member(source, k);
+            if (!absence(program, arm) && !smallArm(layout, arm)) {
+                return false;
+            }
+        }
+    }
+    return sources.count() !== 0;
+}
+
+class Stride implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    next: uint32;
+    bytes: uint32;
+    alignment: uint32;
+
+    constructor(type: TypeId) {
+        this.type = type;
+        this.next = 0;
+        this.bytes = 0;
+        this.alignment = 1;
+    }
+}
+
+function roundedBytes(bytes: uint32, alignment: uint32): uint32 {
+    return ((bytes + alignment - 1) / alignment) * alignment;
+}
+
+// Align each field within its product, then round the product for the
+// enclosing field. Stop before a large extent or an opaque representation.
+function smallArm(layout: Layout, type: TypeId): boolean {
+    const program: borrow<Program> = layout.shapes.program;
+    let stack: Stride[] = [new Stride(type)];
+    while (stack.len() !== 0) {
+        const at = stack.len() - 1;
+        const part = stack[at];
+        if (part.bytes > 16) {
+            return false;
+        }
+        const id = part.type;
+        const kind = program.types.kind(id);
+        let bytes: uint32 = part.bytes;
+        let align: uint32 = part.alignment;
+        const packed = program.packed(id);
+        if (scalarName(kind) !== null) {
+            bytes = scalarWidth(kind);
+            align = bytes;
+        } else if (kind.same(kindString)) {
+            bytes = 16;
+            align = 8;
+        } else if (identity(program, id) || separate(layout.shapes, id)) {
+            bytes = 8;
+            align = 8;
+        } else if (packed !== null) {
+            const size = packed.size();
+            if (size === null || !size.fits(32) || size.word3 > 16) {
+                return false;
+            }
+            bytes = size.word3;
+            align = packed.alignment();
+        } else {
+            if (!ownStruct(program, id) || program.types.carrier(id) !== null) {
+                return false;
+            }
+            const fields = fieldRun(program, id);
+            if (part.next === 0 && (fields.count > 16 || customAlignment(layout.shapes, id))) {
+                return false;
+            }
+            if (part.next < fields.count) {
+                const field = program.at(fields, part.next);
+                const row = program.field(field);
+                if (!row.content.owned() || layout.loanCells.contains(field.position)) {
+                    return false;
+                }
+                stack[at].next += 1;
+                stack.push(new Stride(row.type));
+                continue;
+            }
+            bytes = bytes === 0 ? 1 : roundedBytes(bytes, align);
+        }
+        stack.pop();
+        if (at === 0) {
+            return bytes <= 16;
+        }
+        const parent = stack[at - 1];
+        stack[at - 1].bytes = roundedBytes(parent.bytes, align) + bytes;
+        if (align > parent.alignment) {
+            stack[at - 1].alignment = align;
+        }
+    }
+    return false;
+}
+
+function customAlignment(shapes: Shapes, id: TypeId): boolean {
+    const source = shapes.program.classLayout(id);
+    if (source === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(shapes.selected.facts.attributes); i += 1) {
+        const request = shapes.program.attributes.at(rowAt(shapes.selected.facts.attributes, i));
+        const marker = request.core;
+        if (marker !== null && marker.same(attrAlign) && source.origin.node.same(request.subject.node)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function selectedResult(groups: Representatives, type: Type, result: Result, supply: UnionSupply | null): Type {
+    const stored = groups.storedLoan(result) || groups.interfaceLoan(result);
     if (type.union && result.mode.read() && wholeUnion(supply)) {
         let value = type;
         value.address = true;
@@ -135,8 +254,8 @@ export function copiedInput(body: SelectedBody, input: uint32): boolean {
     return false;
 }
 
-export function retainedLoan(storage: Storage): boolean {
-    return storage.storedLoan || storage.interfaceLoan || storage.captured || storage.suspended;
+export function retainedLoan(groups: Representatives, storage: Storage): boolean {
+    return groups.storedLoan(storage) || groups.interfaceLoan(storage) || storage.captured || storage.suspended;
 }
 
 export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, type: Type): boolean {
@@ -148,11 +267,11 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
     const storage: borrow<Storage> = input.storage;
     if (input.mode.read() && type.union) {
         const supply = shapes.selected.unions.binding(body.number, id.position);
-        return wholeUnion(supply) && (retainedLoan(storage) || activation);
+        return wholeUnion(supply) && (retainedLoan(shapes.table.definitions.groups, storage) || activation);
     }
     return (
         !input.mode.owned() &&
-        (retainedLoan(storage) || activation) &&
+        (retainedLoan(shapes.table.definitions.groups, storage) || activation) &&
         !type.view &&
         !(
             input.mode.read() &&

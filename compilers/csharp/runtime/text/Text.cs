@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace Tsonic.Runtime;
 
-internal partial struct Text
+internal partial struct Text : IEquatable<Text>
 {
     // Published ranges never change. A successful reservation is the
     // only way to append to a buffer shared with an earlier value.
@@ -29,11 +29,22 @@ internal partial struct Text
         _ => default
     };
 
-    internal static bool Equal(Text first, Text second) =>
+    public static bool operator ==(Text first, Text second) =>
         first.units == second.units &&
         (first.units == 0 ||
          (ReferenceEquals(first.backing, second.backing) && first.first == second.first) ||
          first.Data.SequenceEqual(second.Data));
+
+    public static bool operator !=(Text first, Text second) => !(first == second);
+
+    public static bool operator ==(Text value, string? other) =>
+        other is not null && value.units == other.Length && value.Data.SequenceEqual(other.AsSpan());
+
+    public static bool operator !=(Text value, string? other) => !(value == other);
+
+    public readonly bool Equals(Text other) => this == other;
+    public override readonly bool Equals(object? other) => other is Text text && this == text;
+    public override readonly int GetHashCode() => string.GetHashCode(Data);
 
     private static Text Allocate(ulong length, out Span<char> destination, ulong reserve = 0)
     {

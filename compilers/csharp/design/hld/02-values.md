@@ -348,6 +348,13 @@ concatenation copies the prefix on every append, quadratic for a growing
 loop. A private buffer and range avoid both costs while preserving
 immutable views. They add a discriminator, offsets and tail reservation.
 
+Write comparisons as ordinary operators, for example `code == "SYN03"`
+or `first != second`. Keep `Text.Literal("message")` for construction.
+A native string may contain an unpaired surrogate. Only the comparison
+accepts it directly. Compare its units without admitting the string as
+a Tsonic value. Null and malformed strings cannot equal any well-formed
+text. Retain checked import at the native boundary.
+
 Compare text for equality by length, range identity and finally exact
 UTF-16 units. Keep a saved range unchanged after its source is replaced.
 Use ordinary library bodies for operations expressed by source calls.

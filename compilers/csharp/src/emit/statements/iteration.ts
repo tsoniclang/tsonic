@@ -137,7 +137,10 @@ export function traversalElement(
     const item = frame.routine.variables[home];
     // An iteration reads the same element as a subscript. A local union
     // view can use that place directly, without constructing a descriptor.
-    if (item.type.keyword === "global::Tsonic.Runtime.UnionLoan" && !retainedLoan(binding.storage)) {
+    if (
+        item.type.keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage)
+    ) {
         let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
         local.name = item.name;
         frame.routine.variables[home] = local;
@@ -145,7 +148,7 @@ export function traversalElement(
     const type = frame.routine.expressionTypes[collection];
     const union = frame.routine.variables[home].type.keyword === "global::Tsonic.Runtime.UnionLoan";
     if (
-        !retainedLoan(binding.storage) ||
+        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
@@ -261,7 +264,7 @@ export function cursorItem(
     const previous = frame.type;
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     if (
-        retainedLoan(item.storage) &&
+        retainedLoan(source.layout.shapes.table.definitions.groups, item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
         frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
     ) {
@@ -410,7 +413,8 @@ export function forEachSource(
         !liveSpan &&
         !element.storage.addressRequired &&
         !element.storage.escapes &&
-        (frame.routine.variables[item].mode.isEmpty() || !retainedLoan(element.storage)) &&
+        (frame.routine.variables[item].mode.isEmpty() ||
+            !retainedLoan(source.layout.shapes.table.definitions.groups, element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     return each;

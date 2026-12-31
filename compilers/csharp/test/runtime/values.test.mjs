@@ -38,7 +38,7 @@ class Probe
         var copy = value;
         var b = ErrorValue.Read(copy);
         if (!ReferenceEquals(e, copy.Raise())) throw new Exception("lost error");
-        if (!Text.Equal(a, message) || !Text.Equal(b, a)) throw new Exception("copied message");
+        if (a != message || b != a) throw new Exception("copied message");
         if (e.Message != Text.Export(message) || !ReferenceEquals(e, Text.Snapshot(e))) throw new Exception("rethrow");
         return b;
     }
@@ -86,9 +86,15 @@ class Probe
         Errors();
         var one = Text.Import(new string('x', 7));
         var other = Text.Import(new string('x', 7));
-        if (!Text.Equal(default, Text.Literal("")) || !Text.Equal(one, one) || !Text.Equal(one, other) ||
-            Text.Equal(one, Text.Literal("xxxxxxx!")) || Text.Equal(one, Text.Literal("xxxxxxy")))
+        var empty = default(Text);
+        if (empty != "" || empty != Text.Literal("") || one != other || !one.Equals(other) ||
+            one == "xxxxxxx!" || one == Text.Literal("xxxxxxy") || empty == (string?)null)
             throw new Exception("visible text equality");
+        object boxed = other;
+        if (!one.Equals(boxed) || one.Equals((object)"xxxxxxx") || one.GetHashCode() != other.GetHashCode())
+            throw new Exception("equal ranges");
+        if (Text.Literal("�") == "\ud800" || Text.Literal("🌙") != "🌙")
+            throw new Exception("ordinal comparison");
     }
 }`;
 

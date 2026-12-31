@@ -876,3 +876,39 @@ export function main(): void {
     assert.match(code, /int Read\(in Either item\)/);
     assert.doesNotMatch(code, /Read\(UnionLoan/);
 });
+
+test("a read widens only sources with payloads of at most sixteen bytes", () => {
+    const code = run(`class Pair { a: uint64; b: uint64; constructor() { this.a = 3; this.b = 4; } }
+class More { pair: Pair; c: uint8; constructor() { this.pair = new Pair(); this.c = 5; } }
+type Small = Pair | null;
+type Big = More | null;
+type Target = Pair | More | null;
+function acceptSmall(x: Target): boolean { return is<Pair>(x); }
+function acceptBig(x: Target): boolean { return is<More>(x); }
+function small(x: Small): boolean { return acceptSmall(x); }
+function big(x: Big): boolean { return acceptBig(x); }
+export function main(): void {
+    const a: Small = new Pair();
+    const b: Big = new More();
+    if (!small(a) || !big(b) || small(null) || big(null)) throw new Error("width");
+}`);
+    assert.match(code, /bool AcceptSmall\(in Target x\)/);
+    assert.match(code, /bool AcceptBig\((?:in )?UnionLoan x\)/);
+});
+
+test("text compares a literal with the visible range and constructs returned values explicitly", () => {
+    const code = run(`function mention(code: string, alt: string): string {
+    if (code === "SYN03") return "token";
+    if ("END" !== code && code === alt) return "same";
+    return "other";
+}
+export function main(): void {
+    if (mention("SYN03", "") !== "token" || mention("END", "END") !== "other" || mention("X", "X") !== "same")
+        throw new Error("comparison");
+}`);
+    assert.match(code, /code == "SYN03"/);
+    assert.match(code, /code != "END"/);
+    assert.match(code, /code == alt/);
+    assert.match(code, /return Text\.Literal\("token"\);/);
+    assert.doesNotMatch(code, /Text\.Equal\(/);
+});

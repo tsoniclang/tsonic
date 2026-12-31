@@ -98,7 +98,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
     design();
 }
 
-/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. Text allows equality and inequality only. Use Text.Equal for both and reject any other text relation as an invariant violation. */
+/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. Text allows equality and inequality only. Use == and != and reject any other text relation as an invariant violation. Print a literal as a native string only on the right of a Text comparison. A literal on the left can move after the sole evaluated operand. Keep a Text operand for two literals. A target-typed default must name Text before overload resolution. */
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     design();
 }

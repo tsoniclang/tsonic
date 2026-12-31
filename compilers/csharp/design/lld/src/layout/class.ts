@@ -1,3 +1,4 @@
+import type { Kind } from "@types/domains/domains";
 import { design } from "../../design.js";
 import type { Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
@@ -45,5 +46,10 @@ export function ownStruct(program: Program, type: TypeId): boolean {
 }
 
 export function identity(program: Program, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Width in bytes of a known CLR scalar. Numeric native layouts use the same widths. */
+export function scalarWidth(kind: Kind): uint32 {
     design();
 }

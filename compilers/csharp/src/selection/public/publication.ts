@@ -147,7 +147,12 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     row.readResult = read;
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
     if (read) {
-        const carrier = selectedResult(result.type, body.signature.result, shapes.selected.unions.result(body.number));
+        const carrier = selectedResult(
+            shapes.table.definitions.groups,
+            result.type,
+            body.signature.result,
+            shapes.selected.unions.result(body.number),
+        );
         row.descriptorResult = carrier.address && carrier.refReturn.isEmpty();
     }
     row.fails = body.signature.fails;

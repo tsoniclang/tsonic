@@ -214,8 +214,21 @@ copy or a sufficiently small widening. The selected value lives through
 the call. Never substitute a temporary for a location lent by a caller,
 an unknown source, an escaping, stored or suspended read. A narrower
 source qualifies only when each possible payload fits in 16 bytes.
+Ask selection for all narrower source unions at the signature input,
+counting the receiver first. Measure the active payload in those
+sources. Never charge the tag, inactive fields or an unrelated arm of
+the destination. Use the target scalar widths, managed word, explicit
+packed layout and natural stride of ordinary inline products. Preserve
+the descriptor for an unknown layout or an empty source proof.
 Retain existing whole-value storage for a read proved to have only
 complete suppliers. Field and result storage require their own proof.
+
+Generic members use shared's exact stored-loan and interface-loan
+partition. For example, a member which needs a retained location stays
+separate from an otherwise identical member taking a plain reference.
+Read both obligations from the same representatives for results,
+captures and parameters. Never introduce storage at a caller to make
+two member implementations share a signature.
 
 The formal and each argument use one choice. Materialize the selected
 arm at the existing evaluation point. A value supplied as a whole remains

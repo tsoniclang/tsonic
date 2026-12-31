@@ -693,6 +693,9 @@ function precedence(operator: string): uint32 {
 function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: Binary, right: boolean): string {
     if (is<Child>(value)) {
         const child: borrow<Expression> = row.expressions[value.index];
+        if (parent.text && is<DefaultValue>(child) && child.keyword.isEmpty()) {
+            return "default(" + symbols.support("Text") + ")";
+        }
         if ((parent.operator === "&&" || parent.operator === "||") && is<ArmTest | Negated>(child)) {
             return directCode(symbols, row, value.index);
         }
@@ -784,6 +787,19 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
+function comparisonLiteral(row: Routine, value: Operand): string | null {
+    if (is<TextLiteral>(value)) {
+        return value.value;
+    }
+    if (is<Child>(value)) {
+        const child: borrow<Expression> = row.expressions[value.index];
+        if (is<TextLiteral>(child)) {
+            return child.value;
+        }
+    }
+    return null;
+}
+
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     const cast = value.cast;
     const first = binaryOperand(symbols, row, value.left, value, false);
@@ -805,14 +821,16 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         return `${negate}double.IsNaN((double)(${first}))`;
     }
     if (value.text) {
-        const other = operand(symbols, row, value.right);
-        if (value.operator === "==") {
-            return `${symbols.support("Text")}.Equal(${first}, ${other})`;
+        if (value.operator !== "==" && value.operator !== "!=") {
+            throw new Error("Unexpected ordered text comparison");
         }
-        if (value.operator === "!=") {
-            return `!${symbols.support("Text")}.Equal(${first}, ${other})`;
-        }
-        throw new Error("Unexpected ordered text comparison");
+        const right = comparisonLiteral(row, b);
+        const left = right === null ? comparisonLiteral(row, a) : null;
+        const actual = left === null ? first : binaryOperand(symbols, row, b, value, false);
+        const literal = right ?? left;
+        const expected = literal === null ? binaryOperand(symbols, row, b, value, true) : quoted(literal);
+        const comparison = actual + " " + value.operator + " " + expected;
+        return grouped ? comparison : "(" + comparison + ")";
     }
     if (value.pointerIdentity) {
         const prefix = value.operator === "==" ? "" : "!";
