@@ -11,7 +11,6 @@
  */
 
 import type { InstanceId } from "../../core/storage/key.js";
-export { numberedName } from "../../base/text/digits.js";
 import { design } from "../../design.js";
 import { type List } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";

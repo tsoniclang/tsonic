@@ -24,13 +24,7 @@ export function expressionName(program: Program, code: Verified, id: ExpressionR
     design();
 }
 
-/** [lld] Prefer the authored name, then the producer of the binding, then the slot's role. */
-export function bindingName(
-    program: Program,
-    code: Verified,
-    makers: Fillers,
-    slot: SlotId,
-    name: string | null,
-): Suggestion {
+/** [lld] For an unnamed binding use its producer, then the role of the slot. */
+export function bindingName(program: Program, code: Verified, makers: Fillers, slot: SlotId): Suggestion {
     design();
 }

@@ -140,6 +140,7 @@ import {
 } from "./bodies.js";
 import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
+import { expressionName } from "../selection/suggestions.js";
 import type { Observations } from "./observations.js";
 import { invocation } from "./invocations.js";
 
@@ -998,7 +999,13 @@ export function publishBody(
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
-        const source = new ExpressionSite(site, row.type, view.place(key), exits.entered(key));
+        const source = new ExpressionSite(
+            site,
+            row.type,
+            view.place(key),
+            exits.entered(key),
+            expressionName(view.program, view.code, key),
+        );
         const choice = kernel(view, suppliers.kernels, key, kind);
         const layout = is<Device>(view.domain) ? suppliers.kernels.layout(view.selectedNumber, i) : null;
         appendRow(expressions, new Expression(move(source), move(choice), layout, move(kind), exits.events(key)));

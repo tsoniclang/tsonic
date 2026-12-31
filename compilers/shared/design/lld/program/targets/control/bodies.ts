@@ -3,7 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
-import type { Suggestion } from "./suggestions.js";
+import type { Suggestion } from "../selection/suggestions.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
@@ -413,7 +413,15 @@ export class ExpressionSite {
     /** [lld] Supply Expression.reachable from selected control at entry. */
     readonly reachable: boolean;
 
-    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>, reachable: boolean) {
+    /** [lld] Preferred spelling of the evaluated operation. */
+    readonly preferred: Suggestion;
+    constructor(
+        site: SourceSite,
+        type: TypeId,
+        place: owned<Location | null>,
+        reachable: boolean,
+        preferred: Suggestion,
+    ) {
         design();
     }
 }
@@ -449,7 +457,6 @@ export class Expression {
 
     constructor(
         source: owned<ExpressionSite>,
-        preferred: Suggestion,
         kernel: owned<Forward | Submissions | null>,
         deviceLayout: uint32 | null,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
@@ -670,8 +677,8 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     /** [lld] Supply `Binding.declaration` at construction. */
     readonly declaration: StatementRef | null;
-    /** [lld] Supply `Binding.name` at construction. */
-    readonly name: string | null;
+    /** [lld] Supply the source name or the suggestion for unnamed storage. */
+    readonly name: string | Suggestion;
     /** [lld] Supply `Binding.scope` at construction. */
     readonly scope: ScopeRef;
     /** [lld] Supply the fixed device binding before any call is visited. */
@@ -679,7 +686,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
     constructor(
         site: SourceSite,
         declaration: StatementRef | null,
-        name: string | null,
+        name: string | Suggestion,
         scope: ScopeRef,
         supplier: DeviceSupplier | null,
     ) {
@@ -717,14 +724,7 @@ export class Binding {
      */
     readonly supplier: DeviceSupplier | null;
 
-    constructor(
-        source: DeclarationSite,
-        preferred: Suggestion,
-        type: TypeId,
-        mode: PassingMode,
-        mutable: boolean,
-        storage: owned<Storage>,
-    ) {
+    constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         design();
     }
 }
