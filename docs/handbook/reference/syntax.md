@@ -60,6 +60,9 @@ export function total(): int32 {
 | Alias | `type Cents = int32` | [Type aliases](../types/aliases.md) |
 | Type arguments | `Map<string, int32[]>` | [Types](types.md) can contain other types |
 | Type default | `type Pair<A, B = A> = { left: A, right: B }` | [Defaults](../generics/inference.md) fill trailing arguments |
+| Check | `N extends comptime<uint32> & where<fits, N>` | [Check a static input](../generics/where.md#check-a-size) |
+| Named scalar | `type Month = uint8 & where<isMonth, _>` | [Check a value](../generics/where.md#name-a-checked-scalar) |
+| Base bound | `K extends base<uint8 | uint16>` | [Read the base](../generics/where.md#share-an-operation-across-base-types) with `base(k)` |
 | Static input | `N extends comptime<uint32>` | [Values as arguments](../generics/values.md) such as `Row<4>` |
 | Type constructor | `F extends typefn<[Priced & Clone, _]>` | [Bounds by argument](../generics/constructor-bounds.md) |
 | Open argument | `Entry<string, _>` | [One position left open](../generics/type-constructors.md#supply-an-alias) |
@@ -220,4 +223,4 @@ After a line break, a name, literal or template can start a new expression. So c
 
 A guard uses an ordinary `let` binding. The guard releases its lock when the block ends. See [Locks](../concurrency/locks.md).
 
-The underscore is an ordinary name except in a type pattern, an unrestricted slot of a [type constructor bound](../generics/constructor-bounds.md) and an [open type argument](../generics/type-constructors.md#supply-an-alias). For syntax outside the language, see [forms left out and what to write instead](../start/restrictions.md).
+The underscore is an ordinary name except in a [named scalar check](../generics/where.md#name-a-checked-scalar), a type pattern, an unrestricted slot of a [type constructor bound](../generics/constructor-bounds.md) and an [open type argument](../generics/type-constructors.md#supply-an-alias). For syntax outside the language, see [forms left out and what to write instead](../start/restrictions.md).
