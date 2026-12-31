@@ -65,7 +65,8 @@ import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
-import { deprecation, memberName, quote } from "./words.js";
+import { afterNote, beforeNote, classNote, declarationNote, fieldNote } from "../tree/mark.js";
+import { comments, deprecation, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
 
 // Expressions, statements and functions contain each other, so one class prints them.
@@ -99,6 +100,7 @@ export class Code {
     }
 
     note(this: mut<Code>, binding: Id<Binding>, line: boolean): void {
+        comments(this.out, this.tree, declarationNote, binding.position, !line);
         const message = this.tree.deprecation(binding);
         if (message === null) {
             return;
@@ -436,22 +438,29 @@ export class Code {
     }
 
     classItem(this: mut<Code>, item: ClassItem): void {
-        this.note(item.maker.binding, true);
+        comments(this.out, this.tree, classNote, item.maker.binding.position, false);
         this.out.text("class ");
         this.name(item.maker.binding);
         this.out.text(" ");
         this.out.open();
         for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             this.out.line();
-            const name = this.tree.properties.at(this.tree.properties.item(item.fields, i));
+            const field = this.tree.properties.item(item.fields, i);
+            comments(this.out, this.tree, fieldNote, field.position, false);
+            const name = this.tree.properties.at(field);
             this.key(name);
             this.out.text(";");
         }
         this.out.line();
+        if (item.fields.count !== 0) {
+            this.out.line();
+        }
+        this.note(item.maker.binding, true);
         this.out.text("constructor");
         this.routine(item.maker.routine);
         for (let i: uint32 = 0; i < item.methods.count; i += 1) {
             const method = this.tree.methods.at(this.tree.methods.item(item.methods, i));
+            this.out.line();
             this.out.line();
             this.note(method.body.binding, true);
             if (method.body.form.waits) {
@@ -503,7 +512,7 @@ export class Code {
             return null;
         }
         const only = this.tree.statement(body, 0);
-        return is<Return>(only) ? only.value : null;
+        return is<Return>(only) && !this.hasNote(this.tree.identity(body, 0)) ? only.value : null;
     }
 
     // At this place an object would be read as a block, and a function as a declaration.
@@ -525,7 +534,7 @@ export class Code {
     private body(this: mut<Code>, block: Block): void {
         if (block.count !== 0) {
             const last = this.tree.statement(block, block.count - 1);
-            if (is<Return>(last) && last.value === null) {
+            if (is<Return>(last) && last.value === null && !this.hasNote(this.tree.identity(block, block.count - 1))) {
                 return this.block(new Block(block.first, block.count - 1));
             }
         }
@@ -566,7 +575,20 @@ export class Code {
         }
     }
 
+    private hasNote(id: Id<Statement>): boolean {
+        return (
+            this.tree.annotations(beforeNote, id.position) !== null ||
+            this.tree.annotations(afterNote, id.position) !== null
+        );
+    }
+
     private statement(this: mut<Code>, id: Id<Statement>): void {
+        comments(this.out, this.tree, beforeNote, id.position, false);
+        this.instruction(id);
+        comments(this.out, this.tree, afterNote, id.position, true);
+    }
+
+    private instruction(this: mut<Code>, id: Id<Statement>): void {
         this.fromStatement(id);
         const row = this.tree.statementAt(id);
         if (is<Evaluate>(row)) {
@@ -756,7 +778,7 @@ export class Code {
             }
             this.out.text(" else ");
             const last = no.count === 0 ? null : this.tree.statement(no, no.count - 1);
-            if (last === null || !is<If>(last)) {
+            if (last === null || !is<If>(last) || this.hasNote(this.tree.identity(no, no.count - 1))) {
                 this.block(no);
                 break;
             }

@@ -70,6 +70,7 @@ function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: bool
         return code.routine(item.routine);
     }
     if (is<ConstantItem>(item)) {
+        code.note(item.binding, true);
         return code.constant(item.binding, item.value);
     }
     if (is<Import>(item)) {

@@ -211,7 +211,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 
 The exits of `Protect` are types of their own, so an empty one cannot be expressed.
 
-**Binding identity.** `emit` attaches the authored name or a suggestion with its first suffix to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope.
+**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope.
 
 ## 5. Printer
 
@@ -257,7 +257,10 @@ Use the selected name of a closed function or class in its defining module. A si
 application keeps its name. Applications that need distinguishing use the shared type
 arguments. A method has its own class scope. A public alias remains a separate export.
 
-Give every required save the shared suggestion for its value. For storage introduced
+For each required save try shared candidates in order. Keep a supplied authored
+spelling unchanged. Join generated words in lower camel case for functions and
+values and upper camel case for types. If two generated values both need the
+same name, try later choices before numbering the first choice. For storage introduced
 only by JavaScript use its role, such as `key`, `result` or `error`. Before printing
 a scope, collect its declarations, including later declarations captured by a closure.
 Reserve legal authored names first. A unique generated name stays plain. Two generated

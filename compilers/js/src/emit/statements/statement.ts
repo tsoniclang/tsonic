@@ -108,7 +108,9 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     frame.enterLevel(row.site);
     frame.link.from(source.program, row.site);
     if (frame.depth <= 384) {
+        const start = frame.start();
         selected(frame, source, id);
+        frame.annotate(source.program, row.site, start);
     }
     frame.leaveLevel();
 }

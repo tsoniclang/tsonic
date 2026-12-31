@@ -9,7 +9,7 @@ import {
     type Construct,
     type ExpressionKind,
     FieldGroup,
-    type Initializer,
+    Initializer,
     Interpolate,
     Literal,
     Read,
@@ -144,6 +144,10 @@ export function appendRange(
     complete(frame, source, part.install);
 }
 
+function simpleInstall(frame: Frame, source: Source, point: Point): boolean {
+    return quiet(frame, source, point) && eventAt(source.body, point).giveTo === null;
+}
+
 // A JS literal evaluates these operands in order without any prefix statements.
 export function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
     if (!quiet(frame, source, node.complete)) {
@@ -151,18 +155,11 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
-        if (is<FieldGroup<Use>>(part)) {
-            return false;
-        }
-        const point = part.install;
-        const event = eventAt(source.body, point);
-        if (!quiet(frame, source, point) || event.giveTo !== null) {
-            return false;
-        }
         if (is<AppendRange<Use>>(part)) {
             const type = source.body.expression(part.source.expression).type;
             const shape = source.layout.shapes.at(type);
             if (
+                !simpleInstall(frame, source, part.install) ||
                 !part.whole ||
                 !is<ListShape>(shape) ||
                 shape.packed ||
@@ -171,11 +168,16 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
             ) {
                 return false;
             }
-        } else if (
-            part.position !== i ||
-            !source.body.expression(part.value.expression).type.same(element) ||
-            !simpleItem(frame, source, part.value)
-        ) {
+        } else if (is<Initializer<Use>>(part)) {
+            if (
+                part.position !== i ||
+                !simpleInstall(frame, source, part.install) ||
+                !source.body.expression(part.value.expression).type.same(element) ||
+                !simpleItem(frame, source, part.value)
+            ) {
+                return false;
+            }
+        } else {
             return false;
         }
     }

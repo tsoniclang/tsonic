@@ -38,7 +38,7 @@ import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
 import { TextLiteral } from "../../tree/literal.js";
-import { Mark } from "../../tree/mark.js";
+import { afterNote, beforeNote, Comment, Mark } from "../../tree/mark.js";
 import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke, reference } from "./expression.js";
@@ -117,6 +117,29 @@ class Known {
 }
 
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
+export function annotate(tree: mut<Tree>, program: Program, site: SourceSite, place: uint32, position: uint32): void {
+    const group = program.comments(site);
+    if (rowCount(group) === 0) {
+        return;
+    }
+    let notes = new IdList<Comment>();
+    for (let i: uint32 = 0; i < rowCount(group); i += 1) {
+        const note = rowAt(group, i);
+        if ((place === beforeNote && note.trailing) || (place === afterNote && !note.trailing)) {
+            continue;
+        }
+        let lines = new IdList<string>();
+        for (let j: uint32 = 0; j < rowCount(note.lines); j += 1) {
+            lines.append(tree.lines.add(rowAt(note.lines, j)));
+        }
+        const text = tree.lines.run(lines);
+        notes.append(tree.comments.add(new Comment(note.doc, text)));
+    }
+    if (notes.count() !== 0) {
+        tree.annotate(place, position, notes);
+    }
+}
+
 export class Link {
     tree: Tree;
     readonly links: borrow<Links, links>;

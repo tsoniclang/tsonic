@@ -20,13 +20,14 @@ import {
     Finalized,
 } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
-import type { Link } from "./link.js";
+import { annotate as attach, type Link } from "./link.js";
+import { afterNote, beforeNote } from "../../tree/mark.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Guard } from "@program/targets/control/events";
 import { TruthLiteral } from "../../tree/literal.js";
-import type { SourceSite } from "@program/rows/program";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -170,6 +171,18 @@ export class Frame {
         let row: mut<LiveFlag> = editRow(this.flags, position);
         row.used = true;
         return row.id;
+    }
+
+    start(): uint32 {
+        return this.statements.count();
+    }
+
+    annotate(this: mut<Frame>, program: Program, site: SourceSite, start: uint32): void {
+        const end = this.statements.count();
+        if (end > start && rowCount(program.comments(site)) !== 0) {
+            attach(this.link.tree, program, site, beforeNote, this.statements.at(start).position);
+            attach(this.link.tree, program, site, afterNote, this.statements.at(end - 1).position);
+        }
     }
 
     enterLevel(this: mut<Frame>, site: SourceSite): void {

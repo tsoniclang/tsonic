@@ -48,7 +48,8 @@ import { constructed, declare } from "./frame/declarations.js";
 import { Homes } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
-import type { Link } from "./frame/link.js";
+import { annotate, type Link } from "./frame/link.js";
+import { declarationNote } from "../tree/mark.js";
 import { Source } from "./frame/source.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
@@ -89,6 +90,7 @@ function parameter(
         );
         inputs.append(incoming);
         inputNote(frame.link.tree, source, index, incoming);
+        annotate(frame.link.tree, source.program, row.site, declarationNote, incoming.position);
         let values = new IdList<Expression>();
         values.append(reference(frame.link.tree, incoming));
         const box = list(frame.link.tree, values);
@@ -96,6 +98,7 @@ function parameter(
     } else {
         inputs.append(base);
         inputNote(frame.link.tree, source, index, base);
+        annotate(frame.link.tree, source.program, row.site, declarationNote, base.position);
         const key = frame.homes.key(id);
         if (key !== null) {
             inputs.append(frame.homes.keyName(id));

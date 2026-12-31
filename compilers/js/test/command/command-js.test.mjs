@@ -253,6 +253,27 @@ async function sourceProject(name, source) {
     return at;
 }
 
+test("source comments stay on the emitted declaration and statement", async () => {
+    const at = await sourceProject("notes", [
+        "/** Increase the counter. */",
+        "function bump(start: int32): int32 {",
+        "    // Keep the initial count.",
+        "    const next = start + 1; // upper */ edge",
+        "    return next; // final value",
+        "}",
+        "export function main(): void {",
+        '    if (bump(41) !== 42) throw new Error("changed value");',
+        "}",
+    ]);
+    const result = await command(at, ["build"]);
+    assert.equal(result.code, 0, result.errors);
+    const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
+    assert.match(text, /\/\*\* Increase the counter\. \*\/\nfunction bump\(start\)/);
+    assert.match(text, /\/\/ Keep the initial count\.\n    const next = [^\n]+; \/\* upper \\u002a\/ edge \*\//);
+    assert.match(text, /return next; \/\* final value \*\//);
+    assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
+});
+
 test("deprecated declarations keep their name and parameter position and cannot end a comment", async () => {
     const at = await sourceProject("attributes", [
         'import { attr, deprecated, align, inline } from "lang:attributes";',

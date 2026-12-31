@@ -558,12 +558,13 @@ export function installGroup(
 export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     const type = source.body.expression(use.expression).type;
     const shape = source.layout.shapes.at(type);
-    if (
-        (is<ListShape>(shape) || (is<ArrayShape>(shape) && !shape.half && rowCount(node.parts) === shape.length)) &&
-        !shape.packed &&
-        same(source.layout, shape.element) &&
-        directList(frame, source, node, shape.element)
-    ) {
+    let element: TypeId | null = null;
+    if (is<ListShape>(shape) && !shape.packed) {
+        element = shape.element;
+    } else if (is<ArrayShape>(shape) && !shape.packed && !shape.half && rowCount(node.parts) === shape.length) {
+        element = shape.element;
+    }
+    if (element !== null && same(source.layout, element) && directList(frame, source, node, element)) {
         return literalList(frame, source, node);
     }
     if (directObject(frame, source, node, type)) {

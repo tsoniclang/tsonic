@@ -22,7 +22,7 @@ export class Names {
         design();
     }
 
-    /** [lld] Count preferred stems from mark, reserve authored names and unique generated names, then assign only unresolved names a free suffix. Undo reservations on leave. */
+    /** [lld] Reserve authored names from mark first. Try the shared spellings in order. Assign free suffixes of the first choice only after other options conflict. Undo reservations on leave. */
     assign(this: mut<Names>, mark: uint32, bindings: Rows<Binding>): void {
         design();
     }
