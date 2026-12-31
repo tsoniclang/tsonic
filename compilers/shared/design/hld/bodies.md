@@ -99,6 +99,17 @@ A record spread projects each surviving field at its source storage type. Any co
 
 A switch evaluates its subject once. Its ordered keys are boolean tests of that binding. Evaluate even the final exhaustive test when it has effects. A final empty-key arm is the default. For labels sharing the default body, refer to the same child from the miss. Without a default, keep the supplied miss or impossible exit. Put the Test point on the evaluating child. The corresponding Child and Use have that exact decision point. For example, the second key of arm three and its guard have distinct points, even with empty successors. Resolving a compile-time choice keeps only the selected child and any required evaluation of the test. Never discard an effect merely because the result is known.
 
+A selected projection of a union payload may name the decision that established
+that alternative. Match the entire stamped decision point and the outcome of
+the test as written. The right child of a conjunction runs on true, that of
+a disjunction on false. After one arm exits, only the other outcome reaches
+the continuation. A compound test can establish several exclusions on that
+path. A link requires the same stable subject and one surviving alternative.
+A change, conflicting loan, suspension or ambiguous arrival invalidates it.
+The writer may use a pattern binding in scope at that projection. Keep the
+selected access, checks, evaluation, handoff and cleanup. The link alone
+grants no transfer and the absence of a link permits no payload reuse.
+
 A key known to be false after a dynamic key runs only if control reaches it. A guard runs only on a match. Keep required effects in that exact position as `Prefix(effects, false)`. Keys and guards that retain effects use one false ConstantId from the enclosing template group, including its nested arrows. Formation reuses a false literal in that group or supplies one before specialization determines which effects remain. The new predicate owns its Test with an impossible true successor. A bound check or a read that can fail counts as an effect. Selecting a place without fetching it needs no work once all its required checks and selector effects are accounted for. Drop a false arm only when none of its key or guard effects are required. If an effectful key must remain before a pure false guard, keep the guard's false result and preserve short circuit between the keys. Use an empty sequence for an unreachable destination. Other live labels sharing a body keep that body.
 
 For `sink(a(), is<T>(effect()) ? x : y)`, suppose closure decides true but the call inside the test must run. The second input is Prefix with the surviving evaluation of `effect()` and the result `x`. Keep the prefix in that operand even if its result is unused. Failure of `a()` skips it. Failure of `effect()` ends the caller's acquired prefix as required and skips `x`. Preserve the original support, failure sites and end points. An empty prefix collapses to the chosen result. For statement choices keep required evaluations in the original sequence and scope.

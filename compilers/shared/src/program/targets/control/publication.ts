@@ -1,3 +1,4 @@
+import { Narrowings } from "./narrowing.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { zeros } from "../../../base/identity/uint32-vector.js";
@@ -995,6 +996,7 @@ export function publishBody(
     if (is<SelectionIssue>(statements)) {
         return statements;
     }
+    const narrowings = new Narrowings(view);
     let expressions = createList<Expression>();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);
@@ -1015,7 +1017,7 @@ export function publishBody(
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
-        const source = new ExpressionSite(
+        let source = new ExpressionSite(
             site,
             row.type,
             view.place(key),
@@ -1024,6 +1026,9 @@ export function publishBody(
         );
         const choice = kernel(view, suppliers.kernels, key, kind);
         const layout = is<Device>(view.domain) ? suppliers.kernels.layout(view.selectedNumber, i) : null;
+        if (source.reachable) {
+            source.narrowing = narrowings.at(view, key);
+        }
         appendRow(expressions, new Expression(move(source), move(choice), layout, move(kind), exits.events(key)));
     }
     const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);

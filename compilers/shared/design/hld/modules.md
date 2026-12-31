@@ -79,7 +79,7 @@ The last column names the test folder relative to `test`.
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
 | program/targets | Determines which operations and storage a target must retain | refusal releasing reliances supply | program/ownership |
 | program/targets/selection | Select entries and close their demands over checked rows | counting cycles demand dispatch ends facts invocations jobs kernel-links ready storage suggestions suppliers task-fields transfers | program/ownership |
-| program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits frames select stays storage | program/ownership |
+| program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits frames narrowing select stays storage | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests sources templates | program |
