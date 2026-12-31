@@ -8,8 +8,8 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `reader/tool` | locked Cargo metadata, compiler identity, one inspection as a question, inputs and rows, states and digests of files | reading the answer, reusing it |
-| `command/inspection` | `Documents` for the reader: the store, the files and variables that the inputs name, a run of the tool on a miss | what a document says |
+| `reader/tool` | locked Cargo metadata, compiler identity, one inspection as a question, inputs and rows, states and contents of files | reading the answer, reusing it |
+| `command/inspection` | `Documents` for the reader: the store, content digests, archive validation, input files and variables, a run of the tool on a miss | what a document says |
 | `command/documents` | the bytes of a document in an entry | when an entry applies |
 | `reader/probe.rs` | matching selected direct edges to Cargo artifacts and supplying Rustdoc arguments | resolving dependencies |
 | `reader/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
@@ -189,7 +189,7 @@ because Cargo expands path templates.
 
 For example, the library inspection includes the following arguments.
 
-    RUSTC_BOOTSTRAP=1 cargo rustdoc --lib --package <id> --locked --offline --target-dir target/tsonic/read -- -Z unstable-options --output-format json
+    RUSTC_BOOTSTRAP=1 cargo rustdoc --lib --package <id> --locked --offline --target-dir target/tsonic/read/inspection-PID-N -- -Z unstable-options --output-format json
 
 - `rustdoc` gives every public item with full types, lifetimes, bounds, `unsafe` and its documentation (R18). The command help and handbook state the trust rule above.
 - **The option is not stable.** `RUSTC_BOOTSTRAP=1` makes the pinned stable compiler accept it. It is set only for this reading and for no build. The number of the format stands in the file. `document` knows the numbers that it can read, and another one is refused with RUST_VERSION.
@@ -587,6 +587,14 @@ Otherwise report "Cargo did not build the locked dependency NAME".
 Supply each source name and product as `--extern` and the distinct product
 folders as dependency search paths to Rustdoc on the temporary library
 root. Use the project edition, target and environment Rustdoc flags.
+Cargo normally supplies compile-time package variables. For the direct
+invocation derive the manifest directory and path, package name, version
+and components, authors, description, homepage, repository, license,
+license file, readme and Rust version from the same metadata. Set the
+probe crate name and supply the application's active feature cfgs.
+For example, `env!("CARGO_PKG_VERSION")` sees the application version
+even when the invoking shell has another version. The manifest is an
+input to the probe. Keep unstable Rustdoc options local to inspection.
 As for a direct invocation on the standard library, Cargo-specific
 Rustdoc flags from configuration files do not reach this invocation.
 Track dependency files and build script inputs from the Cargo messages.

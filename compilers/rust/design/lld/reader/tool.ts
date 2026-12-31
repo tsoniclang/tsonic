@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: What the command asks of Cargo, rustdoc and the file system.
  * Excludes: Reading the answers and reusing them.
+ * For native files, give Rustdoc the package environment and enabled features from the selected Cargo graph.
  */
 
 import { attr, native } from "lang:attributes";
