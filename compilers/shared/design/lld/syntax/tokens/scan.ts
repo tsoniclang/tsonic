@@ -62,6 +62,10 @@ export class Lexeme implements ImplicitlyCopyable {
 }
 
 export class Scanner {
+    /** [lld] Record completed comments in source order even outside inspection.
+     * Discard speculative spans on restore before reading the same input again.
+     */
+    comments: List<Span> | null;
     lexemes: List<Lexeme> | null;
     finishTokens(this: mut<Scanner>): void {
         design();

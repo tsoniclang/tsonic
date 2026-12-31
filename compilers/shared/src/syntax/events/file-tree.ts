@@ -15,6 +15,7 @@ import { Module, ModulePath, TextLiteral, type Production } from "../nodes/produ
 
 // All positions here are local to this file. Only the project assigns global node ids.
 export class FileTree {
+    comments: List<Span> | null;
     lexemes: List<Lexeme> | null;
     readonly source: UnitSource;
     readonly complete: boolean;
@@ -32,6 +33,7 @@ export class FileTree {
     constructor(source: owned<UnitSource>, complete: boolean, width: uint32, items: uint32) {
         const extent = new Span(source.key(), 0, source.text().length);
         this.source = move(source);
+        this.comments = null;
         this.lexemes = null;
         this.complete = complete;
         this.starts = new Uint32Vector(0xffff_ffff);

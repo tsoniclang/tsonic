@@ -119,6 +119,7 @@ export class Lexeme implements ImplicitlyCopyable {
 }
 
 export class Scanner {
+    comments: List<Span> | null;
     lexemes: List<Lexeme> | null;
     private readonly key: ModuleKey;
     private readonly source: SourceText;
@@ -140,6 +141,7 @@ export class Scanner {
         this.source = source;
         this.cursor = cursor;
         this.current = null;
+        this.comments = null;
         this.lexemes = null;
         this.tokenStart = 0;
         this.breakBefore = false;
@@ -257,6 +259,13 @@ export class Scanner {
                 }
                 popRow(this.lexemes);
             }
+        }
+        while (this.comments !== null && rowCount(this.comments) !== 0) {
+            const last = rowCount(this.comments) - 1;
+            if (rowAt(this.comments, last).start() < saved.start) {
+                break;
+            }
+            popRow(this.comments);
         }
         this.cursor.restore(saved.cursor);
         this.current = saved.token;
@@ -407,6 +416,10 @@ export class Scanner {
                 const next = this.peek();
                 if (next !== null && next === 0x2f) {
                     this.restOfLine();
+                    if (this.comments !== null) {
+                        const comment = this.span();
+                        appendRow(this.comments, comment);
+                    }
                     if (this.lexemes !== null) {
                         const before = this.breakBefore;
                         this.record("LineComment", before);
@@ -418,6 +431,10 @@ export class Scanner {
                     this.cursor.read();
                     if (!this.blockComment()) {
                         return issueSYN01;
+                    }
+                    if (this.comments !== null) {
+                        const comment = this.span();
+                        appendRow(this.comments, comment);
                     }
                     if (this.lexemes !== null) {
                         this.record("BlockComment", before);
