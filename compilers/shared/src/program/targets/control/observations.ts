@@ -401,7 +401,7 @@ export class Observations {
     }
 
     private declaration(slot: SlotId, position: uint32, kernels: KernelLinks): DeclarationSite {
-        const supplier = is<Device>(this.domain) ? kernels.capture(this.selectedNumber, slot) : null;
+        const supplier = is<Device>(this.domain) ? kernels.supplier(this.selectedNumber, slot) : null;
         const tree = this.code.body.structure();
         const home = this.code.body.slot(slot);
         const name = home.name;
