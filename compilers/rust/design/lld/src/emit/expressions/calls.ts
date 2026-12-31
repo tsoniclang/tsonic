@@ -12,6 +12,7 @@
  * Record concrete or open receiver arguments for qualified calls.
  * Apply the same whole-input convention as the callee. Pass the existing address, borrow the exact enum or form the selected nonescaping temporary. Keep all argument observations and activations at their original positions.
  * An owned save already determines its representation. Leave the choice owned and take the address at handoff.
+ * Use the receiver-first formal type before observation, even when the source type is an individual arm. A read save at that conversion must hold the same form as the call.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

@@ -1,3 +1,4 @@
+import { kindUnion } from "@types/domains/domains";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "./bindings.js";
 import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
@@ -238,6 +239,14 @@ export class Frame {
             }
         }
     }
+    wholeBinding(page: Source, id: BindingRef): boolean {
+        const row = page.body.binding(id);
+        if (!page.program.types.kind(row.type).same(kindUnion)) {
+            return false;
+        }
+        return page.wholeBinding(id) || (row.lendInitial && row.mode.owned() && this.tree.reference(this.name(id)));
+    }
+
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         const closure = this.directTarget(id);
         if (closure !== null) {
@@ -245,7 +254,7 @@ export class Frame {
         }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
-        const type = page.wholeBinding(id)
+        const type = this.wholeBinding(page, id)
             ? wholeType(this.tree, forms, binding.type)
             : contentType(this.tree, forms, binding.type, localMode(page.layout, binding), false);
         if (type === null) {

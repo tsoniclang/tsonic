@@ -300,7 +300,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
             ? frame.expression(new Load(value, true))
             : value;
     }
-    const loan = storedView(page, node.base);
+    const loan = storedView(frame, page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
     if (is<ArmValue>(part)) {
         return projectedArm(frame, page, use, owner, part.type);
@@ -513,7 +513,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     }
     if (inner === null && !absence(page.program, source) && !source.same(target)) {
         // The result is another enumeration, so each present arm is delivered into it.
-        const loan = storedView(page, node.left);
+        const loan = storedView(frame, page, node.left);
         const held = is<Variable>(frame.tree.expressionAt(test)) ? null : frame.fresh();
         if (held !== null) {
             frame.statement(new Hold(held, test));

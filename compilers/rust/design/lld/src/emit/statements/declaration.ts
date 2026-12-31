@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The storage and initializer of an authored local.
  * Assign an existing complete address to an exact borrowed declaration. Keep its selected observation, conversion and installation points.
+ * When lending an exact stored union under lendInitial, retain the existing shared address on the local Rust binding. No permission is inferred from later uses.
  * Excludes: Deciding when a source can be lent, which belongs to selection.
  */
 import { design } from "../../../design.js";

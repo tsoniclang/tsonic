@@ -395,3 +395,51 @@ export function run(y:string):boolean {return go(1,y);
     assert.doesNotMatch(body, /\.clone\(\)|Clone::clone/);
     checkClient(project, 'assert!(library::run(&Text::from("s")));');
 });
+
+test("an implicit local can lend its entire enum field to repeated calls", () => {
+    const { body, project } = example(`
+type A={a:string};
+type B={b:int32};
+type Box={content:A|B};
+function read(x:A|B):int32{return is<A>(x)?1:x.b;}
+function twice(box:Box):int32 {
+    const part = box.content;
+    return read(part)+read(part);
+}
+export function run():int32 {
+    const b:B={b:7};
+    const box:Box={content:b};
+    return twice(box);
+}`);
+    assert.match(body, /fn read\(x: &\w+\)/);
+    assert.doesNotMatch(body, /\w+Loan|Clone::clone|\.clone\(\)/);
+    checkClient(project, "assert_eq!(library::run(),14);");
+});
+
+test("a saved conversion of a Copy payload uses the complete formal before a later mutable argument", () => {
+    const { body, project } = example(`
+type Start={position:uint32};
+type End={offset:uint32};
+type Row={at:Start};
+type State={count:uint32};
+class Query {
+    readonly item:Start|End;
+    constructor(item:Start|End,state:mut<State>){
+        this.item=item;
+        state.count+=1;
+    }
+}
+function read(row:Row,state:mut<State>):uint32{
+    const value=new Query(row.at,state);
+    return is<Start>(value.item)?value.item.position:0;
+}
+export function run():uint32{
+    const at:Start={position:7};
+    const row:Row={at};
+    let state:State={count:0};
+    return read(row,state)+state.count;
+}`);
+    assert.match(body, /fn new\(item: &\w+/);
+    assert.doesNotMatch(body, /\w+Loan/);
+    checkClient(project, "assert_eq!(library::run(),8);");
+});

@@ -9,6 +9,7 @@
  * Combine adjacent error construction and a direct error return in the current block. Preserve the binding across all intervening work and other transfers.
  * Use a shared reference to the stored enum for a formal supplied as a whole union.
  * Share the whole loan type with borrowing results.
+ * When the selected initializer may lend a whole enum, its recorded Rust reference distinguishes it from a view local.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
@@ -164,7 +165,12 @@ export class Frame {
     mark(this: mut<Frame>, name: Id<Binding>, value: boolean): void {
         design();
     }
-    /** [lld] Request the selected type only for a printed declaration, parameter or field. Inferred locals do not name a type. */
+    /** [lld] Read the representation of a declared loan or a selected implicit loan recorded on its Rust home. */
+    wholeBinding(page: Source, id: BindingRef): boolean {
+        design();
+    }
+
+    /** [lld] Request the selected type for printed declarations, parameters and fields, including whole-enum loans. Inferred locals do not name a type. */
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         design();
     }

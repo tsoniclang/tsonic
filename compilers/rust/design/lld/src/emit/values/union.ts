@@ -9,6 +9,7 @@
  * Give remapping and narrowing the same pattern word for each source arm.
  * An input supplied by address reads the stored enum place and selects its owned variant spelling. All other union loans retain the view representation.
  * A direct call returning a complete address provides the place of its owned enumeration, with the same tags as a stored owner. Read the actual result before widening or narrowing.
+ * Consult the emitted binding form for a lent initializer. Keep its shared address distinct from a view that lends only payloads.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
@@ -70,7 +71,7 @@ export function widen(
  * stores an owner. A following test can observe it before taking the payload.
  * This does not change its representation into an optional loan.
  */
-export function storedView(page: Source, use: Use): boolean {
+export function storedView(frame: Frame, page: Source, use: Use): boolean {
     design();
 }
 

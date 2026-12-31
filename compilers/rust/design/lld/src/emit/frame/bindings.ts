@@ -113,3 +113,8 @@ export function localWord(choices: Suggestion, position: uint32): string | null 
 export function primaryWord(choices: Suggestion): string {
     design();
 }
+
+/** [lld] Preserve a shared address on an input hold or a lent local when its evaluated value is a reference. */
+export function retainReference(tree: mut<Tree>, name: Id<Name>, value: Id<Expression>): void {
+    design();
+}

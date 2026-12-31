@@ -101,7 +101,7 @@ export function readMember(
     value: ExpressionId,
 ): ExpressionId {
     const home = page.body.binding(root);
-    const whole = page.wholeBinding(root);
+    const whole = frame.wholeBinding(page, root);
     const place = whole ? frame.tree.loanPlace(value) : value;
     if (
         page.program.types.kind(type).same(kindUnion) &&
@@ -136,7 +136,7 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
         type = page.body.binding(kind.root).type;
     }
     const forms = new Forms(page.program, page.layout);
-    const loan = storedView(page, row.value);
+    const loan = storedView(frame, page, row.value);
     const union = page.program.types.kind(type).same(kindUnion);
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
@@ -182,7 +182,7 @@ export function widen(
     if (page.program.types.kind(target).same(kindCallable) && page.program.types.kind(type).same(kindCallable)) {
         return supplied(frame, type, target, value);
     }
-    const loan = storedView(page, row.value);
+    const loan = storedView(frame, page, row.value);
     const origin = page.body.expression(row.value.expression);
     const copySource =
         consumer.mode.owned() &&
@@ -204,7 +204,7 @@ export function widen(
     return value;
 }
 
-export function storedView(page: Source, use: Use): boolean {
+export function storedView(frame: Frame, page: Source, use: Use): boolean {
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (
@@ -214,12 +214,14 @@ export function storedView(page: Source, use: Use): boolean {
         page.body.expression(kind.value.expression).type.same(expression.type)
     ) {
         // The closed cast forwards its input. A read here has not built a loan enum.
-        return storedView(page, kind.value);
+        return storedView(frame, page, kind.value);
     }
     if (is<Read>(kind)) {
         const root = kind.root;
         return (
-            is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read() && !page.wholeBinding(root)
+            is<BindingRef>(root) &&
+            localMode(page.layout, page.body.binding(root)).read() &&
+            !frame.wholeBinding(page, root)
         );
     }
     if (is<Literal | Wait<Use, Suspension>>(kind)) {
@@ -232,7 +234,7 @@ export function storedView(page: Source, use: Use): boolean {
     if (is<Coalesce<Use>>(kind)) {
         const left = page.body.expression(kind.left.expression).type;
         if (!nullable(page.program, left)) {
-            return storedView(page, kind.left);
+            return storedView(frame, page, kind.left);
         }
         // A later observation of an acquired optional does not borrow the arms that built it.
         if (
@@ -288,7 +290,7 @@ export function storedView(page: Source, use: Use): boolean {
         }
         if (is<ThroughLoan>(kind.part)) {
             // Reading through a loan keeps the form in which the loan refers to the union.
-            return storedView(page, kind.base);
+            return storedView(frame, page, kind.base);
         }
     }
     return use.mode.read();
@@ -314,7 +316,7 @@ export function wholeArgument(
         }
         return frame.expression(new Address(supplied, false, true));
     }
-    const source = new ArmSource(from, supplied, storedView(page, use), false);
+    const source = new ArmSource(from, supplied, storedView(frame, page, use), false);
     const value = convertUnion(frame, page, source, type, false);
     return frame.expression(new Address(value, false, true));
 }
@@ -344,7 +346,7 @@ export function deliverUnion(
         type = binding.type;
         loan = binding.mode.read();
     } else {
-        loan = storedView(page, use);
+        loan = storedView(frame, page, use);
     }
     if (!kind.same(kindUnion)) {
         if (!page.program.types.kind(type).same(kindUnion) || absence(page.program, wanted)) {

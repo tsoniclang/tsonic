@@ -266,7 +266,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (
         is<CopyValue>(use.access) &&
         page.program.types.kind(expression.type).same(kindUnion) &&
-        storedView(page, use)
+        storedView(frame, page, use)
     ) {
         // The payload is copied at conversion to the owner. The read enum
         // carries only loans and scalars.
@@ -400,7 +400,7 @@ export function finishUse(
     if (temporary !== null) {
         const binding = page.body.binding(temporary);
         if (!binding.mode.mutable() && page.program.types.kind(binding.type).same(kindUnion)) {
-            const loan = storedView(page, use);
+            const loan = storedView(frame, page, use);
             const read = binding.mode.read();
             if (read && frame.wholeInputs.lookup(use.expression.position, 0) !== null) {
                 actual = wholeArgument(frame, page, use, value, binding.type);

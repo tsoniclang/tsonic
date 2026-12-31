@@ -77,11 +77,13 @@ export function coalesceTest(
     if (keep && frame.wholeInputs.lookup(id.position, 0) !== null) {
         return wholeArgument(frame, page, node.left, left, target);
     }
+    const leftView = storedView(frame, page, node.left);
+    const wanted = keep && storedView(frame, page, consumer);
     const copy =
         !keep &&
         inner !== null &&
         consumer.mode.owned() &&
-        storedView(page, node.left) &&
+        leftView &&
         page.program.implicit(inner) &&
         page.layout.pointer(inner, readPassing);
     const acquire = node.acquire;
@@ -90,9 +92,9 @@ export function coalesceTest(
         copy && inner !== null
             ? frame.expression(new Method(left, page.layout.bitwise(inner) ? "copied" : "cloned"))
             : left;
-    if (keep && storedView(page, node.left) !== storedView(page, consumer)) {
-        const input = new ArmSource(source, left, storedView(page, node.left), false);
-        test = convertUnion(frame, page, input, target, storedView(page, consumer));
+    if (keep && leftView !== wanted) {
+        const input = new ArmSource(source, left, leftView, false);
+        test = convertUnion(frame, page, input, target, wanted);
     } else if (
         !copy &&
         !lend &&
@@ -100,7 +102,7 @@ export function coalesceTest(
         (consumer.mode.owned() || (!keep && inner !== null)) &&
         is<Lend>(node.left.access) &&
         saved === null &&
-        !storedView(page, node.left) &&
+        !leftView &&
         page.program.implicit(source) &&
         !page.layout.bitwise(source)
     ) {
@@ -117,7 +119,7 @@ export function coalesceTest(
         frame.tree.markWrite(name);
         test = frame.expression(new Method(left, "take"));
     }
-    if (lend && !storedView(page, node.left)) {
+    if (lend && !leftView) {
         const input = new ArmSource(source, test, false, false);
         test = convertUnion(frame, page, input, source, true);
     }
@@ -134,7 +136,7 @@ export function lentFallback(
 ): ExpressionId {
     const source = page.body.expression(node.left.expression).type;
     const target = page.body.expression(consumer.expression).type;
-    if (source.same(target) && !storedView(page, consumer)) {
+    if (source.same(target) && !storedView(frame, page, consumer)) {
         return value;
     }
     if (source.same(target) && consumer.mode.read() && arrives(page, node.fallback)) {
@@ -156,7 +158,7 @@ export function lentFallback(
         return lentArm(frame, page, type, value);
     }
     // The fallback can be null too. A stored loan already has the form of the present arm.
-    return storedView(page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
+    return storedView(frame, page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
 }
 
 // Both arms have one form: a loan as soon as one of them is a loan.

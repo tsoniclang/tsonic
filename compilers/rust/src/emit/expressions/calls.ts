@@ -188,7 +188,7 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
         : is<CopyValue>(use.access) || use.sourceUnchanged;
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
-    if (!lent || !union || storedView(page, use)) {
+    if (!lent || !union || storedView(frame, page, use)) {
         return value;
     }
     return borrowPlace(frame, page, use, value, true);
@@ -316,8 +316,9 @@ export function prepareInput(
     if (saved !== null && page.body.binding(saved).mode.owned()) {
         return;
     }
-    const type = page.body.expression(use.expression).type;
-    if (page.layout.wholeInput(target, position, type)) {
+    const inputs = page.program.instance(target).signature.inputs;
+    const formal = page.program.input(page.program.at(inputs, position));
+    if (page.layout.wholeInput(target, position, formal.type)) {
         frame.wholeInputs.insert(use.expression.position, 0, 1);
     }
 }

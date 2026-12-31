@@ -611,3 +611,10 @@ on a temporary. Never promote a temporary into a borrowed result. Any
 unknown source, narrower union or borrowed payload retains the view
 representation for its destination. A generic signature continues to
 use the common representation of its family.
+
+When a declaration has the selected permission to lend its initializer,
+a whole stored enum of the same type can supply its address directly.
+Record that reference on the Rust binding and read the original place
+at every use. An initializer that already carries a view keeps the view.
+Conversions from an individual arm to a complete enum use the formal
+type, including at a selected save before later arguments.

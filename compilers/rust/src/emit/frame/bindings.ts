@@ -268,10 +268,14 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
 
 export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
     const name = tree.bindings.add(new Name(null, null, false, null));
+    retainReference(tree, name, value);
+    return name;
+}
+
+export function retainReference(tree: mut<Tree>, name: Id<Name>, value: Id<Expression>): void {
     if (tree.isReference(value)) {
         tree.markReference(name);
     }
-    return name;
 }
 
 export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {

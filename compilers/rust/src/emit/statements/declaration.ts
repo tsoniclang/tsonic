@@ -1,3 +1,4 @@
+import { kindUnion } from "@types/domains/domains";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Declare } from "@core/bodies/statements";
@@ -10,7 +11,7 @@ import { type borrow, type mut, is } from "@platform/core";
 import { Absurd, Excluded } from "../../tree/expression.js";
 import { Declare as Local, Storage } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
-import { localMode } from "../frame/bindings.js";
+import { localMode, retainReference } from "../frame/bindings.js";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion, storedView, deliverUnion, wholeArgument } from "../values/union.js";
 import { writeUse } from "../expressions/expression.js";
@@ -50,9 +51,17 @@ export function writeDeclare(frame: mut<Frame>, page: Source, node: Declare<Use>
             value = wholeArgument(frame, page, initial, given, destination.type);
         } else if (!lent) {
             value = deliverUnion(frame, page, initial, given, destination.type);
-        } else if (page.layout.viewAddress(destination.type) && !storedView(page, initial)) {
-            const input = new ArmSource(page.body.expression(initial.expression).type, given, false, false);
-            value = convertUnion(frame, page, input, destination.type, true);
+        } else if (page.layout.viewAddress(destination.type) && !storedView(frame, page, initial)) {
+            const type = page.body.expression(initial.expression).type;
+            if (type.same(destination.type) && page.program.types.kind(type).same(kindUnion)) {
+                const address = wholeArgument(frame, page, initial, given, type);
+                value = address;
+                const home = frame.name(node.binding);
+                retainReference(frame.tree, home, address);
+            } else {
+                const input = new ArmSource(type, given, false, false);
+                value = convertUnion(frame, page, input, destination.type, true);
+            }
         }
     }
     const name = frame.name(node.binding);
