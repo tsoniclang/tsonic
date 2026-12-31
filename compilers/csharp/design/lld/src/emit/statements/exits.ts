@@ -22,7 +22,7 @@ export function arrive(frame: mut<Frame>, transfer: Departure): void {
     design();
 }
 
-/** [lld] Run the optional return installation before Leave. Preserve the evaluated payload across all cleanup groups. If a native finally can lose an owned result, install the payload in the reserved home once before cleanup. Emit the selected cleanup prefix and return the surviving expression for the CLR transfer. */
+/** [lld] Run the optional return installation before Leave. Preserve the evaluated payload across all cleanup groups. For an owned return entering a native finalizer with a physical or authored end, mark its home conditional and install the payload there once before cleanup. Use the ordinary declaration and installation rules for this home, including a backing cell if required. Emit the selected cleanup prefix and return the surviving expression for the CLR transfer. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
@@ -37,7 +37,7 @@ export function leaving(
  * [lld] Name the binding that owns the returned value while the owners of the body end. A return of an owned value
  * names it as the payload of its Departure. An end that fails then releases the value: the cleanup selected for that
  * failure ends this binding, so the writer adds no catch of its own. Null for a loan, for a transfer to a finalizer
- * (reservePending owns that storage). Other departures keep their own local even when a sibling reserves this binding.
+ * (leaving installs that payload in its conditional home). Other departures keep their own local even when a sibling reserves this binding.
  */
 function resultBinding(event: Event, mode: string): BindingRef | null {
     design();
@@ -60,11 +60,6 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
 
 /** [lld] On resumesWaiting complete only local cleanup and carry selectors to later finalizers. Otherwise send each native group to its completed destination or implicit exit. Emit an implicit terminal return or yield break only at the root. A root end without any signal has nothing to release, but a task still returns its empty result there. */
 export function writeFallthrough(frame: mut<Frame>, source: Source, id: StatementRef, event: Event): void {
-    design();
-}
-
-/** [lld] Record each owned return payload with a physical or authored end. The routine prologue declares its storage once across sibling and nested protected regions. Only a return entering the finalizer writes it. */
-export function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
     design();
 }
 

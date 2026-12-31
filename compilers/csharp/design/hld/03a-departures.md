@@ -140,8 +140,10 @@ and site when forwarding an unchanged failure. No result, error or
 transfer is boxed to carry it through this selection.
 
 For a pending owner that a finalizer may displace, declare the typed
-home once at routine entry. Its scope covers sibling and nested
-protected statements. Install the owner only on its return path.
+home once at routine entry as a conditional local. Its scope covers
+sibling and nested protected statements. The return that enters the
+finalizer requests this storage and installs the owner on its path.
+There is no second reservation pass over the finalizer's inputs.
 A direct return uses its own local for any failing end, even if
 another path carries the same binding through a finalizer.
 

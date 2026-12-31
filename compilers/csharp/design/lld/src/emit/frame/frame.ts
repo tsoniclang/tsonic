@@ -62,8 +62,6 @@ export class Frame {
     protectedScopes: Set<uint32>;
     /** [lld] Active Sequence.enter selectors by finalizer body. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;
-    /** [lld] Routine locals needed by protected returns. Membership reserves storage and says nothing about occupancy on another departure. */
-    pendingResults: Set<uint32>;
     /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */
     /** [lld] The outer expression of a by-reference return during its evaluation. A conditional with arm-local statements consumes it by returning from each selected arm. */
     returnPlace: uint32 | null;
