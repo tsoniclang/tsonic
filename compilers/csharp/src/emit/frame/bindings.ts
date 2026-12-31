@@ -392,10 +392,8 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
         type.address ||
         (type.retained &&
             !row.constructs &&
-            (row.authored === "End" ||
-                row.authored === "Take" ||
-                (type.copyMethod() &&
-                    (row.authored === "Copy" || row.authored === "Duplicate" || row.authored === "Release")))) ||
+            key === type.keyword + "." + row.authored + "()" &&
+            (row.authored === "End" || row.authored === "Take" || (type.copyMethod() && row.authored === "Copy"))) ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
         (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||

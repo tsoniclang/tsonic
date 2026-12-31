@@ -684,3 +684,11 @@ must have every member used by the group. Keep incompatible groups
 concrete. Emit a constraint only for a varying receiver. Forward its
 obligations through open applications. Emit only the interfaces and
 implementations required by surviving generic routines.
+
+### Receiver names and storage members
+
+Reserve the actual erased signature of a helper. A value method sharing
+only its name remains an ordinary instance method, including a method
+selected by an interface bound. Implement the static storage policy
+explicitly. Neither the compiler nor a client calls those two methods
+except through the policy constraint.

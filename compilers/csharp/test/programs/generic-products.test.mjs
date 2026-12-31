@@ -676,3 +676,22 @@ export function main(): void {
     assert.match(code, /return value\.Next\(n\)/);
     assert.doesNotMatch(code, /static abstract int Next/);
 });
+
+test("ordinary overloads of storage helpers keep their authored receiver", () => {
+    const code = run(`class Buffer {
+    rows: int32[];
+    constructor() { this.rows = []; }
+    take(this: mut<this>, n: int32): void { this.rows.push(n); }
+    end(n: uint32): int32 { return this.rows[n]; }
+}
+export function main(): void {
+    let b = new Buffer();
+    b.take(3);
+    if (b.end(0) !== 3) throw new Error("storage member");
+}`);
+    assert.match(code, /void Take\(int n\)/);
+    assert.match(code, /readonly int End\(uint n\)/);
+    assert.match(code, /b\.Take\(3\)/);
+    assert.match(code, /b\.End\(0U\)/);
+    assert.match(code, /internal void End\(\)/);
+});

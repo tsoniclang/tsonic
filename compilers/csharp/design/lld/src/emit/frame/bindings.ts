@@ -93,6 +93,7 @@ export function mode(content: PassingMode, interior: boolean): string {
 /** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Reserve a separate record’s empty CLR constructor for backing allocation. A member whose receiver is also the first input to a separate suspension activation has an explicit receiver so its body refers to that input. Retain an authored hook on its record whenever representable. */
 /** [lld] Reserve storage protocol signatures on retained products before assigning an authored instance method. */
 /** [lld] Reuse the reserved constructor only for another application of the same admitted product with an identical CLR signature. Preserve explicit receiver factories for unrepresentable members. */
+/** [lld] Compare against the zero-input signature of each actual storage operation after erasing the receiver. The static storage policy has explicit interface implementations and reserves no authored method name. */
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: SelectedBody): void {
     design();
 }

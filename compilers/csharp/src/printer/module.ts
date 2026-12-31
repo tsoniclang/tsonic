@@ -14,7 +14,7 @@ import { operand, parameterList } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
 import { adapter } from "./native.js";
-import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
+import type { Contract, Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { control, unopened } from "./control.js";
 
 function constructorStorage(
@@ -46,6 +46,15 @@ function constructorStorage(
             lines.push(`        ${symbols.slots[receiver]}.${name} = new(default!);`);
         }
     }
+}
+
+function methodModifiers(symbols: Symbols, row: Routine): string {
+    const receiver = row.receiver;
+    if (receiver === null || row.explicitReceiver) {
+        return "internal static ";
+    }
+    const visibility = symbols.implementations.contains(row.method) ? "public " : "internal ";
+    return row.variables[receiver].mode === "in " ? visibility + "readonly " : visibility;
 }
 
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
@@ -91,19 +100,14 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         args.push(parameter(argument, row.inputNotes.get(id)));
         names.push(slot.mode + slot.name);
     }
-    const modifier = !member
-        ? "static "
-        : receiver !== null && row.variables[receiver].mode === "in "
-          ? "readonly "
-          : "";
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
-    const visibility = symbols.implementations.contains(row.method) ? "public " : "internal ";
+    const modifiers = methodModifiers(symbols, row);
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") +
               (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
-            : `${visibility}${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
+            : `${modifiers}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
     const head = "    " + signature;
@@ -341,7 +345,7 @@ function requirementMember(symbols: Symbols, row: Routine, owner: string, contra
 
 function contracts(symbols: mut<Symbols>, shared: mut<Part>, tree: Tree): void {
     for (const entry of tree.contracts) {
-        const contract = entry.value;
+        const contract: borrow<Contract> = entry.value;
         const name = contract.name;
         const declaration = contract.exact ? name + "<TSelf> where TSelf : struct, " + name + "<TSelf>" : name;
         let lines: string[] = ["internal interface " + declaration, "{"];

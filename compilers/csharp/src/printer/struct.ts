@@ -80,8 +80,8 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (stored) {
         const name = item.definition;
-        lines.push(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
-        lines.push(`    public static void Release(ref ${name} value) => value.End();`);
+        lines.push(`    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value.Copy();`);
+        lines.push(`    static void StoredValue<${name}>.Release(ref ${name} value) => value.End();`);
     }
     if (item.type.retained && item.tags.len() === 0) {
         recordStorage(lines, item);

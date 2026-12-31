@@ -290,6 +290,20 @@ function argumentName(program: Program, table: ShapeTable, type: TypeId): string
     return plain === null || plain.retained || plain.keyword === "void" ? "" : plain.keyword;
 }
 
+function expressionLayouts(program: Program, table: ShapeTable, row: Routine, plan: mut<Parameters>): boolean {
+    for (const item of row.expressionTypes) {
+        if (
+            item.origin !== null &&
+            item.application !== null &&
+            !plan.products.containsKey(item.origin) &&
+            !plan.collect(program, table, new Id<TypeRow>(item.origin), new Id<TypeRow>(item.application))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function parameters(
     program: Program,
     selected: Selection,
@@ -347,15 +361,8 @@ function parameters(
             return null;
         }
     }
-    for (const item of row.expressionTypes) {
-        if (
-            item.origin !== null &&
-            item.application !== null &&
-            !plan.products.containsKey(item.origin) &&
-            !plan.collect(program, table, new Id<TypeRow>(item.origin), new Id<TypeRow>(item.application))
-        ) {
-            return null;
-        }
+    if (!expressionLayouts(program, table, row, plan)) {
+        return null;
     }
     for (const actual of plan.actuals) {
         if (actual.isEmpty()) {
@@ -765,7 +772,7 @@ class Requirements {
             if (plan.fixed.contains(receiver.position)) {
                 continue;
             }
-            const contract = this.contracts[use.contract];
+            const contract: borrow<Contract> = this.contracts[use.contract];
             plan.require(new Criterion(receiver.position, use.contract, contract.name, contract.exact));
             if (this.exact.contains(item.method)) {
                 plan.qualifiers.set(i, plan.names[receiver.position]);
