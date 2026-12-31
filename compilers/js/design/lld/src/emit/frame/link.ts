@@ -119,7 +119,7 @@ export class Link {
         design();
     }
 
-    /** [lld] One named private binding per used nonzero layout tag. Retain the established numeric ABI. */
+    /** [lld] One named private binding per used nonzero layout tag. Use the local spelling of the arm while retaining its numeric ABI. */
     tag(this: mut<Link>, arm: TypeId, number: uint32): Id<Expression> {
         design();
     }
@@ -144,7 +144,7 @@ export class Link {
         design();
     }
 
-    /** [lld] Intern the local or imported binding for the given selected instance. */
+    /** [lld] Intern the local or imported binding for the selected instance. Prefer the shared import spelling in the using module, also for constants, types and native names. */
     instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         design();
     }
@@ -158,7 +158,7 @@ export class Link {
         design();
     }
 
-    /** [lld] Use the import for unchanged native calls without failure translation. In this module share a guard by supplied declaration only for direct calls with unchanged representation and no places or executor. Never register another application's guard in the table of function values. */
+    /** [lld] Use the import for unchanged native calls without failure translation. In this module share a guard by supplied declaration only for direct calls with unchanged representation and matching place positions, result convention and no executor. Never register another application's guard in the table of function values. */
     external(this: mut<Link>, program: Program, id: ExternalId, callOnly: boolean): Id<Binding> {
         design();
     }

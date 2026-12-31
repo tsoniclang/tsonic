@@ -137,7 +137,7 @@ Use the selected constructor as the class binding for its closed owner. Name it 
 
 For Construct the receiver of a native constructor is `this`. Store each input at its checked position. Declare fields in layout order when a reservation is needed, including a computed key for `__proto__`. Never put input evaluations in field initializers. Preserve partial storage, completion and the original receiver through local handlers and delivery. A throw after b and a have arrived ends a before b. The whole hook runs only for a complete owner. A JS constructor returns its own receiver on ordinary completion.
 
-Use a private class only if ordinary construction and all transfers preserve its methods. When a copy needs independent storage without running the user constructor, choose plain data and free functions for the whole closed type. Never fabricate a prototype or change it after construction.
+Use a private class only if ordinary construction and all transfers preserve its methods (rules 19, 21 and 22). A fixed value shares its object on copy. An opaque round trip preserves the object too. Keep plain data where an outside caller can supply a value or a worker can clone one. When a copy needs independent storage without running the user constructor, choose plain data and free functions for the whole closed type. Never fabricate a prototype or change it after construction.
 
 ## 4. Absence and unions
 

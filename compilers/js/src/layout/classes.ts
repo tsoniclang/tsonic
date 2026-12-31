@@ -1,6 +1,7 @@
 import { Graph } from "@base/order/graph";
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { Facts } from "@program/targets/selection/facts";
+import type { FixedTypes } from "./fixed.js";
 import type { Shapes } from "./model/shape.js";
 import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
@@ -93,7 +94,14 @@ export class Classes {
     private methodNames: Uint32Vector;
     private words: TextIndex;
 
-    constructor(program: Program, selection: Selection, shapes: Shapes, releasing: Releasing) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        shapes: Shapes,
+        releasing: Releasing,
+        fixed: FixedTypes,
+        worker: boolean,
+    ) {
         const selected: borrow<Facts> = selection.facts;
         const count = program.instances();
         this.views = zeros(program.types.count());
@@ -134,7 +142,7 @@ export class Classes {
                 delivered.replace(method, 1);
             }
         }
-        this.chooseConstructors(program, selection, plain);
+        this.chooseConstructors(program, selection, plain, fixed, worker);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (!selected.index.body(i) || free.at(i) !== 0) {
                 continue;
@@ -179,6 +187,8 @@ export class Classes {
         program: Program,
         selection: Selection,
         plain: mut<Uint32Vector>,
+        fixed: FixedTypes,
+        worker: boolean,
     ): void {
         const selected: borrow<Facts> = selection.facts;
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -188,12 +198,17 @@ export class Classes {
             const body = selection.body(i, new Host());
             if (is<ConstructorBody>(body.form)) {
                 const type = body.signature.result.type;
-                if (this.constructors.at(type.position) !== 0 || program.copies(type)) {
+                if (this.constructors.at(type.position) !== 0 || (program.copies(type) && !fixed.fixed(type))) {
                     plain.replace(type.position, 1);
                     continue;
                 }
                 const shown = program.classLayout(type);
-                if (shown === null || shown.form.category !== null || selected.outside.crosses(type)) {
+                if (
+                    shown === null ||
+                    shown.form.category !== null ||
+                    selected.outside.supplies(type) ||
+                    (worker && selected.outside.crosses(type))
+                ) {
                     continue;
                 }
                 const fields = program.fieldsOf(type);

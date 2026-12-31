@@ -4,17 +4,7 @@ The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861
 
 ## Source forms
 
-Apply the [JavaScript column and its permitted departures](01-output.md#source-forms-in-javascript) to the complete written compiler. The following divisions specify who implements each row.
-
-| Rows | Owner and verification |
-|---|---|
-| 1–3, 26–28, 32, 52 | selection/modules and links assign the file and exported spelling. Link keeps the import's path. Names reserves authored declarations and first choices, then uses the shortest distinguishing module word for a conflicting import. Module prints one declaration and wraps long groups. Verify relative paths, cycles, re-exports and shadowing in nested scopes. |
-| 4–10, 33, 50 | layout/classes and selection/links select the constructor, prototype and dispatch. Use direct calls on class receivers where the selected entry preserves identity and rights. Keep the location for replacement, a stable receiver for construction and a necessary dispatch for incompatible view contracts. Erase constraints and aliases. Check constants before use. |
-| 11–15, 34–35 | layout and emit/values own case representation. Emit one subject and a direct test or named discriminator. Keep each lazy branch inside its conditional. Statement emission distinguishes the nearest breakable statement from the nearest loop. Preserve outer, switch-crossing, stepped and exhaustion exits. |
-| 16–18, 22–24, 36–38, 46, 48–49 | emit/expressions consumes each selected save, observation and handoff. Preserve locations for replacement, result loans and escaping closures. Keep an extra binding only for the reasons in the HLD. Verify failing operands, lazy arms, checked destinations, captures and release of abandoned owners. |
-| 19–20, 25, 30, 39–43 | Frame omits compiler-added places. Adapters translate at receipt. Cleanup writes one protection per extent with the selected trigger and handler. Check failures during acquisition and release, cancellation, unstarted iteration and continuation after suspension. Respect provider capabilities. |
-| 21, 44 | Selection keeps residual work only. Share a definition only on the approved proof, otherwise preserve distinct incompatible instances. |
-| 29, 31, 45, 47, 51, 53 | The layout, operation and literal printers preserve exact storage, arithmetic and encoding. Attach the available comments and spacing at the surviving declarations. Resolve the selected provider and reject an unsupported kernel. |
+Apply the [shared output rules](../../../shared/design/hld/output.md) to the complete written compiler. Selection plans file and export names. Link resolves imported spellings in the using module. Names resolves conflicts and the module printer places exports after attached comments and before the declaration. Layout selects constructors and methods, including the evidence that a copy or transfer preserves the prototype. Frame keeps each distinct adapter obligation. Expression and statement emission preserve selected order, transfers, cleanup, failure and suspension. The literal and operation printers preserve precision, overflow and encoding.
 
 For each group compare the generated compiler to the source and record the count and reason for each departure. Verify byte equality on self-compilation.
 

@@ -2,6 +2,8 @@ import type { TypeNames } from "@program/types/public-names";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { appendScalar, appendText, createText, finishText } from "@platform/unicode";
 import type { Stored } from "./address.js";
+import { appendNumber } from "@base/text/digits";
+import { replaceable } from "../../layout/model/shape.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -36,7 +38,7 @@ import { concat } from "../../platform/format.js";
 import { runtimeErrorFrom, type RuntimeFile, type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
-import { accessNamed, needsAdapter, places, provided, type LibraryExport } from "../../selection/library.js";
+import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Reference } from "../../tree/expression.js";
@@ -145,6 +147,7 @@ export function annotate(tree: mut<Tree>, program: Program, site: SourceSite, pl
 export class Link {
     tree: Tree;
     readonly links: borrow<Links, links>;
+    private readonly program: borrow<Program, program>;
     private readonly names: borrow<TypeNames, names>;
     private readonly id: ModuleId;
     private readonly module: Module;
@@ -163,7 +166,8 @@ export class Link {
     private constants: Known;
     private tags: Known;
     private externals: Known;
-    private guards: Known;
+    private guards: TextIndex;
+    private guardBindings: IdList<Binding>;
     // By class of plain data.
     private objects: Known;
     // By type: what a native file gets for a record, and what the program gets for one of a native file.
@@ -185,6 +189,7 @@ export class Link {
     private problemAt: ItemId | null;
 
     constructor(program: Program, links: Links, file: uint32, names: TypeNames) {
+        this.program = program;
         this.names = names;
         this.links = links;
         this.id = links.modules.at(file).module;
@@ -204,7 +209,8 @@ export class Link {
         this.constants = new Known();
         this.tags = new Known();
         this.externals = new Known();
-        this.guards = new Known();
+        this.guards = new TextIndex(0xffff_ffff);
+        this.guardBindings = new IdList<Binding>();
         this.objects = new Known();
         this.given = new Known();
         this.received = new Known();
@@ -403,7 +409,7 @@ export class Link {
             return known;
         }
         const link = this.links.host(this.id, id.position);
-        const local = this.links.localName(id);
+        const local = this.links.localName(program, this.id, id);
         const binding = this.use(local, link);
         this.instances.add(id.position, binding);
         return binding;
@@ -447,10 +453,12 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const key = program.external(id).rules.effects.runtime;
+        const external = program.external(id);
+        const alias = program.importName(this.id, external.origin);
+        const key = external.rules.effects.runtime;
         if (key !== null) {
             if (needsAdapter(key)) {
-                const binding = this.declare(program.external(id).name, null);
+                const binding = this.declare(alias ?? external.name, null);
                 this.externals.request(id.position, binding, this.current);
                 return binding;
             }
@@ -461,8 +469,7 @@ export class Link {
             return this.runtime(operation);
         }
         const link = this.links.functions.at(id);
-        const external = program.external(id);
-        const name = link.constructs() ? link.target.name : external.name;
+        const name = alias ?? (link.constructs() ? link.target.name : external.name);
         const unchanged = this.links.functions.forwarding(program, id);
         if (unchanged && !external.rules.effects.mayFail) {
             const imported = this.library(link.target, name);
@@ -471,16 +478,27 @@ export class Link {
         }
         // A direct call cannot observe the function's identity. A value still
         // requests the adapter of its own application, even after this call.
-        const share = callOnly && unchanged && places(program, external) === 0;
+        const share = callOnly && unchanged;
         if (share) {
-            const guard = this.guards.at(link.owner);
-            if (guard !== null) {
-                return guard;
+            const signature = external.signature;
+            let keyText = createText();
+            appendNumber(keyText, link.owner);
+            for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+                const input = program.input(program.at(signature.inputs, i));
+                appendText(keyText, replaceable(program.types, input.type, input.content.local()) ? "p" : "v");
+            }
+            appendText(keyText, replaceable(program.types, signature.result, signature.content.local()) ? "p" : "v");
+            const guard = this.guards.intern(finishText(keyText));
+            if (guard === null) {
+                throw new Error("Too many native adapters");
+            }
+            if (guard < this.guardBindings.count()) {
+                return this.guardBindings.at(guard);
             }
         }
         const binding = this.declare(name, null);
         if (share) {
-            this.guards.add(link.owner, binding);
+            this.guardBindings.append(binding);
         }
         this.externals.request(id.position, binding, this.current);
         return binding;
@@ -492,7 +510,8 @@ export class Link {
             return known;
         }
         const link = this.links.constant(this.id, id);
-        const binding = this.use(constantName(program, id), link);
+        const imported = link === null ? null : program.importName(this.id, program.constant(id).origin);
+        const binding = this.use(imported ?? constantName(program, id), link);
         this.constants.add(id.position, binding);
         return binding;
     }
@@ -504,7 +523,10 @@ export class Link {
     }
 
     private helper(operation: string, type: TypeId): string {
-        const name = this.names.type(type);
+        const name =
+            operation === "case"
+                ? (this.program.importName(this.id, type) ?? this.names.type(type))
+                : this.names.type(type);
         const first = scalarAt(name, 0);
         if (first === null || first < 97 || first > 122) {
             return concat(operation, name);

@@ -427,6 +427,39 @@ test("a task releases its stop handle after the last piece of the answer", () =>
     );
 });
 
+test("forwarded places share the failure adapter across type arguments", () => {
+    const output = foreign(
+        `import { add } from "./foreign.js";
+        export function both(x: int32, s: string): int32 {
+            let total: int32 = 0;
+            add<int32>(total, x);
+            add<string>(total, s);
+            return total;
+        }`,
+        ["both"],
+        [
+            {
+                declaration: "add<T>(total: mut<int32>, sample: T): void",
+                rules: fails,
+                parameters: { total: { ...lent, writes: ["replace", "none"] }, sample: lent },
+            },
+        ],
+        {
+            native: `export function add(base, key, sample) {
+            if (sample === "fail") throw new Error("bad sample");
+            base[key] += Number(sample);
+        }`,
+        },
+    );
+    const code = text(output, output.manifest.exports[0].module);
+    assert.equal(code.match(/function add(?:_\d+)?\(total, key, sample\)/g)?.length, 1);
+    exercise(
+        output,
+        `assert.equal(api.both(4, "5"), 9);
+        assert.throws(() => api.both(4, "fail"), /bad sample/);`,
+    );
+});
+
 test("unchanged generic native calls share a guard and function values keep their own identities", () => {
     const native = `export function measure(sample, offset) {
         if (sample === "fail") throw new Error("bad sample");

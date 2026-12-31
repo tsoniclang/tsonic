@@ -102,6 +102,11 @@ test("a module imports functions and constants of another one", async () => {
         { names: ["get", "last"] },
     );
     exercise(output, "assert.deepEqual([api.get(), api.last()], [10, 10]);");
+    const code = output.modules.map(file => text(output, file)).join("\n");
+    assert.match(code, /export const base = 5;/);
+    assert.match(code, /get as read/);
+    assert.match(code, /return read\(\)/);
+    assert.doesNotMatch(code, /export \{ (?:get|base|last) \}/);
     assert.match(
         output.modules.map(file => text(output, file)).join(""),
         /import \{ [^}]*\bbase\b[^}]* \} from "\.\/first\.mjs";/,
@@ -117,9 +122,9 @@ test("a call through a private prototype needs no method export across modules",
                 add(this: mut<Counter>, n: int32): void { this.count += n; }
                 twice(this: mut<Counter>, n: int32): int32 { this.add(n); this.add(n); return this.count; }
             }`,
-            "main.ts": `import { Counter } from "./counter.ts";
+            "main.ts": `import { Counter as Tally } from "./counter.ts";
             export function run(n: int32): int32 {
-                let counter = new Counter(n);
+                let counter = new Tally(n);
                 counter.add(2);
                 return counter.twice(3);
             }`,
@@ -127,6 +132,9 @@ test("a call through a private prototype needs no method export across modules",
         { names: ["run"] },
     );
     const code = output.modules.map(file => text(output, file)).join("\n");
+    assert.match(code, /export class Counter \{/);
+    assert.match(code, /import \{ Counter as Tally \}/);
+    assert.match(code, /new Tally\(n\)/);
     assert.match(code, /this\.add\(n\)/);
     assert.match(code, /counter\.twice\(3\)/);
     assert.doesNotMatch(code, /function (?:twice|add)\(|export \{ (?:twice|add) \}/);
@@ -177,7 +185,8 @@ test("only used module names constrain authored locals and imports yield to them
         { names: ["items", "sum", "through"] },
     );
     const code = text(output, output.manifest.exports[0].module);
-    assert.match(code, /import \{ size as size_2 \} from "\.\/source\.mjs";/);
+    assert.match(code, /import \{ size as measure \} from "\.\/source\.mjs";/);
+    assert.match(code, / \+ measure\(\)/);
     assert.match(code, /function sum\(items, size\)/);
     assert.match(code, /function through\(\) \{\n    return items\(\);/);
     exercise(output, "assert.deepEqual([api.sum(2, 3), api.through()], [10, 7]);");

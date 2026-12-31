@@ -24,7 +24,8 @@ test("a module imports its runtime files once, and only what it uses", async () 
     assert.doesNotMatch(moduleOf("same"), /import/);
     const second = moduleOf("sum");
     assert.equal(second.match(/import .* from "\.\.\/runtime\/fault\.mjs";/g).length, 1);
-    assert.equal(second.match(/const site = /g).length, 1);
+    assert.doesNotMatch(second, /const site = /);
+    assert.match(second, /export function sum\(n\)/);
 });
 
 test("authored labels survive on loops and traversals without changing jump targets", async () => {
@@ -50,7 +51,7 @@ test("a program without checks needs no runtime file", async () => {
     const { text, project, api } = await run("export function nothing():void {}");
     assert.deepEqual(project.runtime, []);
     assert.equal(api.nothing(), undefined);
-    assert.equal(text, "function nothing() {}\nexport { nothing };\n");
+    assert.equal(text, "export function nothing() {}\n");
 });
 
 // Each depth is the last admissible source level, including the work at the bottom.

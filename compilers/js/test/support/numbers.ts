@@ -62,6 +62,10 @@ export function links(request: JavaScriptRequest): Links {
     return new Links(request.program, request, layout, move(modules), move(functions));
 }
 
+export function modulePath(linked: Links): string {
+    return linked.modules.at(0).path;
+}
+
 export function createModule(request: JavaScriptRequest, linked: Links): origins<Link, linked | request> {
     return new Link(request.program, linked, 0, request.selection.facts.names);
 }

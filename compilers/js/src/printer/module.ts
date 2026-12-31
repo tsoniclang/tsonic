@@ -1,3 +1,4 @@
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { length16 } from "@platform/text";
 import type { List } from "@platform/list";
 import { move, type owned, is, type mut, type uint32 } from "@platform/core";
@@ -54,17 +55,24 @@ export class PrintedModule {
     }
 }
 
-function printItem(code: mut<Code>, tree: Tree, item: ModuleItem): void {
+function printItem(code: mut<Code>, tree: Tree, item: ModuleItem, published: Uint32Vector): void {
     code.out.mark(0, null);
     if (is<NamedDeprecation>(item)) {
         return deprecation(code.out, item.name, item.message);
     }
     if (is<ClassItem>(item)) {
+        comments(code.out, tree, classNote, item.maker.binding.position, false);
+        if (published.at(item.maker.binding.position) === 2) {
+            code.out.text("export ");
+        }
         return code.classItem(item);
     }
     if (is<FunctionItem>(item)) {
         comments(code.out, tree, classNote, item.binding.position, false);
         code.note(item.binding, true);
+        if (published.at(item.binding.position) === 2) {
+            code.out.text("export ");
+        }
         if (item.form.waits) {
             code.out.text("async ");
         }
@@ -74,6 +82,9 @@ function printItem(code: mut<Code>, tree: Tree, item: ModuleItem): void {
     }
     if (is<ConstantItem>(item)) {
         code.note(item.binding, true);
+        if (published.at(item.binding.position) === 2) {
+            code.out.text("export ");
+        }
         return code.constant(item.binding, item.value);
     }
     if (is<Export>(item)) {
@@ -89,13 +100,17 @@ function printItem(code: mut<Code>, tree: Tree, item: ModuleItem): void {
     }
 }
 
-function declareItem(code: mut<Code>, item: ModuleItem): void {
+// Only local declarations can carry an export prefix. Imports may be re-exported.
+function declareItem(code: mut<Code>, item: ModuleItem, published: mut<Uint32Vector>): void {
     if (is<ClassItem>(item)) {
         code.declare(item.maker.binding);
+        published.replace(item.maker.binding.position, 1);
     } else if (is<FunctionItem>(item)) {
         code.declare(item.binding);
+        published.replace(item.binding.position, 1);
     } else if (is<ConstantItem>(item)) {
         code.declare(item.binding);
+        published.replace(item.binding.position, 1);
     } else if (is<Import>(item)) {
         code.declare(item.binding);
     }
@@ -154,19 +169,37 @@ function imports(code: mut<Code>, tree: Tree, start: uint32, path: string): uint
 export function printModule(tree: Tree): PrintedModule {
     let code = new Code(tree);
     const count = tree.items.count();
+    let published = zeros(tree.bindings.count());
     for (let position: uint32 = 0; position < count; position += 1) {
-        declareItem(code, tree.items.row(position));
+        declareItem(code, tree.items.row(position), published);
     }
     code.assign(0);
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
+        if (
+            is<Export>(item) &&
+            published.at(item.binding.position) === 1 &&
+            code.names.of(item.binding) === item.name
+        ) {
+            published.replace(item.binding.position, 2);
+        }
+    }
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const item = tree.items.row(position);
+        if (
+            is<Export>(item) &&
+            published.at(item.binding.position) === 2 &&
+            code.names.of(item.binding) === item.name
+        ) {
+            continue;
+        }
         if (position !== 0 && is<FunctionItem | ClassItem>(item)) {
             code.out.line();
         }
         if (is<Import>(item)) {
             position = imports(code, tree, position, item.specifier) - 1;
         } else {
-            printItem(code, tree, item);
+            printItem(code, tree, item, published);
         }
         code.out.line();
     }

@@ -13,7 +13,7 @@ export class PrintedModule {
     }
 }
 
-/** [lld] Print class comments before constructor comments also when the constructor is a free function. Measure each adjacent import group once using resolved spellings. Keep one declaration for the group and wrap names beyond 120 columns. */
+/** [lld] Print class comments before constructor comments also when the constructor is a free function. After assigning names, mark declarations exported by their resolved spelling and print their export prefix after the comments. Keep aliases and re-exports separate. Measure each adjacent import group once using resolved spellings. Keep one declaration for the group and wrap names beyond 120 columns. */
 export function printModule(tree: Tree): PrintedModule {
     design();
 }

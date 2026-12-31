@@ -55,11 +55,12 @@ export class Layout {
         this.test = test;
         const shapes = new Shapes(program);
         this.tags = new Tags(program, shapes);
-        this.fixed = new FixedTypes(program, shapes, selection);
+        const fixed = new FixedTypes(program, shapes, selection);
         this.outside = selection.facts.outside;
         const own = countedTypes(program, shapes);
         const releasing = new Releasing(program, selection.facts, own);
-        this.classes = new Classes(program, selection, shapes, releasing);
+        this.classes = new Classes(program, selection, shapes, releasing, fixed, worker);
+        this.fixed = move(fixed);
         this.suppliers = new Suppliers(program, selection, releasing);
         this.releasing = move(releasing);
         this.worker = worker;

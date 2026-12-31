@@ -68,7 +68,7 @@ import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
-import { afterNote, beforeNote, classNote, declarationNote, fieldNote } from "../tree/mark.js";
+import { afterNote, beforeNote, declarationNote, fieldNote } from "../tree/mark.js";
 import { comments, deprecation, labelEscape, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
 
@@ -466,7 +466,6 @@ export class Code {
     }
 
     classItem(this: mut<Code>, item: ClassItem): void {
-        comments(this.out, this.tree, classNote, item.maker.binding.position, false);
         this.out.text("class ");
         this.name(item.maker.binding);
         this.out.text(" ");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cp, mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
 import { accepted, collect, prepared } from "../../../build/project.mjs";
@@ -46,7 +46,8 @@ before(async () => {
     const choices = client.createChoices();
     client.selectName(choices, 0, "sample");
     const request = prepared(client, program, choices);
-    const link = client.createModule(request, client.links(request));
+    const linked = client.links(request);
+    const link = client.createModule(request, linked);
     const frame = () => client.numericFrame(request, link);
     for (const suffix of ["wrapping", "sure"]) {
         for (const type of integers) {
@@ -70,8 +71,10 @@ before(async () => {
     await mkdir(folder + "/runtime", { recursive: true });
     await cp("dist/runtime", folder + "/runtime", { recursive: true, filter: path => !path.endsWith(".ts") });
     await writeFile(folder + "/package.json", '{ "type": "module" }');
-    await writeFile(folder + "/main.js", text);
-    functions = await import(folder + "/main.js");
+    const path = resolve(folder, client.modulePath(linked));
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text);
+    functions = await import(path);
 });
 
 // The same numbers in every run.

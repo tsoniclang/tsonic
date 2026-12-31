@@ -32,8 +32,8 @@ export function constantName(program: Program, id: ModuleConstantId): string {
 
 /** [lld] Assign ES bindings from selected definitions, public names and original module identities. */
 export class Links {
-    /** [lld] Use the selected class name for constructors and the selected instance name for functions. Resolve module references from the importing file. Public aliases stay separate. */
-    localName(id: InstanceId): string {
+    /** [lld] Use the selected class name for constructors and the selected instance name for functions. Resolve module references from the importing file by the selected result type for a constructor or by declaration origin for a function. Public aliases stay separate. */
+    localName(program: Program, from: ModuleId, id: InstanceId): string {
         design();
     }
 

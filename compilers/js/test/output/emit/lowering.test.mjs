@@ -25,6 +25,24 @@ test("independent copies have plain data and free methods including then", async
     assert.doesNotMatch(text, /class Ticket |new Ticket\(|\.read\(|\.then\(|\n    then\(/);
 });
 
+test("an immutable copy shares the constructed object with its methods", async () => {
+    const { text, api } = await run(`
+        class Ticket implements Copy {
+            readonly n: int32;
+            constructor(n: int32) { this.n = n; }
+            read(): int32 { return this.n; }
+        }
+        export function cost(n: int32): int32 {
+            const a = new Ticket(n);
+            const b = a;
+            return a.read() + b.read();
+        }`);
+    assert.equal(api.cost(3), 6);
+    assert.match(text, /class Ticket \{/);
+    assert.match(text, /new Ticket\(n\)/);
+    assert.doesNotMatch(text, /function read\(|function copyTicket\(/);
+});
+
 test("an ordinary private instance keeps its declared method", async () => {
     const { text, api } = await run(`
         class Ticket {
@@ -432,7 +450,7 @@ test("a checked local index and a push keep their operands and fault order", asy
     assert.throws(() => api.choose(2));
     assert.match(text, /pushItem\(rows, 9\)/);
     assert.match(text, /rows\[index\] = 11;/);
-    assert.match(text, /const first = rows\[index\]/);
+    assert.match(text, /const first = at\(rows, index\)/);
     assert.equal(api.divide(4, 2), 6);
     assert.throws(() => api.divide(3, 0));
     assert.doesNotMatch(text, /const sum_\d+ = sum;/);
