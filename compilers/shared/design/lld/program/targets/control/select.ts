@@ -11,7 +11,7 @@ import type { Field } from "../../../core/storage/layout.js";
 import { design } from "../../../design.js";
 import type { ClosureId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Input } from "../../../core/storage/signature.js";
-import type { borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Assembly, Program } from "../../rows/program.js";
 import type { Domain, SelectedBody } from "./bodies.js";
@@ -26,10 +26,64 @@ export type { Demand, Subject, Source } from "../../rows/demand.js";
 /** [lld] Expose the device entries selected in this run. */
 export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
+/** [lld]
+ * Owns the set of deliveries reaching a closed union parameter or result.
+ * Excludes target layout, address stability, copy cost and dispatch policy.
+ *
+ * Use the selected host bodies and the existing loan graph. Match a direct
+ * call's receiver and arguments in formal order. Use the checked delivery at
+ * the conversion, including a conversion inside a cast or a saved use. A
+ * smaller union stays distinct from a single alternative. An exact union
+ * stored by value is a whole source. A forwarded read is not a new source.
+ *
+ * Follow same-type loans and exact reborrows through slots, results, fields,
+ * implicit copies of forwarded reads and temporary storage used only to
+ * satisfy a read mode. Stop at named owners and explicit copies.
+ * Unknown origins include external entries, unresolved calls through
+ * a function or interface, untracked projections and missing definitions.
+ * Keep unknown alongside every known source. Propagate by set union until
+ * stable. Mark a cycle without a source unknown, then propagate again.
+ * Keep the existing lifetime answer independent of the delivery classes.
+ *
+ * The possible deliveries are independent. A plain copy is a checked copy of a payload, never an instruction to clone it. */
+export class UnionSupply implements ImplicitlyCopyable {
+    readonly whole: boolean;
+    readonly moved: boolean;
+    readonly copied: boolean;
+    readonly lent: boolean;
+    readonly narrower: boolean;
+    readonly unknown: boolean;
+    readonly escapes: boolean;
+
+    constructor(classes: uint32, escapes: boolean) {
+        design();
+    }
+}
+
+/** [lld] Store one answer per selected read parameter and union result. No writer can address the supporting loan nodes. */
+export class UnionSuppliers {
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+        design();
+    }
+
+    /** [lld] The receiver, when present, occupies position zero. Null outside the selected read union inputs. */
+    input(body: uint32, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Null if the selected body has no union result. */
+    result(body: uint32): UnionSupply | null {
+        design();
+    }
+}
+
 /** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {
     /** [lld] The exact facts borrowed during publication, now owned beside its sealed results. */
     readonly facts: Facts;
+
+    /** [lld] Classify union deliveries once across the selected bodies before publishing the selection. */
+    readonly unions: UnionSuppliers;
 
     /** [lld]
      * Index each reached body and domain once. Reject unreached pairs.
