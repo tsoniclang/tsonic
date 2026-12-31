@@ -414,3 +414,33 @@ test("nested finalizer paths preserve releases and errors", async context => {
     const { compareFinalizers } = await load("generated/finalizers.mjs");
     context.diagnostic(JSON.stringify(await compareFinalizers(compiler(), { runAll }, true)));
 });
+
+test("sequence close bypasses enclosing handlers and preserves handlers inside cleanup", async () => {
+    const source = [
+        "function* items(local: boolean): Sequence<int32> {",
+        "    try {",
+        "        try { yield 1; } finally {",
+        '            try { throw new Error("inner"); } catch {',
+        '                if (!local) throw new Error("outer");',
+        "            }",
+        "        }",
+        "    } catch { return; }",
+        "}",
+        "export function run(local: boolean, stop: boolean): int32 {",
+        "    let sum: int32 = 0;",
+        "    try {",
+        "        for (const item of items(local)) { sum += item; if (stop) break; }",
+        '    } catch (error) { return error.message === "outer" ? 2 : 3; }',
+        "    return sum;",
+        "}",
+    ];
+    const calls = [
+        { call: "run", with: [true, true], gives: 1 },
+        { call: "run", with: [false, true], gives: 2 },
+        { call: "run", with: [false, false], gives: 1 },
+    ];
+    const row = { name: "sequence close handler scope", content: { source, calls, library: true, accepted: ["run"] } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});

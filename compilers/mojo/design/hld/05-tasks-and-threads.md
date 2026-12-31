@@ -175,6 +175,8 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 | Claimed offer | No item remains to end. Follow the rest of the closed route. |
 | Ended | Never repeat close. Dispose a still-owned result separately. |
 
+During close a failure passes the handlers enclosing the suspension. The resume labels emitted inside the protected body identify that boundary. A handler inside cleanup still receives its own failures. During ordinary advancement the same enclosing handler remains active.
+
 **A deep chain.** Drive child closes iteratively, preserving each parent continuation. A failed end uses the projected residual departure with closing active. Continue through the remaining work and propagate the last escaping failure.
 
 ## 7. Sequences
