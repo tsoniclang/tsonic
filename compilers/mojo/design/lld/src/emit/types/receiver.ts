@@ -15,6 +15,7 @@ export function receiverFields(
     design();
 }
 
+/** [lld] Build an interface read with the ordinary immutable loan of the chosen receiver. A branch can hold that receiver in a guarded local. Carry the origin returned by the loan through the interface field. */
 export function readView(
     link: mut<Link>,
     type: TypeId,
