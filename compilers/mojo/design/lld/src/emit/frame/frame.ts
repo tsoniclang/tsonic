@@ -113,6 +113,8 @@ export class Frame {
     captured: Uint32Vector;
     /** [lld] By binding: one if its name is a native reference. A read of it is the name itself, without `[]`. */
     references: Uint32Vector;
+    /** [lld] By binding: one for an operand that owns in the program and here is the loan of a constant. */
+    views: Uint32Vector;
     /** [lld] Native Keep locals reserved before alternatives for the selected result's backing roots. Only describes emitted storage. */
     outer: Uint32Vector;
     /** [lld] Environment input of the active closure. */
