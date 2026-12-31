@@ -165,7 +165,7 @@ class Reading {
         const verified: borrow<Verified> = list.code(program, source);
         const code: borrow<Body> = verified.body;
         compare(code, body);
-        this.proof = new AccessProof(program, verified, selected.facts, body);
+        this.proof = new AccessProof(program, verified, selected.facts, body, source);
         checkKernelBody(program, selected.facts, code, body);
         this.number = number;
         this.device = is<Device>(domain);

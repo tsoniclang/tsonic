@@ -174,6 +174,69 @@ export function lentOperand(api) {
     }
 }
 
+export function immediateReads(api) {
+    const source = `
+        class Path {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function copied(x: int32): int32 { return x; }
+        function other(x: int32, y: int32): borrow<int32, y> { return y; }
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        export function returned(n: int32): int32 { return copied(n + 1); }
+        export function independent(n: int32): int32 { return other(n + 1, n); }
+        export function stored(n: int32): Box { return new Box(n + 1); }
+        function positive(x: int32): boolean { return x > 0; }
+        function invert(x: boolean): boolean { return !x; }
+        function letter(): char { return char("y"); }
+        function yes(x: char): boolean { return x === char("y"); }
+        function addPath(x: int32, path: Path): boolean { return x > path.n; }
+        function size(x: string): boolean { return x === "xx"; }
+        function pin(x: int32): borrow<int32, x> { return x; }
+        export function number(n: int32): boolean { return positive(n + 1); }
+        export function flag(n: int32): boolean { return invert(n > 0); }
+        export function character(): boolean { return yes(letter()); }
+        export function saved(n: int32): boolean { return addPath(n + 1, new Path(n)); }
+        export function text(x: string): boolean { return size(x + "x"); }
+        export function retained(n: int32): int32 { return pin(n + 1); }
+    `;
+    for (const name of [
+        "number",
+        "flag",
+        "character",
+        "saved",
+        "text",
+        "retained",
+        "returned",
+        "independent",
+        "stored",
+    ]) {
+        const selected = selection(api, { library: true, source }, name);
+        const body = api.textBody(selected, name, null);
+        const call = body.rows.expressions.find(
+            row =>
+                ["Call", "Construct"].includes(api.variantExpression(row.kind)) && row.kind.value.inputs.length !== 0,
+        );
+        const [use, later] = call.kind.value.inputs;
+        assert.equal(api.variantAccess(use.access), "Lend", name);
+        assert.ok(use.wholeBacking && use.activation && use.support.length === 1, name);
+        if (["saved", "text", "retained"].includes(name)) {
+            assert.deepEqual(use.save, use.wholeBacking.root.value, name);
+            if (later) {
+                assert.ok(later.save);
+            }
+        } else {
+            assert.equal(use.place, null, name);
+            assert.equal(use.convert, null, name);
+            assert.equal(use.separated, null, name);
+            assert.equal(use.save, null, name);
+        }
+    }
+}
+
 export function strictArguments(api) {
     const indices = Array.from({ length: 32 }, (_, i) => i);
     const parameters = indices.map(i => "value" + i + ": owned<int32>").join(", ");

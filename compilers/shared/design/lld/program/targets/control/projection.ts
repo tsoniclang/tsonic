@@ -38,6 +38,11 @@ export class CleanupPlan {
         design();
     }
 
+    /** [lld] Compare unfiltered entries and regions by local position. Preserve failure routing and the complete direct installation. Decline guards, ends and continuations. */
+    equivalent(other: CleanupPlan): boolean {
+        design();
+    }
+
     /** [lld]
      * Check every binding's owner and range before treating retained as a set.
      * For physical duties select ReleaseStorage by its binding and

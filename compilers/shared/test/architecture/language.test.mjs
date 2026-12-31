@@ -75,7 +75,7 @@ test("arithmetic requirements are ordinary library interfaces", () => {
     const language = read("src/names/declarations/language.ts");
     const names = ["Add", "Subtract", "Multiply", "Divide", "Remainder"];
     const builtins = new Set(catalog().map(([name]) => name));
-    assert.equal(builtins.size, 86);
+    assert.equal(builtins.size, 90);
     assert.ok(builtins.has("condition"));
     for (const name of names) {
         assert.ok(!builtins.has(name), name);

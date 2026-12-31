@@ -488,7 +488,7 @@ export function bindingName(
 ): Suggestion {
     const home = code.body.slot(slot);
     if (isLoop(home)) {
-        return new Suggestion("index", 1);
+        return new Suggestion(steps(program.types.kind(home.type)) ? "sequence" : "index", 1);
     }
     if (isResult(home)) {
         return new Suggestion("result", 1);

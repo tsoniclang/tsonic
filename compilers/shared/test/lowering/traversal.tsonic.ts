@@ -115,6 +115,7 @@ import {
     SwitchChoice,
     Declaration,
     Iteration,
+    LoopBody,
     Return,
     Store,
     type TypedStatement,
@@ -244,7 +245,7 @@ function sample(names: boolean): TypedBody {
         ? rows.statement(site, new Store(current, value, null))
         : rows.statement(site, new Update(current, operation, value, false));
     const branch = rows.statement(site, new Branch(predicate, change, null));
-    children.append(rows.statement(site, new Iteration(source, item, list, branch, false)));
+    children.append(rows.statement(site, new Iteration(source, item, list, new LoopBody(branch, null), false)));
     children.append(rows.statement(site, new Return(current)));
     const sequence = rows.sequence(children);
     const root = rows.statement(site, sequence);

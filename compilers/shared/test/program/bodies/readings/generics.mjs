@@ -69,3 +69,116 @@ export async function distinctCalls(api) {
     assert.equal(caller.definition.actuals.length, 1);
     assert.deepEqual(callee.definition.actuals, caller.definition.actuals);
 }
+
+export function writtenDefinitions(api) {
+    const source = `
+        function leaf<T>(x: T, n: int32): int32 { return n; }
+        function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
+        function outer<V>(x: V, n: int32): int32 { return caller<V>(x, n); }
+        function other<W>(x: W, n: int32): int32 { return n; }
+        function branch<T>(x: T, n: int32): int32 { if (n === 0) { return 1; } return n; }
+        class Pair<A,B> {
+            left: origins<A,a>;
+            right: origins<B,b>;
+            constructor(a: owned<A>, b: owned<B>) {
+                this.left = move(a);
+                this.right = move(b);
+            }
+        }
+        export function run(): int32 {
+            const a = new Pair<int32,int32>(1,2);
+            const b = new Pair<int32,boolean>(3,true);
+            return outer<int32>(a.right, 3) + outer<boolean>(b.right, 2)
+                + other<int32>(1, 2) + other<boolean>(true, 3)
+                + branch<int32>(1, 0) + branch<boolean>(true, 1);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const base = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const bodies = name => rows.filter(b => b.definition.name === name);
+    const numbers = name => bodies(name).map(b => b.number);
+    const leaves = numbers("leaf");
+    const callers = numbers("caller");
+    const outer = numbers("outer");
+    const unrelated = numbers("other");
+    const branches = numbers("branch");
+    const constructors = numbers("constructor");
+    const owners = bodies("constructor").map(b => b.definition.owner.position);
+    for (const group of [leaves, callers, outer, unrelated, branches, constructors, owners]) {
+        assert.equal(group.length, 2);
+        assert.notEqual(group[0], group[1]);
+    }
+    for (const ctor of constructors) {
+        const [left, right, a, b] = api.originalTypes(assembly, selected, ctor);
+        assert.notEqual(left, right);
+        assert.equal(left, a);
+        assert.equal(right, b);
+    }
+    for (const caller of callers) {
+        const [x, n, result, value, arg] = api.originalTypes(assembly, selected, caller);
+        assert.notEqual(x, n);
+        assert.equal(x, arg);
+        assert.equal(n, result);
+        assert.equal(result, value);
+    }
+    const split = api.writtenDefinitions(assembly, selected, null, leaves[1]);
+    for (const [a, b] of [leaves, callers, outer]) {
+        assert.equal(base[a + 1], base[b + 1]);
+        assert.notEqual(split[a + 1], split[b + 1]);
+    }
+    // An identical body from a different declaration can never join this group.
+    assert.notEqual(base[leaves[0] + 1], base[unrelated[0] + 1]);
+    assert.equal(split[unrelated[0] + 1], split[unrelated[1] + 1]);
+    // Unsupported control flow remains concrete even with identical writer keys.
+    assert.notEqual(base[branches[0] + 1], base[branches[1] + 1]);
+    assert.notEqual(split[branches[0] + 1], split[branches[1] + 1]);
+    const [a, b] = owners.map(t => base[0] + 1 + t);
+    assert.equal(base[a], base[b]);
+    const separated = api.writtenDefinitions(assembly, selected, owners[0], null);
+    assert.notEqual(separated[a], separated[b]);
+    const [left, right] = constructors.map(i => i + 1);
+    assert.equal(base[left], base[right]);
+    assert.notEqual(separated[left], separated[right]);
+    assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
+    listDefinitions(api);
+}
+
+// The list constructor has an installation and an implicit return. Its caller
+// depends on both the constructor group and the result layout.
+function listDefinitions(api) {
+    const source = `
+        class Bag<T> {
+            rows: T[];
+            constructor() { this.rows = []; }
+        }
+        function make<T>(): Bag<T> { return new Bag<T>(); }
+        function count<T>(bag: Bag<T>): uint32 { return bag.rows.len(); }
+        export function run(): uint32 {
+            return count<int32>(make<int32>()) + count<boolean>(make<boolean>());
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const members = name => rows.filter(b => b.definition.name === name).map(b => b.number);
+    const constructors = members("constructor");
+    const makers = members("make");
+    const counters = members("count");
+    const owner = rows.find(b => b.number === constructors[0]).definition.owner.position;
+    const base = api.writtenDefinitions(assembly, selected, null, null);
+    const split = api.writtenDefinitions(assembly, selected, null, constructors[0]);
+    const layouts = api.writtenDefinitions(assembly, selected, owner, null);
+    for (const group of [constructors, makers, counters]) {
+        assert.equal(group.length, 2);
+        const [a, b] = group.map(i => i + 1);
+        assert.equal(base[a], base[b], "equivalent " + rows.find(row => row.number === a - 1).definition.name);
+        assert.notEqual(layouts[a], layouts[b]);
+        assert.equal(split[a] === split[b], group === counters);
+    }
+}

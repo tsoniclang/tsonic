@@ -1,4 +1,6 @@
 /** [lld]
+ * A range delayed for its static inputs also delays its application checks.
+ * Only applications from a formed range may enter the ordinary header sweep.
  * On resumption reuse a previously delayed range by its original root. Its operands are requested once.
  * Retain completed annotation decisions while waiting for another closed calculation in the same header.
  * An explicit call argument uses condition syntax when every callable

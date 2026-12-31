@@ -83,7 +83,9 @@ not run the check again. In particular `const m: Month = 5` is an error.
   or check.
   In particular `string(c)` for a named string follows the usual
   implicit copy rules for strings. The result gives no mutable access
-  to the original value.
+  to the original value. `boolean(c)` reads a named boolean in the
+  same way. Neither operation converts an unrelated value. For example,
+  `string(5)` and `boolean(0)` are errors.
 
 A named type has the size and representation of its base and follows its
 implicit copy, `Copy`, `Clone`, `Send` and `Sync` rules. It has no default

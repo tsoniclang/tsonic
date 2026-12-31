@@ -1,4 +1,6 @@
 /** [lld]
+ * Verifier-only slots appended after substitution have no original position. They require identical closed types.
+ * Attach the original type at the slot to home mapping, including compiler temporaries.
  * Bind the values and storage of a single closed body in its selected domain.
  * Build one slot producer index for use binding, access, homes and later observations.
  * The working indices die when publication finishes.
@@ -209,14 +211,18 @@ export class Observations {
      * the supporting roots of all arms alive as required. Those roots
      * do not identify which value or loan reached the join.
      * When the child creates an owned temporary and lends that whole
-     * value, name the newly filled backing as its save, even for immediate
-     * handoff. The loan needs that home before it can be activated.
+     * value, name the newly filled backing as its save. Omit that name
+     * when both owned arms now lend their selected places through the
+     * consumer, or for one immediate, unconverted scalar read proved by Homes,
+     * without a selected base, separation, deferred activation or later
+     * saved operand. Preserve support, whole backing and activation.
      * For an interface delivery the referent of the child's selected place can be the newly
      * filled home even when the delivery changes its view. Preserve the actual root there.
-     * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one
+     * Publish sourceUnchanged for a CopyValue delivered by one
      * temporary read loan to a synchronous call. Require localInput,
      * no later retention, and stableRead up to and including the handoff.
-     * Suppress the proof if any obligation still requires a save.
+     * Consult Homes.delayed at the original acquisition. Suppress the proof
+     * if any obligation still requires a save.
      * When the parent widens a child before lending it, use the verified
      * whole backing of that argument at the conversion, never a sibling
      * or the newly issued loan. A loan of an existing place introduces no such save.

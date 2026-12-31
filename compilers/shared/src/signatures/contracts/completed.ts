@@ -54,7 +54,7 @@ import { CallableOrigins, resultBinding } from "../inputs/origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
 import { actualsOf } from "./applications.js";
-import type { Application } from "../inputs/kinds.js";
+import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
 // One list of distinct results per source. Row zero is the unknown source.
@@ -200,7 +200,13 @@ export class Headers {
     input(root: NodeId, position: uint32): NodeId {
         return this.formation.input(root, position);
     }
-    resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {
+    resolve(
+        this: mut<Headers>,
+        bindings: Bindings,
+        root: NodeId,
+        terms: TypeList,
+        reports: mut<Reports>,
+    ): List<Application | ConstructorUse> | null {
         return this.formation.resolve(bindings, this.table, root, terms, reports);
     }
 

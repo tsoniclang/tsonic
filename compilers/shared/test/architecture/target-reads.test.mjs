@@ -21,6 +21,33 @@ test("the bootstrap includes every shared source that a target may import", () =
     );
 });
 
+test("writers can split a definition family without reading its proof rows", () => {
+    check(`
+        import { Definitions, type Representatives } from "@program/targets/definitions";
+        import type { Program } from "@program/rows/program";
+        import type { Selection } from "@program/targets/control/select";
+        import { Variable } from "@types/rows/type-rows";
+        import { is } from "@platform/core";
+        function binder(program: Program, defs: Definitions, id, ref) {
+            const type = defs.binding(id, ref);
+            if (type === null) return null;
+            const shape = program.types.at(type).shape;
+            if (is<Variable>(shape) && !shape.asked) return [shape.declaration.position, shape.position];
+            return null;
+        }
+        function group(program: Program, selected: Selection, layouts, routines, id) {
+            const definitions = new Definitions(program, selected);
+            const split: Representatives = definitions.refine(layouts, routines);
+            return [definitions.groups.routine(id), split.routine(id)];
+        }
+    `);
+    assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
+    assert.throws(
+        () => check('import { Variable } from "@types/rows/type-rows"; const v = new Variable(d, 0, false);'),
+        /cannot construct Variable/,
+    );
+});
+
 test("writers can style the local spelling of an imported declaration", () => {
     check(`
         import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "@base/text/name-style";
@@ -994,12 +1021,13 @@ test("the static compiler build inputs stay outside writers and commands", () =>
 test("writers read source comments only through Program sites", () => {
     const imports = [
         'import type { Program, SourceSite } from "@program/rows/program";',
-        'import type { SourceComment } from "@program/rows/comments";',
+        'import type { SourceComment, CommentGroup } from "@program/rows/comments";',
     ].join("\n");
     check(
         imports +
-            "function read(p: Program, s: SourceSite, c: SourceComment) { return [p.comments(s), c.doc, c.trailing, c.lines]; }",
+            "function read(p: Program, s: SourceSite, c: SourceComment) { return [p.comments(s).items, p.comments(s).blankBefore, c.doc, c.trailing, c.lines]; }",
     );
+    assert.throws(() => check(imports + "function read(g: CommentGroup) { return g.source; }"), /source/);
     assert.throws(() => check(imports + "function read(c: SourceComment) { return c.span; }"), /span/);
     assert.throws(() => check('import type { Comments } from "@program/rows/comments";'), /Comments/);
 });

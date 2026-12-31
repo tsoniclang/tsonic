@@ -277,7 +277,7 @@ export class Use {
      */
     readonly save: BindingRef | null;
     /** [lld]
-     * A copied or last moved input with a stable source from observation to the end of
+     * An implicitly copied input with a stable source from observation to the end of
      * the synchronous call. Combine with the formal's readOnlyInput.
      * This grants no permission to repeat or reorder the observation.
      */

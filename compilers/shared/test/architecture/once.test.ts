@@ -49,6 +49,8 @@ const decisions = {
         // all applications of types, then the table is closed / the new applications alone
         "HeaderTasks.settle",
         "HeaderTasks.applications",
+        // Each written annotation keeps just its new applications until its own static inputs are ready.
+        "Ranges.resolveRange",
     ],
     afterLastRound: [
         // written attribute uses after the last round, including signatures and uses inside generated functions.
@@ -116,7 +118,8 @@ const decisions = {
         "checkContents",
         "checkCallbacks",
         "bindProviders",
-        "bindDeviceBodies",
+        // A generated function has no paired host and device declarations.
+        "checkPairedBodies",
         "executorType",
         // only files and modules, and a text is neither
         "Components.constructor",
@@ -138,6 +141,11 @@ const decisions = {
         "PrivateGroup.count",
     ],
     originalSourcesOnly: [
+        // Import spellings and comments are taken only from original files.
+        // A generated function adds no module alias.
+        "publishImports",
+        "publishComments",
+        "publishAliasNames",
         // choose dependencies of the supplied modules and automatic imports before checking bodies. A generated
         // function cannot add an import
         "Discovery.activeUses",
@@ -159,6 +167,7 @@ const decisions = {
         "HeaderTasks.constructor",
         "HeaderTasks.extend",
         "HeaderTasks.taskCount",
+        "HeaderTasks.needsEvaluation",
         "HeaderTasks.argumentCount",
         "Execution.start",
     ],

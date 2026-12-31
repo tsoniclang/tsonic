@@ -7,7 +7,7 @@ import { StringJoin } from "./witnesses.js";
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
-import { Body, BodyRows, Result } from "../core/bodies/body.js";
+import { Body, BodyRows, Result, TemplateTypes } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import {
     ArrayBuild,
@@ -293,10 +293,15 @@ export function substitute(
     let result = new BodyRows(stamps.next());
     const change = new Specialization(fields, map);
     const ids = new Occurrences(body, result, change);
+    let corresponding = map.quotes.count() === 0;
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
-        result.slots.add(new Slot(slot.role, map.view(i) ?? map.type(slot.type), slot.content, slot.name, slot.scope));
+        const view = map.view(i);
+        if (view !== null) {
+            corresponding = false;
+        }
+        result.slots.add(new Slot(slot.role, view ?? map.type(slot.type), slot.content, slot.name, slot.scope));
     }
     for (let i: uint32 = 0; i < rows.members.count(); i += 1) {
         const member = rows.members.at(new Id<MemberField>(i));
@@ -324,10 +329,13 @@ export function substitute(
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
-        if (is<Call>(own) && own.result !== null) {
+        if (is<Call>(own)) {
             const selectedCall = map.selected(i);
-            if (selectedCall !== null && selectedCall.widen !== null) {
-                kept.widen(id, selectedCall.widen);
+            if (selectedCall !== null) {
+                corresponding = false;
+                if (own.result !== null && selectedCall.widen !== null) {
+                    kept.widen(id, selectedCall.widen);
+                }
             }
         }
         // A generic payload read can close to a view of several arms.
@@ -364,6 +372,9 @@ export function substitute(
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
     kept.project(code.ways, selected);
+    if (corresponding) {
+        result.template = new TemplateTypes(body);
+    }
     sealStructure(ids, result);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);
 }

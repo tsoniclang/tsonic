@@ -1,4 +1,7 @@
 /** [lld]
+ * A quotation can change syntax. Do not stamp a quoted application as directly corresponding.
+ * A rewritten call or prepared slot invalidates direct template correspondence even if no widened result is needed.
+ * Keep the source type at each unchanged slot and expression position. A prepared input with a new view has no direct correspondence. Withhold sharing for that body.
  * A proved integer operator bound uses ordinary selection. A class witness, including
  * Wrapping, remains a method call. Preserve the selected policy in both views of the body
  * when an open numeric operation closes. Do not reselect from an operator spelling.

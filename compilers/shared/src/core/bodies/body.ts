@@ -14,7 +14,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, type List, editRow, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
-import type { IdList } from "../../base/identity/list.js";
+import { IdList } from "../../base/identity/list.js";
 import {
     type borrow,
     Error,
@@ -33,6 +33,7 @@ import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
+import type { InstanceKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
@@ -88,9 +89,36 @@ class Recording {
     }
 }
 
+export class TemplateTypes {
+    calls: List<InstanceKey | null>;
+    readonly owner: BodyStamp;
+    readonly slots: IdList<TypeRow>;
+    readonly expressions: IdList<TypeRow>;
+    readonly result: TypeId | null;
+
+    constructor(source: Body) {
+        this.owner = source.rows.owner;
+        this.calls = createList<InstanceKey | null>();
+        const result = source.result;
+        this.result = result === null ? null : result.type;
+        let slots = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < source.rows.slots.count(); i += 1) {
+            slots.append(source.rows.slots.at(new Id<Slot>(i)).type);
+        }
+        this.slots = move(slots);
+        const tree = source.structure();
+        let expressions = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            expressions.append(rowAt(tree.expressions, i).type);
+        }
+        this.expressions = move(expressions);
+    }
+}
+
 // The proof operations and their links have a single append path. Sealing
 // replaces the construction indices with the typed tree in the same owner.
 export class BodyRows {
+    template: TemplateTypes | null;
     readonly owner: BodyStamp;
     // While building there is exactly one movable recording. Sealing consumes
     // it through popRow so a mutable borrower cannot move a field out of this.
@@ -110,6 +138,7 @@ export class BodyRows {
 
     constructor(owner: BodyStamp) {
         this.owner = owner;
+        this.template = null;
         let recording = createList<Recording>();
         appendRow(recording, new Recording());
         this.state = move(recording);

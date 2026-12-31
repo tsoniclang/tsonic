@@ -149,7 +149,7 @@ function traversal(builder: mut<Builder>, slot: SlotId): StatementRef {
         source,
         new Producer(),
         waiting,
-        new TraversalBounds<Point>(request, binding, deliver, exhausted, new LoopControl(body, again, exit)),
+        new TraversalBounds<Point>(request, binding, deliver, exhausted, new LoopControl(body, again, exit, null)),
         close,
     );
     builder.endStatement(statement, move(loop));

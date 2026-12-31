@@ -10,7 +10,7 @@ import { design } from "../../design.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -41,11 +41,17 @@ export function takesRest(syntax: Syntax, node: NodeId): boolean {
     design();
 }
 
-/** [lld] Start at the first bound or after the previous atom. Skip grouping
- * and top-level intersections only, leaving a disjunction as one atom.
+/** [lld] Skip intersections and grouping to identify one semantic atom. Keep
+ * the grouping written around that atom for the related diagnostic site.
+ * Resume at the end of the atom. A disjunction is one atom.
  */
-export function conjunct(syntax: Syntax, start: uint32): NodeId {
-    design();
+export class Conjunct implements ImplicitlyCopyable {
+    readonly atom: NodeId;
+    readonly written: NodeId;
+
+    constructor(syntax: Syntax, start: uint32) {
+        design();
+    }
 }
 
 export function headOf(syntax: Syntax, bound: NodeId): NodeId {

@@ -111,6 +111,23 @@ export function message(): string { return display(13); }
 
 The base can be a number, `char`, `boolean` or `string`. You can compare two months, display a month or use it as a [map key](../collections/maps.md). A literal alone cannot supply a month. There is no default value, arithmetic or mutable access to the underlying number. A checked scalar never satisfies `Plain`.
 
+Use `string(tag)` or `boolean(flag)` to read a checked string or boolean. The value must have that exact base.
+
+```ts {file="labels.ts" call='label()' gives='"ready"'}
+import { where } from "lang:comptime";
+
+function present(s: string): boolean { return s !== ""; }
+function enabled(b: boolean): boolean { return b; }
+type Tag = string & where<present, _>;
+type Flag = boolean & where<enabled, _>;
+
+export function label(): string {
+    const tag = Tag("ready");
+    const flag = Flag(true);
+    return boolean(flag) ? string(tag) : "";
+}
+```
+
 ## Share an operation across base types
 
 A bound like `base<uint8 | uint16>` accepts an ordinary number of either width or a named type over one of them. `base(value)` reads the underlying scalar without a check. The original value keeps its type.

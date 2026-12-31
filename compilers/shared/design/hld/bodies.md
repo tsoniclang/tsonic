@@ -69,6 +69,39 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. An empty set proves absence. Null leaves the answer unresolved. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
 
+A loan normally requires an address for a fresh whole result. A number,
+Boolean or character computed for one immediate observing input may stay
+in its operand position. Require an unchanged, unconverted value, a
+synchronous call whose result cannot retain this input, and no intervening
+obligation or later saved operand. Keep the verified backing, access,
+support and activation. A selected base or an address needed for later
+work still has its own home. Copying a scalar inside the callee does not
+extend the life of the address. Use the result origins of this input,
+including the receiver, even if the result borrows a different input.
+
+A local declaration can keep a read of its initializer instead of making an
+implicit copy only when `Binding.lendInitial` permits it. This describes the
+declaration, independently of how the function received its inputs. It does
+not permit a move or change any later access. The writer may always keep
+the selected copy.
+
+Shared proves this for constant text and implicitly copied value aggregates
+with no stored loan, indirection or release. Check all fields and union arms,
+including those hidden behind another value. Take the source from an input,
+receiver or named local, directly or through ordinary fields of a value.
+The source must remain available and unchanged throughout the loan.
+An initializer may select between several such places. Prove the same
+conditions for every leaf. Include every possible source and its own
+declaration sources in the demands of the new binding on every exit.
+A text join and a synchronous read that cannot carry the
+argument out are observations. A copy made by the callee is independent.
+A separate scalar copied from the aggregate no longer needs the aggregate.
+Follow dependent declarations back to their original source. An owned delivery, an explicit copy at
+initialization, access by identity, a change, capture, escape, suspension,
+a required move or an uncertain source prevents the loan. Choose transfers
+only after this proof. No final read may transfer a borrowed local. No reference
+object, indexed path or second indirection supplies this proof.
+
 A callable may borrow at one storage position and be independent of local backing at another position of the same type. `Selection.independentInput` and `independentField` certify the value on entry to one host formal or installed in one frozen owned class field or one owned field of a closed record. Include every supplier of that position in the selected program. A named function, an owned environment without loans and the driver’s own retained callbacks can establish independence. The installer’s immediate registration callback has no such guarantee. A nullable arm with no callback contributes no loan. Ordinary outside callers, writable aliases, unresolved paths and mixed borrowed and independent suppliers cannot establish independence. Use the existing callable flow and loan place identities. For a record, consider all installations at that field of the same closed type, including writes through a loan of the enclosing record. A writable loan of the field itself can install an unobserved value and prevents certification. Empty storage with no possible source cannot introduce a loan. A writer may instantiate a lifetime as permanent only with positive evidence. Preserve bounded storage otherwise. This changes no source admission rule, grants no new permission to call or keep a value, and refuses no previously valid program.
 
 For a frozen field, distinguish supply of its owner from transport of an existing owner.
@@ -85,7 +118,7 @@ For `xs = [...xs, f()]` read `Event.giveTo` at the spread installation. For `s =
 
 `Outcomes.delivered` gives the payload type reaching a caller, wait or offer recipient, including successful provider task calls. Follow saved returns through their finalizers. A return always displaced before delivery has no delivered type. `SelectedBody.taskLoss` identifies the first certain ordinary loss of an owned task, directly or through a mandatory field. Keep the operation site and available creation or field evidence. A writer applies only its native representation rules to those facts.
 
-For a call input observed by a copy or the final move of a copyable value, `Use.sourceUnchanged` proves that a protected source remains unchanged through evaluation of the remaining inputs and the call. Require a single read with no later retention and a synchronous call. Withhold this proof for a captured or module source, an intervening change, a conflicting loan or a suspension. A writer may read the original only with this proof and a read-only formal. This applies also to a last move. The handoff ends the same value exactly once. No later path may read the emptied place or end the value again. Preserve the observed access, order, required saves and cleanup. Writers do not search expressions for another proof.
+For a call input observed by an implicit copy, `Use.sourceUnchanged` proves that a protected source remains unchanged through evaluation of the remaining inputs and the call. Require a single read with no later retention and a synchronous call. Withhold this proof for a captured or module source, an intervening change, a conflicting loan or a suspension. A named read loan can come from a direct borrow or a call. Read the original loan once and protect its checked supporting places, parent grants and selectors through the same handoff. A supporting owner alone cannot recreate a returned reference. Require the original place and every supporting declaration through handoff even for a final, unprojected read. This demand excludes a simultaneous transfer of that place or an enclosing owner. A writer may read the original only with this proof and a read-only formal. A genuinely owned input still transfers when the source has no outstanding demand. Preserve the observed access, order, required saves and cleanup. Writers do not search expressions for another proof.
 
 For `for (let item of items)`, a read loan on items alone cannot justify a native iterator. Shared checks the entire active traversal for changes to the source or its elements, including aliases, calls, ends, back edges and pauses. Use `deliver.sourceUnchanged` to decide if a native iterator requiring an unchanged collection is eligible. False requires a representation that permits the selected changes. Preserve request, delivery and close in either case. Read `deliver.access` independently. Lend binds in place with the item binding's rights, CopyValue copies and MoveValue consumes. No writer tests the loop body for mutation or infers a copy from the item type.
 
@@ -160,6 +193,8 @@ A use states whether this is the last requirement on all continuations, includin
 Shared selects the access for each occurrence. Keep the verified body as the proof of the source program. A plain scalar keeps its checked access. For other implicitly copyable values apply these rules at the original acquisition point.
 
 * For an owned use transfer an initialized, independently movable owned value if all continuations allow it. Count outstanding rights, captures, saved selectors, backing and observable ends. Never take from a loan, a dynamic index or a capture that another invocation needs. A field may transfer while a disjoint sibling is still needed if no hook or later use needs the owner or an overlapping part. The source is empty on that path until the next complete installation. No selected end, release or frame may read it in the meantime.
+* A proved active terminal alternative of an owned union may transfer as a whole. Its owner must have no observable end. Keep the discriminant and payload together for demand. A later tag test, a use in a handler or any overlapping loan keeps the union live. A complete new installation of the union ends that demand for its previous occupant. Borrowed and shared owners grant no such transfer.
+* A conditional may supply a read directly when all its arms are implicit reads of stable places of the result type. Protect each possible source through the common consumer. Evaluate the test once and only the selected arm. If any arm produces a fresh value, converts the representation or lacks that protection, retain value delivery for the entire choice. A constant declaration follows the same rule through all its dependent reads.
 * For a read lend the source if it remains available, stable and unchanged from observation through the last use by that operation. Include remaining arguments, deferred activation and handoff. Otherwise acquire the independent snapshot at the original point.
 * A materialized result used solely for a read may use an equivalent borrowed result supplied by its producer when the same interval is valid. Preserve argument evaluation, bounds and character boundary checks, failure sites and cleanup order. An escaping owned result still owns its value. Neither shared nor a writer may identify this opportunity by a library name.
 

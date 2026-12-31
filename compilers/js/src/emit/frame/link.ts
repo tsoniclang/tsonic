@@ -122,12 +122,12 @@ class Known {
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
 export function annotate(tree: mut<Tree>, program: Program, site: SourceSite, place: uint32, position: uint32): void {
     const group = program.comments(site);
-    if (rowCount(group) === 0) {
+    if (rowCount(group.items) === 0) {
         return;
     }
     let notes = new IdList<Comment>();
-    for (let i: uint32 = 0; i < rowCount(group); i += 1) {
-        const note = rowAt(group, i);
+    for (let i: uint32 = 0; i < rowCount(group.items); i += 1) {
+        const note = rowAt(group.items, i);
         if ((place === beforeNote && note.trailing) || (place === afterNote && !note.trailing)) {
             continue;
         }

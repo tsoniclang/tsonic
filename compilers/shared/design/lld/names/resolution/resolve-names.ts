@@ -1,4 +1,6 @@
 /** [lld]
+ * The boolean and string read operations require a call head. A local value or
+ * type binder keeps its lexical priority. Neither operation provides a member namespace.
  * An application selected in a static input has a value family at its head.
  * Record that use as a mandatory expression with the original input domain.
  * A formal can be declared after its use. Keep each candidate family and

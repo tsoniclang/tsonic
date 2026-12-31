@@ -257,7 +257,7 @@ function excluded(
     return null;
 }
 
-export function takesAll(
+function takesAll(
     bindings: Bindings,
     headers: mut<Headers>,
     use: Filled,

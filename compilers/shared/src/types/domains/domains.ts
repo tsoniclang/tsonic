@@ -268,14 +268,6 @@ export function staticKind(kind: Kind): boolean {
     );
 }
 
-export function atomicDomain(kind: Kind): boolean {
-    const value = numeric(kind);
-    return (
-        kind.same(kindBoolean) ||
-        (value !== null && !floating(value) && !value.same(domainInt128) && !value.same(domainUInt128))
-    );
-}
-
 class ConversionRule implements ImplicitlyCopyable {
     readonly label: ConversionName;
 
