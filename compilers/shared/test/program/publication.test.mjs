@@ -668,7 +668,8 @@ test("a store requires its recorded destination and rejects a different place fr
 function commentsAt(program, source, text, instance = "app", module = "entry.ts") {
     const start = source.indexOf(text);
     assert.ok(start >= 0, text);
-    return client.sourceComments(program, instance, module, start, start + text.length)
+    return client
+        .sourceComments(program, instance, module, start, start + text.length)
         .map(({ doc, trailing, lines }) => [doc, trailing, [...lines]]);
 }
 
@@ -702,9 +703,13 @@ test("source comments follow declarations, their names, parameters and statement
 });
 
 test("source comments keep field documentation and ordinary comments in order", () => {
-    const source = "// First\n/** Second */\nexport class Point {\n  /** Distance */\n  distance: int32;\n  constructor() { this.distance = 0; }\n}";
+    const source =
+        "// First\n/** Second */\nexport class Point {\n  /** Distance */\n  distance: int32;\n  constructor() { this.distance = 0; }\n}";
     const program = candidate(source);
-    assert.deepEqual(commentsAt(program, source, "Point"), [[false, false, ["First"]], [true, false, ["Second"]]]);
+    assert.deepEqual(commentsAt(program, source, "Point"), [
+        [false, false, ["First"]],
+        [true, false, ["Second"]],
+    ]);
     assert.deepEqual(commentsAt(program, source, "distance"), [[true, false, ["Distance"]]]);
 });
 
