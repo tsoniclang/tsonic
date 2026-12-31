@@ -508,11 +508,13 @@ Whether a field of a frame is occupied comes from Event.frameOccupancy and Insta
 
 ### The last use of a value and its replacement
 
+A distinct owned home initialized from a borrowed input stores a copy of the value. For a union, copy the selected payload from its read representation, including an optional payload. Apply this rule in the entry routine and when filling a suspended frame.
+
 A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
 
 An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once. A call that already writes its successful result into a temporary uses that name. Naming the value again would copy it.
 
-A list whose release is planned must have an end on every way. When its first element comes from a call that can fail, the element is evaluated first and the list is created after it.
+The leading individual elements of a list belong to one ArrayBuild. Evaluate them in order, leaving saved owners in their selected homes until all succeed. A failure releases the saved owners and a suspension resumes with them. Create the list at that shared installation point and transfer the elements in order. Each subsequent spread or append keeps its own installation point.
 
 An optional with a planned release must be consumed on every way, also when it is empty. The way on which it is empty ends it with `x^.deinit_assert_empty()`. This holds for the other way of a choice that moves the value out, and for the end of a traversal.
 

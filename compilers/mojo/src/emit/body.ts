@@ -4,10 +4,9 @@ import { is, type uint32, move, type mut } from "@platform/core";
 import { eagerAnswer } from "./cleanup/route.js";
 import { Handler, Protect, Return } from "../tree/statement.js";
 import { Binding } from "../tree/binding.js";
-import { take, reference, method0 } from "./frame/expression.js";
+import { take, reference } from "./frame/expression.js";
 import { rowAt, rowCount } from "@platform/list";
-import { plainType } from "../layout/shape.js";
-import { settle } from "./expressions/places.js";
+import { copiedRead, settle } from "./expressions/places.js";
 import type { Program } from "@program/rows/program";
 import { needsFrame } from "../selection/frames.js";
 import { guardFlagged, guardJumps, homes, retained, guardFinalizers } from "./frame/bindings.js";
@@ -56,9 +55,7 @@ export function writeBody(
     for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
         const init = rowAt(body.signature.homes, i);
         const from = frame.local(init.input);
-        const value = plainType(reading.program, body.binding(init.home).type)
-            ? from
-            : method0(frame.link.tree, from, "copy");
+        const value = copiedRead(reading, frame, body.binding(init.home).type, from, true);
         settle(reading, frame, init.home, value);
     }
     openParts(reading, frame);

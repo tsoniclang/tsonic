@@ -26,7 +26,7 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import type { ThroughLoan, ExpressionKind, AppendRange, Initializer } from "@core/bodies/expressions";
-import type { Point, ExpressionRef } from "@core/bodies/structure";
+import { samePoint, type Point, type ExpressionRef } from "@core/bodies/structure";
 import type { ClosureKey } from "@core/storage/key";
 import { NumericDomain } from "@names/declarations/standard";
 import { Error, is, move } from "@platform/core";
@@ -43,7 +43,7 @@ import { deviceLoan, deviceRead } from "../adapters/checks.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete } from "../cleanup/entries.js";
 import { callInput, prepareCall, handoff, formalInput, directCaptures, separateElements, deviceText } from "./calls.js";
-import { installField, appendRange, installGroup, recordField, firstFails, rangeCall } from "./construction.js";
+import { installField, appendRange, installGroup, recordField, rangeCall } from "./construction.js";
 import { grown, growsInside, growsNot, growsText, growTarget, heldPart, growsList } from "./growth.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
@@ -783,32 +783,29 @@ export function writeConstruct(
     }
     let fields = new IdList<Expression>();
     const before = frame.unfinishedParts();
-    // Mojo wants an end of the list on every way. A first item that can fail comes before the list.
-    const late = collection && rowCount(node.parts) !== 0 && firstFails(reading, frame, type, rowAt(node.parts, 0));
-    if (collection) {
-        if (!late) {
-            const value = filled(frame, type);
-            settle(reading, frame, node.receiver, value);
+    let start: uint32 = 0;
+    if (kind.same(kindList)) {
+        const count = listStart(reading, frame, node, type);
+        if (count === null) {
+            return null;
         }
+        start = count;
+    } else if (collection) {
+        const value = filled(frame, type);
+        settle(reading, frame, node.receiver, value);
     } else {
         frame.link.initializers.append(type);
     }
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+    for (let i: uint32 = start; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
             const value = writeUse(reading, frame, part.value);
             if (value === null) {
                 return null;
             }
-            if (late && i === 0) {
-                const source = reading.body.expression(part.value.expression).type;
-                const named = frame.temporary(value, false);
-                const item = onward(frame.link, source, named);
-                const fresh = filled(frame, type);
-                settle(reading, frame, node.receiver, fresh);
-                installField(reading, frame, node.receiver, part, item);
-            } else if (collection) {
+            if (collection) {
                 installField(reading, frame, node.receiver, part, value);
+                complete(reading, frame, part.install);
             } else {
                 const last = i + 1 === rowCount(node.parts);
                 const item = last ? value : partName(reading, frame, node.receiver, part.position, value);
@@ -885,6 +882,7 @@ function extendPlace(
             }
             if (collected) {
                 installField(reading, frame, node.receiver, part, value);
+                complete(reading, frame, part.install);
             } else {
                 const source = deliveredType(reading, part.value);
                 const item = typedInput(frame, source, element, true, value);
@@ -931,6 +929,46 @@ function extendPlace(
         calls.append(runtimeCall2(frame.link, runtimeAppendlist, target, whole));
     }
     return grown(frame, way, type, target, calls);
+}
+
+// ArrayBuild takes all leading operands together. Until then failure and suspension still see their original homes.
+function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): uint32 | null {
+    let items = new IdList<Expression>();
+    let install: Point | null = null;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part)) {
+            break;
+        }
+        if (install !== null && !samePoint(install, part.install)) {
+            break;
+        }
+        install = part.install;
+        const value = writeUse(reading, frame, part.value);
+        if (value === null) {
+            return null;
+        }
+        if (part.value.save !== null || frame.link.tree.form(value).literal) {
+            items.append(value);
+        } else {
+            const source = deliveredType(reading, part.value);
+            const item = heldPart(frame, value);
+            items.append(onward(frame.link, source, item));
+        }
+    }
+    const fresh = filled(frame, type);
+    settle(reading, frame, node.receiver, fresh);
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part)) {
+            throw new Error("A leading list element must be an initializer");
+        }
+        installField(reading, frame, node.receiver, part, items.at(i));
+    }
+    if (install !== null) {
+        complete(reading, frame, install);
+    }
+    return items.count();
 }
 
 function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {

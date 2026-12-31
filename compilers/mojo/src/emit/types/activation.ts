@@ -26,7 +26,7 @@ import { intrinsicBool } from "../../tree/intrinsic.js";
 import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
 import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
 import { plainType } from "../../layout/shape.js";
-import { settle } from "../expressions/places.js";
+import { copiedRead, settle } from "../expressions/places.js";
 import {
     runtimeStartTask,
     runtimeBase,
@@ -322,9 +322,7 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
         const init = rowAt(body.signature.homes, i);
         if (rowAt(frame.storage, init.home.position).field === null) {
             const from = frame.local(init.input);
-            const value = plainType(reading.program, body.binding(init.home).type)
-                ? from
-                : method0(frame.link.tree, from, "copy");
+            const value = copiedRead(reading, frame, body.binding(init.home).type, from, true);
             settle(reading, frame, init.home, value);
         }
     }
@@ -359,7 +357,7 @@ function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, i
     const pointer = cellInput(frame.link, input.type, input.mode);
     if (source.position !== id.position) {
         const place = pointer ? load(frame.link.tree, value, false) : value;
-        return plainType(reading.program, row.type) ? place : method0(frame.link.tree, place, "copy");
+        return copiedRead(reading, frame, row.type, place, true);
     }
     if (pointer) {
         return value;

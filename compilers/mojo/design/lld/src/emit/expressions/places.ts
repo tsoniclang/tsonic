@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Prepared Mojo lvalues and observations.
+ * Read an owned copy through the representation of the observed place.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
@@ -22,6 +23,17 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
 
 /** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. Take a guarded occupant through Frame.kept including an enclosing Keep. Only an actual Lend may request packedLoan at the proved final offset. SelectOnly retains the original root and offset. By-value operations use the logical packed load. */
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Copy the selected payload from a lent union. Other inputs use their native value copy. */
+export function copiedRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    type: TypeId,
+    value: ExpressionId,
+    lent: boolean,
+): ExpressionId {
     design();
 }
 

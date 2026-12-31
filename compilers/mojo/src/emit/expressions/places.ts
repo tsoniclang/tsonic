@@ -174,7 +174,17 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<MoveValue>(access)) {
         return takeOwner(reading, frame, use, value);
     }
-    if (lent) {
+    return copiedRead(reading, frame, type, value, lent);
+}
+
+export function copiedRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    type: TypeId,
+    value: ExpressionId,
+    lent: boolean,
+): ExpressionId {
+    if (lent && reading.program.types.kind(type).same(kindUnion)) {
         const form = loanForm(reading.program, type, false);
         if (!form.same(loanValue)) {
             return copiedArm(frame.link, type, form, value);

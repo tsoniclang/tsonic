@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Typed step and activation storage.
+ * The wrapper and step use the same input read conversion when filling a separate owned home.
  * Excludes: Tracing child frames, grant propagation or invoking a second body writer.
  */
 

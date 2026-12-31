@@ -3,7 +3,7 @@
  * Excludes: The operands and their order, which expression.ts owns.
  */
 import { design } from "../../../design.js";
-import { type Initializer, type AppendRange, type FieldGroup, type ConstructionPart } from "@core/bodies/expressions";
+import { type Initializer, type AppendRange, type FieldGroup } from "@core/bodies/expressions";
 import { type BindingRef } from "@core/bodies/structure";
 import { type mut } from "@platform/core";
 import { type Use } from "@program/targets/control/events";
@@ -14,7 +14,7 @@ import { IdList } from "@base/identity/list";
 import { type TypeId } from "@types/rows/type-rows";
 import { type Expression } from "../../tree/expression.js";
 
-/** [lld] One field of a constructed value, and the event of its installation. */
+/** [lld] Write one collection element. The caller completes the shared installation event after the entire group. */
 export function installField(
     reading: Reading,
     frame: mut<Frame>,
@@ -60,10 +60,5 @@ export function recordField(
     value: ExpressionId,
     fields: mut<IdList<Expression>>,
 ): void {
-    design();
-}
-
-/** [lld] Whether the first item of a new collection can fail while nothing is in it. Then the item comes before the collection, because Mojo wants an end of the collection on every way. The question goes into the operands of the item. */
-export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
     design();
 }

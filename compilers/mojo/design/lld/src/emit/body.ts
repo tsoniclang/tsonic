@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: One visit to the closed body in its selected execution domain.
+ * Initialize a separate owned input home by copying through the input read representation.
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 
