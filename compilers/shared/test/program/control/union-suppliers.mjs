@@ -8,6 +8,9 @@ function answers(api, source) {
     return {
         input: (name, position = 0) => api.unionInput(chosen, body(name), position),
         result: name => api.unionResult(chosen, body(name)),
+        sources: (name, position = 0) => api.sourceUnions(chosen, body(name), position),
+        type: (name, position = 0) =>
+            api.textBinding(body(name), body(name).signature.parameters[position].position).type.position,
     };
 }
 
@@ -181,6 +184,32 @@ export function unionTests(client) {
         );
         classes(facts.input("inspect"), "narrower");
         classes(facts.input("run"), "unknown");
+        assert.deepEqual(facts.sources("inspect"), [facts.type("run")]);
+        assert.deepEqual(facts.sources("run"), []);
+        assert.deepEqual(facts.sources("inspect", 1), []);
+    });
+
+    test("only the smaller source unions reach the reader through a cycle", () => {
+        const facts = answers(
+            client(),
+            `
+            function inspect(value: int32 | string | boolean, again: boolean): boolean {
+                if (again) return relay(value);
+                return is<boolean>(value);
+            }
+            function relay(value: int32 | string | boolean): boolean {
+                return inspect(value, false);
+            }
+            export function run(x: int32 | string, y: int32 | boolean): boolean {
+                return relay(x) || inspect(y, true) || relay(x);
+            }
+        `,
+        );
+        const expected = [facts.type("run", 0), facts.type("run", 1)].sort();
+        for (const name of ["relay", "inspect"]) {
+            assert.deepEqual(facts.sources(name).sort(), expected);
+            assert.ok(facts.input(name).narrower);
+        }
     });
 
     test("returning an owned payload is distinct from returning an existing union", () => {

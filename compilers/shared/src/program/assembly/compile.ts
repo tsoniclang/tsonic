@@ -1,3 +1,4 @@
+import { typeParameters } from "../../names/bindings/inputs.js";
 import { BodyStamps } from "../../core/bodies/structure.js";
 import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
@@ -342,7 +343,19 @@ function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<Progr
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         const header = headers.at(id);
-        if (!is<AliasHeader>(header) || headers.types().open(header.target)) {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const parameters = typeParameters(syntax, definition);
+        if (parameters !== null) {
+            for (let j: uint32 = 0; j < syntax.childCount(parameters); j += 1) {
+                const type = headers.types().parameterAt(id, j);
+                if (type !== null) {
+                    const node = syntax.child(syntax.child(parameters, j), 0);
+                    rows.addParameter(type, spelling(syntax, node));
+                }
+            }
+        }
+        if (!is<AliasHeader>(header)) {
             continue;
         }
         const kind = headers.types().kind(header.target);
@@ -355,11 +368,16 @@ function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<Progr
         ) {
             continue;
         }
-        const syntax = bindings.syntax();
-        const definition = bindings.definition(id);
+        if (parameters !== null && kind.same(kindUnion) && !omittedAlias(syntax, definition)) {
+            name(bindings, id, rows);
+            continue;
+        }
         if (syntax.unitOf(definition) < syntax.modules && !omittedAlias(syntax, definition)) {
             const alias = syntax.production(definition);
-            if (!is<TypeAlias>(alias) || alias.parameters !== null) {
+            if (!is<TypeAlias>(alias)) {
+                continue;
+            }
+            if (alias.parameters !== null || headers.types().open(header.target)) {
                 continue;
             }
             name(bindings, id, rows);

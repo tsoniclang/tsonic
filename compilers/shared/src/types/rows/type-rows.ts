@@ -121,6 +121,17 @@ export class Quotes implements ImplicitlyCopyable {
     }
 }
 
+export class UnionUse implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly template: TypeId;
+    readonly actuals: TypeRange;
+    constructor(declaration: DeclarationId, template: TypeId, actuals: TypeRange) {
+        this.declaration = declaration;
+        this.template = template;
+        this.actuals = actuals;
+    }
+}
+
 export class TypeRange implements ImplicitlyCopyable {
     readonly domain: uint32;
     readonly start: uint32;

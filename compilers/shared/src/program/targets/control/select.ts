@@ -1,4 +1,5 @@
 import { Id } from "../../../base/identity/id.js";
+import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { FunctionValue, Call, Cast, type ExpressionKind } from "../../../core/bodies/expressions.js";
@@ -152,10 +153,15 @@ export class UnionSupply implements ImplicitlyCopyable {
     }
 }
 
-function payload(program: Program, body: SelectedBody, use: Use): uint32 {
+function narrower(sources: mut<PairIndex>, at: uint32, type: TypeId): uint32 {
+    sources.insert(at, type.position, 0);
+    return smaller;
+}
+
+function payload(program: Program, body: SelectedBody, use: Use, sources: mut<PairIndex>, at: uint32): uint32 {
     const expression = body.expression(use.expression);
     if (program.types.kind(expression.type).same(kindUnion)) {
-        return smaller;
+        return narrower(sources, at, expression.type);
     }
     if (is<MoveValue>(use.access)) {
         return taken;
@@ -179,7 +185,7 @@ function direct(facts: Facts, call: Invocation): uint32 | null {
 
 // The converted value may have acquired a temporary just to satisfy the
 // callee's read mode. Use the operand selected at that conversion.
-function convertedAt(program: Program, body: SelectedBody, point: Point): uint32 {
+function convertedAt(program: Program, body: SelectedBody, point: Point, sources: mut<PairIndex>, at: uint32): uint32 {
     const ref = point.node;
     if (!is<ExpressionRef>(ref)) {
         return unresolved;
@@ -187,17 +193,17 @@ function convertedAt(program: Program, body: SelectedBody, point: Point): uint32
     const row = body.expression(new ExpressionRef(body.owner, ref.position));
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Cast<Use>>(kind)) {
-        return payload(program, body, kind.value);
+        return payload(program, body, kind.value, sources, at);
     }
     if (is<Call<Use, Invocation>>(kind)) {
         const receiver: borrow<Use | null> = kind.receiver;
         if (receiver !== null && receiver.convert !== null && receiver.convert.phase === point.phase) {
-            return payload(program, body, receiver);
+            return payload(program, body, receiver, sources, at);
         }
         for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
             const use = rowAt(kind.inputs, i);
             if (use.convert !== null && use.convert.phase === point.phase) {
-                return payload(program, body, use);
+                return payload(program, body, use, sources, at);
             }
         }
     }
@@ -240,6 +246,7 @@ class Origins {
     private classes: Uint32Vector;
     private forward: Graph;
     private widened: PairIndex;
+    private sources: PairIndex;
 
     constructor(count: uint32) {
         this.positions = zeros(count);
@@ -248,6 +255,7 @@ class Origins {
         this.classes = new Uint32Vector(count);
         this.forward = new Graph(0);
         this.widened = new PairIndex();
+        this.sources = new PairIndex();
     }
 
     private include(this: mut<Origins>, node: uint32, type: TypeId): void {
@@ -356,8 +364,8 @@ class Origins {
                 const index = this.positions.at(node) - 1;
                 const point = rowAt(code.body.structure().links, id.position).point;
                 const bits = program.types.kind(op.from).same(kindUnion)
-                    ? smaller
-                    : convertedAt(program, selected, point);
+                    ? narrower(this.sources, index, op.from)
+                    : convertedAt(program, selected, point, this.sources, index);
                 this.add(index, bits);
             } else if (!slot.content.owned()) {
                 const input = op.value;
@@ -365,7 +373,8 @@ class Origins {
                     this.widened.insert(facts.loans.nodes.slot(number, input), node, 1);
                 }
                 const at = this.positions.at(node) - 1;
-                this.add(at, program.types.kind(op.from).same(kindUnion) ? smaller : lent);
+                const bits = program.types.kind(op.from).same(kindUnion) ? narrower(this.sources, at, op.from) : lent;
+                this.add(at, bits);
             }
         }
     }
@@ -374,12 +383,14 @@ class Origins {
         const value = body.expression(use.expression);
         const expected = this.types.at(at);
         if (value.type.position !== expected) {
-            this.add(at, payload(program, body, use));
+            const bits = payload(program, body, use, this.sources, at);
+            this.add(at, bits);
             return;
         }
         const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
         if (is<Cast<Use>>(kind) && body.expression(kind.value.expression).type.position !== expected) {
-            this.add(at, payload(program, body, kind.value));
+            const bits = payload(program, body, kind.value, this.sources, at);
+            this.add(at, bits);
         } else if (use.mode.owned()) {
             this.add(at, stored);
         }
@@ -550,6 +561,21 @@ class Origins {
         return at - 1;
     }
 
+    // PairIndex enumerates insertions in order. Each narrower source
+    // crosses each outgoing link at most once, even in a forwarding cycle.
+    narrowerTypes(this: mut<Origins>): Graph {
+        let result = new Graph(this.nodes.count());
+        for (let i: uint32 = 0; i < this.sources.count(); i += 1) {
+            const at = this.sources.leftAt(i);
+            const type = this.sources.rightAt(i);
+            result.connect(at, type);
+            for (let edge = this.forward.first(at); edge !== 0; edge = this.forward.next(edge)) {
+                this.sources.insert(this.forward.target(edge), type, 0);
+            }
+        }
+        return move(result);
+    }
+
     answers(facts: Facts): List<UnionSupply> {
         let results = createList<UnionSupply>();
         for (let i: uint32 = 0; i < this.nodes.count(); i += 1) {
@@ -579,6 +605,7 @@ function unionBindings(view: Observations, bindings: mut<PairIndex>): void {
 export class UnionSuppliers {
     private readonly positions: PairIndex;
     private readonly answers: List<UnionSupply>;
+    private readonly sources: Graph;
     private readonly bindings: PairIndex;
     private readonly captures: PairIndex;
     private readonly fields: PairIndex;
@@ -615,6 +642,7 @@ export class UnionSuppliers {
         origins.solve(program, facts);
         this.positions = move(positions);
         this.answers = origins.answers(facts);
+        this.sources = origins.narrowerTypes();
         this.bindings = move(bindings);
         this.captures = move(captures);
         this.fields = move(fields);
@@ -626,6 +654,17 @@ export class UnionSuppliers {
 
     input(body: uint32, position: uint32): UnionSupply | null {
         return this.answer(this.positions.lookup(body, position + 1));
+    }
+
+    narrowerSources(body: uint32, position: uint32): IdList<TypeRow> {
+        let sources = new IdList<TypeRow>();
+        const at = this.positions.lookup(body, position + 1);
+        if (at !== null) {
+            for (let edge = this.sources.first(at); edge !== 0; edge = this.sources.next(edge)) {
+                sources.append(new Id<TypeRow>(this.sources.target(edge)));
+            }
+        }
+        return move(sources);
     }
 
     binding(body: uint32, position: uint32): UnionSupply | null {

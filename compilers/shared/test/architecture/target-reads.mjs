@@ -284,6 +284,7 @@ allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 allow("program/targets/definitions", "Definitions Representatives");
+allow("program/targets/unions", "SharedUnion UnionParameter");
 
 // The command has its own roots. The platform declarations come from the host.
 export function targetSources() {
@@ -321,6 +322,12 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["ArmPath", words("type")],
+    ["Result", words("type mode origins")],
+    [
+        "Storage",
+        words(`addressRequired replacesInput sharedCell captured changedAfterCapture conditional partial
+        movesOutOfCapture suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
+    ],
     ["ValueRole", words("names")],
     ["Suggestion", words("count authored words")],
     ["NativeSlots", words("explicitReceiver")],
@@ -335,7 +342,7 @@ const fields = new Map([
         ),
     ],
     ["FieldExtraction", words("taken ended unknown")],
-    ["UnionSuppliers", words("input result binding capture field")],
+    ["UnionSuppliers", words("input result binding capture field narrowerSources")],
     ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],

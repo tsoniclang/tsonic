@@ -125,6 +125,8 @@ export class Result implements ImplicitlyCopyable {
      * same meaning as Storage.interfaceLoan. False for owners.
      */
     readonly interfaceLoan: boolean;
+    /** [lld] Private to shared. Connect this selected loan to its written family. Null for owners. */
+    readonly loanNode: uint32 | null;
 
     constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         design();
@@ -509,6 +511,8 @@ export class Sharing implements ImplicitlyCopyable {
     readonly storedLoan: boolean;
     /** [lld] Supply Storage.interfaceLoan from the same selected loan. */
     readonly interfaceLoan: boolean;
+    /** [lld] Private to shared. Connect this selected loan to its written family. Null for owners. */
+    readonly loanNode: uint32 | null;
     constructor(
         addressRequired: boolean,
         captured: boolean,
@@ -617,6 +621,8 @@ export class Storage {
      * binding escapes or that an input can be replaced. False for owners.
      */
     readonly interfaceLoan: boolean;
+    /** [lld] Private to shared. Connect this selected loan to its written family. Null for owners. */
+    readonly loanNode: uint32 | null;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
     /** [lld] A selected closure holds a loan of this binding. Taking an owned value into a capture gives it independent storage. */

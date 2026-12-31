@@ -97,6 +97,7 @@ export class Result implements ImplicitlyCopyable {
 
     readonly storedLoan: boolean;
     readonly interfaceLoan: boolean;
+    readonly loanNode: uint32 | null;
 
     constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         this.type = type;
@@ -104,6 +105,7 @@ export class Result implements ImplicitlyCopyable {
         this.origins = origins;
         this.storedLoan = loans !== null && loans.stored;
         this.interfaceLoan = loans !== null && loans.interfaceLoan;
+        this.loanNode = loans === null ? null : loans.node;
     }
 }
 
@@ -408,6 +410,7 @@ export class Sharing implements ImplicitlyCopyable {
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
     readonly interfaceLoan: boolean;
+    readonly loanNode: uint32 | null;
     constructor(
         addressRequired: boolean,
         captured: boolean,
@@ -418,6 +421,7 @@ export class Sharing implements ImplicitlyCopyable {
         this.replacesInput = replacesInput;
         this.storedLoan = loans !== null && loans.stored;
         this.interfaceLoan = loans !== null && loans.interfaceLoan;
+        this.loanNode = loans === null ? null : loans.node;
         this.addressRequired = addressRequired;
         this.sharedCell = captured && changedAfterCapture;
         this.captured = captured;
@@ -463,6 +467,7 @@ export class Storage {
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
     readonly interfaceLoan: boolean;
+    readonly loanNode: uint32 | null;
     readonly sharedCell: boolean;
     readonly captured: boolean;
     readonly changedAfterCapture: boolean;
@@ -491,6 +496,7 @@ export class Storage {
         this.replacesInput = sharing.replacesInput;
         this.storedLoan = sharing.storedLoan;
         this.interfaceLoan = sharing.interfaceLoan;
+        this.loanNode = sharing.loanNode;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
         this.changedAfterCapture = sharing.changedAfterCapture;

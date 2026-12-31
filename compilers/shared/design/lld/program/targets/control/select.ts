@@ -5,7 +5,8 @@
  * After all transfer choices, record each read-only receiver and parameter by
  * its declared input row. Preserve body numbers, domains and public signatures.
  */
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { IdList } from "../../../base/identity/list.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Field } from "../../../core/storage/layout.js";
@@ -75,6 +76,19 @@ export class UnionSuppliers {
 
     /** [lld] The receiver, when present, occupies position zero. Null outside the selected read union inputs. */
     input(body: uint32, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld]
+     * At each delivery from a smaller union keep the actual source union
+     * before conversion. Propagate distinct (supplier, source) pairs along
+     * the same exact forwards as the narrower bit, including cycles. Return
+     * those source types for a selected input in the same order of inputs
+     * as input(). Return an empty list if none reach it. Never substitute
+     * the destination or infer a source from its possible members. Other
+     * supply classes, including unknown and escaping, remain independent.
+     */
+    narrowerSources(body: uint32, position: uint32): IdList<TypeRow> {
         design();
     }
 
