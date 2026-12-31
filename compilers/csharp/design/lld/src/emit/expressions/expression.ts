@@ -71,7 +71,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. Use the operand handoff for an explicit numeric conversion. Preserve both its failure and its successful completion at the conversion itself. Use the operand handoff as the explicit conversion point. */
+/** [lld] Use the numeric policy, interface delivery or flow refinement. Protect a failing numeric conversion at the operand handoff. Complete that handoff once through finishValue for every cast, preserving the converted value across its cleanup even for an unchanged representation. */
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
     design();
 }

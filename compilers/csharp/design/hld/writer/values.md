@@ -262,6 +262,12 @@ capture the actual backing, at a `ThroughLoan` follow `Value`,
 and when forwarding preserve the descriptor. A scalar copy and
 a stored view have no separate managed field to follow.
 
+A cast completes its operand handoff once, after forming the converted
+value and before the next use. This includes a type refinement that
+keeps the native representation and a conversion to an interface.
+Preserve the value across any work at that point. A numeric conversion
+that can fail takes its failure edge at the same point.
+
 ## Numeric delivery and the bounds of an integer
 
 `runtime/numbers/Number.cs` replaces `Read<T>(T)` with
