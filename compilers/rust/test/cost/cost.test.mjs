@@ -146,6 +146,12 @@ function compile(group, selected) {
     return { ...emitted.project, platform };
 }
 
+// Compare the same generated tree with both the callback and a returned
+// iterator. Keep both rows in the time and allocation checks.
+function comparisons(names) {
+    return names.flatMap(name => (name === "tree" ? [name, "treeIterator"] : [name]));
+}
+
 function line(group, entry) {
     const { name, symbol, fails, waits } = entry;
     const values = pairs[group][name].map(arg => "black_box(" + arg + ")");
@@ -178,7 +184,12 @@ function line(group, entry) {
         : "hand::" + functionName + "(" + args + ")" + (checked.has(name) ? ".unwrap()" : "");
     const invoked = "generated::" + symbol + "(" + parameters + ")" + (fails ? ".unwrap()" : "");
     const generated = waits ? "measure::delivered(" + invoked + ")" : invoked;
-    return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
+    return comparisons([name])
+        .map(label => {
+            const reference = label === name ? hand : "hand::tree_iterator(" + args + ")";
+            return `    measure::pair("${label}", ${repeats[name] ?? 1}, || ${reference}, || ${generated});`;
+        })
+        .join("\n");
 }
 
 function client(group, project, emit = line) {
@@ -255,7 +266,7 @@ for (const group of Object.keys(pairs)) {
             .trim()
             .split("\n")
             .map(row => row.split(" "));
-        assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+        assert.deepEqual(rows.map(row => row[0]).sort(), comparisons(selected).sort());
         const defects = [];
         for (const [name, hand, emitted] of rows) {
             const extra = Number(emitted) - Number(hand);
@@ -275,7 +286,7 @@ for (const group of Object.keys(pairs)) {
         const built = execute(folder, "cargo", ["build", "--release", "--offline", "--quiet"]);
         assert.equal(built.status, 0, built.stderr);
         const binary = join(target(folder), "release", "cost");
-        const samples = new Map(selected.map(name => [name, []]));
+        const samples = new Map(comparisons(selected).map(name => [name, []]));
         for (let index = 0; index < 5; index++) {
             const run = execute(folder, binary, []);
             assert.equal(run.status, 0, run.stderr);
@@ -284,7 +295,7 @@ for (const group of Object.keys(pairs)) {
                 .trim()
                 .split("\n")
                 .map(row => row.split(" "));
-            assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+            assert.deepEqual(rows.map(row => row[0]).sort(), comparisons(selected).sort());
             for (const [name, hand, emitted] of rows) {
                 const ratio = Number(emitted) / Number(hand);
                 assert.ok(Number(hand) > 0 && Number(emitted) > 0 && Number.isFinite(ratio), name);

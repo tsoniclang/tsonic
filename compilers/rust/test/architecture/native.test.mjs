@@ -173,9 +173,9 @@ const approved = [
     ],
     [
         "test/cost/waits/hand.rs",
-        141,
-        "b105616bcfb98444873ee118fd3cce158772bd1f4f8158bc8c42f505ad72562e",
-        "Claude 551, Ada A-2931, Rust LLD 8. Use the borrowed executor of the handwritten waits.",
+        180,
+        "23e0c98eecd55a23b10d196b7fc08a60e17e0ddda2841c047c408902b12117c6",
+        "Claude 118 and Ada 116. Measure both the returned tree iterator and the callback against the same traversal.",
     ],
     [
         "test/programs/applications/print.rs",

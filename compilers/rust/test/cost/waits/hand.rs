@@ -118,6 +118,45 @@ pub fn tree(count: i32) -> i64 {
     sum
 }
 
+// A returned iterator must keep the right siblings until the caller
+// requests them. Each split halves the range of nonnegative i32 values.
+struct Branches {
+    lo: i32,
+    hi: i32,
+    pending: [i32; i32::BITS as usize],
+    depth: usize,
+}
+
+impl Iterator for Branches {
+    type Item = i32;
+
+    fn next(&mut self) -> Option<i32> {
+        loop {
+            while self.hi - self.lo > 64 {
+                self.pending[self.depth] = self.hi;
+                self.depth += 1;
+                self.hi = self.lo + ((self.hi - self.lo) >> 1);
+            }
+            while self.lo < self.hi {
+                let n = self.lo;
+                self.lo += 1;
+                if n % 3 != 0 { return Some(n); }
+            }
+            if self.depth == 0 { return None; }
+            self.depth -= 1;
+            self.hi = self.pending[self.depth];
+        }
+    }
+}
+
+fn branches(count: i32) -> Branches {
+    Branches { lo: 0, hi: count, pending: [0; i32::BITS as usize], depth: 0 }
+}
+
+pub fn tree_iterator(count: i32) -> i64 {
+    branches(count).map(i64::from).sum()
+}
+
 fn consume(items: impl Iterator<Item = i32>) -> i64 { items.map(i64::from).sum() }
 
 pub fn passed(count: i32) -> i64 { consume(numbers(count)) }
