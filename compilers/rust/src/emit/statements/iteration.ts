@@ -1,3 +1,4 @@
+import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { contextIndex, eventAt, handled, outcomesAt, written } from "../frame/events.js";
@@ -221,7 +222,9 @@ function collectionLoop(
         frame.statement(handoff);
     }
     const cursor = changing
-        ? frame.tree.bindings.add(new Binding(null, primaryWord(indexRole.names(null)), false, null))
+        ? frame.tree.bindings.add(
+              new Binding(null, new Temporary("index", primaryWord(indexRole.names(null))), false, null),
+          )
         : null;
     if (changing) {
         const collection = frame.tree.expressionAt(iter);

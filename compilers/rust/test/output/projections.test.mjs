@@ -223,3 +223,41 @@ test("a stable loan stays on the argument when another argument runs a call", ()
     assert.doesNotMatch(body, /let \w+ = &line;/);
     checkClient(project, "assert!(library::run());");
 });
+
+test("a complementary match in an else block retains a payload named Environment", () => {
+    const { body, project } = example(`
+        class Environment {
+            readonly n:int32;
+            constructor(n:int32) {this.n=n;}
+        }
+        class Other {
+            readonly k:int32;
+            constructor(k:int32) {this.k=k;}
+        }
+        function read(skip:boolean, value:Environment|Other):int32 {
+            if(skip){return 0;}
+            else if(is<Environment>(value)){return value.n+value.n;}
+            else{return value.k+value.k;}
+        }
+        export function run():int32 {
+            const a=new Environment(10);
+            const b=new Other(11);
+            return read(false,a)+read(false,b)+read(true,a);
+        }
+    `);
+    assert.doesNotMatch(body, /else match|\b_\.(?:n|k)\b/);
+    assert.match(body, /::Environment\(environment\)/);
+    checkClient(project, "assert_eq!(library::run(),42);");
+});
+
+test("a tested interface in a loan option keeps its existing reference", () => {
+    const { body, project } = example(`
+        interface Read { value():int32; }
+        class Answer implements Read { value():int32 {return 42;} }
+        function read(input:Read|null):int32 { return input === null ? 0 : input.value(); }
+        function via(input:Read):int32 { return read(input)+read(null); }
+        export function run():int32 { const a=new Answer();return via(a); }
+    `);
+    assert.doesNotMatch(body, /&\*\*\w+\)\.value\(/);
+    checkClient(project, "assert_eq!(library::run(),42);");
+});

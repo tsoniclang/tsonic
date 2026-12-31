@@ -1,3 +1,4 @@
+import { Temporary } from "../../tree/binding.js";
 import { Error } from "@platform/core";
 import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
@@ -274,7 +275,7 @@ export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
 }
 
 export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {
-    const name = tree.bindings.add(new Name(null, hint, false, null));
+    const name = tree.bindings.add(new Name(null, new Temporary("arm", hint), false, null));
     tree.markReference(name);
     return name;
 }

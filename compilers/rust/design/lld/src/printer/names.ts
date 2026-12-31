@@ -3,6 +3,7 @@
  * Use the same variant delimiters for a binding, a wildcard and a computed payload.
  * Mark each source occurrence before the printer resolves optional line breaks.
  * Use the word of the particular source arm in a match pattern.
+ * Only a real unused environment is a wildcard, irrespective of the words chosen for projections.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

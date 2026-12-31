@@ -5,6 +5,7 @@ import type { Families } from "../layout/definitions.js";
  * Use the declaration stem for a generic group when concrete specializations coexist.
  * Use the same prelude reservation for declarations and consumer aliases.
  * Give disjoint concrete applications of a generic receiver distinct name scopes. Preserve the words reserved for its open methods.
+ * Claim open member names including suffixes before claiming names on any concrete application.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

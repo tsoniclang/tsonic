@@ -1,3 +1,4 @@
+import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { callbackRole, groupRole, argumentRole } from "@program/targets/selection/suggestions";
 import { spellings } from "../frame/bindings.js";
@@ -229,8 +230,12 @@ function scopedBridge(program: Program, id: ExternalId): boolean {
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm, needsCaller: boolean): Id<Expression> {
-    const callback = tree.bindings.add(new Binding(null, primaryWord(callbackRole.names(null)), false, null));
-    const token = tree.bindings.add(new Binding(null, primaryWord(groupRole.names(null)), false, null));
+    const callback = tree.bindings.add(
+        new Binding(null, new Temporary("callback", primaryWord(callbackRole.names(null))), false, null),
+    );
+    const token = tree.bindings.add(
+        new Binding(null, new Temporary("group", primaryWord(groupRole.names(null))), false, null),
+    );
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
@@ -308,7 +313,9 @@ function argumentsOf(
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(null, primaryWord(argumentRole.names(null)), false, null));
+            const binding = tree.bindings.add(
+                new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+            );
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -328,7 +335,9 @@ function argumentsOf(
         if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
             type.permanent = true;
         }
-        const name = tree.bindings.add(new Binding(null, primaryWord(argumentRole.names(null)), false, null));
+        const name = tree.bindings.add(
+            new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+        );
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
             continue;

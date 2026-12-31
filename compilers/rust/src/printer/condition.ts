@@ -102,7 +102,12 @@ export function alternative(tree: Tree, body: Block): Branch | null {
         return null;
     }
     const row = tree.statement(body, 0);
-    if (!is<Branch>(row) || row.guard || is<Literal>(tree.expressionAt(row.test))) {
+    if (
+        !is<Branch>(row) ||
+        row.guard ||
+        tree.otherPayload(row.test) !== null ||
+        is<Literal>(tree.expressionAt(row.test))
+    ) {
         return null;
     }
     return row;

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Bindings: a wanted name, or none.
+ * Separate the purpose of a synthetic home from its printable word.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -17,6 +18,14 @@ export class LocalName implements ImplicitlyCopyable {
     }
 }
 
+export class Temporary implements ImplicitlyCopyable {
+    readonly role: string;
+    readonly word: string | null;
+    constructor(role: string, word: string | null) {
+        design();
+    }
+}
+
 export class Binding implements ImplicitlyCopyable {
     /** [lld] The incoming value moves to a local whose carried lifetimes are inferred in the body. */
     rebound: boolean;
@@ -25,6 +34,7 @@ export class Binding implements ImplicitlyCopyable {
     /** [lld] An initial acquisition still appears before a redirected continuation. */
     redirected: boolean;
     readonly wanted: string | null;
+    readonly role: string | null;
     readonly local: LocalName | null;
 
     readonly parts: Id<Binding> | null;
@@ -32,7 +42,12 @@ export class Binding implements ImplicitlyCopyable {
 
     readonly capture: Member | null;
 
-    constructor(parts: Id<Binding> | null, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
+    constructor(
+        parts: Id<Binding> | null,
+        wanted: Temporary | LocalName | null,
+        manual: boolean,
+        capture: Member | null,
+    ) {
         design();
     }
 }

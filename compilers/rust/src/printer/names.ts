@@ -66,8 +66,8 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     if (tree.liveFlag(id) && !tree.observedName(id)) {
         return concat("_", tree.bindings.at(id).spelling);
     }
-    const wanted = tree.bindings.at(id).wanted;
-    if (wanted !== null && wanted === "environment" && !tree.observedName(id)) {
+    const role = tree.bindings.at(id).role;
+    if (role !== null && role === "environment" && !tree.observedName(id)) {
         return "_";
     }
     return tree.bindings.at(id).spelling;

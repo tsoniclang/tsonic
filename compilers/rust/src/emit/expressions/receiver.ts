@@ -2,7 +2,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Block } from "../../tree/block.js";
 import type { Tree } from "../../tree/tree.js";
-import { fieldStorage } from "../types/generic.js";
+import { routineStorage } from "../types/generic.js";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
@@ -130,7 +130,7 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
             throw new Error("Missing Rust constructor field type");
         }
         const slot = frame.part(page, receiver, i);
-        const storage = fieldStorage(frame.tree, forms, owner, i, type);
+        const storage = routineStorage(frame.tree, page, field.declared, field.type, type);
         frame.statement(new Declare(new Parameter(slot, storage)));
     }
 }

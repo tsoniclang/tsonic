@@ -9,6 +9,7 @@ import type { Branch } from "../tree/statement.js";
  * Print both established variants for a paired conditional. Keep the wildcard for a single established outcome.
  * Render each required test at its position and any prior binding before a later condition using it. A guard yields only bindings used on the continuation.
  * Reference each mapping by the same name used in its source pattern.
+ * Keep the enclosing block around an alternative which prints as a two-arm match.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  */
 import { design } from "../../design.js";

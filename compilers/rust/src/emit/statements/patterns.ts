@@ -1,3 +1,4 @@
+import { kindInterface } from "@types/domains/domains";
 import { primaryWord } from "../frame/bindings.js";
 import { armNames } from "@program/targets/selection/suggestions";
 import { referenceHome } from "../frame/bindings.js";
@@ -344,6 +345,15 @@ function chainTerm(
     return ids.at(found);
 }
 
+// A lent enum already contains a loan of its interface payload. Keep
+// the same pointer form as selectArm when reusing a proved binding.
+function armPlace(frame: mut<Frame>, page: Source, owner: ArmSource, arm: TypeId, read: ExpressionId): ExpressionId {
+    if (owner.loan && page.program.types.kind(arm).same(kindInterface) && !page.layout.sliced(arm)) {
+        return frame.tree.dereference(read);
+    }
+    return frame.tree.loanPlace(read);
+}
+
 function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, arm: TypeId): ExpressionId | null {
     const proof = page.body.expression(use.expression).narrowing;
     if (
@@ -376,7 +386,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             return null;
         }
         const read = frame.tree.read(selected.name);
-        return frame.tree.loanPlace(read);
+        return armPlace(frame, page, owner, arm, read);
     }
     if (moving) {
         const place = frame.tree.expressionAt(owner.value);
@@ -441,7 +451,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         term.exported = true;
         frame.tree.terms.replace(id, term);
         const result = frame.tree.read(binding);
-        return frame.tree.loanPlace(result);
+        return armPlace(frame, page, owner, arm, result);
     }
     const name = moving ? frame.fresh() : referenceHome(frame.tree, hint);
     frame.origins.suggest(name, choices);
@@ -449,7 +459,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, opposite ? 1 : 0, key.position);
     const read = frame.tree.read(name);
-    return moving ? read : frame.tree.loanPlace(read);
+    return moving ? read : armPlace(frame, page, owner, arm, read);
 }
 
 export function projectedArm(

@@ -1,3 +1,4 @@
+import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "./bindings.js";
 import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
 import { routineStorage } from "../types/generic.js";
@@ -206,7 +207,9 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const id = this.tree.bindings.add(new Binding(null, primaryWord(liveRole.names(null)), false, null));
+        const id = this.tree.bindings.add(
+            new Binding(null, new Temporary("live", primaryWord(liveRole.names(null))), false, null),
+        );
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
@@ -538,7 +541,10 @@ export class Frame {
         const optional = this.optionalSlot(root);
         const saved = optional ? this.separated.reserved(root.position, field) : null;
         const name =
-            saved ?? this.tree.bindings.add(new Binding(null, primaryWord(fieldRole.names(null)), optional, null));
+            saved ??
+            this.tree.bindings.add(
+                new Binding(null, new Temporary("field", primaryWord(fieldRole.names(null))), optional, null),
+            );
         if (optional && saved === null) {
             this.tree.markWrite(name);
             const holder = this.name(root);
@@ -747,7 +753,7 @@ export class Frame {
         }
         const root = page.body.binding(id);
         const candidates = fieldNames(page.program, root.type, index, root.names);
-        const key = this.tree.bindings.add(new Binding(null, null, false, null));
+        const key = this.tree.bindings.add(new Binding(null, new Temporary("part", null), false, null));
         this.origins.suggest(key, candidates);
         this.parts.insert(id.position, index, key.position);
         return key;

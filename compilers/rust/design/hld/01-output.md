@@ -584,6 +584,14 @@ Rules 31 and 62. A type argument can determine the identity of a private value t
 
 A statement which the writer has assembled transfers directly from the frame to the tree and from there to its row store. Inspect its destinations before that transfer. Keep a loan for an inspection alone.
 
+### Specialization and binding identity
+
+Rules 16, 31 and 62. Allocate all members of an open implementation before names in an overlapping closed implementation, including suffixes needed by the open members. A constructor's working fields use the routine's own substitutions. A closed method has no open owner parameter in scope, even when the underlying struct has an open definition.
+
+Give each synthetic binding a storage purpose independent of any requested spelling. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
+
+A checked arm of an existing loan union already carries the selected reference. A checked arm reached by borrowing an owning union can carry a reference to a box instead. Retain this distinction through each projection so an interface receives exactly its selected indirection. A branch whose two payloads print as a match requires a block after else.
+
 ### Locals of projections
 
 Rule 16. Use the ordered names of a selected binding or expression. When an arm, field or other synthetic role introduces storage, ask shared for its candidates at that projection. Keep the candidates until the function knows its occupied words. Only then escape Rust syntax and resolve clashes. A binding whose entire scope is one immediate match result can use its first legal arm word. Destructuring a named field binds that field directly. Carry the chosen name on the Rust pattern so the matching operation and its result cannot diverge.

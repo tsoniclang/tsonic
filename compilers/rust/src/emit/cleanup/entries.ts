@@ -1,3 +1,4 @@
+import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { liveRole } from "@program/targets/selection/suggestions";
 import { Binding } from "../../tree/binding.js";
@@ -83,7 +84,9 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input
     for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
         const guard = rowAt(entry.sample, i);
         const home = frame.flag(guard);
-        const saved = frame.tree.bindings.add(new Binding(null, primaryWord(liveRole.names(null)), false, null));
+        const saved = frame.tree.bindings.add(
+            new Binding(null, new Temporary("live", primaryWord(liveRole.names(null))), false, null),
+        );
         const value = frame.tree.read(home);
         frame.statement(new Hold(saved, value));
         frame.sample.insert(home.position, level, saved.position);

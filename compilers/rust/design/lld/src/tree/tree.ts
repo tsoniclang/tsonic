@@ -7,6 +7,7 @@ import type { Run } from "./run.js";
  * Count reads of anonymous holds as well as source bindings for the adjacent single-use test. This does not give a temporary an authored name.
  * Index at most two payloads per decision. Slot one is reserved for an exhaustive complementary reference.
  * Index one native chain by its root decision. The conditions hold the ordered tests of that outcome only.
+ * Decide field retention, flag uses and mutation by the purpose of a synthetic binding.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 

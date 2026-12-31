@@ -367,42 +367,49 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
                 : short;
         reserve(words, module, member, valueWord(stem, modules.styleNames));
     }
-    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
-        const row = rowAt(selection.facts.demand, i);
-        const id = row.subject;
-        if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
-            continue;
+    // A suffix taken by an open member is also occupied on every application.
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
+            const id = row.subject;
+            if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
+                continue;
+            }
+            if (!families.groups.routine(id).same(id)) {
+                continue;
+            }
+            const instance: borrow<Instance> = program.instance(id);
+            const home = owner(program, instance, structs);
+            const module = modules.name(row.home);
+            const member = memberScope(families, id, instance.application.owner, home);
+            const specialized = home !== null && member !== null && member !== home;
+            if (specialized !== (pass === 1)) {
+                continue;
+            }
+            const scope = member === null ? module : member;
+            const body = selection.body(selection.facts.bodies.instance(id), new Host());
+            const form = body.form;
+            const receiver = body.signature.receiver;
+            const applied = instance.application.owner;
+            const method =
+                home !== null &&
+                receiver !== null &&
+                applied !== null &&
+                !is<SequenceBody | AsyncSequence>(form) &&
+                body.binding(receiver).type.same(applied);
+            const short = spelling(instance, form);
+            const stem =
+                plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
+                    ? selection.facts.names.instance(id)
+                    : short;
+            const name = words.scoped(
+                scope,
+                valueWord(stem, modules.styleNames),
+                "",
+                home !== null && scope !== home ? home : null,
+            );
+            names.add(id, new RoutineName(module, functionName(id), home, name, method));
         }
-        if (!families.groups.routine(id).same(id)) {
-            continue;
-        }
-        const instance: borrow<Instance> = program.instance(id);
-        const home = owner(program, instance, structs);
-        const module = modules.name(row.home);
-        const member = memberScope(families, id, instance.application.owner, home);
-        const scope = member === null ? module : member;
-        const body = selection.body(selection.facts.bodies.instance(id), new Host());
-        const form = body.form;
-        const receiver = body.signature.receiver;
-        const applied = instance.application.owner;
-        const method =
-            home !== null &&
-            receiver !== null &&
-            applied !== null &&
-            !is<SequenceBody | AsyncSequence>(form) &&
-            body.binding(receiver).type.same(applied);
-        const short = spelling(instance, form);
-        const stem =
-            plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
-                ? selection.facts.names.instance(id)
-                : short;
-        const name = words.scoped(
-            scope,
-            valueWord(stem, modules.styleNames),
-            "",
-            home !== null && scope !== home ? home : null,
-        );
-        names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
         const row = rowAt(selection.facts.demand, i);
