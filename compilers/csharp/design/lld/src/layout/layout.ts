@@ -18,6 +18,15 @@ export class Layout {
     locals: Map<uint32, string[]>;
     /** [lld] Selected CLR caller type and reserved signatures. A receiver decision is final before its first body node. */
     executor: string;
+    /** [lld] During the existing enumeration of selected dispatch arms, collect the input positions
+     * whose selected formals require retained locations, by dispatch key. No receiver is counted
+     * among the ordinary parameters of an interface slot. An indirect call and its dispatcher
+     * consume the same set. The caller forwards its prepared location. Only when the selected
+     * contract requires retention and there is no location does the ordinary storedLocation
+     * path at the call site establish the backing. The dispatcher never creates a location.
+     * Each arm takes it directly or reads its Value according to the emitted formal.
+     */
+    locations: Map<string, Set<uint32>>;
     detached: Set<uint32>;
     members: Set<string>;
     symbols: Set<string>;

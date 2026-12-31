@@ -4,6 +4,11 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { CallSignature } from "@core/storage/signature";
 
+/** [lld] The identity of an emitted callable or interface dispatcher, shared by layout, invocation and emission. */
+export function dispatchKey(type: uint32, slot: uint32 | null): string {
+    design();
+}
+
 export function descriptorConversion(program: Program, from: TypeId, to: TypeId): boolean {
     design();
 }
