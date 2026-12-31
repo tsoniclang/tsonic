@@ -1,3 +1,4 @@
+/** [lld] When one planned parameter supplies the only end of the owner, project the associated Error of that parameter in the conformance and the consuming method. */
 /** [lld]
  * Owns: Native release declarations for selected types.
  * Excludes: Discovering exit paths or constructing cleanup order.

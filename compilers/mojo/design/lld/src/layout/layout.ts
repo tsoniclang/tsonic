@@ -72,6 +72,11 @@ export class Layout {
         design();
     }
 
+    /** [lld] A native struct can supply Copyable for a language copy or a layout that admits bitwise copying. The same guarantee controls the struct declaration, parameter bound and native calls. It does not grant source-level copy rights. */
+    copyable(program: Program, type: TypeId): boolean {
+        design();
+    }
+
     bitsOnly(type: TypeId): boolean {
         design();
     }

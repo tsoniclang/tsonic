@@ -180,6 +180,10 @@ export class Layout {
         return this.parameters.changes.at(type.position) !== 0;
     }
 
+    copyable(program: Program, type: TypeId): boolean {
+        return program.implicit(type) || this.bits.has(type);
+    }
+
     // Neither copying the words nor ending the union calls an operation for these values.
     bitsOnly(type: TypeId): boolean {
         return this.bits.whole(type) && !this.releasing.has(type);

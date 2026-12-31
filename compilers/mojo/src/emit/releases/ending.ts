@@ -1,3 +1,4 @@
+import { Associated, VariableName } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -339,7 +340,14 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
     if (link.layout.releasing.requiresPlan(type)) {
         const plain = planned(link, type);
         const trait = plain ? link.runtime(runtimePlanned) : null;
-        const error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
+        const variables = link.variables;
+        const index = variables === null ? null : link.names.families.releaseParameter(link.program, link.layout, type);
+        let error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
+        if (index !== null && variables !== null) {
+            const binding = link.tree.bindings.item(variables, index);
+            const owner = link.plain(new VariableName(binding, true));
+            error = link.plain(new Associated(owner, "Error"));
+        }
         const leaves = link.program.types.kind(type).same(kindUnion) ? link.runtime(runtimeLeaving) : null;
         end = new StructEnd(trait, error, leaves);
     }

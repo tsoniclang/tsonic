@@ -1,10 +1,12 @@
+import type { Id } from "@base/identity/id";
+import type { Type } from "./type.js";
 import { Run } from "./run.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 
 // Ownership depends on wanted, never on the spelling chosen for a save.
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
-    constraint: string | null;
+    constraint: Id<Type> | null;
     fixed: boolean;
     suggestion: string;
     firstSuffix: uint32;

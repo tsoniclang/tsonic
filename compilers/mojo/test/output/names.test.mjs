@@ -320,3 +320,42 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
     assert.match(code, /relay\(message\.text\)/);
     assert.equal(runOutput(files, "span-input"), "");
 });
+
+test("one generic direct release carries the payload error while optional cleanup stays distinct", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class First {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<First>): void { record(this.id); }
+        }
+        class Second {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<Second>): void { record(this.id); }
+        }
+        class Box<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+        }
+        function consume(): void {
+            const one = new Box<First>(new First(1));
+            const two = new Box<Second>(new Second(2));
+            const three = new Box<First | null>(new First(3));
+            const four = new Box<Second | null>(new Second(4));
+        }
+        export function main(): void {
+            consume();
+            const order = notes();
+            if (order.len() !== 4 || order[0] !== 4 || order[1] !== 3 || order[2] !== 2 || order[3] !== 1) {
+                throw new Error("release");
+            }
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.equal(entry.match(/^struct \w+\[\w+: Planned\]/gm)?.length, 1);
+    assert.match(entry, /comptime Error = Self\.(\w+)\.Error\s+var item: Self\.\1/);
+    assert.equal(entry.match(/releasemaybe\(self\.item\^\)/g)?.length, 2);
+    assert.equal(runOutput(files, "shared-release"), "");
+});

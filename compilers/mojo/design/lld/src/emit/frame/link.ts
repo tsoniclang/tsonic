@@ -1,3 +1,4 @@
+/** [lld] Select the existing Planned trait for a varying planned owner. Native values use the required copy or move capability together with Deinitable. */
 /** [lld] For a free generic method allocate the varying owner variables followed by the varying method variables. Count original owner positions before projecting the method variables. */
 /** [lld] Allocate parameters in original declaration order for exactly the positions varying in this family. Keep the positions of a free method independent of its owner layout. */
 import type { owned } from "@platform/core";

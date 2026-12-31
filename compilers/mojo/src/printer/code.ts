@@ -87,9 +87,7 @@ export class Code {
                 if (constraint === null) {
                     throw new Error("Missing type parameter constraint");
                 }
-                this.text.intrinsic(constraint);
-                this.text.out.text(" & ");
-                this.text.intrinsic("Deinitable");
+                this.text.type(constraint);
             }
         }
         if (form !== null && parameters) {

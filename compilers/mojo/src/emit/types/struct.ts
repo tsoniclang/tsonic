@@ -116,7 +116,7 @@ function object(link: mut<Link>, type: TypeId): ExpressionId {
 }
 
 // def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
-function releasing(link: mut<Link>, type: TypeId): Method {
+function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Method {
     let endings = new Endings();
     let inputs = new IdList<Parameter>();
     let loop: ExpressionId | null = null;
@@ -142,7 +142,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
-    const error = link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
+    const error = effect ?? (link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null);
     const parameters = link.tree.parameters.run(inputs);
     return new Method(
         "release",
@@ -257,7 +257,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         attach(link.tree.declarations, program.comments(siteOf(program, declaration.origin)), binding, binding);
     }
     // Mojo copies the constants of a module into static memory.
-    const copies = link.program.implicit(type) || link.layout.bits.has(type) ? copyWritten : copyNever;
+    const copies = link.layout.copyable(link.program, type) ? copyWritten : copyNever;
     const form = structForm(link, type, copies);
     let notes = new IdList<Deprecation>();
     const rows = fields(link, type, notes);
@@ -304,7 +304,8 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
         const method = pendingFields(link, type);
         methods.append(link.tree.methods.add(method));
     } else if (layout.demand.release(type) && layout.releasing.requiresPlan(type) && layout.steps.at(type) === null) {
-        const method = releasing(link, type);
+        const end = form.end;
+        const method = releasing(link, type, end === null ? null : end.error);
         methods.append(link.tree.methods.add(method));
     }
     const all = link.tree.fields.run(rows);

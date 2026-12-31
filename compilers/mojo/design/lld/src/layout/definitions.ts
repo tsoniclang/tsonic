@@ -1,3 +1,5 @@
+import type { Intrinsic } from "../tree/intrinsic.js";
+/** [lld] A single owned field declared as a parameter may carry a direct planned release. Require a standalone end on both the owner and the argument. Fix an argument that needs a container, explicit hook on the owner, executor, several effects or independent routine error contract. Other positions can still share. */
 /** [lld] Give Definitions.releasePaths the native release classification for each closed actual. Compare the returned class at corresponding argument positions. A native release needs no additional work. A planned release must have one expressible operation and bound for every varying position. */
 /** [lld] Read each selected expression through the body and its declared type through Definitions. Consult the exposed variable and class shapes to match declarations. A writer never reads verified storage rows or template arrays. */
 /** [lld] A reached static requirement needs a corresponding native trait and method, otherwise keep the affected routine separate during refinement. */
@@ -36,7 +38,11 @@ export class Families {
     member(id: InstanceId, owner: TypeId): boolean {
         design();
     }
-    constraint(program: Program, type: TypeId): string {
+    /** [lld] Return the rank of the single varying parameter that supplies the release operation, or null for a fixed contract. */
+    releaseParameter(program: Program, layout: Layout, owner: TypeId): uint32 | null {
+        design();
+    }
+    constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
         design();
     }
     routine(id: InstanceId): boolean {

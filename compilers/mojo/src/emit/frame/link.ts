@@ -1,3 +1,4 @@
+import { intrinsicDeinitable } from "../../tree/intrinsic.js";
 import { move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
 import { sourceOrder } from "../../selection/modules.js";
@@ -22,7 +23,7 @@ import { kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
-import type { RuntimeName } from "../../runtime/catalog.js";
+import { runtimePlanned, type RuntimeName } from "../../runtime/catalog.js";
 import type { OutputNames } from "../../selection/names.js";
 import { typesModule } from "../../selection/structs.js";
 import { Binding, definition } from "../../tree/binding.js";
@@ -31,7 +32,7 @@ import { Import, type Item } from "../../tree/item.js";
 import { TextLiteral } from "../../tree/literal.js";
 import type { Run } from "../../tree/run.js";
 import { Tree } from "../../tree/tree.js";
-import { Type, type TypeName } from "../../tree/type.js";
+import { TraitPair, Type, type TypeName } from "../../tree/type.js";
 
 // How many forms a type of the program can have in the output: a value, a loan for reading and one for change, each inside and
 // outside of a struct.
@@ -191,7 +192,14 @@ export class Link {
 
     private variable(this: mut<Link>, type: TypeId, index: uint32): Id<Binding> {
         let binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
-        binding.constraint = this.names.families.constraint(this.program, type);
+        if (this.layout.releasing.requiresPlan(type)) {
+            binding.constraint = this.runtimeType(runtimePlanned);
+        } else {
+            const capability = this.names.families.constraint(this.program, this.layout, type);
+            const movement = this.plain(capability);
+            const native = this.plain(intrinsicDeinitable);
+            binding.constraint = this.plain(new TraitPair(movement, native));
+        }
         return this.tree.bindings.add(binding);
     }
 

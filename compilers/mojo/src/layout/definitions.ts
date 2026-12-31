@@ -1,3 +1,6 @@
+import { Cleanup } from "@core/storage/layout";
+import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from "../tree/intrinsic.js";
+import type { Intrinsic } from "../tree/intrinsic.js";
 import { absence, onlyArm } from "./union.js";
 import { plainType } from "./shape.js";
 import { kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
@@ -66,7 +69,7 @@ class Paths {
         ) {
             return 0;
         }
-        const bound = this.step(previous, plainType(program, type) ? 1 : program.implicit(type) ? 2 : 3);
+        const bound = this.step(previous, plainType(program, type) ? 1 : layout.copyable(program, type) ? 2 : 3);
         const path = this.releases.at(type.position);
         return this.step(bound, path);
     }
@@ -108,6 +111,39 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
     return true;
 }
 
+// An associated error can describe a single direct end. A hook, an executor,
+// a container or independent ends need their own release contracts.
+function directRelease(program: Program, layout: Layout, type: TypeId): uint32 | null {
+    if (!layout.standaloneEnd(program, type)) {
+        return null;
+    }
+    const cleanup = program.cleanup(type);
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+        return null;
+    }
+    const shape = program.classLayout(type);
+    if (shape === null) {
+        return null;
+    }
+    let position: uint32 | null = null;
+    for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
+        const field = program.field(program.at(shape.fields, i));
+        if (!field.content.owned() || !layout.releasing.requiresPlan(field.type)) {
+            continue;
+        }
+        const declared = field.declared;
+        if (position !== null || declared === null || !layout.standaloneEnd(program, field.type)) {
+            return null;
+        }
+        const part = program.types.at(declared).shape;
+        if (!is<Variable>(part) || part.asked) {
+            return null;
+        }
+        position = part.position;
+    }
+    return position;
+}
+
 function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId): uint32 {
     if (
         !ownStruct(program, type) ||
@@ -126,11 +162,15 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
             return 0;
         }
     }
-    let key = paths.step(0, program.implicit(type) || layout.bits.has(type) ? 1 : 2);
+    let key = paths.step(0, layout.copyable(program, type) ? 1 : 2);
     key = paths.step(key, layout.reads(type) ? 1 : 2);
     key = paths.step(key, layout.changes(type) ? 1 : 2);
+    const direct = directRelease(program, layout, type);
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        key = paths.argument(program, layout, key, program.types.argument(type, i));
+        const actual = program.types.argument(type, i);
+        const fixed = direct !== i && layout.releasing.requiresPlan(actual);
+        key = paths.step(key, fixed ? actual.position + 1 : 0);
+        key = paths.argument(program, layout, key, actual);
         if (key === 0) {
             return 0;
         }
@@ -166,7 +206,9 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
     }
     let key = paths.step(0, count);
     for (let i: uint32 = 0; i < count; i += 1) {
-        key = paths.argument(program, layout, key, rowAt(body.definition.actuals, i));
+        const actual = rowAt(body.definition.actuals, i);
+        key = paths.step(key, layout.releasing.requiresPlan(actual) ? actual.position + 1 : 0);
+        key = paths.argument(program, layout, key, actual);
         if (key === 0) {
             return 0;
         }
@@ -366,8 +408,16 @@ export class Families {
         const size = this.shapes.at(this.groups.layout(owner).position);
         return size === 1 || this.calls.at(this.groups.routine(id).position) === size;
     }
-    constraint(program: Program, type: TypeId): string {
-        return plainType(program, type) ? "ImplicitlyCopyable" : program.implicit(type) ? "Copyable" : "Movable";
+    releaseParameter(program: Program, layout: Layout, owner: TypeId): uint32 | null {
+        const direct = directRelease(program, layout, owner);
+        return direct === null ? null : this.variable(owner, null, direct);
+    }
+    constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
+        return plainType(program, type)
+            ? intrinsicImplicitlyCopyable
+            : layout.copyable(program, type)
+              ? intrinsicCopyable
+              : intrinsicMovable;
     }
 
     routine(id: InstanceId): boolean {
