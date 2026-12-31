@@ -288,15 +288,16 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         !node.value.mode.owned() &&
         !armType(source.layout.shapes, source.body.expression(node.value.expression).type).view;
     const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
+    let result: uint32;
     if (node.numeric !== null) {
         const converted = conversion(frame, source, node, value);
-        const checked = protectedValue(frame, source, eventAt(source.body, node.value.handoff), converted, "");
-        return finishValue(frame, source, node.value.handoff, checked, "");
+        result = protectedValue(frame, source, eventAt(source.body, node.value.handoff), converted, "");
+    } else if (node.delivery !== null) {
+        result = view(frame, source, node, value);
+    } else {
+        result = widenValue(frame, source, node, value, source.body.expression(id).type);
     }
-    if (node.delivery !== null) {
-        return view(frame, source, node, value);
-    }
-    return widenValue(frame, source, node, value, source.body.expression(id).type);
+    return finishValue(frame, source, node.value.handoff, result, "");
 }
 
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {

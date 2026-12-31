@@ -56,6 +56,125 @@ export ${async ? "async " : ""}function run(): ${async ? "Task<int32[]>" : "int3
 }
 
 export function* exitCases() {
+    for (const async of [false, true]) {
+        yield {
+            name: "displaced " + (async ? "task" : "ordinary") + " result owns its union arm",
+            boundary: true,
+            source: `${prelude}
+class Other {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Other>): void { note(this.id); }
+}
+${async ? "async " : ""}function work(second: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<Item | Other>" : "Item | Other"} {
+    try {
+        if (second) return new Other(2);
+        return new Item(1, false);
+    } finally {
+        note(3);
+        throw new Error("replace");
+    }
+    return new Other(98);
+}
+export ${async ? "async " : ""}function run(way: int32): ${async ? "Task<int32[]>" : "int32[]"} {
+    try { const result = ${async ? "await " : ""}work(way !== 0); note(88); }
+    catch (error) { note(99); }
+    return notes();
+}`,
+            calls: [
+                { call: "run", with: [0], gives: [3, 1, 99] },
+                { call: "run", with: [1], gives: [3, 2, 99] },
+            ],
+        };
+    }
+
+    yield {
+        name: "a derived clone preserves the borrowed field and releases its owner once",
+        boundary: true,
+        source: `${prelude}
+class View implements Clone {
+    readonly item: borrow<Item, item>;
+    constructor(item: Item) { this.item = item; }
+}
+function copy<T extends Clone>(value: T): T { return value.clone(); }
+export function run(): int32[] {
+    {
+        const item = new Item(7, false);
+        const view = new View(item);
+        const second = copy<View>(view);
+        note(second.item.id + 1);
+    }
+    return notes();
+}`,
+        calls: [{ call: "run", gives: [8, 7] }],
+    };
+
+    yield {
+        name: "a refined move in a generator finalizer hands off its owner before cleanup",
+        boundary: true,
+        source: `${prelude}
+class Extra { id: int32; constructor(id: int32) { this.id = id; } }
+type Owner = Item | Extra | null;
+function* items(take: owned<boolean>): Sequence<int32> {
+    let a: Owner = new Item(1, false);
+    let b: Owner = new Item(2, false);
+    try { return; } finally {
+        if (is<Item | Extra>(b) && take) { a = move(b); }
+    }
+}
+export function run(way: int32): int32[] {
+    for (const n of items(way !== 0)) { note(n); }
+    return notes();
+}`,
+        calls: [
+            { call: "run", with: [0], gives: [2, 1] },
+            { call: "run", with: [1], gives: [1, 2] },
+        ],
+    };
+
+    for (const async of [false, true]) {
+        const call = async ? "await work(finishItem, failFirst);" : "work(finishItem, failFirst);";
+        yield {
+            name: "throwing ordered end selects outer cleanup on " + (async ? "task" : "ordinary") + " exit",
+            boundary: true,
+            source: `${prelude}
+class Transaction {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @finish end(this: owned<Transaction>): void { note(this.id); }
+}
+type Owner = Item | Transaction | null;
+function make(finishItem: boolean): Owner {
+    if (finishItem) return new Transaction(1);
+    return new Item(2, false);
+}
+function step(failFirst: boolean): void {
+    note(3);
+    if (failFirst) throw new Error("step");
+}
+${async ? "async " : ""}function work(finishItem: ${async ? "owned<boolean>" : "boolean"}, failFirst: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<void>" : "void"} {
+    let owner: Owner = make(finishItem);
+    try {
+        const cursor = started(start());
+        if (is<Transaction>(owner)) move(owner).end();
+        step(failFirst);
+    } finally {}
+}
+export ${async ? "async " : ""}function run(way: int32): ${async ? "Task<int32[]>" : "int32[]"} {
+    const finishItem = (way & 2) !== 0;
+    const failFirst = (way & 1) !== 0;
+    try { ${call} } catch (error) { if (error.message === "close") note(99); }
+    return notes();
+}`,
+            calls: [
+                { call: "run", with: [0], gives: [3, 2, 99] },
+                { call: "run", with: [1], gives: [3, 2, 99] },
+                { call: "run", with: [2], gives: [1, 3, 99] },
+                { call: "run", with: [3], gives: [1, 3, 99] },
+            ],
+        };
+    }
+
     for (const kind of ["ordinary", "async", "generator"]) {
         for (const action of ["return", "break", "continue", "throw"]) {
             for (const depth of [1, 2]) {

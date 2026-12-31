@@ -77,7 +77,11 @@ Check both successors of a protected interval. Once the writer leaves
 an end to CLR unwinding, later ends on that exit must also unwind in
 enclosing protected scopes. If either success or failure continues
 with explicit work, emit the interval at the departure in the supplied
-order. For example, when a finalizer throws, its local must end before
+order. Explicit work includes sampling or changing guards and selecting
+a pending context for a native finalizer. In particular, a throwing end
+must select the failure context even when no other end precedes entry
+to that finalizer. A selector written for success cannot stand for failure.
+For example, when a finalizer throws, its local must end before
 the displaced return value even if the local's own end cannot fail.
 
 For each `OrderedEnd` test its sampled condition if present. A false
@@ -152,8 +156,10 @@ For example, in a function that catches the error from
 `try { return mark(); } finally { throw new Error("x"); }` and returns
 an integer, `mark()` may produce text. When the leave has no
 `Outcomes.delivered`, evaluate the operand in its own type and keep
-its pending owner through cleanup. No conversion to the caller's
-result is due. A void method can use an empty return. If the pending
+its pending owner through cleanup. If the checked departure installs an
+owned payload, deliver the operand into that binding's type. For example,
+an arm installed in a pending union needs its tag even if the finalizer
+always throws. The caller's inferred result supplies no conversion here. A void method can use an empty return. If the pending
 operand cannot serve as a native return, branch out of the protected
 scopes to one unreachable end of the routine. CLR runs the intervening
 finalizers on the way out. Their failure prevents arrival. Do not raise

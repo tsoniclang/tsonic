@@ -5,7 +5,7 @@ import type { Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 import { design } from "../../../design.js";
 
-/** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. Select the field through fieldOf for the native payload, including Owner.Data for an identity receiver. */
+/** [lld] Apply the supplied conversion and mark this field acquired only at install. Preserve unfinished struct storage. Type the receiver from its home. For a record, select the field through fieldOf in the fieldStorage type of the destination, including Owner.Data for an identity receiver. Restore the enclosing expression type after assignment. */
 export function installField(
     frame: mut<Frame>,
     source: Source,

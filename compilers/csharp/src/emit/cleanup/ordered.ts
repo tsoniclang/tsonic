@@ -1,9 +1,10 @@
 import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Arrive, type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
-import { type Departure, EntryKey } from "@program/targets/control/events";
+import { type Departure, EntryKey, FinalizeAt } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
-import { Try, If } from "../../tree/statement.js";
+import { Reference, Syntax } from "../../tree/expression.js";
+import { Try, If, Assign } from "../../tree/statement.js";
 import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Enter, type ScopeRef, StatementRef } from "@core/bodies/structure";
 
@@ -43,6 +44,29 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     frame.line = origin;
 }
 
+export function selectNative(frame: mut<Frame>, departure: Departure, write: boolean): boolean {
+    if (frame.waiting.len() === 0) {
+        return false;
+    }
+    let found = false;
+    for (let i: uint32 = 0; i <= rowCount(departure.continuation); i += 1) {
+        const destination = i === 0 ? departure.arrival : rowAt(departure.continuation, i - 1);
+        if (is<FinalizeAt>(destination)) {
+            const selector: uint32 | null = frame.waiting.get(destination.body.position);
+            if (selector !== null) {
+                if (!write) {
+                    return true;
+                }
+                found = true;
+                const home = frame.add(new Reference(selector));
+                const index = frame.add(new Syntax([`${destination.context}U`], []));
+                frame.emit(new Assign(home, index, "="));
+            }
+        }
+    }
+    return found;
+}
+
 // A lexical finally runs after the departure code. No entry written in
 // that code can follow a deferred end on the same path.
 function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: EntryKey | Arrive): boolean {
@@ -51,6 +75,8 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
         const step = rowAt(source.cleanup.entries, next.position);
         const owner = step.scope;
         if (
+            rowCount(step.sample) !== 0 ||
+            rowCount(step.changes) !== 0 ||
             is<StepRef>(step.start) ||
             (is<OrderedStart>(step.start) &&
                 owner !== null &&
@@ -64,7 +90,7 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
     return false;
 }
 
-export function explicitEnds(frame: Frame, source: Source, scope: ScopeRef): boolean {
+export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef): boolean {
     for (let i: uint32 = 0; i < rowCount(source.cleanup.entries); i += 1) {
         const entry = rowAt(source.cleanup.entries, i);
         if (entry.scope === null || entry.scope.position !== scope.position || !is<OrderedStart>(entry.start)) {
@@ -74,7 +100,11 @@ export function explicitEnds(frame: Frame, source: Source, scope: ScopeRef): boo
             return true;
         }
         const failure: borrow<Departure | null> = entry.onFailure;
-        if (failure !== null && explicitTail(frame, source, scope, source.cleanup.first(failure.entry))) {
+        if (
+            failure !== null &&
+            (selectNative(frame, failure, false) ||
+                explicitTail(frame, source, scope, source.cleanup.first(failure.entry)))
+        ) {
             return true;
         }
     }
