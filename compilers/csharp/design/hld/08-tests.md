@@ -233,7 +233,13 @@ unimplemented cases fail this test. These tests require the full build budget.
 
 Run `node --test test/programs/cases/generated.test.mjs` on the CLR and repeat with
 `TSONIC_CSHARP_AOT=1` for NativeAOT. Both use direct calls to the published
-entries so the native linker sees every method. Record each program’s
+entries so the native linker sees every method. Bound the size of each
+async caller by emitting consecutive groups of at most 64 calls per
+method. Each call adds an await site. A single method with thousands
+of sites can exhaust the C# compiler's memory. Await each group before
+the next. Keep one writer, executor lifetime and thread decision per
+program. Do not split the program or change an argument, drain or
+comparison. Record each program’s
 answers separately. Report every mismatched observation in a group,
 including all four forms of each seed and their live counts. Run the other
 groups even when one fails.

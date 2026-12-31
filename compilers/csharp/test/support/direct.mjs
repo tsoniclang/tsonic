@@ -8,16 +8,16 @@ const worker = `    static void Worker(Action run) {
         worker.Join();
     }`;
 
-// Statically reference every generated entry so NativeAOT sees the same
-// calls as the CLR. The shared generators use only integral arguments.
+// Each await adds a state and control flow for the SDK to analyze.
+const callsPerMethod = 64;
+
+// Keep direct references for NativeAOT. One executor spans the whole program.
 export function direct(programs) {
     const methods = [],
         dispatch = [];
     for (const { id, inputs, thread } of programs) {
         const calls = [];
-        if (inputs.some(input => input.executor)) {
-            calls.push("        using var executor = new CaseExecutor();");
-        }
+        const needsExecutor = inputs.some(input => input.executor);
         for (const { owner, name, args, executor } of inputs) {
             if (!args.every(Number.isSafeInteger)) {
                 throw Error("Unexpected generated argument for " + name);
@@ -29,8 +29,21 @@ export function direct(programs) {
             await Put(w, result);
         }`);
         }
+        const body = needsExecutor ? ["        using var executor = new CaseExecutor();"] : [];
+        if (calls.length <= callsPerMethod) {
+            body.push(...calls);
+        } else {
+            for (let first = 0; first < calls.length; first += callsPerMethod) {
+                const part = `Run${id}_${first}`;
+                const extra = needsExecutor ? ", CaseExecutor executor" : "";
+                methods.push(`    static async Task ${part}(Utf8JsonWriter w${extra}) {
+${calls.slice(first, first + callsPerMethod).join("\n")}
+    }`);
+                body.push(`        await ${part}(w${needsExecutor ? ", executor" : ""});`);
+            }
+        }
         methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {
-${calls.join("\n")}
+${body.join("\n")}
     }`);
         const call = `Run${id}(w).GetAwaiter().GetResult()`;
         dispatch.push(`                case "C${id}": ${thread ? "Worker(() => " + call + ")" : call}; break;`);

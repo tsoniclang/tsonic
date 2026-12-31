@@ -110,7 +110,8 @@ export async function main(): Task<void> {
 }`);
     assert.match(code, /ref readonly \w+ entry = ref items\.At\(/);
     assert.match(code, /ref readonly \w+ head = ref items\.At\(/);
-    assert.match(code, /Loan<Item> pending\b/);
+    assert.match(code, /var pending = Loan\.Field\(itemsCell, static place => ref place\.Value\.Element\(/);
+    assert.match(code, /return pending\.Value\.Tag is UnionTag\.String;/);
     assert.doesNotMatch(code, /ref readonly \w+ pending = ref/);
 });
 
