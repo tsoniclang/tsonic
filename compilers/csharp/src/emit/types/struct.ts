@@ -42,7 +42,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         const family = layout.shapes.table.products.get(id.position);
         if (family !== null) {
             names.insert(family.stem);
-            declaration.definition = family.stem + family.parameters();
+            declaration.definition = family.stem + family.parameters(true);
             declaration.constraints = family.constraints();
             declaration.duplicate = family.primary !== id.position;
         }

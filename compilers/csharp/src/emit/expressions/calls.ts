@@ -1,3 +1,4 @@
+import type { Definitions } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
@@ -122,8 +123,16 @@ export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRe
 
 function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): void {
     const caller = source.body.id;
-    if (is<Id<InstanceKey>>(caller) && rowCount(source.body.definition.actuals) !== 0) {
-        const open = source.layout.shapes.table.definitions.call(caller, id);
+    if (
+        is<Id<InstanceKey>>(caller) &&
+        (source.body.definition.owner !== null || rowCount(source.body.definition.actuals) !== 0)
+    ) {
+        const definitions: borrow<Definitions> = source.layout.shapes.table.definitions;
+        if (definitions.requirement(caller, id) !== null) {
+            code.requirement = id.position;
+            return;
+        }
+        const open = definitions.call(caller, id);
         if (open !== null) {
             for (let i: uint32 = 0; i < open.actuals.count; i += 1) {
                 code.openArguments.push(source.program.types.argument(open.actuals, i).position);

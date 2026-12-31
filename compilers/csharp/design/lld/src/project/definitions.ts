@@ -11,6 +11,8 @@ import type { Tree } from "../tree/tree.js";
 /** [lld] Select one instance method per shared routine and product family. Retain closed explicit receivers. Use each member's declared result, binding and expression origins in the owner's open scope. */
 /** [lld] After shared refinement, compare the selected routine actuals against the representative by TypeId. Keep constant positions concrete, including item policies, and project the varying positions in order at every call. */
 /** [lld] Recurse through applied nominal arguments before binding the outer occurrence. Respect closed arguments at any depth. */
+/** [lld] Omit a fixed owner argument from an open routine application without dropping the routine's independent binder or shifting the owner's item policy slots. */
+/** [lld] Refine separately any routine whose selected witness cannot be called with the available CLR constraints. Do not share an unconstrained direct parameter when the selected layout requires release. */
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();
 }

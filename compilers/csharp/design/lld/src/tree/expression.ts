@@ -125,6 +125,8 @@ export class View implements ImplicitlyCopyable {
 
 export class Invoke {
     constructed: string;
+    /** [lld] Expression occurrence of a selected open interface requirement. The closed witness still supplies the concrete call. */
+    requirement: uint32 | null;
     openArguments: uint32[];
     typeArguments: string;
     /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */

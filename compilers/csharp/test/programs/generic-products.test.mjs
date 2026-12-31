@@ -41,7 +41,7 @@ export function main(): void {
     if (count<int32>(entry.field + 2, 3) + count<Entry>(entry, 6) !== 9) throw new Error("read");
 }`);
     assert.equal(code.match(/internal static int Count</g)?.length, 1);
-    assert.match(code, /int Count<T>\(in T \w+, int \w+\)/);
+    assert.match(code, /int Count<T>\(in T value, int @fixed\)/);
     assert.match(code, /Count<Entry>\(/);
     assert.match(code, /Count<int>\(/);
 });
@@ -102,7 +102,8 @@ test("a generic product and its constructor preserve independent field binders",
 export function main(): void {
     const numbers = new Pair<int32, int32>(1, 2);
     const mixed = new Pair<int32, boolean>(3, true);
-    if (numbers.left !== 1 || numbers.right !== 2 || mixed.left !== 3 || !mixed.right) {
+    const bits = new Pair<boolean, boolean>(true, false);
+    if (!bits.left || bits.right || numbers.left !== 1 || numbers.right !== 2 || mixed.left !== 3 || !mixed.right) {
         throw new Error("fields");
     }
 }`);
@@ -113,6 +114,29 @@ export function main(): void {
     assert.match(code, /internal Pair\(T1 a, T2 b\)/);
     assert.match(code, /new Pair<int, int>\(1, 2\)/);
     assert.match(code, /new Pair<int, bool>\(3, true\)/);
+});
+
+test("a constant owner argument remains concrete in its constructor and in an open caller", () => {
+    const code = run(`class Pair<A, B> {
+    left: origins<A, a>;
+    right: origins<B, b>;
+    constructor(a: owned<A>, b: owned<B>) {
+        this.left = move(a);
+        this.right = move(b);
+    }
+}
+function left<V>(pair: Pair<int32, V>): int32 { return pair.left; }
+export function main(): void {
+    const first = new Pair<int32, int32>(1, 2);
+    const second = new Pair<int32, boolean>(3, true);
+    if (left(first) !== 1 || left(second) !== 3) throw new Error("constant owner");
+}`);
+    assert.match(code, /struct Pair<T2>/);
+    assert.match(code, /int _left;/);
+    assert.match(code, /T2 _right;/);
+    assert.match(code, /Pair\(int a, T2 b\)/);
+    assert.match(code, /Left<T>\(in Pair<T> pair\)/);
+    assert.match(code, /new Pair<bool>\(3, true\)/);
 });
 
 test("a generic product over an array carries the selected item policy through its constructor", () => {

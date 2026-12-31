@@ -6,6 +6,8 @@ import type { TypeId } from "@types/rows/type-rows";
 export class Product {
     /** [lld] Native layout refinement can split an enclosing family when a field has different selected declarations. */
     primary: uint32;
+    /** [lld] Positions constant in this final family. Their types and any item policies are concrete throughout the declaration. */
+    fixed: Set<uint32>;
     /** [lld] Each nominal origin in an open field records the exact corresponding closed application. */
     links: Map<uint32, TypeId>;
     readonly owner: uint32;
@@ -18,7 +20,7 @@ export class Product {
         design();
     }
     /** [lld] Use one constrained policy per distinct array element binder, ordered after the value binders. */
-    parameters(): string {
+    parameters(declaration: boolean): string {
         design();
     }
     constraints(): string {
@@ -51,4 +53,9 @@ export class Members {
     join(this: mut<Members>, next: Members): boolean {
         design();
     }
+}
+
+/** [lld] Mark a parameter fixed only when every application of this refined layout has the representative's type identity at that position. */
+export function fixArguments(program: Program, families: mut<Map<uint32, Product>>): void {
+    design();
 }

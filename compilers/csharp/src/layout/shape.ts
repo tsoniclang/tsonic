@@ -1,5 +1,5 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Members, Product } from "./products.js";
+import { Members, Product, fixArguments } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -791,7 +791,6 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
         }
         if (
             identity(shapes.program, actual) ||
-            !shapes.program.types.withoutAbsence(actual).same(actual) ||
             (!ownStruct(shapes.program, actual) && !kind.same(kindUnion) && !kind.same(kindString))
         ) {
             return null;
@@ -826,7 +825,7 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
         }
         families[key].actuals = move(actuals);
     }
-    return families[key].stem + "<" + families[key].actuals.join(", ") + ">";
+    return families[key].stem + families[key].parameters(false);
 }
 
 function memberGroups(
@@ -961,6 +960,7 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
         result.set(type.position, move(next));
     }
     refineProducts(shapes, result);
+    fixArguments(shapes.program, result);
     return move(result);
 }
 

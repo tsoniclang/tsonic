@@ -1,9 +1,12 @@
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 
 export class Product {
     primary: uint32;
+    fixed: Set<uint32>;
     links: Map<uint32, TypeId>;
     readonly owner: uint32;
     stem: string;
@@ -13,6 +16,7 @@ export class Product {
 
     constructor(primary: uint32, owner: uint32) {
         this.primary = primary;
+        this.fixed = new Set<uint32>();
         this.links = new Map<uint32, TypeId>();
         this.owner = owner;
         this.stem = "";
@@ -34,20 +38,29 @@ export class Product {
         return shape.position;
     }
 
-    parameters(): string {
+    parameters(declaration: boolean): string {
         let names: string[] = [];
-        for (const name of this.names) {
-            names.push(name);
+        for (let i: uint32 = 0; i < this.names.len(); i += 1) {
+            if (!this.fixed.contains(i)) {
+                names.push(declaration ? this.names[i] : this.actuals[i]);
+            }
         }
+        let at = this.names.len();
         for (const slot of this.policies) {
-            names.push(this.names[slot] + "Items");
+            if (!this.fixed.contains(slot)) {
+                names.push(declaration ? this.names[slot] + "Items" : this.actuals[at]);
+            }
+            at += 1;
         }
-        return "<" + names.join(", ") + ">";
+        return names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     }
 
     constraints(): string {
         let result = "";
         for (const slot of this.policies) {
+            if (this.fixed.contains(slot)) {
+                continue;
+            }
             const name = this.names[slot];
             result += ` where ${name}Items : struct, Items<${name}>`;
         }
@@ -91,6 +104,9 @@ export class Product {
         const nested = families[this.links[open.position].position];
         let parts: string[] = [];
         for (let i: uint32 = 0; i < nested.names.len(); i += 1) {
+            if (nested.fixed.contains(i)) {
+                continue;
+            }
             const name = this.applied(program, program.types.argument(open, i), families);
             if (name === null) {
                 return null;
@@ -109,6 +125,9 @@ export class Product {
             if (position === null || !this.policies.contains(position)) {
                 return null;
             }
+            if (this.fixed.contains(position)) {
+                return "";
+            }
             const item = this.names[position];
             return `ListBlock<${item}, ${item}Items>`;
         }
@@ -124,10 +143,10 @@ export class Product {
                     return null;
                 }
             }
-            return this.stem + this.parameters();
+            return this.stem + this.parameters(true);
         }
         const index = this.slot(program, open);
-        return index === null ? null : this.names[index];
+        return index === null ? null : this.fixed.contains(index) ? "" : this.names[index];
     }
 }
 
@@ -156,5 +175,35 @@ export class Members {
             this.methods.set(entry.key, entry.value);
         }
         return true;
+    }
+}
+
+export function fixArguments(program: Program, families: mut<Map<uint32, Product>>): void {
+    let varying = new Map<uint32, Set<uint32>>();
+    let owners: uint32[] = [];
+    for (const entry of families) {
+        const primary = entry.value.primary;
+        owners.push(entry.key);
+        if (!varying.containsKey(primary)) {
+            varying.set(primary, new Set<uint32>());
+        }
+        if (entry.key === primary) {
+            continue;
+        }
+        const leader = new Id<TypeRow>(primary);
+        const type = new Id<TypeRow>(entry.key);
+        for (let i: uint32 = 0; i < entry.value.names.len(); i += 1) {
+            if (!program.types.argument(leader, i).same(program.types.argument(type, i))) {
+                varying[primary].insert(i);
+            }
+        }
+    }
+    for (const owner of owners) {
+        const positions = varying[families[owner].primary];
+        for (let i: uint32 = 0; i < families[owner].names.len(); i += 1) {
+            if (!positions.contains(i)) {
+                families[owner].fixed.insert(i);
+            }
+        }
     }
 }

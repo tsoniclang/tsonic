@@ -655,3 +655,15 @@ when every dependent open layout has a usable declaration. A member or
 routine can then spell a nested type using the selected family's name
 and its own binders. A closed argument in a nested application retains
 the selected CLR spelling even when another argument has the same type.
+
+For a partially specialized owner, keep fixed field types concrete.
+Constructor arguments, nested applications, receiver methods and
+policy constraints project the same varying owner positions. Compare
+closed source type identities before choosing the printed arguments.
+A spelling shared by two source types is insufficient to fix a binder.
+
+A selected witness for an interface requirement is different from
+a call of a fixed routine. Carry the requirement's occurrence through
+the native call tree. A witness whose receiver has no matching native
+constraint must retain its closed dispatch and force a separate body.
+A stored union descriptor cannot stand in for a value parameter.

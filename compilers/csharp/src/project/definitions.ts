@@ -64,6 +64,9 @@ class Parameters {
         }
         let parts: string[] = [];
         for (let i: uint32 = 0; i < product.names.len(); i += 1) {
+            if (product.fixed.contains(i)) {
+                continue;
+            }
             const arg = program.types.argument(open, i);
             const shape = program.types.at(arg).shape;
             if (is<Variable>(shape)) {
@@ -88,6 +91,10 @@ class Parameters {
         }
         let at = product.names.len();
         for (const slot of product.policies) {
+            if (product.fixed.contains(slot)) {
+                at += 1;
+                continue;
+            }
             const arg = program.types.argument(open, slot);
             const shape = program.types.at(arg).shape;
             if (!program.types.open(arg)) {
@@ -332,6 +339,9 @@ function parameters(
             const variable = row.variables[i];
             if (
                 variable.type.indirect ||
+                (open !== null &&
+                    is<Variable>(program.types.at(open).shape) &&
+                    (variable.type.storage() || variable.type.moveOnly)) ||
                 variable.type.address ||
                 variable.type.stackOnly ||
                 variable.type.keyword === "global::Tsonic.Runtime.UnionLoan" ||
@@ -390,6 +400,9 @@ function expressionNames(program: Program, row: Routine, plan: mut<Parameters>):
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
         const origin = row.expressionTypes[i].origin;
+        if (is<Invoke>(item) && item.requirement !== null) {
+            return false;
+        }
         if (is<Aggregate>(item) && item.receiver !== null) {
             const factory = plan.slots.get(item.receiver);
             if (factory !== null) {
@@ -515,7 +528,7 @@ function memberInputs(
                   : new Id<TypeRow>(origin);
         row.variables[i].type.parameter =
             i === receiver
-                ? product.stem + product.parameters()
+                ? product.stem + product.parameters(true)
                 : (product.applied(program, open, table.products) ?? "");
     }
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
