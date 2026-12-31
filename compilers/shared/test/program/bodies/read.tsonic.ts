@@ -13,7 +13,7 @@ import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodie
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindList } from "../../../src/types/domains/domains.js";
+import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import {
@@ -78,6 +78,15 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
                     const closed = program.types.kind(field.type).same(kindList)
                         ? program.types.argument(field.type, 0)
                         : field.type;
+                    if (program.types.kind(closed).same(kindUnion)) {
+                        for (let n: uint32 = 0; n < program.types.memberCount(closed); n += 1) {
+                            const item = program.types.member(closed, n);
+                            const self = definitions.arm(closed, item);
+                            if (self === null || !self.same(item)) {
+                                throw new Error("Exact arm identity lost");
+                            }
+                        }
+                    }
                     const open = definitions.union(closed);
                     if (open !== null) {
                         appendRow(result, closed.position);

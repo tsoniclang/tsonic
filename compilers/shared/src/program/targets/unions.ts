@@ -23,13 +23,17 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
     const kind = types.kind(source);
     const count = types.memberCount(union);
     let found: TypeId | null = null;
+    let ambiguous = false;
     for (let i: uint32 = 0; i < count; i += 1) {
         const item = types.member(union, i);
+        if (item.same(source)) {
+            return item;
+        }
         const other = types.kind(item);
         const same =
-            kind.same(kindNominal) && other.same(kindNominal)
-                ? types.nominalOwner(source).same(types.nominalOwner(item))
-                : item.same(source);
+            kind.same(kindNominal) &&
+            other.same(kindNominal) &&
+            types.nominalOwner(source).same(types.nominalOwner(item));
         if (
             same ||
             (count === 2 &&
@@ -37,13 +41,12 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
                 (kind.same(kindVariable) || other.same(kindVariable)) &&
                 types.kind(types.member(union, 1 - i)).same(kindAbsence))
         ) {
-            if (found !== null) {
-                return null;
-            }
+            // A later member may still be the exact match.
+            ambiguous = found !== null;
             found = item;
         }
     }
-    return found;
+    return ambiguous ? null : found;
 }
 
 class Images {

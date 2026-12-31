@@ -29,10 +29,6 @@ test("writers can split a definition family without reading its proof rows", () 
         import { is } from "@platform/core";
         import type { RequirementKey } from "@core/storage/key";
         import type { SelectedBody } from "@program/targets/control/bodies";
-        function alternatives(defs: Definitions, closed, member) {
-            const open = defs.union(closed);
-            return open === null ? null : [defs.groups.layout(closed), defs.arm(open, member)];
-        }
         function constraint(program: Program, defs: Definitions, body: SelectedBody, id, n) {
             if (n >= body.expressionCount()) return null;
             const key: RequirementKey | null = defs.requirement(id, body.expressionRef(n));
@@ -42,16 +38,20 @@ test("writers can split a definition family without reading its proof rows", () 
             const type = defs.binding(id, ref);
             if (type === null) return null;
             const shape = program.types.at(type).shape;
-            if (is<Variable>(shape) && !shape.asked) return [shape.declaration.position, shape.position];
-            return null;
+            return is<Variable>(shape) && !shape.asked ? [shape.declaration.position, shape.position] : null;
         }
-        function group(program: Program, selected: Selection, layouts, routines, id) {
+        function group(program: Program, selected: Selection, layouts, routines, id, closed, member) {
             const definitions = new Definitions(program, selected);
             const split: Representatives = definitions.refine(layouts, routines);
-            return [definitions.groups.routine(id), split.routine(id)];
+            const open = definitions.union(closed);
+            const arm = open === null ? null : definitions.arm(open, member);
+            return [definitions.groups.routine(id), split.routine(id), arm, split.layout(closed)];
         }
     `);
     assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
+    const arm = 'import type { ArmPath } from "@program/targets/control/events"; declare const a: ArmPath;';
+    check(arm + "a.type;");
+    assert.throws(() => check(arm + "a.templateStep;"), /unlisted member ArmPath.templateStep/);
     assert.throws(
         () => check('import { ExpressionRef } from "@core/bodies/structure"; new ExpressionRef(owner, 0);'),
         /cannot construct ExpressionRef/,

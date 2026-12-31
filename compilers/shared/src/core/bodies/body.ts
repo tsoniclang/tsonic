@@ -91,12 +91,14 @@ class Recording {
 
 export class TemplateTypes {
     calls: List<InstanceKey | RequirementKey | null>;
+    readonly steps: uint32;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
 
     constructor(source: Body) {
+        this.steps = source.rows.steps.count();
         this.owner = source.rows.owner;
         this.calls = createList<InstanceKey | RequirementKey | null>();
         const result = source.result;

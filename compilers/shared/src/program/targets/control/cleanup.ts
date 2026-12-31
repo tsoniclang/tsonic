@@ -468,18 +468,22 @@ function sameNumber(a: uint32 | null, b: uint32 | null): boolean {
     return a === null ? b === null : b !== null && a === b;
 }
 
-function component(a: Component, b: Component): boolean {
+function component(a: Component, b: Component, template: boolean): boolean {
     if (is<FieldPath>(a)) {
-        return is<FieldPath>(b) && a.type.same(b.type) && a.index === b.index;
+        return is<FieldPath>(b) && a.index === b.index && (template || a.type.same(b.type));
     }
     if (is<ArmPath>(a)) {
-        return is<ArmPath>(b) && a.type.same(b.type);
+        return (
+            is<ArmPath>(b) &&
+            (a.type.same(b.type) ||
+                (template && a.templateStep !== null && b.templateStep !== null && a.templateStep === b.templateStep))
+        );
     }
     if (is<Deref>(a)) {
-        return is<Deref>(b) && a.type.same(b.type);
+        return is<Deref>(b) && (template || a.type.same(b.type));
     }
     if (is<SavedIndex>(a)) {
-        if (!is<SavedIndex>(b) || !a.type.same(b.type) || !sameNumber(a.bound, b.bound)) {
+        if (!is<SavedIndex>(b) || (!template && !a.type.same(b.type)) || !sameNumber(a.bound, b.bound)) {
             return false;
         }
         const left = a.index;
@@ -507,10 +511,19 @@ function component(a: Component, b: Component): boolean {
     return true;
 }
 
-function sameLocation(a: Location, b: Location): boolean {
-    if (rowCount(a.path) !== rowCount(b.path)) {
+function path(a: List<Component>, b: List<Component>, template: boolean): boolean {
+    if (rowCount(a) !== rowCount(b)) {
         return false;
     }
+    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
+        if (!component(rowAt(a, i), rowAt(b, i), template)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameLocation(a: Location, b: Location, template: boolean): boolean {
     const left = a.root;
     const right = b.root;
     if (is<BindingRef>(left)) {
@@ -520,12 +533,7 @@ function sameLocation(a: Location, b: Location): boolean {
     } else if (is<BindingRef>(right) || !left.same(right)) {
         return false;
     }
-    for (let i: uint32 = 0; i < rowCount(a.path); i += 1) {
-        if (!component(rowAt(a.path, i), rowAt(b.path, i))) {
-            return false;
-        }
-    }
-    return true;
+    return path(a.path, b.path, template);
 }
 
 export function sameWork(a: Work, b: Work, template: boolean): boolean {
@@ -534,7 +542,8 @@ export function sameWork(a: Work, b: Work, template: boolean): boolean {
             !is<EndValue>(b) ||
             a.storageOnly !== b.storageOnly ||
             a.mayWait !== b.mayWait ||
-            (template ? !location(a.value, b.value) : !a.type.same(b.type) || !sameLocation(a.value, b.value))
+            (!template && !a.type.same(b.type)) ||
+            !sameLocation(a.value, b.value, template)
         ) {
             return false;
         }
@@ -603,12 +612,10 @@ export function sameInstallation(a: InstallValue | null, b: InstallValue | null,
         return false;
     }
     if (
-        template
-            ? a.frameOccupancy !== null ||
-              b.frameOccupancy !== null ||
-              !points(a.at, b.at) ||
-              !location(a.destination, b.destination)
-            : !samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)
+        (template
+            ? a.frameOccupancy !== null || b.frameOccupancy !== null || !points(a.at, b.at)
+            : !samePoint(a.at, b.at)) ||
+        !sameLocation(a.destination, b.destination, template)
     ) {
         return false;
     }
@@ -880,45 +887,11 @@ export function points(a: Point | null, b: Point | null): boolean {
 
 // Field indices and selectors derive their types from the corresponding root.
 export function components(a: List<Component>, b: List<Component>): boolean {
-    if (rowCount(a) !== rowCount(b)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
-        const x = rowAt(a, i);
-        const y = rowAt(b, i);
-        if (is<FieldPath>(x) && is<FieldPath>(y) && x.index === y.index) {
-            continue;
-        }
-        if (is<Deref>(x) && is<Deref>(y)) {
-            continue;
-        }
-        if (is<SavedIndex>(x) && is<SavedIndex>(y)) {
-            const l = x.index;
-            const r = y.index;
-            const u = x.bound;
-            const v = y.bound;
-            if (
-                (u === null ? v === null : v !== null && u === v) &&
-                (is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r))
-            ) {
-                continue;
-            }
-        }
-        return false;
-    }
-    return true;
+    return path(a, b, true);
 }
 
 export function location(a: Location | null, b: Location | null): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
-    }
-    const l = a.root;
-    const r = b.root;
-    return (
-        (is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r)) &&
-        components(a.path, b.path)
-    );
+    return a === null ? b === null : b !== null && sameLocation(a, b, true);
 }
 
 export function sameDeparture(x: Departure, y: Departure): boolean {

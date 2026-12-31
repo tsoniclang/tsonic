@@ -5,6 +5,8 @@
  * A proved integer operator bound uses ordinary selection. A class witness, including
  * Wrapping, remains a method call. Preserve the selected policy in both views of the body
  * when an open numeric operation closes. Do not reselect from an operator spelling.
+ * Keep the original place steps in order. New projections append fresh
+ * steps and cannot claim an existing arm by their closed payload type.
  * Owns: Substitute a verified body, its places, slots, operations, constants and targets
  * Close an operator requirement at the same point as an explicit copy. Use the evidence of
  * this application. Reuse the two prepared inputs, result and site in the existing scalar or

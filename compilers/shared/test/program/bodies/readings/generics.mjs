@@ -147,6 +147,7 @@ export function writtenDefinitions(api) {
     cleanupDefinitions(api);
     boundDefinitions(api);
     unionDefinitions(api);
+    frameDefinitions(api);
     ambiguousArms(api);
     listDefinitions(api);
     literalDefinitions(api);
@@ -247,8 +248,62 @@ function ambiguousArms(api) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === "count");
     assert.equal(rows.length, 2);
+    for (const row of rows) {
+        api.originalTypes(assembly, selected, row.number);
+    }
     const [left, right] = rows.map(row => groups[groups[0] + 1 + row.definition.owner.position]);
     assert.notEqual(left, right);
+}
+
+// Every tag test and projection has to name the arm from the same open
+// declaration. Closing over a parameter must not conflate it with a field
+// of a fixed type, even when one of the actuals happens to be that type.
+function frameDefinitions(api) {
+    const source = `
+        class Plain { start: int32; constructor(n: int32) { this.start = n; } }
+        class Active<K, V> implements Copy {
+            item: int32;
+            constructor(n: int32) { this.item = n; }
+        }
+        class Waiting<K, V> {
+            item: int32;
+            constructor(n: int32) { this.item = n; }
+        }
+        type Frame<K,V> = Plain | Active<K,V> | Waiting<K,V>;
+        function readFrame<K,V>(frame: Frame<K,V>): int32 {
+            if (is<Plain>(frame)) { return frame.start; }
+            if (is<Active<K,V>>(frame)) { return frame.item; }
+            return frame.item;
+        }
+        function keep<K,V>(frame: Active<K,V>, flag: boolean): Active<K,V> | null {
+            return flag ? null : frame;
+        }
+        function present<K,V>(frame: Active<K,V> | null): int32 {
+            if (frame === null) { return 0; }
+            return frame.item;
+        }
+        function score<T>(value: T, n: int32): int32 { return n; }
+        function forward<T>(value: T, n: int32): int32 { return score<T>(value,n); }
+        export function run(): int32 {
+            const first = new Active<int32,int32>(3);
+            const last = new Waiting<boolean,string>(5);
+            const second = new Active<boolean,string>(7);
+            const a = readFrame<int32,int32>(first) + readFrame<boolean,string>(last);
+            const b = present<int32,int32>(keep<int32,int32>(first,false)) + present<boolean,string>(keep<boolean,string>(second,true));
+            return forward<int32>(1,a) + forward<boolean>(true,b) + forward<string>("text",2);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    for (const name of ["readFrame", "present", "keep", "score", "forward"]) {
+        const calls = rows.filter(row => row.definition.name === name);
+        assert.equal(calls.length, name === "score" || name === "forward" ? 3 : 2, name);
+        assert.equal(new Set(calls.map(row => groups[1 + row.number])).size, 1, name);
+    }
 }
 
 function unionDefinitions(api) {
