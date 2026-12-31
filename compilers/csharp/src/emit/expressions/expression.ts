@@ -421,8 +421,10 @@ export function writeConditional(
     if (stored || !frame.routine.expressionTypes[first].listForm.isEmpty()) {
         frame.type = frame.routine.expressionTypes[first];
     }
-    const places = !stored && (writable || (addressable(source, node.yes) &&
-        addressable(source, node.no) && !frame.type.union && !frame.type.view));
+    const places =
+        !stored &&
+        (writable ||
+            (addressable(source, node.yes) && addressable(source, node.no) && !frame.type.union && !frame.type.view));
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
         choice.byRef = places;

@@ -393,7 +393,13 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     // A consumed value lent for this call is the backing. Its whole
     // place can name a transfer slot with no separate declaration.
     const consumed = is<MoveValue>(use.access) && use.mode.read() && use.save === null;
-    if (independent || constant || consumed || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
+    if (
+        independent ||
+        constant ||
+        consumed ||
+        is<CopyValue>(use.access) ||
+        (whole === null && !named && (temporary || choice))
+    ) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;
