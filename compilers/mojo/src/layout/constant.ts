@@ -8,7 +8,6 @@ import { Cleanup } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
-import { rowAt, rowCount } from "@platform/list";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
@@ -47,15 +46,14 @@ export class Bits {
     private tags: Uint32Vector;
     private texts: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
+    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes, definitions: Uint32Vector) {
         this.others = zeros(program.types.count());
         this.tags = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
-            const type = rowAt(selection.facts.demand, i).subject;
-            if (!is<Id<TypeRow>>(type)) {
+        for (let position: uint32 = 0; position < definitions.count(); position += 1) {
+            if (definitions.at(position) === 0) {
                 continue;
             }
-            const position = type.position;
+            const type = new Id<TypeRow>(position);
             if (boxes.has(type) || !simple(program, type)) {
                 this.others.replace(position, 1);
             }

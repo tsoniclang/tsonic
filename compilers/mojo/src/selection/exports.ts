@@ -91,7 +91,7 @@ export class OutputOrder {
             const row = rowAt(selection.facts.demand, i);
             const key = row.subject;
             if (is<Id<TypeRow>>(key)) {
-                if (types.at(key.position) !== 0) {
+                if (row.reason !== "Type" || types.at(key.position) !== 0) {
                     continue;
                 }
                 types.replace(key.position, 1);

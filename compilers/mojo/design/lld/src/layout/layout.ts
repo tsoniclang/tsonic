@@ -42,7 +42,13 @@ export class Layout {
 
     readonly native: NativeCalls;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        externals: owned<NativeCalls>,
+        order: Uint32Vector,
+        definitions: Uint32Vector,
+    ) {
         design();
     }
 

@@ -183,7 +183,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (is<Refusal>(functions)) {
         return refused(functions);
     }
-    const layout = new Layout(program, selection, functions.calls(), order.bodies);
+    const layout = new Layout(program, selection, functions.calls(), order.bodies, order.types);
     const conflict = checkPublic(program, order);
     if (conflict !== null) {
         return refused(conflict);

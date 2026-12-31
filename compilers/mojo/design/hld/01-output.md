@@ -273,6 +273,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         structure.test.mjs
       output/
         control.test.mjs      output and behavior of ordinary control
+        names.test.mjs        grouped imports, authored aliases and native clients in both naming modes
         positions.test.mjs    positions across calls, suspension and restoration
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations

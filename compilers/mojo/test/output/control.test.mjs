@@ -418,21 +418,36 @@ export function main(): void {
 `;
     const input = { "main.ts": source };
     const app = await emitInstalled("index-alternatives", input);
-    const home = "tsonic_program/@tsonic/common/index";
-    const code = generated(app) + generated(app, "tsonic_types") + generated(app, home);
-    const names = new Set([...code.matchAll(/\bstruct (Index[24])\(/g)].map(found => found[1]));
-    assert.equal(names.size, 2);
-    for (const name of names) {
-        assert.equal(code.split("struct " + name + "(").length, 2);
-        assert.ok(code.includes(".payload.isa[" + name + "]()"));
+    const home = "tsonic_program/tsonic/common/index";
+    const client = generated(app);
+    const definitions = generated(app, home);
+    const types = generated(app, "tsonic_types");
+    // Index_2 owns Index2 here. The two closed imports must keep distinct local bindings.
+    assert.match(client, /^struct Index2\(/m);
+    const imports = client.match(/^from tsonic_program\.tsonic\.common\.index import (.*)$/m)?.[1];
+    assert.ok(imports);
+    const locals = new Set();
+    for (const name of ["Index2", "Index4"]) {
+        assert.equal(definitions.split("struct " + name + "(").length, 2);
+        assert.ok(types.includes(".payload.isa[" + name + "]()"));
+        const found = imports
+            .split(", ")
+            .map(item => item.split(" as "))
+            .find(([remote]) => remote === name);
+        assert.ok(found);
+        const local = found[1] ?? name;
+        assert.notEqual(local, "Index2");
+        assert.ok(client.includes(".payload.isa[" + local + "]()"));
+        locals.add(local);
     }
-    assert.doesNotMatch(code, /\.words/);
+    assert.equal(locals.size, 2);
+    assert.doesNotMatch(client + types + definitions, /\.words/);
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
     const library = await emitInstalled("index-library", input, ["read", "flag"]);
-    const types = generated(library, "tsonic_types");
-    assert.match(types, /struct Uint32OrIndex4OrIndex2\(.*\):\s+var payload: Variant\[UInt32, Index4, Index2\]/);
+    const libraryTypes = generated(library, "tsonic_types");
+    assert.match(libraryTypes, /struct Uint32OrIndex4OrIndex2\(.*\):\s+var payload: Variant\[UInt32, Index4, Index2\]/);
     assert.match(generated(library, home), /struct Index[24]\(.*\):\s+var at: UInt32/);
 });
 

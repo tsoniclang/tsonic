@@ -1,3 +1,4 @@
+/** [lld] Rules 36, 38, 40 and 78. Only a TypeRow whose demand reason is Type marks a definition and can request its native provider. A more specific use does not consume a later Type row. Supply this single bit set to module selection and storage layout. */
 import { Spelling } from "./spelling.js";
 /** [lld]
  * Owns: Entry selection and stable ordering of reached declarations.

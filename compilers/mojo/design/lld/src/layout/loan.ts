@@ -1,3 +1,5 @@
+/** [lld] Seed storage facts from the selected definition bits. Do not reinterpret other demand subjects as definitions. Propagate through the existing place graph. */
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld]
  * Owns: Native pointer, view and independent scalar representation.
  * Excludes: Inferring loan escape from native use.
@@ -6,7 +8,6 @@
 import { design } from "../../design.js";
 import type { Graph } from "@base/order/graph";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -48,7 +49,7 @@ export function loanForm(program: Program, type: TypeId, change: boolean): LoanF
 }
 
 export class Loans {
-    constructor(program: Program, selection: Selection, places: Graph) {
+    constructor(program: Program, definitions: Uint32Vector, places: Graph) {
         design();
     }
 

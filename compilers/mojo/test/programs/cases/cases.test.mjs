@@ -326,9 +326,10 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     ];
     const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
     const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
-    const frame = text.match(/struct run_frame\(Suspended\):[\s\S]*?\n\n\n/)?.[0] ?? "";
+    const frame = text.match(/^struct RunFrame\(Suspended\):\n(?:[ \t].*\n|\n)+/m)?.[0] ?? "";
     // The three counters live over a wait, and each is a plain field.
-    assert.equal([...frame.matchAll(/^    var local_\d+: Int32$/gm)].length, 3);
+    const counters = [...frame.matchAll(/^    var (\w+): Int32$/gm)].map(match => match[1]);
+    assert.deepEqual(counters.sort(), ["inner", "outer", "total"]);
     const waits = [...frame.matchAll(/\.attach\(self\.base\.head, (\d+), [^\n]*return stepwaits/g)].map(
         match => match[1],
     );

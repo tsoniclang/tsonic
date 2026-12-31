@@ -25,7 +25,7 @@ function kernel(name, title, source, inspect, options = []) {
         const made = run(project, "build", ...options);
         assert.equal(made.code, 0, made.errors);
         const root = join(project, "out/mojo/tsonic_program");
-        const module = (packageName + "@" + version + ":node_modules/" + packageName).replaceAll(".", "_");
+        const module = "tsonic/gpu";
         inspect(
             await readFile(join(root, module, "core.mojo"), "utf8"),
             await readFile(join(root, "project/main.mojo"), "utf8"),
@@ -328,7 +328,7 @@ export async function main(): Task<void> {
 }
 `,
     core => {
-        assert.match(core, /copymaybe\(placeas\[main_captures/);
+        assert.match(core, /copymaybe\(placeas\[MainCaptures/);
     },
 );
 

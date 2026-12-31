@@ -494,12 +494,12 @@ test("a short float interpolation uses no heap blocks", async context => {
         output.folder,
         "number.mojo",
         `from std.ffi import external_call
-from tsonic_program.project.main import floatText
+from tsonic_program.project.main import ${output.symbol("floatText")}
 
 def main():
     var value = Float64(external_call["tsonic_unknown", Int](125)) / 10.0
     var before = external_call["tsonic_blocks_made", Int]()
-    var result = floatText(value)
+    var result = ${output.symbol("floatText")}(value)
     var made = external_call["tsonic_blocks_made", Int]() - before
     print(made, result)
 `,

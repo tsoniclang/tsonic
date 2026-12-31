@@ -120,7 +120,13 @@ export class Layout {
     readonly native: NativeCalls;
     private readonly foreign: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        externals: owned<NativeCalls>,
+        order: Uint32Vector,
+        definitions: Uint32Vector,
+    ) {
         this.selected = selection;
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
@@ -130,7 +136,7 @@ export class Layout {
         this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection, environments);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, selection, places, boxes);
+        const bits = new Bits(program, selection, places, boxes, definitions);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
@@ -141,7 +147,7 @@ export class Layout {
             }
         }
         this.parameters = move(parameters);
-        this.loans = new Loans(program, selection, places);
+        this.loans = new Loans(program, definitions, places);
         this.places = move(places);
         this.views = new Views(program, selection);
         this.native = move(externals);
