@@ -547,3 +547,16 @@ function conversion to a wider parameter would wrap the job in a
 callable enum whose payload still expects the original function.
 Keep the supplied value in its original representation during operand
 evaluation, including any temporary needed by a deferred loan.
+
+
+The selected `Invocation.scopedWorker` is the entry for an accepted
+receiver-bound job that needs an executor. Run that entry on the new
+thread, where it establishes the worker's own executor. The submitting
+executor never crosses the thread boundary. An absent entry keeps the
+direct invocation. In either case a refused job never starts a worker.
+
+Check direct access to an executor slot, access through a helper, a nested
+worker and a plain sibling. The enclosing slot must survive both joins.
+Check a counted capture on success, worker failure and refusal. A group
+reference cannot outlive its scope, so exercise the refusal operation
+directly as well as checking that a closed group cannot be used.

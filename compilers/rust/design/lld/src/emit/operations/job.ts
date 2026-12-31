@@ -19,7 +19,9 @@ export function receiverJob(program: Program, id: ExternalId, position: uint32):
 }
 
 /** [lld] Return the final native job for a written input bound to its receiver.
- * Use the supplied callable form, including a saved Send pointer. Return null for ordinary delivery. */
+ * Use the supplied callable form, including a saved Send pointer. For a selected scoped worker,
+ * retain the bounded callable as its owned input and record the worker routine and failure fact.
+ * Only a direct submission can unpack a written closure into a record. Return null for ordinary delivery. */
 export function jobAt(
     frame: mut<Frame>,
     page: Source,
