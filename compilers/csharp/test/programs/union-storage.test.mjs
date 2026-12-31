@@ -240,6 +240,42 @@ export function main(): void {
     assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
+test("fault sites retain escaped paths across 256-row groups and a change of source", () => {
+    const cwd = temporaryDirectory("fault paths ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    const checks = Array.from({ length: 260 }, () => "    sum += xs[i];");
+    writeFileSync(
+        join(cwd, "src/réad.ts"),
+        `export function many(xs: int32[], i: uint32): int32 {
+    let sum: int32 = 0;
+${checks.join("\n")}
+    return sum;
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { many } from "./réad";
+function here(xs: int32[], i: uint32): int32 { return xs[i]; }
+export function main(): void {
+    const xs: int32[] = [1];
+    if (many(xs, 0) !== 260 || here(xs, 0) !== 1) throw new Error("index");
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const folder = join(cwd, "out/csharp/generated");
+    const tables = readdirSync(folder)
+        .filter(name => /^Sites(?:_\d+)?\.cs$/.test(name))
+        .map(name => readFileSync(join(folder, name), "utf8"))
+        .join("\n");
+    const rows = [...tables.matchAll(/(\d+)U => new\(\d+U, (\d+)U, "([^"]+)", (\d+)U, \d+U\)/g)];
+    assert.ok(rows.every(row => row[1] === row[2]));
+    assert.ok(rows.some(row => row[3].endsWith("src/main.ts") && row[4] === "2"));
+    const lines = new Set(rows.filter(row => row[3].endsWith("src/r\\U000000E9ad.ts")).map(row => Number(row[4])));
+    for (let i = 0; i < checks.length; ++i) assert.ok(lines.has(i + 3), "missing site for line " + (i + 3));
+});
+
 test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
     const cwd = temporaryDirectory("fault origins ");
     mkdirSync(join(cwd, "src"));
