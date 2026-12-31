@@ -6,9 +6,9 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { numberedName } from "@base/text/digits";
 import { type Binding } from "../tree/binding.js";
-import { intrinsicRoot } from "../tree/intrinsic.js";
+import { concat } from "../platform/format.js";
 import type { Tree } from "../tree/tree.js";
-import { bindingName, memberName } from "./words.js";
+import { bindingName, escaped, memberName } from "./words.js";
 
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
 export class Names {
@@ -79,10 +79,6 @@ export class Names {
         if (this.counts.at(base) !== 1 || this.taken.at(base) !== 0) {
             return false;
         }
-        const wanted = this.words.key(base);
-        if (!bindingName(wanted) || intrinsicRoot(wanted)) {
-            return false;
-        }
         this.reserve(id, base);
         return true;
     }
@@ -136,17 +132,14 @@ export class Names {
             const id = this.open.at(i);
             const row = tree.bindings.at(id);
             const wanted = memberName(row.wanted) ? row.wanted : "value";
-            const base = this.word(wanted);
+            const prefix = escaped(wanted);
+            const spelling = prefix ?? (tree.needsRoot(wanted, row.routine) ? concat("_", wanted) : wanted);
+            const base = this.word(spelling);
             this.bases.append(base);
             this.numbers.append(this.next.at(base));
             const count = this.counts.at(base);
             this.counts.replace(base, count + 1);
-            if (
-                row.firstSuffix === null &&
-                this.available(tree, row, base) &&
-                bindingName(wanted) &&
-                !intrinsicRoot(wanted)
-            ) {
+            if (row.firstSuffix === null && this.available(tree, row, base) && spelling === wanted) {
                 this.reserve(id, base);
             }
         }
@@ -160,7 +153,7 @@ export class Names {
             }
             for (let j: uint32 = 0; j < alternatives.count; j += 1) {
                 const choice = tree.spellings.at(tree.spellings.item(alternatives, j));
-                if (!bindingName(choice) || intrinsicRoot(choice)) {
+                if (!bindingName(choice) || tree.needsRoot(choice, tree.bindings.at(id).routine)) {
                     continue;
                 }
                 const word = this.word(choice);

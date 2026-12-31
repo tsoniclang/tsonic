@@ -120,7 +120,11 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
         const method = new Id<InstanceKey>(cursor - 1);
         const inside = routineSource(program, layout, method.position);
         const body = routineOf(link, program, inside, method);
-        methods.append(link.tree.methods.add(new Method(layout.classes.name(method), body)));
+        const name = layout.classes.name(method);
+        if (name === null) {
+            link.tree.requireRoot("Symbol");
+        }
+        methods.append(link.tree.methods.add(new Method(name, body)));
     }
     const properties = link.tree.properties.run(fields);
     const members = link.tree.methods.run(methods);
@@ -199,7 +203,7 @@ export function emitModule(
     runtime: mut<RuntimeFiles>,
 ): Tree | Refusal | InternalError {
     const module: borrow<OutputModule> = links.modules.at(file);
-    let link = new Link(program, links, file);
+    let link = new Link(program, links, file, layout.selection.facts.names);
     const exports = links.exports(file);
     try {
         writeAll(link, program, layout, module, exports);

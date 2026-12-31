@@ -122,7 +122,7 @@ function signature(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: J
     const direct = !shared && bindingName(row.name);
     let name = local;
     if (!shared && !direct) {
-        const word = claim(d.locals, "entry");
+        const word = claim(d.locals, row.name);
         name = d.locals.key(word);
     }
     if (direct) {

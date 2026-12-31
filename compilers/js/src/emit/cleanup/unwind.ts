@@ -3,7 +3,6 @@ import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
-import { machineFree } from "../../runtime/catalog.js";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -313,10 +312,6 @@ function releaseResource(
     }
     const payload = shape.payload;
     const carrier = types.program.types.carrier(type);
-    if (carrier !== null && carrierBlock.same(carrier.kind)) {
-        const free = link.invoke1(machineFree, value);
-        return one(link.tree, new Evaluate(free));
-    }
     if (carrier !== null && carrierUnsafeCell.same(carrier.kind) && payload !== null) {
         if (!types.layout.releasing.has(payload)) {
             return new IdList<Statement>();
@@ -325,6 +320,7 @@ function releaseResource(
         return one(link.tree, new Evaluate(call));
     }
     if (
+        (carrier !== null && carrierBlock.same(carrier.kind)) ||
         shape.library.same(librarySequence) ||
         shape.library.same(libraryAsyncSequence) ||
         shape.library.same(libraryTask)
