@@ -46,7 +46,13 @@ export class Installation implements ImplicitlyCopyable {
     readonly empty: boolean;
     // A planned optional that no old end on this path has consumed yet.
     readonly optional: TypeId | null;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, optional: TypeId | null) {
+    constructor(
+        place: ExpressionId,
+        value: ExpressionId,
+        pointer: uint32 | null,
+        empty: boolean,
+        optional: TypeId | null,
+    ) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
