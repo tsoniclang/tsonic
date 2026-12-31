@@ -68,7 +68,7 @@ async function pending(): Task<void> {
 }
 export function run(): void { const task = pending(); }`;
     assert.equal(observed(task), "fails");
-    assert.equal(observed(task.replace("throw e;", "")), "quiet");
+    assert.equal(observed(task.replace("catch (e) { throw e; }", "catch {}")), "quiet");
 });
 
 test("sharing the inner finalizer emits one unconditional end per local value and exit", () => {
@@ -231,7 +231,7 @@ export function run(): void { const t = make(); }`,
 test("an inner close failure ends earlier root owners before losing a return", () => {
     for (const code of [
         "{ const it = start(); try { return new K(); } finally {} }",
-        "try { const it = start(); return new K(); } finally {}",
+        '{ const it = start(); try { throw new Error("body"); } catch { return new K(); } finally {} }',
     ]) {
         assert.equal(
             observed(

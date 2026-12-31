@@ -620,16 +620,22 @@ test("an error override inside a closing generator enters the outer finalizer an
         }
     `)();
     const outer = body.named("protected")[0].value.finalizer;
-    const answer = leaveEvent(body, "ThrowValue").outcomes.value;
-    assert.deepEqual(answer.context, { waiting: [], closing: [] });
-    const path = answer.left.value.transfer;
-    assert.equal(api.variantReason(path.pending.reason), "Raise");
-    assert.deepEqual(path.arrival.value.body, outer);
-    const active = enteredAt(body, path.arrival);
-    assert.deepEqual(active.waiting[0].pending, path.pending);
-    assert.deepEqual(active.waiting[0].resume, path.continuation);
-    assert.equal(path.continuation.length, 1);
-    assert.equal(api.variantArrival(path.continuation[0]), "Finish");
+    const answers = leaveEvent(body, "ThrowValue").outcomes.value;
+    assert.equal(answers.length, 2);
+    const incoming = answers.map(answer => api.variantReason(answer.context.waiting[0].pending.reason));
+    assert.deepEqual(incoming.sort(), ["Closing", "Normal"]);
+    for (const answer of answers) {
+        const path = answer.left.value.transfer;
+        const closing = api.variantReason(answer.context.waiting[0].pending.reason) === "Closing";
+        assert.equal(api.variantReason(path.pending.reason), closing ? "Closing" : "Raise");
+        assert.ok(path.pending.payload);
+        assert.deepEqual(path.arrival.value.body, outer);
+        const active = enteredAt(body, path.arrival);
+        assert.deepEqual(active.waiting[0].pending, path.pending);
+        assert.deepEqual(active.waiting[0].resume, path.continuation);
+        assert.equal(path.continuation.length, 1);
+        assert.equal(api.variantArrival(path.continuation[0]), "Finish");
+    }
 });
 
 test("a break local to a finalizer preserves the pending return", () => {

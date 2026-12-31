@@ -64,6 +64,7 @@ export class Frame {
     samples: Map<string, uint32>;
     performed: uint32 | null;
     nextLabel: uint32;
+    displacedExit: uint32 | null;
     switches: uint32[];
     protectedScopes: Set<uint32>;
     waiting: Map<uint32, uint32>;
@@ -117,6 +118,7 @@ export class Frame {
         this.samples = new Map<string, uint32>();
         this.performed = null;
         this.nextLabel = 0;
+        this.displacedExit = null;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
         this.readers = [];

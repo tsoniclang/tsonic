@@ -59,7 +59,7 @@ function resumptions(code: Verified): Uint32Vector {
 }
 
 // Propagate the slot that reaches the caller backwards over the possible
-// continuations. A new return in a finalizer has its own starting route.
+// continuations. A finalizer that always fails cannot deliver the slot.
 function returns(code: Verified): Uint32Vector {
     const resumed = resumptions(code);
     const count = code.routeCount();

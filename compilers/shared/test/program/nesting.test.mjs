@@ -784,8 +784,8 @@ test("a return, break or continue cannot leave a finally block", () => {
             let total = 0;
             try { if (n < 0) return -1; }
             finally {
-                const add = (): void => { if (total > 4) return; total += 1; };
-                add();
+                const add = (value: int32): int32 => { if (value > 4) return value; return value + 1; };
+                total = add(total);
                 outer: while (total < n) {
                     for (let i = 0; i < 3; i += 1) {
                         if (i === 1) continue;
@@ -798,7 +798,7 @@ test("a return, break or continue cannot leave a finally block", () => {
             return total;
         }
         export function* stream(): Sequence<int32> {
-            try { yield 1; throw new Error("x"); } catch { yield 2; } finally { const done = 1; }
+            try { yield 1; throw new Error("x"); } catch { yield 2; } finally {}
         }
         export function fails(): int32 {
             try { return 1; } finally { throw new Error("end"); }

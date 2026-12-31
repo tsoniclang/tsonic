@@ -625,13 +625,13 @@ test("narrower fallback, distinct conditional arms and conditional store own the
     armConversion(store, assignment.kind.value.value);
 });
 
-test("a protected region records an offer in each child that yields", () => {
+test("raw protected children leave both offer decisions to selection", () => {
     const program = candidate(
-        'export function* run(on: owned<boolean>): Sequence<int32> { try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } finally { const done = 1; } }',
+        'export function* run(on: owned<boolean>): Sequence<int32> { try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } finally {} }',
     );
     const code = program.rows.instances.facts.find(row => row.name === "run").code;
     const block = code.body.rows.state.value.statements.find(row => row.kind.value.finalizer);
-    assert.deepEqual([block.kind.value.offers.body, block.kind.value.offers.handler], [true, true]);
+    assert.deepEqual([block.kind.value.offers.body, block.kind.value.offers.handler], [false, false]);
 });
 
 test("raw protected children cannot claim a selected offer", () => {

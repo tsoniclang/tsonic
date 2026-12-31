@@ -55,7 +55,7 @@ function paths(wait) {
                 for (const outer of [false, true]) {
                     calls.push({
                         call: "run",
-                        with: [index, handled, inner, outer],
+                        with: [index, Number(handled), Number(inner), Number(outer)],
                         gives: expected(exit, handled, wait, inner, outer),
                     });
                 }
@@ -105,9 +105,9 @@ ${wait ? "async " : ""}function work(${params}): ${wait ? "Task<Item>" : "Item"}
     }
     return new Item(15);
 }
-export ${wait ? "async " : ""}function run(${params}): ${wait ? "Task<int32[]>" : "int32[]"} {
+export ${wait ? "async " : ""}function run(mode: int32, handle: int32, first: int32, last: int32): ${wait ? "Task<int32[]>" : "int32[]"} {
     try {
-        const result = ${wait ? "await " : ""}work(mode, handle, first, last);
+        const result = ${wait ? "await " : ""}work(mode, handle !== 0, first !== 0, last !== 0);
         record(14);
     } catch (e) {
         record(e.message === "outer" ? 13 : e.message === "inner" ? 12 : e.message === "body" ? 11 : 0);

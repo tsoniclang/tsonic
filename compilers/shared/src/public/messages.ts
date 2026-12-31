@@ -310,12 +310,6 @@ function groupL(code: string): string {
     if (code === "LINK11") {
         return "A target describes only the names that a program asks for, so export * cannot pass on all names of its module. Name them, as in export { File } from.";
     }
-    if (code === "FINALLY01") {
-        return "A return, break or continue cannot leave a finally block.";
-    }
-    if (code === "FINALLY02") {
-        return "A finally block cannot yield a value.";
-    }
     if (code === "LOOP01") {
         return "This jump has no enclosing loop in the current function.";
     }
@@ -580,6 +574,12 @@ function groupT(code: string): string {
 }
 
 function groupF(code: string): string {
+    if (code === "FINALLY01") {
+        return "A return, break or continue cannot leave a finally block.";
+    }
+    if (code === "FINALLY02") {
+        return "A finally block cannot yield a value.";
+    }
     if (code === "FIELD01") {
         return "Initialize every field on each successful constructor path.";
     }

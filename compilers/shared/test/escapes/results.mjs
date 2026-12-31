@@ -14,23 +14,35 @@ function see(b: Bad): void { }
 function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error("sequence"); } }
 `;
 
-// The return, and what fails on its way out. `d` gives the next digit.
+// A value in a protected body can be returned. In cleanup consume it
+// locally and fail, preserving the same operand and release obligations.
+const deliver = value => `return ${value};`;
+const replace = value => `take(${value}); throw new Error("again");`;
 const leaves = [
-    ["task beside it", d => `const t = start(); return new R(l, ${d()});`],
+    ["task beside it", (d, finish) => `const t = start(); ${finish(`new R(l, ${d()})`)}`],
     [
         "task outside of a loop",
-        d => `const t = start(); while (true) { const m = new R(l, ${d()}); return new R(l, ${d()}); }`,
+        (d, finish) => `const t = start(); while (true) { const m = new R(l, ${d()}); ${finish(`new R(l, ${d()})`)} }`,
     ],
-    ["task inside of a scope", d => `const m = new R(l, ${d()}); { const t = start(); return new R(l, ${d()}); }`],
-    ["temporary", d => `const t = start(); return pass(start(), new R(l, ${d()}));`],
+    [
+        "task inside of a scope",
+        (d, finish) => `const m = new R(l, ${d()}); { const t = start(); ${finish(`new R(l, ${d()})`)} }`,
+    ],
+    ["temporary", (d, finish) => `const t = start(); ${finish(`pass(start(), new R(l, ${d()}))`)}`],
     [
         "sequence",
-        d =>
-            `for (const x of steps()) { const m = new R(l, ${d()}); return new R(l, ${d()}); } throw new Error("no step");`,
+        (d, finish) =>
+            `for (const x of steps()) { const m = new R(l, ${d()}); ${finish(`new R(l, ${d()})`)} } throw new Error("no step");`,
     ],
-    ["drop method", d => `const b = new Bad(); return new R(l, ${d()});`],
-    ["closure", d => `const b = new Bad(); const g = move((): void => see(b)); return new R(l, ${d()});`],
-    ["on one path", d => `const t = start(); if (n > 0) { return new R(l, ${d()}); } return new R(l, ${d()});`],
+    ["drop method", (d, finish) => `const b = new Bad(); ${finish(`new R(l, ${d()})`)}`],
+    [
+        "closure",
+        (d, finish) => `const b = new Bad(); const g = move((): void => see(b)); ${finish(`new R(l, ${d()})`)}`,
+    ],
+    [
+        "on one path",
+        (d, finish) => `const t = start(); if (n > 0) { ${finish(`new R(l, ${d()})`)} } ${finish(`new R(l, ${d()})`)}`,
+    ],
 ];
 
 // What the region has beside the return.
@@ -40,29 +52,31 @@ const besides = [
     ["owner on some paths", (d, i) => `const o${i} = new R(l, ${d()}); if (n > 0) { take(move(o${i})); } `],
 ];
 
-const fixedFinally = text => text.replaceAll(/return new R\(l, [^;]+\);/g, 'throw new Error("again");');
-
 // How the error of `inner` leads to `next`.
 const steps = [
-    ["handler", (inner, next) => `try { ${inner} } catch { ${next} }`],
-    ["finalizer", (inner, next) => `try { ${inner} } finally { ${fixedFinally(next)} }`],
-    ["behind", (inner, next) => `try { ${inner} } catch { } ${next}`],
+    ["handler", (inner, next) => `try { ${inner} } catch { ${next(deliver)} }`],
+    ["finalizer", (inner, next) => `try { ${inner} } finally { ${next(replace)} }`],
+    ["behind", (inner, next) => `try { ${inner} } catch { } ${next(deliver)}`],
     [
         "rounds",
-        (inner, next) => `for (let i: int32 = 0; i < 2; i += 1) { try { ${inner} } catch { continue; } } ${next}`,
+        (inner, next) =>
+            `for (let i: int32 = 0; i < 2; i += 1) { try { ${inner} } catch { continue; } } ${next(deliver)}`,
     ],
-    ["region in a finalizer", (inner, next) => `try { ${inner} } finally { try { ${fixedFinally(next)} } catch { } }`],
+    ["region in a finalizer", (inner, next) => `try { ${inner} } finally { try { ${next(replace)} } catch { } }`],
     [
         "region in a handler",
-        (inner, next, d) => `try { ${inner} } catch { try { ${next} } catch { } } return new R(l, ${d()});`,
+        (inner, next, d) => `try { ${inner} } catch { try { ${next(deliver)} } catch { } } return new R(l, ${d()});`,
     ],
-    ["handler and finalizer", (inner, next, d) => `try { ${inner} } catch { ${next} } finally { mark(l, ${d()}); }`],
+    [
+        "handler and finalizer",
+        (inner, next, d) => `try { ${inner} } catch { ${next(deliver)} } finally { mark(l, ${d()}); }`,
+    ],
 ];
 
 const ends = [
-    ["return", d => `return new R(l, ${d()});`],
+    ["return", (d, leave, finish) => finish(`new R(l, ${d()})`)],
     ["throw", () => 'throw new Error("again");'],
-    ["failed return", (d, leave) => leave(d)],
+    ["failed return", (d, leave, finish) => leave(d, finish)],
 ];
 
 function text(chain, leave, beside, end, fixture) {
@@ -70,9 +84,9 @@ function text(chain, leave, beside, end, fixture) {
         names = 0;
     const more = () => beside(d, (names += 1));
     const d = () => (digit = (digit % 9) + 1);
-    let body = more() + leave(d);
+    let body = more() + leave(d, deliver);
     chain.forEach(([, step], i) => {
-        const next = i + 1 === chain.length ? end(d, leave) : more() + leave(d);
+        const next = finish => (i + 1 === chain.length ? end(d, leave, finish) : more() + leave(d, finish));
         body = step(body, next, d);
         // The next region is around this one, and has something of its own.
         if (i + 1 < chain.length) {

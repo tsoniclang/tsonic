@@ -34,11 +34,9 @@ export function protectedOffers(api) {
     const both = [true, true];
     for (const [code, expected] of [
         ['try { try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } } finally {}', [bodyOnly, both]],
-        [
-            'try { if (on) throw new Error("x"); } catch { yield 2; } try {} finally { const done = 1; }',
-            [handlerOnly, none],
-        ],
+        ['try { if (on) throw new Error("x"); } catch { yield 2; } try {} finally {}', [handlerOnly, none]],
         ['try { throw new Error("x"); } catch { try { yield 5; } finally {} } finally {}', [handlerOnly, bodyOnly]],
+        ['try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } finally {}', [both]],
         ["try { if (false) yield 1; } finally {} yield 2;", [none]],
         ["try {} catch { yield 2; } yield 3;", [none]],
         ["try { yield* items(); } finally {}", [bodyOnly]],

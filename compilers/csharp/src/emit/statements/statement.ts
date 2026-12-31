@@ -651,23 +651,32 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const value: borrow<Use | null> = node.value;
     const byRef = !frame.routine.result.refReturn.isEmpty();
     let branched = false;
+    let displaced = false;
     let index: uint32 | null = null;
+    const output = source.body.signature.result.type;
+    const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
     if (value !== null) {
         if (source.program.types.kind(source.body.expression(value.expression).type).same(kindNever)) {
             const operation = writeUse(frame, source, value);
             finishNever(frame, operation);
             return;
         }
-        const output = source.body.signature.result.type;
-        const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
-        const direct = byRef && value.save === null;
+        // Only a surviving return participates in result inference. A different
+        // operand can still own a value and must execute before the finalizer.
+        const exit = eventAt(source.body, node.leave);
+        displaced =
+            source.body.expression(value.expression).type.position !== target.position &&
+            exit.reachable &&
+            exit.at(0).delivered === null;
+        const direct = !displaced && byRef && value.save === null;
         frame.returnPlace = direct ? value.expression.position : null;
-        const evaluated =
-            frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
-                ? writeUnionLoan(frame, source, value)
-                : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
-                  ? writeStoredLoan(frame, source, value)
-                  : writeInto(frame, source, value, target);
+        const evaluated = displaced
+            ? writeUse(frame, source, value)
+            : frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
+              ? writeUnionLoan(frame, source, value)
+              : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
+                ? writeStoredLoan(frame, source, value)
+                : writeInto(frame, source, value, target);
         branched = direct && frame.returnPlace === null;
         frame.returnPlace = null;
         if (!eventAt(source.body, value.handoff).reachable) {
@@ -688,7 +697,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         }
     }
     const mode = source.body.signature.result.mode;
-    const access = byRef ? (mode.read() ? "in " : "ref ") : "";
+    const access = byRef && !displaced ? (mode.read() ? "in " : "ref ") : "";
     const result = leaving(frame, source, node, index, access);
     if (branched) {
         if (result === null || index === null || result !== index) {
@@ -698,6 +707,22 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     }
     if (is<SequenceBody | AsyncSequence>(source.body.form)) {
         frame.emit(new Yield(null));
+    } else if (displaced) {
+        if (result !== null) {
+            discard(frame, result);
+        }
+        if (source.program.types.kind(target).same(kindVoid) || source.program.types.kind(target).same(kindNever)) {
+            frame.emit(new Return(null, false));
+        } else {
+            // Leave the try without raising a spurious error in its own handler.
+            let label = frame.displacedExit;
+            if (label === null) {
+                label = frame.nextLabel;
+                frame.nextLabel += 1;
+                frame.displacedExit = label;
+            }
+            frame.emit(new Goto(label));
+        }
     } else {
         frame.emit(new Return(result, byRef));
     }
