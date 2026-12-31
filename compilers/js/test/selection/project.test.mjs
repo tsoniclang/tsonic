@@ -205,7 +205,7 @@ test("only what the selection needs is emitted", async () => {
     );
     const out = output(program),
         files = texts(out);
-    assert.deepEqual(Object.keys(files), ["app/main.mjs", "app/leaf.mjs"]);
+    assert.deepEqual(Object.keys(files), ["app/leaf.mjs", "app/main.mjs"]);
     assert.deepEqual(out.bindings, []);
     assert.doesNotMatch(files["app/main.mjs"], /show/);
     const at = await store(out);
@@ -264,7 +264,7 @@ for (const [name, use] of Object.entries(ways)) {
         const out = emit();
         assert.deepEqual(
             out.files.map(file => file.path),
-            ["app/main.mjs", "app/leaf.mjs"],
+            ["app/leaf.mjs", "app/main.mjs"],
         );
         const at = await store(out, { "provider.mjs": provider });
         (await import(at(out.exports[0].module))).run();
@@ -288,7 +288,7 @@ test("a task or an exported owner needs the release hook, a plain local release 
         const { link, emit } = bindings(program, [name, "close"]);
         link("note");
         const out = emit();
-        const modules = ["app/main.mjs", "app/leaf.mjs"];
+        const modules = ["app/leaf.mjs", "app/main.mjs"];
         if (name === "task") {
             // Only the task selects the shared frame driver.
             modules.push("driver/frame.mjs");
@@ -354,7 +354,7 @@ test("link names keep the names for the caller and get a number if they are take
         Object.keys(leaf).filter(name => name.startsWith("size")),
         ["size", "size_1", "size_2", "size_3"],
     );
-    assert.equal(leaf.then_1(), 8);
+    assert.equal(leaf.then_2(), 8);
 });
 
 test("a root exports a function of another module again", async () => {
@@ -453,7 +453,7 @@ test("a function of a library is written once in each module that uses it, and i
     const out = emit(),
         files = texts(out);
     assert.equal(files[out.exports[0].module].match(/^import .*provider/gm).length, 1);
-    assert.equal(files["app/main.mjs"].match(/^function print/gm).length, 1);
+    assert.equal(files["app/leaf.mjs"].match(/^function print/gm).length, 1);
     const at = await store(out, {
         "provider.mjs":
             provider + 'const all = () => { calls.push("all"); };\nall.other = other;\nexport default all;\n',

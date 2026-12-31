@@ -39,6 +39,7 @@ const assignedBit: uint32 = 2;
 export class Tree {
     readonly home: string;
     bindings: Rows<Binding>;
+    spellings: Rows<string>;
     comments: Rows<Comment>;
     lines: Rows<string>;
     private annotated: PairIndex;
@@ -68,6 +69,7 @@ export class Tree {
     constructor(home: string) {
         this.home = home;
         this.bindings = new Rows<Binding>();
+        this.spellings = new Rows<string>();
         this.comments = new Rows<Comment>();
         this.lines = new Rows<string>();
         this.annotated = new PairIndex();

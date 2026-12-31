@@ -45,7 +45,7 @@ import { inputNote } from "./attributes.js";
 import { nativeLimits } from "./cleanup/ordered.js";
 import { Stored } from "./frame/address.js";
 import { constructed, declare } from "./frame/declarations.js";
-import { Homes } from "./frame/bindings.js";
+import { Homes, fromOrigin } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import { annotate, type Link } from "./frame/link.js";
@@ -85,9 +85,8 @@ function parameter(
     const base = frame.homes.name(id);
     const row = source.body.binding(id);
     if (cell(source.program.types, row)) {
-        const incoming = frame.link.tree.bindings.add(
-            new Binding(row.name ?? row.suggestion, row.name === null ? row.firstSuffix : null),
-        );
+        const named = fromOrigin(frame.link, row.name, row.names);
+        const incoming = frame.link.tree.bindings.add(named);
         inputs.append(incoming);
         inputNote(frame.link.tree, source, index, incoming);
         annotate(frame.link.tree, source.program, row.site, declarationNote, incoming.position);
@@ -119,7 +118,7 @@ function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
     }
     const result = signature.result;
     if (replaceable(source.program.types, result.type, result.mode.local())) {
-        const keys = frame.link.tree.bindings.add(new Binding("key_out", 1));
+        const keys = frame.link.tree.bindings.add(new Binding("keyOut", 1));
         frame.outputKey = keys;
         inputs.append(keys);
     }

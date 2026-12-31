@@ -57,8 +57,8 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
-export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
+/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. Let a value read consume the selector directly only for a check-free, quiet event. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
+export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
     design();
 }
 

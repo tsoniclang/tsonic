@@ -28,7 +28,7 @@ import type { Emission } from "@program/targets/control/bodies";
 import type { Guard } from "@program/targets/control/events";
 import { TruthLiteral } from "../../tree/literal.js";
 import type { Program, SourceSite } from "@program/rows/program";
-import type { Homes } from "./bindings.js";
+import { type Homes, fromOrigin } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class FaultSite implements ImplicitlyCopyable {
@@ -222,7 +222,8 @@ export class Frame {
         if (this.link.tree.repeatable(value)) {
             return value;
         }
-        return this.store(value, new Binding(origin.suggestion, origin.firstSuffix));
+        const named = fromOrigin(this.link, null, origin.names);
+        return this.store(value, named);
     }
 
     private store(this: mut<Frame>, value: ExpressionId, saved: Binding): ExpressionId {

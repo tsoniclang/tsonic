@@ -6,7 +6,7 @@ import { Error, type mut, type uint32 } from "@platform/core";
 import { numberedName } from "@base/text/digits";
 import { type Binding } from "../tree/binding.js";
 import { intrinsicRoot } from "../tree/intrinsic.js";
-import type { Rows } from "../tree/rows.js";
+import type { Tree } from "../tree/tree.js";
 import { bindingName, memberName } from "./words.js";
 
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
@@ -68,13 +68,28 @@ export class Names {
         this.given.replace(id.position, word + 1);
     }
 
+    private plain(this: mut<Names>, id: Id<Binding>, base: uint32): boolean {
+        if (this.given.at(id.position) !== 0) {
+            return true;
+        }
+        if (this.counts.at(base) !== 1 || this.taken.at(base) !== 0) {
+            return false;
+        }
+        const wanted = this.words.key(base);
+        if (!bindingName(wanted) || intrinsicRoot(wanted)) {
+            return false;
+        }
+        this.reserve(id, base);
+        return true;
+    }
+
     // Reserve the whole group before allocating suffixes. In particular an earlier save
     // cannot take a later declaration's name, including an authored name ending in _2.
-    assign(this: mut<Names>, mark: uint32, bindings: Rows<Binding>): void {
+    assign(this: mut<Names>, mark: uint32, tree: Tree): void {
         const end = this.open.count();
         for (let i = mark; i < end; i += 1) {
             const id = this.open.at(i);
-            const row = bindings.at(id);
+            const row = tree.bindings.at(id);
             const wanted = memberName(row.wanted) ? row.wanted : "value";
             const base = this.word(wanted);
             this.bases.append(base);
@@ -90,25 +105,43 @@ export class Names {
                 this.reserve(id, base);
             }
         }
+        // The counts table protects every first choice from being taken as an alternative.
         for (let i = mark; i < end; i += 1) {
+            const id = this.open.at(i);
+            const alternatives = tree.bindings.at(id).alternatives;
             const base = this.bases.at(i);
-            if (this.counts.at(base) === 1 && this.taken.at(base) === 0) {
-                const wanted = this.words.key(base);
-                if (bindingName(wanted) && !intrinsicRoot(wanted)) {
-                    const id = this.open.at(i);
-                    this.reserve(id, base);
+            if (alternatives === null || this.plain(id, base)) {
+                continue;
+            }
+            for (let j: uint32 = 0; j < alternatives.count; j += 1) {
+                const choice = tree.spellings.at(tree.spellings.item(alternatives, j));
+                if (!bindingName(choice) || intrinsicRoot(choice)) {
+                    continue;
+                }
+                const word = this.word(choice);
+                if (word !== base && this.taken.at(word) === 0 && this.counts.at(word) === 0) {
+                    this.reserve(id, word);
+                    const count = this.counts.at(base);
+                    this.counts.replace(base, count - 1);
+                    break;
                 }
             }
-            this.counts.replace(base, 0);
+        }
+        // A later alternative may have left just one user of the first spelling.
+        for (let i = mark; i < end; i += 1) {
+            const id = this.open.at(i);
+            const base = this.bases.at(i);
+            this.plain(id, base);
         }
         for (let i = mark; i < end; i += 1) {
             const id = this.open.at(i);
+            const base = this.bases.at(i);
+            this.counts.replace(base, 0);
             if (this.given.at(id.position) !== 0) {
                 continue;
             }
-            const base = this.bases.at(i);
             const wanted = this.words.key(base);
-            const first: uint32 = bindings.at(id).firstSuffix ?? 2;
+            const first: uint32 = this.taken.at(base) !== 0 ? 2 : (tree.bindings.at(id).firstSuffix ?? 2);
             let number = this.next.at(base);
             if (number < first) {
                 number = first;

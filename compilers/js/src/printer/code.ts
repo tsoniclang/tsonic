@@ -26,7 +26,7 @@ import {
 } from "../tree/expression.js";
 import { type Intrinsic } from "../tree/intrinsic.js";
 import { FloatLiteral, IntegerLiteral, type Keyword, TextLiteral, TruthLiteral, WideLiteral } from "../tree/literal.js";
-import { operatorNegate } from "../tree/operator.js";
+import { operatorCoalesce, operatorNegate } from "../tree/operator.js";
 import {
     accessStrength,
     assignmentStrength,
@@ -93,7 +93,7 @@ export class Code {
     }
 
     assign(this: mut<Code>, mark: uint32): void {
-        this.names.assign(mark, this.tree.bindings);
+        this.names.assign(mark, this.tree);
     }
     name(this: mut<Code>, binding: Id<Binding>): void {
         this.out.text(this.names.of(binding));
@@ -235,13 +235,20 @@ export class Code {
         if (is<Assign>(row)) {
             const target = this.tree.expressions.at(row.target);
             const value = this.tree.expressions.at(row.value);
-            if (is<Reference>(target) && is<Binary>(value)) {
+            if (is<Binary>(value)) {
                 const level = value.operator.strength;
                 const left = this.tree.expressions.at(value.left);
+                const local = is<Reference>(target) && is<Reference>(left) && left.binding.same(target.binding);
+                const field =
+                    is<Member>(target) &&
+                    is<Member>(left) &&
+                    left.object.same(target.object) &&
+                    left.name === target.name &&
+                    this.tree.inert(target.object);
                 if (
-                    (level >= shiftStrength || (level >= bitOrStrength && level <= bitAndStrength)) &&
-                    is<Reference>(left) &&
-                    left.binding.same(target.binding)
+                    ((local || field) &&
+                        (level >= shiftStrength || (level >= bitOrStrength && level <= bitAndStrength))) ||
+                    (local && value.operator.same(operatorCoalesce))
                 ) {
                     this.out.text(" ");
                     this.out.text(value.operator.text);

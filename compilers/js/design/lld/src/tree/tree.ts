@@ -7,6 +7,7 @@ import { Block } from "./block.js";
 import type { Anonymous, Arrow, Binary, Expression, FieldValue } from "./expression.js";
 import { type Comment, type Mark } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
+import type { Run } from "./run.js";
 import { Rows } from "./rows.js";
 import type { Case, Statement } from "./statement.js";
 
@@ -24,6 +25,7 @@ export class Tree {
         design();
     }
     bindings: Rows<Binding>;
+    spellings: Rows<string>;
     labels: Rows<Label>;
     expressions: Rows<Expression>;
     fields: Rows<FieldValue>;

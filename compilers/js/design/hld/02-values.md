@@ -113,6 +113,16 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 
 ## 3. Classes and records
 
+In a compound text store the first part of the interpolation reads the
+selected old text. If that read is immediate and carries no independent
+work, let it read the destination directly. Capture it before any later
+prefix statements by the ordinary interpolation rule. Use a compound
+assignment for the same local or the same field on an inert base.
+
+For an element whose bounds event has no check and no independent work,
+put its selector in the subscript when the read consumes it directly. A
+location that must be stable across later code still keeps its saved key.
+
 Dense list and fixed array literals consume their elements left to right. An
 unnamed single-use save without an end can be the literal element itself.
 Preserve separate construction for observable installation or acquisition.

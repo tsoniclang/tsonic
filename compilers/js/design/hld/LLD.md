@@ -177,7 +177,7 @@ A destructure with a selected count tests each positional read against that save
 
 A full unmodified range of a private dense array with identity element copies can use array spread in an array literal. Check for a one-input Part instruction and no saved intermediate, conditional update or installation work. Consume its operand exactly once. Keep the descriptor for an actual subrange or a non-native layout.
 
-A function returning a keyed loan takes the output key array as `key_out`. Its own calls share the separate local `keys` array. Keep these roles distinct when forwarding a result inside a function with a keyed result of its own. Apply normal name allocation to both.
+A function returning a keyed loan takes the output key array as `keyOut`. Its own calls share the separate local `keys` array. Keep these roles distinct when forwarding a result inside a function with a keyed result of its own. Apply normal name allocation to both.
 
 Use the existing checked conversion and wrapping operations for narrowing. A union test consumes its saved operand. A source store supplies the install point directly. The replacement entry owns the timing of the prepared assignment, including the failed old end. No auxiliary limits list, repeated-test query or alternative store action is needed.
 

@@ -320,6 +320,7 @@ test("a test prepared inside else uses its own block and name", () => {
     const { text } = api.print(b);
     assert.equal((text.match(/else \{/g) ?? []).length, 1000);
     assert.equal((text.match(/const item(?:_\d+)? = false;/g) ?? []).length, 1000);
-    assert.match(text, /if \(item_999\) \{\s+return 999;/);
+    assert.doesNotMatch(text, /\bitem_1\b/);
+    assert.match(text, /if \(item_1000\) \{\s+return 999;/);
     assert.match(text, /return 1000;/);
 });

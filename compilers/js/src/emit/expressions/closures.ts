@@ -15,6 +15,7 @@ import { TruthLiteral } from "../../tree/literal.js";
 import { Routine } from "../../tree/routine.js";
 import { If, type Statement, Variable } from "../../tree/statement.js";
 import { endParameter, Parts } from "../cleanup/unwind.js";
+import { fromOrigin } from "../frame/bindings.js";
 import { Closed } from "../frame/closed.js";
 import { type ExpressionId, integer, list, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -85,12 +86,14 @@ function home(frame: mut<Frame>, source: Source, binding: Binding, value: Stored
         let items = new IdList<Expression>();
         items.append(value.value);
         const box = list(frame.link.tree, items);
-        return new Stored(frame.keep(box, binding.name ?? binding.suggestion), null);
+        const named = fromOrigin(frame.link, binding.name, binding.names);
+        return new Stored(frame.keep(box, named.wanted), null);
     }
     if (!binding.mutable) {
         return value;
     }
-    const id = frame.link.tree.bindings.add(new Native(binding.name ?? binding.suggestion, binding.firstSuffix));
+    const named = fromOrigin(frame.link, binding.name, binding.names);
+    const id = frame.link.tree.bindings.add(named);
     frame.statement(new Variable(id, value.value));
     return new Stored(reference(frame.link.tree, id), null);
 }

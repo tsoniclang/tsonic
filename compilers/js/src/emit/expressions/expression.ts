@@ -1,3 +1,4 @@
+import { fromOrigin } from "../frame/bindings.js";
 import type { Selection } from "@program/targets/control/select";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import {
@@ -265,7 +266,8 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return new Stored(frame.link.constant(source.program, root), null);
 }
 
-export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
+export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
+    const id = use.expression;
     let value = writeValue(frame, source, node.base);
     const type = source.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
@@ -296,7 +298,12 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         }
     } else if (is<Element<Use>>(part)) {
         value = frame.saved(value, source.body.expression(node.base.expression));
-        const given = writeUse(frame, source, part.selector);
+        const event = eventAt(source.body, part.bounds);
+        const direct =
+            (is<CopyValue>(use.access) || takes(frame, use, takesOriginal)) &&
+            event.check === null &&
+            quiet(frame, source, part.bounds);
+        const given = direct ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
         let index = load(frame, given);
         bounds(frame, source, part.bounds, value);
         const shape = source.layout.shapes.at(type);
@@ -494,11 +501,8 @@ export function writeConditional(
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
     const origin = source.body.expression(id);
-    const result = temporary(
-        frame,
-        yes.key !== null || no.key !== null,
-        new Binding(origin.suggestion, origin.firstSuffix),
-    );
+    const named = fromOrigin(frame.link, null, origin.names);
+    const result = temporary(frame, yes.key !== null || no.key !== null, named);
     assign(frame, first, result, yes);
     assign(frame, second, result, no);
     const a = frame.link.tree.block(first);
@@ -778,7 +782,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         if (is<SelectOnly>(kind.base.access) && (is<CopyValue>(use.access) || takes(frame, use, takesOriginal))) {
             frame.direct.insert(kind.base.expression.position, 0, takesOriginal);
         }
-        return writeProjection(frame, source, id, kind);
+        return writeProjection(frame, source, use, kind);
     }
     if (is<TypeTest<Use>>(kind)) {
         return writeTypeTest(frame, source, id, kind);
@@ -882,7 +886,8 @@ function shortcut(
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
     }
     const origin = source.body.expression(left.expression);
-    const result = temporary(frame, initial.key !== null, new Binding(origin.suggestion, origin.firstSuffix));
+    const named = fromOrigin(frame.link, null, origin.names);
+    const result = temporary(frame, initial.key !== null, named);
     let before = new IdList<Statement>();
     assign(frame, before, result, initial);
     for (let i: uint32 = 0; i < before.count(); i += 1) {

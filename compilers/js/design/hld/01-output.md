@@ -263,7 +263,10 @@ values and upper camel case for types. If two generated values both need the
 same name, try later choices before numbering the first choice. For storage introduced
 only by JavaScript use its role, such as `key`, `result` or `error`. Before printing
 a scope, collect its declarations, including later declarations captured by a closure.
-Reserve legal authored names first. A unique generated name stays plain. Two generated
+The emitter stores native spellings in the tree. The printer has no dependency
+on the program. Reserve legal authored names first, then distinct first choices.
+On conflict, try each later spelling before numbering. Recheck first choices
+after alternatives are allocated. A unique generated name stays plain. Two generated
 counters in one scope become `counter_1` and `counter_2`. A save of an authored
 `count` beside it becomes `count_2`. Skip occupied spellings, strict module words
 and intrinsic roots. Resolve ties in declaration order. Release reservations on scope

@@ -97,7 +97,7 @@ import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { arrive, depart, jump, usedLabel } from "./exits.js";
-import { replace } from "./stores.js";
+import { directPrevious, replace } from "./stores.js";
 import { chooseLoops, loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
@@ -405,7 +405,11 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         const event = eventAt(source.body, previous.old);
         const type = source.body.binding(previous.saved).type;
         const input = is<Observe>(event.phase) ? copied(frame.link, source.layout, type, old) : old;
-        declare(frame, source, previous.saved, new Stored(input, null));
+        if (directPrevious(frame, source, node)) {
+            frame.homes.alias(previous.saved, input, null, input);
+        } else {
+            declare(frame, source, previous.saved, new Stored(input, null));
+        }
         complete(frame, source, previous.old);
     }
     const condition = node.condition;
