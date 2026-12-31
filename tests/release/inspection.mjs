@@ -99,6 +99,31 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
             members.find(m => m.name === "value").type,
         );
         assert.equal(c.members(view, target.receiver).kind, "InvalidQuery");
+        const refined = inspect(
+            c,
+            `
+            import { comptime, where } from "lang:comptime";
+            function valid(low: int32, n: int32, high: int32): boolean { return low <= n && n <= high; }
+            type Between<L extends comptime<int32>, H extends comptime<int32>> = int32 & where<valid, L, _, H>;
+            export function run(): Between<1, 12> { return Between<1, 12>(5); }
+        `,
+        );
+        assert.equal(c.outcome(refined).kind, "Checked");
+        const conversion = allNodes(c, refined, fileOf(c, refined)).find(
+            node => read(c.nodeInfo(refined, node)).kind === "Call",
+        );
+        const checkedType = read(c.expressionType(refined, conversion, read(c.contexts(refined, conversion))[0]));
+        const scalar = read(c.typeInfo(refined, checkedType));
+        assert.equal(scalar.kind, "refinement");
+        assert.equal(read(c.printType(refined, scalar.base)), "int32");
+        assert.equal(scalar.conditions.count(), 1);
+        const condition = read(scalar.conditions.at(0));
+        assert.equal(condition.name, "valid");
+        assert.deepEqual(
+            condition.inputs.map(input => read(c.printType(refined, input))),
+            ["1", "12"],
+        );
+        assert.equal(c.typeInfo(view, scalar.base).kind, "InvalidQuery");
         const rejected = inspect(c, "export function f(n: int32): string { return n; }");
         assert.equal(c.outcome(rejected).kind, "Rejected");
         assert.equal(c.fileInfo(rejected, file).kind, "InvalidQuery");

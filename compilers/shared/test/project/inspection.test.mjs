@@ -152,6 +152,59 @@ test("same-spelled parameters in two definitions retain separate identities", ()
     }
 });
 
+test("a scalar refinement keeps its base and fixed inputs through transparent aliases", () => {
+    const v = checked(`
+        import { comptime, where } from "lang:comptime";
+        function valid(low: int32, n: int32, high: int32): boolean { return low <= n && n <= high; }
+        type Between<L extends comptime<int32>, H extends comptime<int32>> = int32 & where<valid, L, _, H>;
+        type Month = Between<1, 12>;
+        type CalendarMonth = Month;
+        function keep(n: CalendarMonth): CalendarMonth { return n; }
+        export function run(): CalendarMonth { return keep(Between<1, 12>(5)); }
+    `);
+    const call = nodes(v, modules(v)[0]).find(node => read(c.nodeInfo(v, node)).kind === "Call");
+    const type = read(c.expressionType(v, call, read(c.contexts(v, call))[0]));
+    const info = read(c.typeInfo(v, type));
+    assert.equal(info.kind, "refinement");
+    assert.equal(info.parts.count(), 0);
+    assert.equal(read(c.printType(v, info.base)), "int32");
+    const base = read(c.typeInfo(v, info.base));
+    assert.equal(base.base, null);
+    assert.equal(base.conditions.count(), 0);
+    assert.equal(info.conditions.count(), 1);
+    const condition = read(info.conditions.at(0));
+    assert.equal(condition.name, "valid");
+    assert.deepEqual(
+        condition.inputs.map(input => read(c.printType(v, input))),
+        ["1", "12"],
+    );
+    assert.ok(condition.inputs.every(input => read(c.typeInfo(v, input)).kind === "static"));
+    const low = read(condition.inputs.at(0));
+    condition.inputs[0] = info.base;
+    condition.name = "changed";
+    const fresh = read(c.typeInfo(v, type)).conditions[0];
+    assert.equal(fresh.name, "valid");
+    assert.equal(fresh.inputs[0], low);
+    assert.equal(c.typeInfo(c.parseFile("a.ts", Buffer.from("")), low).kind, "InvalidQuery");
+});
+
+test("a conversion omits every occurrence of its supplied scalar from the condition", () => {
+    const v = checked(`
+        import { where } from "lang:comptime";
+        function matches(x: int32, y: int32): boolean { return x === y; }
+        type Same = int32 & where<matches, _, _>;
+        export function run(): Same { return Same(3); }
+    `);
+    const call = nodes(v, modules(v)[0]).find(node => read(c.nodeInfo(v, node)).kind === "Call");
+    const type = read(c.expressionType(v, call, read(c.contexts(v, call))[0]));
+    const info = read(c.typeInfo(v, type));
+    assert.equal(info.kind, "refinement");
+    assert.equal(info.conditions.count(), 1);
+    const [condition] = info.conditions;
+    assert.equal(condition.name, "matches");
+    assert.equal(condition.inputs.count(), 0);
+});
+
 test("typed direct calls carry selected signatures, results and context identity", () => {
     const v = checked(
         "function id<T extends Copy>(x: T): T { return x; } export function f(): int32 { return id<int32>(42); }",

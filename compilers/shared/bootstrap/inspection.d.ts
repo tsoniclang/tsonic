@@ -55,10 +55,16 @@ export type ContextRow = Readonly<{
     receiver: Type | null;
     actuals: Rows<Type>;
 }>;
+export type ConditionRow = Readonly<{
+    name: string;
+    inputs: Rows<Type>;
+}>;
 export type TypeRow = Readonly<{
     kind: string;
     declaration: Declaration | null;
     head: Type | null;
+    base: Type | null;
+    conditions: Rows<ConditionRow>;
     parts: Rows<Type>;
     signature: Signature | null;
 }>;

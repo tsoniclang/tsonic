@@ -20,6 +20,7 @@ import {
     LibraryType,
     Primitive,
     RecordType,
+    Refinement,
     SelfType,
     Signature,
     StaticCalculation,
@@ -94,10 +95,22 @@ export class OriginRow {
     }
 }
 
+export class ConditionRow {
+    readonly name: string;
+    inputs: List<uint32>;
+
+    constructor(name: string) {
+        this.name = name;
+        this.inputs = createList<uint32>();
+    }
+}
+
 export class TypeInfoRow {
     readonly form: string;
     readonly text: string;
     declaration: uint32 | null;
+    base: uint32 | null;
+    conditions: List<ConditionRow>;
     parts: List<uint32>;
     modes: List<string>;
     resultAccess: string | null;
@@ -110,6 +123,8 @@ export class TypeInfoRow {
         this.form = form;
         this.text = text;
         this.declaration = null;
+        this.base = null;
+        this.conditions = createList<ConditionRow>();
         this.parts = createList<uint32>();
         this.modes = createList<string>();
         this.result = null;
@@ -360,6 +375,9 @@ function typeKind(types: Types, id: TypeId): string {
     if (is<Application>(shape)) {
         return "application";
     }
+    if (is<Refinement>(shape)) {
+        return "refinement";
+    }
     if (is<StaticValue>(shape)) {
         return "static";
     }
@@ -437,6 +455,7 @@ export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32
     return result.position;
 }
 
+// Keep fixed inputs in order and omit each occurrence of the base value.
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     const bound: borrow<Bindings | null> = view.source.bound;
     const types: borrow<Types | null> = view.source.evidence.types;
@@ -445,7 +464,8 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
     }
     const id = new Id<TypeRow>(type);
     let writer = new TypeWriter<Display>(0xffff_ffff, false);
-    writer.type(new Display(bound, types), id);
+    const display = new Display(bound, types);
+    writer.type(display, id);
     let row = new TypeInfoRow(typeKind(types, id), writer.result());
     const owner = nominal(types, id);
     if (owner !== null) {
@@ -467,7 +487,17 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
         }
     }
     const shape = types.at(id).shape;
-    if (is<Signature>(shape)) {
+    if (is<Refinement>(shape)) {
+        row.base = shape.base.position;
+        let condition = new ConditionRow(display.nameOf(shape.call.target));
+        for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {
+            const input = types.argument(shape.inputs, i);
+            if (!input.same(shape.base)) {
+                appendRow(condition.inputs, input.position);
+            }
+        }
+        appendRow(row.conditions, move(condition));
+    } else if (is<Signature>(shape)) {
         for (let i: uint32 = 0; i < types.parameterCount(id); i += 1) {
             appendRow(row.parts, types.parameterType(id, i).position);
             const mode = types.parameterAccess(id, i);
