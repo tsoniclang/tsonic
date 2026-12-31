@@ -147,7 +147,12 @@ export class CalculationMark implements ImplicitlyCopyable {
 
     readonly paths: uint32;
 
-    constructor(requests: uint32, fits: uint32, paths: uint32) {
+    readonly deferred: uint32;
+    readonly origins: uint32;
+
+    constructor(requests: uint32, fits: uint32, paths: uint32, deferred: uint32, origins: uint32) {
+        this.deferred = deferred;
+        this.origins = origins;
         this.paths = paths;
         this.requests = requests;
         this.fits = fits;
@@ -240,9 +245,14 @@ export class Calculations {
     defer(this: mut<Calculations>, index: uint32): void {
         const use = this.at(index);
         const owner = use.environment.owner.position;
-        this.origins.insert(use.term.position, owner + 1, use.node.position);
-        if (this.sites.insert(use.node.position, use.requireTrue ? owner + 1 : 0, index) !== null) {
+        // A single alias marker can forward distinct checks to a caller.
+        // Value lookups by initializer remain separate at key zero.
+        const key = use.requireTrue ? use.term.position : use.node.position;
+        if (this.sites.insert(key, use.requireTrue ? owner + 1 : 0, index) !== null) {
             return;
+        }
+        if (!use.requireTrue) {
+            this.origins.insert(use.term.position, owner + 1, use.node.position);
         }
         const next = this.counts.count();
         const row = this.owners.insert(owner, 0, next) ?? next;
@@ -294,12 +304,40 @@ export class Calculations {
     }
 
     mark(): CalculationMark {
-        return new CalculationMark(rowCount(this.pending), rowCount(this.fits), rowCount(this.paths));
+        return new CalculationMark(
+            rowCount(this.pending),
+            rowCount(this.fits),
+            rowCount(this.paths),
+            this.deferredUses.count(),
+            this.origins.count(),
+        );
     }
 
     rewind(this: mut<Calculations>, mark: CalculationMark): void {
         if (mark.requests < this.first || mark.requests > rowCount(this.pending) || mark.fits > rowCount(this.fits)) {
             throw new Error("Invalid calculation checkpoint");
+        }
+        while (this.deferredUses.count() > mark.deferred) {
+            const owner = this.deferredUses.leftAt(this.deferredUses.count() - 1);
+            const row = this.owners.lookup(owner, 0);
+            if (row === null) {
+                throw new Error("Missing deferred calculation owner");
+            }
+            const count = this.counts.at(row) - 1;
+            if (count === 0) {
+                this.owners.pop();
+                this.counts.pop();
+            } else {
+                this.counts.replace(row, count);
+            }
+            this.sites.pop();
+            this.deferredUses.pop();
+        }
+        while (this.origins.count() > mark.origins) {
+            this.origins.pop();
+        }
+        while (this.patterns.count() !== 0 && this.patterns.leftAt(this.patterns.count() - 1) >= mark.requests) {
+            this.patterns.pop();
         }
         while (rowCount(this.pending) > mark.requests) {
             popRow(this.pending);

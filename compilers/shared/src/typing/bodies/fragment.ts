@@ -29,7 +29,7 @@ import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
 import { checkExpression, selectPath } from "../expressions/spine.js";
-import { checkedTerm, resolvedType } from "../inputs/static.js";
+import { checkedTerm, demand, resolvedType } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
 
@@ -391,6 +391,9 @@ function answer(context: mut<Context>, node: NodeId, check: TypeId | null, repor
         if (term !== null && context.headers.types().open(term)) {
             context.headers.editTypes().calculations.locate(term, source);
             context.headers.learn(source, term);
+            // A signature can ask for this expression before its body is
+            // checked. The template still needs each closed answer.
+            demand(context, source, term, null);
             return null;
         }
     }

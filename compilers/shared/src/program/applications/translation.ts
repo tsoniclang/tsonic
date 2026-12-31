@@ -203,7 +203,7 @@ class Traces {
         const end = headers.types().calculations.mark();
         for (let i = this.checkpoint.requests; i < end.requests; i += 1) {
             const use = headers.types().calculations.at(i);
-            if (use.environment.actuals.open || headers.types().open(use.term)) {
+            if (headers.types().open(use.term) || (!use.requireTrue && use.environment.actuals.open)) {
                 headers.editTypes().calculations.defer(i);
             }
         }

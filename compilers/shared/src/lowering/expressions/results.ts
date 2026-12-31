@@ -1,4 +1,4 @@
-import { Complete as Completed } from "../../core/operations/build.js";
+import { Complete as Completed, Widen } from "../../core/operations/build.js";
 import { type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Handoff as HandoffPhase, type Point, Acquire, Complete, Observe } from "../../core/bodies/structure.js";
@@ -23,7 +23,6 @@ import { pause } from "../frame/occurrences.js";
 import type { Target } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
-import { Copy } from "../../core/operations/transfer.js";
 import { Convert as ConvertPhase } from "../../core/bodies/structure.js";
 import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
@@ -474,11 +473,11 @@ export class Results {
             const source = rows.expressions.at(op.operand).type;
             const incoming = popRow(this.values);
             if (incoming !== null) {
-                const input = is<Id<Constant>>(incoming) ? stored(frame, row.node, source, incoming, ownedPassing).slot : incoming;
+                // The operand is already owned. A change of its static view
+                // transfers that value, never a second read from its place.
                 const output = frame.temporary(row.type);
                 const point = frame.builder.point(new ConvertPhase());
-                const place = frame.builder.place(input);
-                frame.emitAt(new Origin(row.node, roleTransfer), new Copy(output, place), point);
+                frame.emitAt(new Origin(row.node, roleTransfer), new Widen(output, source, row.type, incoming), point);
                 value = output;
                 prepared = point;
             }
