@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The value of an expression at its published event, and the exits its last operation takes.
+ * Keep both arms when the lazy right expression needs the payload bound by its left test.
  * Excludes: Choosing the ways or evaluating operands.
  */
 

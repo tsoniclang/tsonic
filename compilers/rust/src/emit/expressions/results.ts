@@ -161,7 +161,7 @@ export function shortCircuit(
     decisive: boolean,
 ): ExpressionId {
     const skipped = frame.tree.expressionAt(decisive ? yes : no);
-    if (is<Truth>(skipped) && skipped.value === decisive) {
+    if (is<Truth>(skipped) && skipped.value === decisive && frame.tree.checkedPayload(test) === null) {
         const op = decisive ? rustDisjunction : rustConjunction;
         return frame.expression(new Binary(test, op, decisive ? no : yes));
     }

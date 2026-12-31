@@ -71,3 +71,39 @@ test("a two-member decision borrows each selected payload once in statements and
     assert.doesNotMatch(body, /unreachable!|matches!|_ =>/);
     checkClient(project, "assert_eq!(library::run(true),20);assert_eq!(library::run(false),28);");
 });
+
+test("only the active right operand can see a short-circuit payload", () => {
+    const { body, project } = example(`
+        type Good={n:int32};
+        type Other={text:string};
+        function positive(n:int32):boolean {
+            if(n<0){throw new Error("negative");}
+            return n>0;
+        }
+        function accept(x:Good|Other):boolean {return is<Good>(x) && positive(x.n);}
+        function allow(x:Good|null):boolean {return x===null || positive(x.n);}
+        export function run(n:int32):boolean {
+            const good:Good={n};
+            const other:Other={text:"none"};
+            return !accept(other) && allow(null) && accept(good) && allow(good);
+        }
+    `);
+    assert.match(body, /::Good\((\w+)\) => positive\(\1\.n\)/);
+    assert.match(body, /Some\((\w+)\) => positive\(\1\.n\)/);
+    assert.doesNotMatch(body, /unreachable!|\.unwrap\(/);
+    checkClient(project, "assert!(library::run(1)?);assert!(!library::run(0)?);assert!(library::run(-1).is_err());");
+});
+
+test("a final copy of a different root stays in the call after a mutable argument", () => {
+    const { body, project } = example(`
+        function push(dest:mut<string[]>, item:owned<string>):void {dest.push(move(item));}
+        export function run():boolean {
+            const word="word";
+            let names:string[]=[];
+            push(names, word);
+            return names[0]===word;
+        }
+    `);
+    assert.match(body, /push\(&mut names, Clone::clone\(&word\)\)/);
+    checkClient(project, "assert!(library::run()?);");
+});

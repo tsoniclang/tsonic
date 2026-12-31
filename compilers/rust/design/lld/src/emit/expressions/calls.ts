@@ -6,6 +6,7 @@
  * Pass the actual arguments of each call to a shared routine. A shared caller uses the original argument origins.
  * A final stable place may pass directly. Restrict field disjointness to different direct fields reached from the same base.
  * Supply the installed arguments for inference and mark calls returning unit from their selected signature.
+ * For a final implicit copy, test the original place for disjointness and retain the clone at the call.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

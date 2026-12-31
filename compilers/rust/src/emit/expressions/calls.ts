@@ -43,6 +43,7 @@ import { arrowPath, externalName, requirementName } from "../../selection/names.
 import {
     Address,
     Builtin,
+    Cloned,
     Dispatch,
     Field,
     Global,
@@ -129,22 +130,30 @@ export function directInput(
     if (changing && (!is<Lend>(use.access) || !is<Immediate>(use.activation) || use.place === null)) {
         return false;
     }
-    const base = directBase(frame, value, changing);
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const argument = frame.tree.expressionAt(value);
+    const place =
+        is<Cloned>(argument) &&
+        is<CopyValue>(use.access) &&
+        !changing &&
+        values.count() + 1 === rowCount(call.inputs) + offset
+            ? argument.value
+            : value;
+    const base = directBase(frame, place, changing);
     if (base === null) {
         return false;
     }
     if (is<Global>(base)) {
         return true;
     }
-    const receiver: borrow<Use | null> = call.receiver;
-    const offset: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (is<Deferred>(prior.activation)) {
             const other = directBase(frame, values.at(i), prior.mode.mutable());
             if (
                 other === null ||
-                (!is<Global>(other) && base.same(other) && !disjoint(frame.tree, value, values.at(i)))
+                (!is<Global>(other) && base.same(other) && !disjoint(frame.tree, place, values.at(i)))
             ) {
                 return false;
             }

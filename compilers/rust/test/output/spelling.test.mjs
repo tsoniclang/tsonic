@@ -1017,3 +1017,29 @@ test("an immediate owned return takes the tested payload in the guard", () => {
     assert.doesNotMatch(take, /unreachable!|matches!|Clone::clone/);
     runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
 });
+
+test("a shadowed preferred import can use the free declaration name", () => {
+    const source = sourceProject(false);
+    api.addModule(source, "project", "data.ts", Buffer.from("export function measure():int32 {return 12;}"));
+    api.addModule(
+        source,
+        "project",
+        "view.ts",
+        Buffer.from(`
+        import {measure as readValue} from "./data";
+        export function run(read_value:int32):int32 {return readValue()+read_value;}
+    `),
+    );
+    api.addRoot(source, "project", "view.ts");
+    const checked = api.checkSource(source);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    const { project, diagnostic } = api.emitRust(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "project/view.rs").text;
+    assert.match(body, /use crate::data::measure;/);
+    assert.match(body, /measure\(\) \+ read_value/);
+    assert.doesNotMatch(body, /data_read_value/);
+    runClient(project, "fn main(){assert_eq!(library::run(30),42);}");
+});

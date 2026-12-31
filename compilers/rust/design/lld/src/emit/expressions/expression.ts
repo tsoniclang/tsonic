@@ -9,6 +9,7 @@
  * Delegate a non-changing immediate element use to the native read operation. Keep place selection separate from handoff for writes and delayed activations.
  * Pass an existing shared reference directly when an earlier deferred argument needs no additional save of it.
  * Scope the conditional proof to its two operands. Carry a final read into the base of a field and restore the outer access before any other child.
+ * Limit a short-circuit decision to its own alternatives so a proof on the right cannot escape the join.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

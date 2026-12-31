@@ -261,7 +261,22 @@ class Imports {
             if (row.name !== null) {
                 continue;
             }
-            const alias = this.alias(row, row.requested ?? row.source);
+            if (
+                row.requested !== null &&
+                this.reserved.lookup(row.source) === null &&
+                repeated.lookup(row.source) === null
+            ) {
+                const source = row.source;
+                this.reserved.intern(source);
+                editRow(this.choices, i).name = source;
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
+            const row = rowAt(this.choices, i);
+            if (row.name !== null) {
+                continue;
+            }
+            const alias = this.alias(row, row.source);
             if (alias !== null) {
                 this.reserved.intern(alias);
                 editRow(this.choices, i).name = alias;

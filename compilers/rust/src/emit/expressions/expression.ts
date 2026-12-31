@@ -465,12 +465,14 @@ function writeShortCircuit(
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     frame.openChoice();
+    enterDecision(frame, at, test);
     const yes = node.decisive
         ? decisiveArm(frame, page, true, node.installs.yes)
         : arm(frame, page, node.right, node.installs.yes, id);
     const no = node.decisive
         ? arm(frame, page, node.right, node.installs.no, id)
         : decisiveArm(frame, page, false, node.installs.no);
+    frame.closedPatterns.insert(test.position, 0, 1);
     frame.closeChoice();
     const result = shortCircuit(frame, test, yes, no, node.decisive);
     return afterValue(frame, page, result, at);

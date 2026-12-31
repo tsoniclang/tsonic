@@ -530,6 +530,10 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Short-circuit payloads
+
+Rules 31, 36 and 40. Register the left decision while forming the right operand. A right operand using that proof reads its payload in the corresponding arm, with the decisive boolean in the other arm. A short circuit without a bound payload retains its native lazy operator. The right binding never crosses the join.
+
 ### Two selected alternatives
 
 Rules 31, 36 and 40. A statement or expression may bind both outcomes of one stable test. Each binding requires its own selected projection proof. Use two explicit arms only for distinct tags covering the closed two-member union, with one borrowing convention. Read the subject once. An optional outer case, a move or a conversion that changes storage keeps its own handling. Close the bindings at the end of their decision. Only an unbound guard can introduce a name on its continuing path.
@@ -558,7 +562,7 @@ Rules 22, 31, 43, 47, 71–72. Build a record in the order in which its fields w
 
 ### Reserved import names
 
-Rules 1, 3, 13 and 15. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
+Rules 1, 3, 13 and 15. If the preferred spelling is already occupied, try the emitted item name before adding a distinguishing parent. Qualify the item name itself, never a discarded preference. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
 
 ### Generic definitions in Rust
 
@@ -581,6 +585,10 @@ Rules 16, 33, 41, 43 and 75. A deferred call input that requires its own home ta
 ### Payload conversion
 
 Rules 39–40, 43, 47 and 75. Perform a selected scalar read, clone, rebox or loan in the destination variant itself. Match the source once and bind only its actual payload. A terminating arm can be a direct exit or a sequence. In either spelling the selected decision must justify any binding that continues after the test.
+
+### Last copy after a deferred argument
+
+Rules 40, 43 and 45. An implicit clone of a stable disjoint place can be evaluated as the final argument itself. It must have no subsequent input, no save or conversion and no overlap with a deferred loan. Keep the clone. Do not replace the owned copy with a borrow.
 
 ### Tail calls returning unit
 
