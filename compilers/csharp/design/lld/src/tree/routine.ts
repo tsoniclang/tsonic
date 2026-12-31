@@ -77,8 +77,6 @@ export class Routine {
     elementBinding: boolean;
     unopened: uint32 | null;
     gated: boolean;
-    /** [lld] At least one offer must resume into a selected yielding finalizer on close. */
-    resumeOnClose: boolean;
     /** [lld] Set when a yield is added. C# takes a body for an iterator only when it contains one. */
     yields: boolean;
     result: Type;

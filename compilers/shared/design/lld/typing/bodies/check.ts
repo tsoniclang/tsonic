@@ -26,6 +26,8 @@ export class ArrowBodies implements Bodies {
  * unreachable statements. Report FINALLY01 on a return with a boundary,
  * or a loop exit whose resolved target is outside that boundary. Keep
  * LOOP01 for a missing loop and SWITCH03 for an unlabelled case break.
+ * With a boundary report FINALLY02 at any yield or delegation, regardless of reachability,
+ * suspension in the protected body or whether the sequence is asynchronous.
  * Nested functions start without a boundary. Check generic definitions
  * before instantiation.
  * Thread each clause through Cases in order, including nested switches.

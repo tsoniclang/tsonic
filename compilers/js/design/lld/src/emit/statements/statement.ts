@@ -119,7 +119,7 @@ function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Bl
     design();
 }
 
-/** [lld] Use native try, catch and finally when they carry the exact waiting context. Read Protected.offers.body for the source catch rethrow while closing. Read offers.body and offers.handler for a close reaching the finalizer, and offers.finalizer for a close inside it. Use preserveClose only when finalizer is present, offers.finalizer is true and offers.body or offers.handler is true. That wrapper serves a yield inside the finalizer while a close is in progress. Errors replace pending transfers and await keeps ordinary suspension. A return, break or continue cannot leave a finalizer. A catch skipped by a selected failure rethrows the same error before binding its payload. Its flag is local to this execution of the protected statement. Allocate the selected cell at catch entry when required. Bind the selected error and retain a pending payload when displacement has work. */
+/** [lld] Use native try, catch and finally. Read Protected.offers.body for the source catch rethrow on a close. A handler inside the finalizer remains local. Preserve the waiting context through await and propagate an escaping error. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }

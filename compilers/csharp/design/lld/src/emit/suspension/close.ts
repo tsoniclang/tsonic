@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Suspension, FinalizeAt, Outcome } from "@program/targets/control/events";
+import type { Suspension, Outcome } from "@program/targets/control/events";
 
 /** [lld] End owned inputs on the selected initial closed path without running the lazy body. Keep the closing yield break only in a synchronous iterator. An async activation renders this block in CloseUnopened. Omit the guard or override for no work. */
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
@@ -18,12 +18,7 @@ export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, v
     design();
 }
 
-/** [lld] When the closed destination is an active explicit join, arm this one offer. On resumption check Interrupted first and send the already selected close work to that join. Otherwise leave normal yield emission unchanged. */
-function offerAtJoin(frame: mut<Frame>, destination: FinalizeAt, end: uint32, value: uint32): boolean {
-    design();
-}
-
-/** [lld] Write the offer and its matching close work for one suspension group. Match a claim through its supplied resumption index. */
+/** [lld] Yield the held item once. Where close has work, protect the offer with native finally and perform the selected cleanup only if the consumer did not resume. Never release an accepted item twice. */
 function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, closed: Outcome | null): void {
     design();
 }

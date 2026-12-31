@@ -13,7 +13,6 @@ import { type Expression } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
-import { FinalizeAt } from "@program/targets/control/events";
 
 /** [lld] The store that is written now, and what already belongs to its place. */
 export class Growing implements ImplicitlyCopyable {
@@ -59,9 +58,7 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
-    /** [lld] Only source finalizers that yield have an explicit join. Errors replace pending transfers through ordinary CLR propagation and await keeps ordinary suspension. */
-    joins: FinalizerJoin[];
-    /** [lld] Active Sequence.enter selectors by finalizer body. Explicit joins publish their existing selector. A native finalizer requests one only for differing emitted work. */
+    /** [lld] Active Sequence.enter selectors by finalizer body. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;
     pendingResults: Set<uint32>;
     /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */
@@ -136,36 +133,22 @@ export function mark(source: Source, site: SourceSite): Line {
     design();
 }
 
-/** [lld] One non-CLR transfer join, scoped to the protected body and handler. Record the exact finalizer statement, exit label, optional entry selector and live typed result homes. */
-export class FinalizerJoin {
-    readonly body: uint32;
-    readonly label: uint32;
-    readonly selector: uint32 | null;
-    results: Set<uint32>;
-    jumped: boolean;
-
-    constructor(body: uint32, label: uint32, selector: uint32 | null) {
-        design();
-    }
-}
-
-/** [lld] A native exit crossing a local iterator. A loop retains its selected target. Otherwise position names an enclosing finalizer join. */
+/** [lld] A native exit crossing a local iterator. A loop retains its selected target. */
 export class ReaderExit implements ImplicitlyCopyable {
     readonly position: uint32;
-    readonly loop: StatementRef | null;
+    readonly loop: StatementRef;
     readonly breaking: boolean;
-    constructor(position: uint32, loop: StatementRef | null, breaking: boolean) {
+    constructor(position: uint32, loop: StatementRef, breaking: boolean) {
         design();
     }
 }
 
-/** [lld] Record loop and join depths at a local iterator boundary. Only exits to earlier depths pass through its caller. */
+/** [lld] Record the loop depth at a local iterator boundary. Only exits to earlier depths pass through its caller. */
 export class OpenReader {
     readonly selector: uint32;
     readonly loops: uint32;
-    readonly joins: uint32;
     exits: ReaderExit[];
-    constructor(selector: uint32, loops: uint32, joins: uint32) {
+    constructor(selector: uint32, loops: uint32) {
         design();
     }
 }
@@ -200,29 +183,8 @@ export function factoryHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 
-/** [lld] Assign the shared context number to a native join selector when present. A direct transfer has its published destination. A CLR catch already has the current join and the raised outcome of Sequence.enter. Neither writes a shared record. */
-export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
-    design();
-}
-
-/** [lld] An entering direct transfer saves the payload before cleanup and records FinalizeAt.context before leaving the protected block. The normal entry needs no jump. */
-export function redirect(
-    frame: mut<Frame>,
-    destination: FinalizeAt,
-    payload: uint32 | null,
-    result: uint32 | null,
-    prefix: uint32 | null,
-): boolean {
-    design();
-}
-
 /** [lld] Record a crossing at its source, set the selector and end this local iterator. Keep internal jumps in their own lexical scope. */
 export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
-    design();
-}
-
-/** [lld] Target the selected pending join directly or through its local iterator. */
-export function jumpToJoin(frame: mut<Frame>, position: uint32): void {
     design();
 }
 

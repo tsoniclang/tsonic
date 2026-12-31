@@ -49,8 +49,8 @@ import type { Observations } from "./observations.js";
  * some context. Entry alone can precede an operand that never completes.
  * Include the ordinary Offer inside a delegated traversal. A wait, a
  * traversal request and an offer in another routine contribute nothing.
- * At each Protected publish the separate answers for body, handler.body
- * and finalizer. An absent child gives false. Propagate their disjunction
+ * At each Protected publish the separate answers for body and handler.body.
+ * A finalizer cannot offer an item. An absent child gives false. Propagate their disjunction
  * to the enclosing statement, without following continuation edges.
  * Require the original selected location on Store.place and Update.place.
  * Preserve all selected indices before an abrupt right operand. A writer

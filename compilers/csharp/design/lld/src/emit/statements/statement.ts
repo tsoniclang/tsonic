@@ -23,7 +23,7 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
+import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 
 /** [lld] Read body.statement at this child, keeping its source mark and pending context. Dispatch by kind and restore the enclosing block on return. */
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
@@ -95,7 +95,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With a reachable finalizer that has Protected.offers.finalizer use yieldingFinalizer instead. That explicit join serves yield, which CLR forbids inside finally. Errors or throwing calls in the finalizer replace pending returns and loop transfers and release displaced owners. Await in the finalizer keeps ordinary CLR suspension. A return, break or continue cannot leave a finally. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. For a reachable handler use protectedRegion with the supplied body and handler offers. Do not walk nested statements to select the C# form. */
+/** [lld] Use CLR protection for every reachable finalizer. Compile the finalizer before the protected body to discover context-dependent cleanup. An escaping error supersedes the pending result. Await keeps ordinary CLR suspension. Use the supplied body and handler offers to choose the reader for a yielding protected region. Complete normal flow at Protected.after. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }
@@ -165,16 +165,6 @@ function writeProducer(
     collection: uint32,
     body: uint32,
 ): void {
-    design();
-}
-
-/** [lld] Keep protected execution and any handler inside the join so the yielding finalizer runs after it. The explicit join serves yield only. An error or throwing call in the finalizer still replaces a pending transfer and reaches the outer join with its displaced-owner end. Await keeps ordinary CLR suspension. A return, break or continue cannot leave the finalizer. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
-export function yieldingFinalizer(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
-    design();
-}
-
-/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. Select the raised context of the open join directly from the published entry. Never construct a destination in the target. */
-function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
     design();
 }
 

@@ -1,4 +1,3 @@
-import type { Block } from "../../tree/block.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 /** [lld] Keep close before initial entry separate from close of a paused activation. */
@@ -25,10 +24,5 @@ export function beginClose(frame: mut<Frame>): void {
 
 /** [lld] Propagate a close failure past an enclosing source catch before binding an error cell or running user code. */
 export function bypassClosed(frame: mut<Frame>, caught: Id<Binding>): void {
-    design();
-}
-
-/** [lld] Keep an incoming close out of the finalizer's own local handlers during a yield in that finalizer. Restore it after normal completion or a propagated failure. Errors replace pending transfers. A return, break or continue cannot leave the finalizer. */
-export function preserveClose(frame: mut<Frame>, body: Block): Block {
     design();
 }

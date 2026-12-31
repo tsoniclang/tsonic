@@ -567,10 +567,8 @@ export class ProtectedOffers implements ImplicitlyCopyable {
     readonly body: boolean;
     /** [lld] The handler body alone. */
     readonly handler: boolean;
-    /** [lld] The finalizer body alone. */
-    readonly finalizer: boolean;
 
-    constructor(body: boolean, handler: boolean, finalizer: boolean) {
+    constructor(body: boolean, handler: boolean) {
         design();
     }
 }
@@ -594,7 +592,7 @@ export class Protected implements ImplicitlyCopyable {
     readonly handler: Handler | null;
     /** [lld] Finalizer sequence whose enter event receives each FinalizeAt context. */
     readonly finalizer: StatementRef | null;
-    /** [lld] Reachable item offers in each protected part. */
+    /** [lld] Reachable item offers in the protected body and its handler. */
     readonly offers: ProtectedOffers;
     /** [lld] Continuation on normal completion. */
     readonly after: Point;

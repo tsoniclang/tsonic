@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
-import { type Frame, FinalizerJoin } from "../frame/frame.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Departure, type Use, type Event, type Waiting } from "@program/targets/control/events";
+import { type Departure, type Use, type Event } from "@program/targets/control/events";
 import { Reader } from "../../tree/statement.js";
 import {
     ReturnValue,
@@ -10,7 +10,6 @@ import {
     type ContinueLoop,
     type CloseBody,
 } from "@core/bodies/statements";
-import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 
 /** [lld] Sample the entry before applying its own changes and use the selected cleanup start once. Keep a displaced payload live until its residual end. */
@@ -19,18 +18,18 @@ export function depart(frame: mut<Frame>, source: Source, departure: Departure):
 }
 
 /** [lld] Write the surviving return, jump, exception, handler, finally or close at its supplied destination. Arrival never repeats an installation. Read pending and arrival on the same Departure passed to enterCleanup. */
-export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): void {
+export function arrive(frame: mut<Frame>, transfer: Departure): void {
     design();
 }
 
-/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so an error in a finalizer replacing the pending result can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit yielding join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. After the first FinalizeAt, continue through the supplied ordered continuation up to the first active join. Intervening native finally blocks execute on the jump. Install the pending value before leaving the inner try. The supplied departure node names leave. For ReturnValue run its optional install first. No phase search or second departure on arrival. */
+/** [lld] Run the optional return installation before Leave. Preserve the evaluated payload across all cleanup groups. If a native finally can lose an owned result, install the payload in the reserved home once before cleanup. Emit the selected cleanup prefix and return the surviving expression for the CLR transfer. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
     node: ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop | CloseBody,
     payload: uint32 | null,
     mode: string,
-): WrittenExit {
+): uint32 | null {
     design();
 }
 
@@ -38,7 +37,7 @@ export function leaving(
  * [lld] Name the binding that owns the returned value while the owners of the body end. A return of an owned value
  * names it as the payload of its Departure. An end that fails then releases the value: the cleanup selected for that
  * failure ends this binding, so the writer adds no catch of its own. Null for a loan, for a transfer to a finalizer
- * (openJoin and reservePending own that storage) and for a payload that an enclosing join has already reserved.
+ * (reservePending owns that storage) and for a payload that already has a reserved home.
  */
 function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | null {
     design();
@@ -54,41 +53,6 @@ function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode
     design();
 }
 
-/** [lld] Distinguish an emitted transfer from a void transfer still owed by the caller. */
-export class WrittenExit implements ImplicitlyCopyable {
-    readonly value: uint32 | null;
-    readonly redirected: boolean;
-    constructor(value: uint32 | null, redirected: boolean) {
-        design();
-    }
-}
-
-/** [lld] Read Sequence.enter contexts. Allocate a selector only for multiple incoming transfers. Preserve typed return storage by the exact pending binding, reusing an enclosing live home. */
-export function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
-    design();
-}
-
-/** [lld] Read the innermost waiting transfer from the exact entry index. No matching of payloads or destinations. */
-export function waiting(entry: Event, index: uint32): borrow<Waiting, entry> {
-    design();
-}
-
-/** [lld] Emit the surviving transfers under the saved selector. Normal resumes at Protected.after. A replaced transfer is never dispatched. */
-export function finishJoin(
-    frame: mut<Frame>,
-    source: Source,
-    join: FinalizerJoin,
-    entry: Event,
-    fault: uint32 | null,
-): void {
-    design();
-}
-
-/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. Resume an iterator return as yield break, including a return routed through an offering finalizer. Search the supplied resume destinations in order for the next active explicit join. A native finally before it is crossed by the same CLR transfer. */
-function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
-    design();
-}
-
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. Emit the transfer at its use. A nonlocal C# break jumps to a label after the destination loop. A nonlocal continue jumps to the step or trailing test. Forward a crossing through an enclosing local reader first. */
 export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
     design();
@@ -99,12 +63,12 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
     design();
 }
 
-/** [lld] Declare the owned payload of a pending return with a physical or authored end before entering a native protected region. Share storage with an enclosing join. */
+/** [lld] Declare the owned payload of a pending return with a physical or authored end before entering a native protected region. Share storage across nested protected regions for the same binding. */
 export function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
     design();
 }
 
-/** [lld] Reserve one fresh integer selector and the lexical loop and join boundaries of a protected local iterator. */
+/** [lld] Reserve one fresh integer selector and the lexical loop boundary of a protected local iterator. */
 export function openReader(frame: mut<Frame>): void {
     design();
 }
