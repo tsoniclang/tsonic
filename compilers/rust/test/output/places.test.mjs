@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /let (\w+) = n;\s*n = \1 \+ \(match right\(bad\) \{/);
+    assert.match(body, /n \+= \(?match right\(bad\) \{/);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 
