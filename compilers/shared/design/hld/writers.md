@@ -810,6 +810,17 @@ Keep authored names. For an anonymous shape prefer a selected alias, then a loca
 
 A writer knows which names meet after native spelling. Reserve authored names first. Try each choice before adding a number. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
 
+## Loop labels
+
+Keep the author's label on its loop through syntax, typing, lowering and
+publication. Both an ordinary loop and a traversal carry the name or null.
+A generated loop has no authored label. The parser resolves each break and
+continue once. Writers use the selected destination to identify the loop
+and use its label only for spelling. Reserve the authored spelling before
+choosing generated labels in the same native scope. Preserve an unused
+label where the target accepts it without a warning. A label never adds
+a branch, a scope to the checked body or a cleanup path.
+
 ## Counted loops
 
 Selection may mark an ascending half-open integer loop on Statement.counted.

@@ -83,11 +83,12 @@ export class Walk implements ImplicitlyCopyable {
      * Attach the single body, the two jump destinations and the supplied
      * delivery to the acquired source. Use this same completion for the
      * ordinary traversal and the synthesized offer body of yield*.
+     * Carry the source loop label, or null for a synthesized traversal.
      * End any cursor expression before closing the outer source scope.
      * The frame then names that scope until its block is removed.
      * Keep normal exhaustion separate from failure, break and producer close.
      */
-    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point): void {
+    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point, label: string | null): void {
         design();
     }
 }
