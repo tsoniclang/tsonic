@@ -543,6 +543,74 @@ export function narrowedArms(api) {
             x = 5;
             return x;
         }
+        class Envelope {
+            op: A | B;
+            constructor(op: owned<A | B>) { this.op = move(op); }
+        }
+        export function selected(x: Envelope | B): int32 {
+            if (is<Envelope>(x) && is<A>(x.op)) {
+                return x.op.n;
+            }
+            return 0;
+        }
+        export function changedArm(input: owned<Envelope | B>): int32 {
+            let x: Envelope | B = move(input);
+            if (is<Envelope>(x) && is<A>(x.op)) {
+                const n = x.op.n;
+                x.op = new A(2);
+                return n;
+            }
+            return 0;
+        }
+        export function changedRoot(input: owned<Envelope | B>): int32 {
+            let x: Envelope | B = move(input);
+            if (is<Envelope>(x) && is<A>(x.op)) {
+                const n = x.op.n;
+                x = new B(2);
+                return n;
+            }
+            return 0;
+        }
+        export function labels(items: int32[] | null): int32 {
+            if (items === null) return 0;
+            let sum: int32 = 0;
+            for (let i: uint32 = 0; i < items.len(); i += 1) {
+                sum += items[i];
+            }
+            return sum;
+        }
+        export function steps(x: int32 | null): int32 {
+            if (x === null) return 0;
+            let sum: int32 = 0;
+            for (let i: int32 = x; i < 4; i += x) {
+                if (i === 2) continue;
+                sum += x;
+            }
+            return sum;
+        }
+        export function nestedLoops(x: int32 | null, values: int32[]): int32 {
+            let sum: int32 = 0;
+            if (x !== null) {
+                for (const value of values) {
+                    let i: int32 = 0;
+                    while (i < value) {
+                        sum += x;
+                        i += 1;
+                    }
+                }
+            }
+            return sum;
+        }
+        export function backEdge(input: int32 | null): int32 {
+            let x: int32 | null = input;
+            if (x === null) return 0;
+            let sum: int32 = 0;
+            for (let i: uint32 = 0; i < 3; i += 1) {
+                sum += x;
+                x = 5;
+            }
+            return sum;
+        }
         export function unrelated(x: int32 | null, y: int32 | null): int32 {
             if (x === null) return 0;
             if (y === null) return 1;
@@ -552,6 +620,10 @@ export function narrowedArms(api) {
             const a = new A(4);
             const y = both(1) && either(1);
             andTrue(a); orTrue(a); andFalse(a); successive(a); oneSide(a, y); replaced(new B(3));
+            selected(new Envelope(new A(1)));
+            changedArm(new Envelope(new A(1)));
+            changedRoot(new Envelope(new A(1)));
+            labels([1, 2]); steps(1); nestedLoops(2, [1, 3]); backEdge(1);
             return choose(a) + inverted(a) + chain(a) + local(1) + changed(1) + unrelated(1, y ? 1 : null);
         }
     `;
@@ -608,4 +680,30 @@ export function narrowedArms(api) {
     check("local", "Branch", [false]);
     check("changed", "Branch", [null]);
     check("unrelated", "Branch", [false]);
+    // The guard for the length and element is the same. In steps the
+    // initializer, step and body inherit it even on a continue. A later
+    // write in backEdge rules out reusing the outer test on the next trip.
+    check("labels", "Branch", [false, false]);
+    check("steps", "Branch", [false, false, false]);
+    check("nestedLoops", "Branch", [true]);
+    check("backEdge", "Branch", [null]);
+
+    // The right test needs the first decision. Both payloads used in
+    // the return require the complete conjunction. A write anywhere
+    // on the path disqualifies the binding, even one after that use.
+    const selected = api.textBody(chosen, "selected", null);
+    const branch = selected.rows.statements.find(s => api.variantStatement(s.kind) === "Branch").kind.value;
+    const both = api.textExpression(selected, branch.test.expression).kind.value;
+    const links = selected.rows.expressions
+        .filter(
+            e => api.variantExpression(e.kind) === "Projection" && api.variantPart(e.kind.value.part) === "ArmValue",
+        )
+        .map(e => e.narrowing);
+    assert.deepEqual(links, [
+        { decision: both.left.decision, taken: true },
+        { decision: branch.test.decision, taken: true },
+        { decision: branch.test.decision, taken: true },
+    ]);
+    check("changedArm", "Branch", [null, null, null, null]);
+    check("changedRoot", "Branch", [null, null, null]);
 }
