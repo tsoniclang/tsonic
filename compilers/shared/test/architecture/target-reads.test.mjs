@@ -977,7 +977,10 @@ test("writers read source comments only through Program sites", () => {
         'import type { Program, SourceSite } from "@program/rows/program";',
         'import type { SourceComment } from "@program/rows/comments";',
     ].join("\n");
-    check(imports + "function read(p: Program, s: SourceSite, c: SourceComment) { return [p.comments(s), c.doc, c.trailing, c.lines]; }");
+    check(
+        imports +
+            "function read(p: Program, s: SourceSite, c: SourceComment) { return [p.comments(s), c.doc, c.trailing, c.lines]; }",
+    );
     assert.throws(() => check(imports + "function read(c: SourceComment) { return c.span; }"), /span/);
     assert.throws(() => check('import type { Comments } from "@program/rows/comments";'), /Comments/);
 });

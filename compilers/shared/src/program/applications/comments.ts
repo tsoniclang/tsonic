@@ -8,7 +8,15 @@ import { startsAt } from "../../platform/strings.js";
 import { type SourceText, unitWidth } from "../../platform/text.js";
 import { isLineBreak } from "../../source/cursor.js";
 import type { Span } from "../../source/span.js";
-import { Constructor, Contract, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import {
+    Constructor,
+    Contract,
+    Field,
+    ModuleConstant,
+    Parameter,
+    Routine,
+    TypeAlias,
+} from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Production } from "../../syntax/nodes/production.js";
 import {
@@ -31,15 +39,34 @@ import type { Site } from "../rows/boundary.js";
 import { type Comments, SourceComment } from "../rows/comments.js";
 
 function named(data: Production): boolean {
-    return is<Routine>(data) || is<Contract>(data) || is<Constructor>(data) || is<Field>(data)
-        || is<TypeAlias>(data) || is<ModuleConstant>(data);
+    return (
+        is<Routine>(data) ||
+        is<Contract>(data) ||
+        is<Constructor>(data) ||
+        is<Field>(data) ||
+        is<TypeAlias>(data) ||
+        is<ModuleConstant>(data)
+    );
 }
 
 function writable(data: Production): boolean {
-    return named(data) || is<Parameter>(data) || is<Local>(data) || is<Uninitialized>(data)
-        || is<Assignment>(data) || is<Evaluation>(data) || is<Return>(data) || is<LoopExit>(data)
-        || is<Branch>(data) || is<DoLoop>(data) || is<ForLoop>(data) || is<ForEach>(data)
-        || is<WhileLoop>(data) || is<Protected>(data) || is<Switch>(data);
+    return (
+        named(data) ||
+        is<Parameter>(data) ||
+        is<Local>(data) ||
+        is<Uninitialized>(data) ||
+        is<Assignment>(data) ||
+        is<Evaluation>(data) ||
+        is<Return>(data) ||
+        is<LoopExit>(data) ||
+        is<Branch>(data) ||
+        is<DoLoop>(data) ||
+        is<ForLoop>(data) ||
+        is<ForEach>(data) ||
+        is<WhileLoop>(data) ||
+        is<Protected>(data) ||
+        is<Switch>(data)
+    );
 }
 
 function nameOf(syntax: Syntax, node: NodeId, locations: Table<Node, Site>): Site | null {
@@ -60,11 +87,20 @@ function nameOf(syntax: Syntax, node: NodeId, locations: Table<Node, Site>): Sit
 }
 
 function pragma(line: string): boolean {
-    return startsAt(line, 0, "# sourceMappingURL=") || startsAt(line, 0, "# sourceURL=")
-        || startsAt(line, 0, "@ sourceMappingURL=") || startsAt(line, 0, "@ sourceURL=")
-        || startsAt(line, 0, "<reference ") || startsAt(line, 0, "<amd-")
-        || startsAt(line, 0, "@ts-") || startsAt(line, 0, "eslint-") || startsAt(line, 0, "eslint ")
-        || startsAt(line, 0, "prettier-ignore") || startsAt(line, 0, "#__PURE__") || startsAt(line, 0, "@__PURE__");
+    return (
+        startsAt(line, 0, "# sourceMappingURL=") ||
+        startsAt(line, 0, "# sourceURL=") ||
+        startsAt(line, 0, "@ sourceMappingURL=") ||
+        startsAt(line, 0, "@ sourceURL=") ||
+        startsAt(line, 0, "<reference ") ||
+        startsAt(line, 0, "<amd-") ||
+        startsAt(line, 0, "@ts-") ||
+        startsAt(line, 0, "eslint-") ||
+        startsAt(line, 0, "eslint ") ||
+        startsAt(line, 0, "prettier-ignore") ||
+        startsAt(line, 0, "#__PURE__") ||
+        startsAt(line, 0, "@__PURE__")
+    );
 }
 
 function space(source: SourceText, offset: uint32): boolean {
@@ -184,7 +220,7 @@ export function publishComments(syntax: Syntax, locations: Table<Node, Site>, co
             const follows = !doc && previous !== null && adjacent(source, syntax.span(previous).end(), span.start());
             const inside = next !== null && (parent === null || syntax.span(next).start() < syntax.span(parent).end());
             const trailing = follows || !inside;
-            const owner: NodeId | null = trailing ? previous ?? parent : next;
+            const owner: NodeId | null = trailing ? (previous ?? parent) : next;
             if (owner !== null) {
                 const comment = new SourceComment(doc, trailing, move(text));
                 comments.add(span.key(), locations.at(owner), nameOf(syntax, owner, locations), move(comment));
