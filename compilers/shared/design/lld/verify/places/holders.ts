@@ -23,6 +23,11 @@ import type { Journal } from "./journal.js";
  * whole end for the owned fields with storage duties, and a part end
  * only for its containing field. Never treat an unrelated slot, a spent
  * holder or a field with no duty as a consumer.
+ * When tracing an end, a recorded whole drain at a predecessor stops
+ * that route without demanding a field on the vacant arrival. Match
+ * the exact control point. A field drain does not vacate its siblings.
+ * New whole installations still stop dominance, and a source access
+ * including the consumption itself still requires its own proof.
  *
  * Prefer the first conflicting event when it dominates all affected reads.
  * Otherwise take the boundary following the last common use of the loan,

@@ -16,7 +16,7 @@ import type { Actions, Flags } from "./exits.js";
 import type { SignalOwners } from "./signals.js";
 import type { Observations } from "./observations.js";
 
-/** [lld] Append the independent fields before this access. Keep source entries in verified order, followed by entries with no read. Return the first index for release alone. */
+/** [lld] Append the independent fields at their shared separationPoint before this access. Keep source entries in verified order, followed by entries with no read. Return the first index for release alone. */
 function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uint32 {
     design();
 }

@@ -165,7 +165,8 @@ export function requiresSave(
  * Map the verified read of an independent holder field to the boundary
  * point and its index among the fields at that same event. Return null
  * for an unrelated expression, including a new value of the same slot.
- * Count only earlier source separations at the same phase for a source read.
+ * Use separationPoint for both the read and its preceding entries.
+ * Count only earlier source separations at that projected phase.
  */
 export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
     design();
