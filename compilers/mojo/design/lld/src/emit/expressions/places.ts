@@ -48,8 +48,13 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
     design();
 }
 
-/** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
+/** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. A constant that lentConstant selects has the form of a loan. */
 export function readCarrier(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] A text constant that becomes a union only for a reader. The constant has its own place, so the loan of the union is made directly. An owned union would copy the text, and nobody would release it. A use that saves an owned union is not selected. */
+export function lentConstant(reading: Reading, use: Use, node: Cast<Use>): boolean {
     design();
 }
 

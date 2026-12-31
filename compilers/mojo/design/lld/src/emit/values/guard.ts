@@ -29,7 +29,7 @@ export function restore(reading: Reading, frame: mut<Frame>, enter: Point, index
     design();
 }
 
-/** [lld] Select the reachable fallthrough of the lexical finalizer. A local end can make resumesWaiting false while the enclosing native finally still has distinct work for each incoming exit. Allocate a selector only for multiple Cleanup.nativeGroups. Explicit steps retain their exact waiting context. */
+/** [lld] Select the reachable fallthrough of the lexical finalizer. A local end can make resumesWaiting false while the enclosing native finally still has distinct work for each incoming exit. Allocate a selector only for multiple Cleanup.nativeGroups. Explicit steps retain their exact waiting context. The selector has no first value, because every way into the finalizer writes the number of its group. */
 export function nativeSelector(
     reading: Reading,
     frame: mut<Frame>,
