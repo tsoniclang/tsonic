@@ -14,7 +14,7 @@ export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
 }
 
 /** [lld] Enter at Cleanup.first(key), stop at Arrive and follow Entry.success directly. At each retained entry, sample its guards, apply the selected entry changes once and choose NoWork, OrderedStart or StepRef. Preserve local installations. */
-/** [lld] Skip a step chain only for a fully protected physical scope. Preserve explicit prefixes in ordered scopes. */
+/** [lld] Skip a step chain only when protectedStep proves its exact plan is covered by the active physical interval. Preserve explicit prefixes in ordered scopes. */
 export function enterCleanup(
     frame: mut<Frame>,
     source: Source,

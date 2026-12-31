@@ -98,6 +98,13 @@ outside the finally. Never branch out of a CLR finally.
 
 ## General work
 
+A native finalizer covers only the plan whose ends it implements. A
+replacement in the same lexical scope may have its own general plan.
+Execute that plan at the store, including the installation and the
+completion of the new value, before any later read. Apply the same
+identity check when deciding whether an outer plan still has explicit
+work after a protected end.
+
 At `Guarded` branch on the sampled guard. At `Action` apply `before`
 once and execute `work` at `site`. Success follows `success`, a failed
 end takes its own `failure` departure including residual work. A null

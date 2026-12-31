@@ -3,7 +3,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
-import type { Arrive, Ordered, Region } from "@program/targets/control/cleanup";
+import type { Arrive, Ordered, Region, StepRef } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
 import type { Enter, ScopeRef, StatementRef } from "@core/bodies/structure";
 
@@ -14,6 +14,11 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
 
 /** [lld] Visit arrival and continuation in order. Report whether any FinalizeAt has an active native selector. In write mode assign every such selector its own context. In query mode emit nothing. */
 export function selectNative(frame: mut<Frame>, departure: Departure, write: boolean): boolean {
+    design();
+}
+
+/** [lld] A protected general step belongs to the exact general plan of an active region in this body. An ordered suffix never covers a separate replacement plan. */
+export function protectedStep(frame: Frame, source: Source, scope: ScopeRef | null, step: StepRef): boolean {
     design();
 }
 

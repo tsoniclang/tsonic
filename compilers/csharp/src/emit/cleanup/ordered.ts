@@ -7,7 +7,7 @@ import {
     StepRef,
     type Region,
     ReleaseStorage,
-    type GeneralRef,
+    GeneralRef,
     Action,
 } from "@program/targets/control/cleanup";
 import { type Departure, EntryKey, FinalizeAt } from "@program/targets/control/events";
@@ -84,6 +84,19 @@ export function selectNative(frame: mut<Frame>, departure: Departure, write: boo
     return found;
 }
 
+export function protectedStep(frame: Frame, source: Source, scope: ScopeRef | null, step: StepRef): boolean {
+    if (scope === null || !frame.protectedScopes.containsKey(scope.position)) {
+        return false;
+    }
+    const region = rowAt(source.cleanup.regions, scope.position);
+    return (
+        region !== null &&
+        is<GeneralRef>(region.form) &&
+        region.form.owner.serial === step.plan.owner.serial &&
+        region.form.position === step.plan.position
+    );
+}
+
 // A lexical finally runs after the departure code. No entry written in
 // that code can follow a deferred end on the same path.
 function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: EntryKey | Arrive): boolean {
@@ -96,7 +109,7 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
         if (
             rowCount(step.sample) !== 0 ||
             rowCount(step.changes) !== 0 ||
-            (is<StepRef>(step.start) && (owner === null || owner.position === scope.position || first === null)) ||
+            (is<StepRef>(work) && !protectedStep(frame, source, owner, work)) ||
             (is<OrderedStart>(work) &&
                 owner !== null &&
                 owner.position !== scope.position &&

@@ -37,7 +37,7 @@ import { type Point, BindingRef, samePoint } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
 import { constantOperand } from "../values/constant.js";
-import { selectNative, suffix } from "./ordered.js";
+import { protectedStep, selectNative, suffix } from "./ordered.js";
 
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
     return body.cleanup(retained(homes), null);
@@ -85,7 +85,7 @@ export function enterCleanup(
             if (work.index < limit) {
                 writeOrdered(frame, source, entry, region.form, limit);
             }
-        } else if (is<StepRef>(work) && (scope === null || !frame.protectedScopes.containsKey(scope.position))) {
+        } else if (is<StepRef>(work) && !protectedStep(frame, source, scope, work)) {
             writeGeneral(frame, source, work, installation, null);
         }
         frame.samples = move(previous);
