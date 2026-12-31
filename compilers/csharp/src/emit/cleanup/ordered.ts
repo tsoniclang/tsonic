@@ -6,7 +6,9 @@ import { rowAt, rowCount } from "@platform/list";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Try, If, Assign } from "../../tree/statement.js";
 import { flag, applyChanges, writeEnd } from "./ends.js";
-import { Enter, type ScopeRef, StatementRef } from "@core/bodies/structure";
+import { Declare } from "@core/bodies/statements";
+import type { Use } from "@program/targets/control/events";
+import { Enter, type ScopeRef, StatementRef, samePoint } from "@core/bodies/structure";
 
 export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
     const origin = frame.line;
@@ -74,14 +76,16 @@ function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: Entr
     while (is<EntryKey>(next)) {
         const step = rowAt(source.cleanup.entries, next.position);
         const owner = step.scope;
+        const work = step.start;
+        const first = owner === null ? null : frame.protectedScopes.get(owner.position);
         if (
             rowCount(step.sample) !== 0 ||
             rowCount(step.changes) !== 0 ||
             is<StepRef>(step.start) ||
-            (is<OrderedStart>(step.start) &&
+            (is<OrderedStart>(work) &&
                 owner !== null &&
                 owner.position !== scope.position &&
-                !frame.protectedScopes.contains(owner.position))
+                (first === null || work.index < first))
         ) {
             return true;
         }
@@ -111,21 +115,30 @@ export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef)
     return false;
 }
 
-export function protectedStarts(region: Ordered): (Enter | StatementRef)[] {
-    let result: (Enter | StatementRef)[] = [];
+export function protectedStarts(source: Source, region: Ordered): (Enter | StatementRef | null)[] {
+    let result: (Enter | StatementRef | null)[] = [];
+    let residual = false;
+    let fails = false;
     for (let i: uint32 = 0; i < rowCount(region.ends); i += 1) {
         const end = rowAt(region.ends, i);
         const active = end.activeFrom;
-        if (active === null || end.condition !== null) {
-            return [];
+        fails = fails || end.fails;
+        let start: Enter | StatementRef | null = null;
+        if (active !== null && end.condition === null) {
+            if (is<Enter>(active)) {
+                start = active;
+            } else if (is<StatementRef>(active.node)) {
+                const statement = source.body.statement(active.node);
+                if (is<Declare<Use>>(statement.kind) && samePoint(statement.kind.complete, active)) {
+                    start = active.node;
+                }
+            }
         }
-        if (is<Enter>(active)) {
-            result.push(active);
-        } else if (is<StatementRef>(active.node)) {
-            result.push(active.node);
-        } else {
-            return [];
-        }
+        residual = residual || start === null;
+        result.push(start);
+    }
+    if (residual && fails) {
+        return [];
     }
     return move(result);
 }

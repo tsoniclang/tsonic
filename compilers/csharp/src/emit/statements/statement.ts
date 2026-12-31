@@ -182,9 +182,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         frame.emit(new If(interrupted, unopened, null));
     }
     completeAt(frame, source, node.enter);
-    const starts: (Enter | StatementRef)[] =
+    const starts: (Enter | StatementRef | null)[] =
         region !== null && is<Ordered>(region.form) && !explicitEnds(frame, source, node.scope)
-            ? protectedStarts(region.form)
+            ? protectedStarts(source, region.form)
             : [];
     let blocks: uint32[] = [];
     let limits: uint32[] = [];
@@ -198,7 +198,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
                 if (visit !== 0) {
                     break;
                 }
-            } else if (visit === 0 || rowAt(node.children, visit - 1).position !== start.position) {
+            } else if (start === null || visit === 0 || rowAt(node.children, visit - 1).position !== start.position) {
                 break;
             }
             remaining -= 1;
@@ -207,7 +207,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             const block = frame.routine.child();
             blocks.push(block);
             limits.push(stop);
-            frame.protectedScopes.insert(node.scope.position);
+            frame.protectedScopes.set(node.scope.position, remaining);
             frame.routine.enter(block);
         }
         if (visit === rowCount(node.children)) {

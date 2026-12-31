@@ -24,6 +24,7 @@ export class Symbols {
     cellFields: Map<string, Set<uint32>>;
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
+    readonly tags: Map<uint32, string>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
@@ -62,6 +63,14 @@ export class Symbols {
     }
 
     /** [lld] Resolve a payload by its selected tag using the field names recorded on the union declarations. Zero has no field. */
+    /** [lld] Resolve the selected tag as a constant. Use global qualification outside an importing program scope. */
+    tag(armIndex: uint32): string {
+        design();
+    }
+    /** [lld] Emit the tag table once for the selected union layouts. Each initializer alone contains the numeric identity. */
+    tagDeclarations(): string {
+        design();
+    }
     arm(armIndex: uint32): string {
         design();
     }

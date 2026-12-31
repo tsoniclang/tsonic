@@ -140,16 +140,20 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
     lines.push("    }");
     if (item.type.retained) {
-        variantStorage(lines, item);
+        variantStorage(lines, item, symbols);
     }
     if (item.unionPattern) {
         let types: string[] = [];
         for (const field of item.fields) {
             types.push(symbols.spelling(typeName(field)));
         }
-        unionMembers(lines, item.type.keyword, item.tags, item.names, types);
+        let tags: string[] = [];
+        for (const tag of item.tags) {
+            tags.push(symbols.tag(tag));
+        }
+        unionMembers(lines, item.type.keyword, tags, item.names, types);
     }
-    materialize(lines, item, true);
+    materialize(lines, item, true, symbols);
     if (item.fields.len() === 1) {
         const name = item.type.keyword;
         const armIndex = item.tags[0];
@@ -158,14 +162,14 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
-        lines.push(`        ? ${tagged(item.names[0], item.type, armIndex, "present")} : default;`);
+        lines.push(`        ? ${tagged(symbols, item.type, armIndex, "present")} : default;`);
     }
 }
 
-function variantStorage(lines: mut<string[]>, item: Struct): void {
+function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     const name = item.type.keyword;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
-    materialize(lines, item, false);
+    materialize(lines, item, false, symbols);
     lines.push("    internal void End()");
     lines.push("    {");
     lines.push("        switch (Tag)");
@@ -174,7 +178,7 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const armIndex = item.tags[i];
         if (item.fields[i].storage()) {
-            lines.push(`            case ${armIndex}U: Data.${item.names[i]}.End(); break;`);
+            lines.push(`            case ${symbols.tag(armIndex)}: Data.${item.names[i]}.End(); break;`);
         }
     }
     lines.push("        }");
@@ -266,7 +270,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
 
 // Write only the chosen field. Constructing a Payload and then a union
 // makes NativeAOT move the largest alternative twice, even for a byte.
-function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
+function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols: Symbols): void {
     const name = item.type.keyword;
     const tag = loan ? "loan.Tag" : "Tag";
     if (loan) {
@@ -296,7 +300,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
         const store = item.type.separate
             ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
             : `result.Data.${item.names[i]} = ${source}${copy}`;
-        lines.push(`            case ${arm}U: ${store}; break;`);
+        lines.push(`            case ${symbols.tag(arm)}: ${store}; break;`);
     }
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
     lines.push(`            default: throw new global::${error}();`);
@@ -308,7 +312,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     lines.push("    }");
 }
 
-export function unionLoans(declarations: Struct[], products: Map<string, string>): string {
+export function unionLoans(declarations: Struct[], symbols: Symbols): string {
     let lines: string[] = [];
     for (const item of declarations) {
         if (item.tags.len() === 0) {
@@ -319,15 +323,15 @@ export function unionLoans(declarations: Struct[], products: Map<string, string>
         }
         lines.push("internal readonly partial struct UnionLoan");
         lines.push("{");
-        const space = products.get(item.type.keyword) ?? "Tsonic.Generated";
-        lend(lines, item, space, false);
-        lend(lines, item, space, true);
+        const space = symbols.modules.products.get(item.type.keyword) ?? "Tsonic.Generated";
+        lend(lines, item, space, false, symbols);
+        lend(lines, item, space, true, symbols);
         lines.push("}");
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boolean): void {
+function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boolean, symbols: Symbols): void {
     const name = `global::${space}.${item.type.keyword}`;
     const signature = snapshot
         ? `Snapshot(in ${name} source) => source.Tag`
@@ -336,13 +340,13 @@ function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boole
     lines.push("    {");
     lines.push("        0 => default,");
     for (let i: uint32 = 0; i < item.tags.len(); i += 1) {
-        const tag = item.tags[i];
+        const tag = symbols.tag(item.tags[i]);
         const place = !snapshot
             ? `Loan.Field(source, static p => ref p.Value.Data.${item.names[i]})`
             : item.type.separate
               ? `Loan.From(source.Data, static p => ref p.${item.names[i]})`
               : `Loan.Snapshot(source.Data.${item.names[i]})`;
-        lines.push(`        ${tag}U => Of(${tag}U, ${place}),`);
+        lines.push(`        ${tag} => Of(${tag}, ${place}),`);
     }
     lines.push("        _ => throw new global::System.InvalidOperationException()");
     lines.push("    };");
@@ -351,7 +355,7 @@ function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boole
 export function unionMembers(
     lines: mut<string[]>,
     name: string,
-    tags: uint32[],
+    tags: string[],
     names: string[] | null,
     fields: string[],
 ): void {
@@ -360,15 +364,15 @@ export function unionMembers(
     for (let i: uint32 = 0; i < tags.len(); i += 1) {
         const tag = tags[i];
         const type = fields[i];
-        const field = names === null ? `a${tag}` : names[i];
+        const field = names === null ? `a${i}` : names[i];
         const slot = prefix + field;
         const set = names !== null ? `Data = new Payload { ${field} = value }` : `${slot} = value`;
         const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
-        lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}U; ${set}; }`);
+        lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}; ${set}; }`);
         lines.push(
-            `    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}U; }`,
+            `    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}; }`,
         );
-        cases.push(`${tag}U => ${slot}`);
+        cases.push(`${tag} => ${slot}`);
     }
     lines.push("    public readonly bool HasValue => Tag != 0;");
     lines.push(`    public readonly object? Value => Tag switch { ${cases.join(", ")}, _ => null };`);

@@ -633,3 +633,13 @@ before printing uses. Retain the shared arm identity and the CLR storage
 width, including conversions between unions. Use those constants for
 tests, selections and construction. Other discriminants, such as method
 slots of a binding, belong to their own representation.
+
+A lexical finalizer may implement an uninterrupted suffix of the
+selected ordered cleanup. Record the first entry it covers for each
+active scope. At a departure emit the selected prefix up to that index,
+then let the CLR unwind the suffix. After each acquisition the suffix
+grows toward the front. Its start is Enter or the exact completion point
+of the declaring statement, including the phase. Stop at the first
+unproved lifetime. An inactive, conditional or differently phased end
+stays explicit. Preserve the original behavior for failing ends and
+for any successor requiring explicit work after a deferred end.

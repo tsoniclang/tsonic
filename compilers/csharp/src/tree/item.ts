@@ -118,6 +118,20 @@ export class NativeFields {
     }
 }
 
+export function initial(text: string, upper: boolean): string {
+    for (const symbol of text) {
+        const code = symbol.code;
+        if (upper && code >= 97 && code <= 122) {
+            return (fromCode(code - 32) ?? "") + text.slice(text.start().next() ?? text.end(), text.end());
+        }
+        if (!upper && code >= 65 && code <= 90) {
+            return (fromCode(code + 32) ?? "") + text.slice(text.start().next() ?? text.end(), text.end());
+        }
+        break;
+    }
+    return text;
+}
+
 export function identifierKey(name: string): string {
     if (name.startsWith("@")) {
         return name.slice(name.start().next() ?? name.end(), name.end());

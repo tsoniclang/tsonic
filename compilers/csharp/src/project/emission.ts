@@ -254,11 +254,15 @@ function writeTypes(
     symbols: Symbols,
     compare: boolean,
 ): void {
-    const loans = unionLoans(types, symbols.modules.products);
+    const loans = unionLoans(types, symbols);
     if (!loans.isEmpty()) {
         project.files.push(new CSharpFile("generated/UnionLoans.cs", loans));
     }
     let layouts: string[] = [];
+    const tags = symbols.tagDeclarations();
+    if (!tags.isEmpty()) {
+        layouts.push(tags);
+    }
     const support = printLayouts(layout.widths, layout.rawAddress, layout.shapes.table.addressed.origin, compare);
     if (!support.isEmpty()) {
         layouts.push(support);
@@ -454,7 +458,7 @@ function sourceFiles(
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
     reserved.insert("_");
-    for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
+    for (const name of "Start CompilerServices UnionTag ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
         " ",
     )) {
         reserved.insert(name);

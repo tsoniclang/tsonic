@@ -6,7 +6,7 @@ import { frameParameter, sequence } from "./collections.js";
 import type { Projection, Publication } from "../tree/publication.js";
 import { converted, returned } from "./native.js";
 
-function publicUnion(api: mut<string[]>, shape: Projection): void {
+function publicUnion(api: mut<string[]>, shape: Projection, symbols: Symbols): void {
     const name = shape.slot.spelling;
     const contract = shape.unionPattern ? " : global::System.Runtime.CompilerServices.IUnion" : "";
     if (shape.unionPattern) {
@@ -15,23 +15,25 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
     api.push(`public struct ${name}${contract} {`);
     api.push("    internal uint Tag;");
     let types: string[] = [];
+    let tags: string[] = [];
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const field = shape.fields[i].native;
         const tag = shape.tags[i];
         types.push(field);
-        api.push(`    internal ${field} a${tag};`);
+        tags.push(symbols.tag(tag));
+        api.push(`    internal ${field} a${shape.unionPattern ? i : tag};`);
         if (!shape.unionPattern) {
             api.push(
-                `    public static ${name} From${tag}(${field} value) => new() { Tag = ${tag}U, a${tag} = value };`,
+                `    public static ${name} From${tag}(${field} value) => new() { Tag = ${symbols.tag(tag)}, a${tag} = value };`,
             );
-            api.push(`    public readonly bool Is${tag} => Tag == ${tag}U;`);
+            api.push(`    public readonly bool Is${tag} => Tag == ${symbols.tag(tag)};`);
             api.push(
                 `    public readonly ${field} As${tag} => Is${tag} ? a${tag} : throw new global::System.InvalidOperationException();`,
             );
         }
     }
     if (shape.unionPattern) {
-        unionMembers(api, name, shape.tags, null, types);
+        unionMembers(api, name, tags, null, types);
     }
     api.push("}");
 }
@@ -50,8 +52,8 @@ function importVariant(symbols: Symbols, lines: mut<string[]>, shape: Projection
         const field = shape.fields[i];
         const input = pattern ? "item" : `source.a${tag}`;
         const value = returned(field, input);
-        const match = pattern ? field.native + " item" : `${tag}U`;
-        lines.push(`        ${match} => ${tagged(symbols.arm(tag), slot.type, tag, value)},`);
+        const match = pattern ? field.native + " item" : `${symbols.tag(tag)}`;
+        lines.push(`        ${match} => ${tagged(symbols, slot.type, tag, value)},`);
     }
     if (!shape.absent && pattern) {
         lines.push("        null => throw new global::System.ArgumentException(nameof(source)),");
@@ -73,7 +75,7 @@ function variant(symbols: Symbols, lines: mut<string[]>, shape: Projection): voi
         const tag = shape.tags[i];
         const value = converted(symbols, shape.fields[i], `source.Data.${symbols.arm(tag)}`);
         const wrapped = shape.unionPattern ? `new ${result}(${value})` : `${result}.From${tag}(${value})`;
-        lines.push(`        ${tag}U => ${wrapped},`);
+        lines.push(`        ${symbols.tag(tag)} => ${wrapped},`);
     }
     lines.push("        _ => throw new global::System.Diagnostics.UnreachableException() };");
 }
@@ -162,7 +164,7 @@ export function projections(
                 api.push(`namespace ${space} {`);
             }
             if (slot.type.union) {
-                publicUnion(api, shape);
+                publicUnion(api, shape, symbols);
             } else if (slot.type.item.isEmpty() && !slot.type.block) {
                 api.push(
                     `${notices.types.get(slot.type.keyword) ?? ""}public struct ${slot.spelling.startsWith("@") ? "" : "@"}${slot.spelling} {`,

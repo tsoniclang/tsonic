@@ -759,7 +759,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
-    assert.match(method, /left\.Tag is [1-9]\d*U/);
+    assert.match(method, /left\.Tag is UnionTag\.A\b/);
     assert.match(method, /ref readonly \w+ left = ref this\.subject;/);
     assert.match(method, /ref readonly \w+ right = ref other\.subject;/);
     for (const name of ["left", "right"]) {

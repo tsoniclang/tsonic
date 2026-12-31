@@ -25,7 +25,7 @@ export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef)
     design();
 }
 
-/** [lld] One certified interval per ordered end, indexed in end order. Return an empty list for dynamic work. */
-export function protectedStarts(region: Ordered): (Enter | StatementRef)[] {
+/** [lld] Preserve the original end indices. A null excludes that end and every preceding end from the common suffix. Validate the complete point, including the phase, against the selected declaration. Do not split a failing chain. */
+export function protectedStarts(source: Source, region: Ordered): (Enter | StatementRef | null)[] {
     design();
 }

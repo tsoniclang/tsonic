@@ -79,7 +79,8 @@ export class Frame {
     /** [lld] Shared impossible destination for a permanently displaced value that cannot be a CLR return. Allocated only on first use. */
     displacedExit: uint32 | null;
     switches: uint32[];
-    protectedScopes: Set<uint32>;
+    /** [lld] First deferred end per active lexical scope. Earlier ends remain explicit. */
+    protectedScopes: Map<uint32, uint32>;
     /** [lld] Active Sequence.enter selectors by finalizer body. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;
     /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */

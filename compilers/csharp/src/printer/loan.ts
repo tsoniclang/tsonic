@@ -35,7 +35,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
                 arm += `.Value.Place<${symbols.product(part.payload ?? 0)}>()`;
             }
             const field = `global::Tsonic.Runtime.Loan.Field(${arm}, static p => ref p.Value.${symbols.member(part.product, index ?? 0)})`;
-            choice = choice === "" ? field : `(${place}.Value.Tag == ${n}U ? ${field} : ${choice})`;
+            choice = choice === "" ? field : `(${place}.Value.Tag == ${symbols.tag(n)} ? ${field} : ${choice})`;
         } else if (name === "selected") {
             place = choice;
             choice = "";

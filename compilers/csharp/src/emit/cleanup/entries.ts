@@ -80,8 +80,9 @@ export function enterCleanup(
             if (region === null || !is<Ordered>(region.form)) {
                 throw new Error("Missing ordered scope");
             }
-            if (!frame.protectedScopes.contains(scope.position)) {
-                writeOrdered(frame, source, entry, region.form);
+            const limit = frame.protectedScopes.get(scope.position) ?? rowCount(region.form.ends);
+            if (work.index < limit) {
+                writeOrdered(frame, source, entry, region.form, limit);
             }
         } else if (is<StepRef>(work)) {
             writeGeneral(frame, source, work, installation, null);
@@ -322,14 +323,14 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
     frame.line = origin;
 }
 
-export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
+export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered, limit: uint32): void {
     const start = entry.start;
     if (!is<OrderedStart>(start)) {
         throw new Error("Missing ordered cleanup index");
     }
     const failure: borrow<Departure | null> = entry.onFailure;
     if (failure === null) {
-        suffix(frame, source, region, start.index, rowCount(region.ends));
+        suffix(frame, source, region, start.index, limit);
         return;
     }
     const handler = frame.routine.child();
@@ -337,14 +338,14 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     enterCleanup(frame, source, failure, null);
     if (frame.routine.blocks[handler].nodes.len() === 0) {
         frame.routine.leave();
-        suffix(frame, source, region, start.index, rowCount(region.ends));
+        suffix(frame, source, region, start.index, limit);
         return;
     }
     frame.emit(new Raise(null));
     frame.routine.leave();
     const body = frame.routine.child();
     frame.routine.enter(body);
-    suffix(frame, source, region, start.index, rowCount(region.ends));
+    suffix(frame, source, region, start.index, limit);
     frame.routine.leave();
     if (frame.routine.blocks[body].nodes.len() !== 0) {
         frame.emit(new Try(body, null, handler, null));

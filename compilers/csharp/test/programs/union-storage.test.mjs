@@ -71,7 +71,10 @@ export async function main(): Task<void> {
 }`);
     assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
     assert.match(code, /Snapshot\(in [^)]+ source\) => source\.Tag switch\s*\{\s*0 => default,/);
-    assert.match(code, /(\d+)U => Of\(\1U, Loan\.Snapshot\(source\.Data\.ticket\)\)/);
+    assert.match(
+        code,
+        /(global::Tsonic\.Generated\.UnionTag\.Ticket) => Of\(\1, Loan\.Snapshot\(source\.Data\.ticket\)\)/,
+    );
     assert.doesNotMatch(code, /UnionLoan\.From\(global::Tsonic\.Runtime\.Loan\.Snapshot\(/);
 });
 
@@ -385,7 +388,10 @@ internal static class Probe {
         },
     );
     assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
-    assert.match(code, /(\d+)U => Of\(\1U, Loan\.From\(source\.Data, static p => ref p\.alt599\)\)/);
+    assert.match(
+        code,
+        /(global::Tsonic\.Generated\.UnionTag\.Alt599) => Of\(\1, Loan\.From\(source\.Data, static p => ref p\.alt599\)\)/,
+    );
     const payload = code.match(
         /internal abstract class Payload\s*\{\s*internal sealed class Case\d+ : Payload \{ internal Alt\d+ Item;[^]*?\n    \}/,
     )?.[0];
@@ -789,7 +795,10 @@ export function main():void {
     assert.match(code, /internal const int Extra = 11;/);
     assert.match(code, /return this\._value \+ Extra;/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
-    assert.match(code, /a\.Tag is not \d+U/);
+    assert.match(code, /a\.Tag is not UnionTag\.Action\b/);
+    assert.match(code, /internal const uint Action = [1-9]\d*U;/);
+    assert.match(code, /Tag = (?:global::Tsonic\.Generated\.)?UnionTag\.Payload\b/);
+    assert.doesNotMatch(code, /\.Tag is (?:not )?\d+U|\bTag = \d+U/);
     assert.match(code, /a\.Data\.action\.Total\(\)/);
     assert.doesNotMatch(code, /sealed class Storage/);
 });
@@ -917,4 +926,36 @@ export function main(): void {
 }`);
     assert.doesNotMatch(code, /Loan\.Of\(new Cell<\w+>\(default/);
     assert.match(code, /Present\(default(?:\(UnionLoan\))?\)/);
+});
+
+test("an ordered cleanup suffix preserves a moved result and runs after the explicit prefix on failure", () => {
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Mark {
+    id: int32;
+    log: Arc<Atomic<int32>>;
+    constructor(log: Arc<Atomic<int32>>, id: int32) { this.id = id; this.log = log.clone(); }
+    @drop end(this: mut<Mark>): void { this.log.value.store(this.log.value.load() * 10 + this.id); }
+}
+function check(fail: boolean): void { if (fail) throw new Error("failed"); }
+function build(log: Arc<Atomic<int32>>, fail: boolean): Mark {
+    const outer = new Mark(log, 1);
+    const result = new Mark(log, 2);
+    check(fail);
+    check(false);
+    return move(result);
+}
+export function main(): void {
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    try { build(log, true); } catch (e) { if (e.message !== "failed") throw move(e); }
+    if (log.value.load() !== 21) throw new Error("wrong order");
+    log.value.store(0);
+    {
+        const kept = build(log, false);
+        if (log.value.load() !== 1 || kept.id !== 2) throw new Error("premature end");
+    }
+    if (log.value.load() !== 12) throw new Error("double end");
+}`);
+    assert.match(code, /finally/);
 });

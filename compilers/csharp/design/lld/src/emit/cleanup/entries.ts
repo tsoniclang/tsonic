@@ -73,7 +73,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
 }
 
 /** [lld] Use the specified suffix index. Protect a nonempty suffix only. An empty suffix cannot enter its handler. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
-export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
+export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered, limit: uint32): void {
     design();
 }
 

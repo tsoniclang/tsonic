@@ -88,6 +88,11 @@ export class NativeFields {
     }
 }
 
+/** [lld] Use a consistent initial capital for a type and an initial lowercase letter for a payload field. Keep the rest of a source identifier intact. */
+export function initial(text: string, upper: boolean): string {
+    design();
+}
+
 /** [lld] Return the C# identifier without a leading verbatim marker for declaration and lookup comparisons. */
 export function identifierKey(name: string): string {
     design();

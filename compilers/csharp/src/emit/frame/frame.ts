@@ -86,7 +86,7 @@ export class Frame {
     nextLabel: uint32;
     displacedExit: uint32 | null;
     switches: uint32[];
-    protectedScopes: Set<uint32>;
+    protectedScopes: Map<uint32, uint32>;
     waiting: Map<uint32, uint32>;
     returnPlace: uint32 | null;
     storedResult: boolean;
@@ -143,7 +143,7 @@ export class Frame {
         this.nextLabel = 0;
         this.displacedExit = null;
         this.switches = [];
-        this.protectedScopes = new Set<uint32>();
+        this.protectedScopes = new Map<uint32, uint32>();
         this.readers = [];
         this.waiting = new Map<uint32, uint32>();
         this.returnPlace = null;

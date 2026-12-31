@@ -1,7 +1,7 @@
 import type { TypeNames } from "@program/types/public-names";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
-import { distinct, identifierKey } from "../tree/item.js";
+import { distinct, identifierKey, initial } from "../tree/item.js";
 import { valueName } from "./platform.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Program } from "@program/rows/program";
@@ -41,20 +41,6 @@ function bounded(text: string): string {
         count += 1;
     }
     return name;
-}
-
-function initial(text: string, upper: boolean): string {
-    for (const symbol of text) {
-        const code = symbol.code;
-        if (upper && code >= 97 && code <= 122) {
-            return (fromCode(code - 32) ?? "") + text.slice(text.start().next() ?? text.end(), text.end());
-        }
-        if (!upper && code >= 65 && code <= 90) {
-            return (fromCode(code + 32) ?? "") + text.slice(text.start().next() ?? text.end(), text.end());
-        }
-        break;
-    }
-    return text;
 }
 
 export function carrierName(program: Program, names: TypeNames, type: TypeId): string {

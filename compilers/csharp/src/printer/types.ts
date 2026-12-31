@@ -4,7 +4,7 @@ import { quoted } from "./machine/words.js";
 import { Declare, ForEach, For, While, If, Try, type Statement } from "../tree/statement.js";
 import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, identifierKey, reserveStorage, suffixed } from "../tree/item.js";
+import { type Struct, distinct, identifierKey, initial, reserveStorage, suffixed } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
@@ -25,6 +25,7 @@ export class Symbols {
     cellFields: Map<string, Set<uint32>>;
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
+    readonly tags: Map<uint32, string>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
@@ -72,6 +73,7 @@ export class Symbols {
         this.indirectFields = new Map<string, Set<uint32>>();
         this.products = new Map<uint32, string>();
         this.payloads = payloadFields(types);
+        this.tags = tagNames(this.payloads);
         this.fields = new Map<string, string[]>();
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
@@ -236,6 +238,23 @@ export class Symbols {
                 this.defaults.push(name + " = default!");
             }
         }
+    }
+
+    tag(armIndex: uint32): string {
+        const owner = this.active === null || this.hides("UnionTag") ? "global::Tsonic.Generated.UnionTag" : "UnionTag";
+        return owner + "." + this.tags[armIndex];
+    }
+
+    tagDeclarations(): string {
+        if (this.tags.len() <= 1) {
+            return "";
+        }
+        let lines: string[] = ["internal static class UnionTag", "{"];
+        for (const tag of this.tags) {
+            lines.push(`    internal const uint ${tag.value} = ${tag.key}U;`);
+        }
+        lines.push("}");
+        return lines.join("\n") + "\n";
     }
 
     arm(armIndex: uint32): string {
@@ -757,6 +776,21 @@ function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
         scopes.set(owner.key, move(scope));
     }
     return move(scopes);
+}
+
+function tagNames(payloads: Map<uint32, string>): Map<uint32, string> {
+    let names = new Map<uint32, string>();
+    let taken = new Set<string>();
+    taken.insert("UnionTag");
+    taken.insert("Absent");
+    names.set(0, "Absent");
+    for (const part of payloads) {
+        if (part.key !== 0) {
+            const stem = initial(identifierKey(part.value), true);
+            names.set(part.key, distinct(stem, taken));
+        }
+    }
+    return move(names);
 }
 
 function payloadFields(types: Struct[]): Map<uint32, string> {

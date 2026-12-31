@@ -13,6 +13,8 @@ import {
     type Expression,
     Literal,
     Reference,
+    ArmTest,
+    Child,
     placeStep,
     Syntax,
     FieldAccess,
@@ -120,7 +122,9 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
             value = current;
         } else {
             const tag = armTag(source.program, arm);
-            const condition = frame.add(new Syntax(["", `.Tag == ${tag}U`], [base]));
+            let test = new ArmTest(new Child(base));
+            test.tags.push(tag);
+            const condition = frame.add(move(test));
             let selected = new Conditional(condition, current, value);
             selected.byRef = true;
             value = frame.add(move(selected));

@@ -12,12 +12,7 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     }
     const action = row.delegates[0].type;
     const error = `value.Tag == 0 ? null : value.Data.${symbols.arm(row.values[0])}.Exception`;
-    const question = tagged(
-        symbols.arm(row.inputs.len() === 3 ? subscription.present : 0),
-        subscription.question,
-        row.inputs.len() === 3 ? subscription.present : 0,
-        "a2",
-    );
+    const question = tagged(symbols, subscription.question, row.inputs.len() === 3 ? subscription.present : 0, "a2");
     const deliver = "global::Tsonic.Runtime.Binding.Import(signal)";
     const install = subscription.install;
     const args = withCaller(
