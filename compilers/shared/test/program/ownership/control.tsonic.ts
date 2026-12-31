@@ -23,7 +23,7 @@ import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/li
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
 import { frameBody, makerOf } from "../../../src/program/targets/selection/ready.js";
-import { Stays } from "../../../src/program/targets/control/stays.js";
+import { Stays } from "../../../src/program/targets/selection/stays.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { Host, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
