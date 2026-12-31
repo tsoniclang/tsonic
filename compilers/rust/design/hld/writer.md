@@ -619,3 +619,12 @@ for receiver activation keeps a reference to the place, or its read
 view. Moving a final occurrence into that binding can invalidate an
 earlier loan of the same place. Keep scalar arguments by value. This
 permission covers no saved snapshot, owned argument or later mutation.
+
+A choice used as a read of a non-scalar payload has a single native
+representation. A member storing a reference supplies that reference
+directly. For a nullable owner, form its read view before selecting the
+present payload. A present payload already in a read view needs no
+second conversion. When an absent arm supplies an owned temporary,
+declare its storage outside the choice and initialize it only on the
+absent edge. The address must survive through the consuming use.
+Neither arm changes the other's evaluation or cleanup.

@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Typed expression recursion and the consumption of each operand at its use.
- * Deliver the same native representation from both arms of a choice, including optional borrowed results.
+ * Record a reference returned by a field projection or call at its production.
+ * Coalescing to a read of a payload converts an owned optional into its read view before the match.
+ * Mark a saved fallback owner before entering its arm. Preserve acquire and installation events.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

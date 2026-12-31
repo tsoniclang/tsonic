@@ -384,7 +384,14 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
         assert.equal(/Clone::clone/.test(text), kept, text);
-        assert.match(text, /::measure\(Some\(&/);
+        if (kept) {
+            assert.match(
+                text,
+                /let (\w+) = core::clone::Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*return crate::main::measure\(\2\);/,
+            );
+        } else {
+            assert.match(text, /::measure\(Some\(&x\)\)/);
+        }
     }
 });
 
@@ -405,9 +412,14 @@ test("both self appends read the old text twice", () => {
 export function twice(s: string): string { let result = s; ${update}; return result; }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        const snapshot = text.match(/let (_v\d+) = core::clone::Clone::clone\(&result\);/);
-        assert.ok(snapshot, text);
-        assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
+        if (update === "result += result") {
+            const snapshot = text.match(/let (_v\d+) = core::clone::Clone::clone\(&result\);/);
+            assert.ok(snapshot, text);
+            assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
+        } else {
+            assert.ok(text.includes("let ts0_parts = (&result,&result,);"), text);
+            assert.doesNotMatch(text, /Clone::clone\(&result\)/);
+        }
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
     }
 });
@@ -785,4 +797,32 @@ export function run(): string {
     const text = project.files.find(row => row.path.endsWith("/m0.rs")).text;
     assert.doesNotMatch(text, /Clone::clone\(&item\)/);
     checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
+});
+
+test("coalescing keeps an optional owner and the selected fallback alive through the call", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+class Pair {
+    first: Row | null;
+    readonly second: borrow<Row, right>;
+    constructor(first: Row | null, right: Row) { this.first = first; this.second = right; }
+}
+function maybe(take: boolean): Row | null { return take ? new Row(10) : null; }
+function read(row: Row): int32 { return row.n; }
+function fallback(n: mut<int32>): Row { n += 1; return new Row(n); }
+function value(pair: Pair, flag: boolean): int32 {
+    return read(pair.first ?? pair.second) + read(flag ? pair.second : new Row(1));
+}
+export function run(): int32 {
+    const row = new Row(4);
+    let count: int32 = 0;
+    const a = read(maybe(true) ?? fallback(count));
+    const b = read(maybe(false) ?? fallback(count));
+    return a + b + count + value(new Pair(null, row), true) + value(new Pair(row, row), false);
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, "assert_eq!(library::run(), 25);");
 });

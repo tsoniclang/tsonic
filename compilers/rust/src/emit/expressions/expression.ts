@@ -182,6 +182,9 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
     }
     if (is<Projection<Use>>(node)) {
         const result = writeProjection(frame, page, id, node);
+        if (result !== null && readAddress(frame, page, use, result)) {
+            frame.tree.referenceResult(result);
+        }
         const at = node.acquire;
         if (at !== null) {
             proceed(frame, page, at);
@@ -485,6 +488,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const left = operand(frame, page, node.left);
     const target = page.body.expression(id).type;
     const keep = source.same(target) && !absence(page.program, source) && nullable(page.program, source);
+    const lend = !keep && inner !== null && consumer.mode.read() && page.layout.pointer(inner, readPassing);
     const copy =
         !keep &&
         inner !== null &&
@@ -500,6 +504,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         test = convertUnion(frame, page, input, target, consumer.mode.read());
     } else if (
         !copy &&
+        !lend &&
         nullable(page.program, source) &&
         (consumer.mode.owned() || (!keep && inner !== null)) &&
         is<Lend>(node.left.access) &&
@@ -520,6 +525,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         const name = frame.name(saved);
         frame.tree.markWrite(name);
         test = frame.expression(new Method(left, "take"));
+    }
+    if (lend && !storedView(page, node.left)) {
+        const input = new ArmSource(source, test, false, false);
+        test = convertUnion(frame, page, input, source, true);
     }
     const at = node.left.decision;
     const formed = frame.crossValue(at, test, false);
@@ -569,6 +578,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         proceed(frame, page, installed);
     }
     const present = frame.end();
+    const owner = node.fallback.save;
+    if (lend && owner !== null) {
+        frame.lendArm(owner);
+    }
     const other = arm(frame, page, node.fallback, node.installs.no, id);
     const fallback = lentFallback(frame, page, consumer, node, other);
     frame.closeChoice();

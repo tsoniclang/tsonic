@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The observation of a place and the consumption of a value at its use.
  * When saving a loan, reborrow a changing source. Convert to the saved form at the selected observation.
+ * Reserve a lent arm's saved owner outside its choice even when its native end needs no guard.
  * Use.sourceUnchanged lets a final MoveValue supply a call read without taking the source out of an earlier loan.
  * Excludes: The selection of the place itself.
  */

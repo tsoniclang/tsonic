@@ -70,7 +70,6 @@ export function lentFallback(
     if (
         type === null ||
         !consumer.mode.read() ||
-        !storedView(page, node.left) ||
         !page.layout.pointer(type, readPassing) ||
         frame.tree.isReference(value) ||
         !arrives(page, node.fallback)

@@ -362,7 +362,7 @@ export function finishUse(
         const saveOwner =
             lends &&
             saved.mode.owned() &&
-            saved.storage.conditional &&
+            (lentArm || saved.storage.conditional) &&
             (page.layout.pointer(saved.type, use.mode) ||
                 (use.mode.read() && page.program.types.kind(saved.type).same(kindUnion)));
         if (saveOwner) {
