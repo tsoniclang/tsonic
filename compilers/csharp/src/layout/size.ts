@@ -192,15 +192,17 @@ function joinNullable(
 // though an occurrence of the object is always a single pointer.
 // The CLR also loads the actuals of a generic value, including phantom
 // parameters. A cycle here is a constraint on the declaration, not its size.
-export function circularApplications(
-    shapes: Shapes,
-    products: TypeId[],
-    candidates: Map<uint32, Product>,
-): Set<uint32> {
+export function circularApplications(shapes: Shapes, candidates: Map<uint32, Product>): Set<uint32> {
     const program: borrow<Program> = shapes.program;
     let links = new Graph(program.types.count());
-    for (const type of products) {
-        if (separate(shapes, type) || identity(program, type)) {
+    // A layout with no source name can still close the loading path.
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type) || separate(shapes, type) || identity(program, type)) {
+            continue;
+        }
+        const kind = program.types.kind(type);
+        if (!kind.same(kindUnion) && !kind.same(kindArray) && !ownStruct(program, type)) {
             continue;
         }
         let value = new Measure(program, type);

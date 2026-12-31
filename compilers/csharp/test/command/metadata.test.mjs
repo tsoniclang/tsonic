@@ -990,7 +990,7 @@ export function make(): Report { return new Report(1); }`,
     build(
         cwd,
         `import { make } from "./catalog/report";
-import { another } from "./catalog/report-module";
+import { another } from "./catalog/report-functions";
 import { extra } from "./catalog/report/extra";
 import { estimate } from "./catalog/estimate";
 import { rate } from "./catalog/rate";

@@ -2,7 +2,6 @@ import type { UnionSupply } from "@program/targets/control/select";
 import type { Result } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";
-import type { Layout } from "./layout.js";
 import type { Representatives } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
@@ -23,8 +22,8 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
-/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. Reject missing sources, retained fields and unknown layouts. */
-export function unionInput(layout: Layout, body: SelectedBody, id: BindingRef): boolean {
+/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. The chosen cell set belongs to the caller’s target layout. Reject missing sources, retained fields and unknown layouts. */
+export function unionInput(shapes: Shapes, cells: Set<uint32>, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 

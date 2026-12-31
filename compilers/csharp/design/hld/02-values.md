@@ -491,7 +491,13 @@ or reject before a runtime branch can be taken.
 Use the CLR's field layout and typed access. For explicit alignment
 see part 10. Reject unresolved physical cycles as compiler defects.
 A managed link cuts inline recursion. CLR loading also follows the
-arguments of generic value fields. For `Rows { items: Value[] }` with
+arguments of generic value fields. In `Node { parent: Key<Node> | null }`,
+the unnamed optional and its payload still appear in the loading
+path. Follow all closed physical layouts regardless of whether they
+have an authored name. Emit the cyclic application as its own concrete
+type. Other applications may still share a generic declaration.
+
+For `Rows { items: Value[] }` with
 `Value = Leaf | Rows`, the array inside ListBlock ends the size walk,
 but its closed type still needs Value. Use the shared non-null
 `selection.facts.contents.group` of the product and its directly owned container.

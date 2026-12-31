@@ -945,7 +945,7 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
             }
         }
     }
-    let blocked = circularApplications(shapes, products, candidates);
+    let blocked = circularApplications(shapes, candidates);
     const members = memberGroups(shapes, candidates, blocked);
     let leaders = new Map<uint32, Map<uint32, Members>>();
     let result = new Map<uint32, Product>();

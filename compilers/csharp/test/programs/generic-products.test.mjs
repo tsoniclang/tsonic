@@ -912,3 +912,26 @@ export function main(): void {
     assert.match(code, /return Text\.Literal\("token"\);/);
     assert.doesNotMatch(code, /Text\.Equal\(/);
 });
+
+test("an unnamed optional closes a phantom loading cycle without splitting other uses", () => {
+    const code = run(`class Key<T> {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+class Entry {
+    parent: Key<Entry> | null;
+    constructor(n: int32) { this.parent = n > 0 ? new Key<Entry>(n) : null; }
+}
+export function main(): void {
+    const first = new Entry(7);
+    const last = new Entry(0);
+    const text = new Key<string>(2);
+    const flag = new Key<boolean>(3);
+    if (first.parent === null || first.parent.n + text.n + flag.n !== 12 || last.parent !== null)
+        throw new Error("layout");
+}`);
+    assert.doesNotMatch(code, /Key<Entry>/);
+    assert.match(code, /struct Key<T>/);
+    assert.match(code, /Key<bool>/);
+    assert.match(code, /Key<Text>/);
+});

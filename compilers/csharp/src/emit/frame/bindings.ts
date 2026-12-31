@@ -444,7 +444,7 @@ function memberKey(row: Routine, receiver: uint32): string {
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     const row = body.binding(id);
     const actual = listHome(layout, row, type);
-    const whole = actual.union && row.mode.read() && unionInput(layout, body, id);
+    const whole = actual.union && row.mode.read() && unionInput(layout.shapes, layout.loanCells, body, id);
     let local = whole
         ? new Variable(actual, "in ", row.scope.position)
         : parameter(

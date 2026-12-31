@@ -1,5 +1,4 @@
 import type { Representatives } from "@program/targets/definitions";
-import type { Layout } from "./layout.js";
 import { attrAlign } from "@program/rows/attributes";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { UnionSupply } from "@program/targets/control/select";
@@ -72,8 +71,7 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 
 // Binding facts include locals and results. Only a read input can use a
 // temporary whose lifetime ends with the invocation.
-export function unionInput(layout: Layout, body: SelectedBody, id: BindingRef): boolean {
-    const shapes: borrow<Shapes> = layout.shapes;
+export function unionInput(shapes: Shapes, cells: Set<uint32>, body: SelectedBody, id: BindingRef): boolean {
     const supply = shapes.selected.unions.binding(body.number, id.position);
     if (wholeUnion(supply)) {
         return true;
@@ -99,20 +97,20 @@ export function unionInput(layout: Layout, body: SelectedBody, id: BindingRef): 
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         if (rowAt(body.signature.parameters, i).position === id.position) {
             const position: uint32 = body.signature.receiver === null ? i : i + 1;
-            return !supply.narrower || smallSources(layout, body.number, position);
+            return !supply.narrower || smallSources(shapes, cells, body.number, position);
         }
     }
     return false;
 }
 
-function smallSources(layout: Layout, body: uint32, position: uint32): boolean {
-    const program: borrow<Program> = layout.shapes.program;
-    const sources = layout.shapes.selected.unions.narrowerSources(body, position);
+function smallSources(shapes: Shapes, cells: Set<uint32>, body: uint32, position: uint32): boolean {
+    const program: borrow<Program> = shapes.program;
+    const sources = shapes.selected.unions.narrowerSources(body, position);
     for (let i: uint32 = 0; i < sources.count(); i += 1) {
         const source = sources.at(i);
         for (let k: uint32 = 0; k < program.types.memberCount(source); k += 1) {
             const arm = program.types.member(source, k);
-            if (!absence(program, arm) && !smallArm(layout, arm)) {
+            if (!absence(program, arm) && !smallArm(shapes, cells, arm)) {
                 return false;
             }
         }
@@ -140,8 +138,8 @@ function roundedBytes(bytes: uint32, alignment: uint32): uint32 {
 
 // Align each field within its product, then round the product for the
 // enclosing field. Stop before a large extent or an opaque representation.
-function smallArm(layout: Layout, type: TypeId): boolean {
-    const program: borrow<Program> = layout.shapes.program;
+function smallArm(shapes: Shapes, cells: Set<uint32>, type: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
     let stack: Stride[] = [new Stride(type)];
     while (stack.len() !== 0) {
         const at = stack.len() - 1;
@@ -160,7 +158,7 @@ function smallArm(layout: Layout, type: TypeId): boolean {
         } else if (kind.same(kindString)) {
             bytes = 16;
             align = 8;
-        } else if (identity(program, id) || separate(layout.shapes, id)) {
+        } else if (identity(program, id) || separate(shapes, id)) {
             bytes = 8;
             align = 8;
         } else if (packed !== null) {
@@ -175,13 +173,13 @@ function smallArm(layout: Layout, type: TypeId): boolean {
                 return false;
             }
             const fields = fieldRun(program, id);
-            if (part.next === 0 && (fields.count > 16 || customAlignment(layout.shapes, id))) {
+            if (part.next === 0 && (fields.count > 16 || customAlignment(shapes, id))) {
                 return false;
             }
             if (part.next < fields.count) {
                 const field = program.at(fields, part.next);
                 const row = program.field(field);
-                if (!row.content.owned() || layout.loanCells.contains(field.position)) {
+                if (!row.content.owned() || cells.contains(field.position)) {
                     return false;
                 }
                 stack[at].next += 1;

@@ -774,7 +774,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         if (storedInput(source.layout.shapes, body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.union && input.mode.read() && unionInput(source.layout, body, id)) {
+        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, source.layout.loanCells, body, id)) {
             return writeInto(frame, source, use, type);
         }
         if (!use.mode.owned() && formal.view) {
