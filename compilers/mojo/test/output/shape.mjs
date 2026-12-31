@@ -132,9 +132,12 @@ export function expected(items) {
     const modules = new Map();
     const declarations = [];
     for (const row of items) {
-        if (row.kind !== "import") declarations.push(row);
-        else {
-            if (!modules.has(row.module)) modules.set(row.module, []);
+        if (row.kind !== "import") {
+            declarations.push(row);
+        } else {
+            if (!modules.has(row.module)) {
+                modules.set(row.module, []);
+            }
             modules.get(row.module).push(row);
         }
     }

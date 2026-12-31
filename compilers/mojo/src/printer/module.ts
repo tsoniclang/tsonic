@@ -78,20 +78,28 @@ function group(out: mut<Writer>, module: string, names: List<Imported>): void {
         if (part.name !== part.local) {
             width += 4 + unitLength(part.local);
         }
-        if (i !== 0) width += 2;
+        if (i !== 0) {
+            width += 2;
+        }
     }
     const wrap = width > 110 && rowCount(names) > 1;
-    if (wrap) out.text("(\n    ");
+    if (wrap) {
+        out.text("(\n    ");
+    }
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
         const part = rowAt(names, i);
-        if (i !== 0) out.text(wrap ? ",\n    " : ", ");
+        if (i !== 0) {
+            out.text(wrap ? ",\n    " : ", ");
+        }
         identifier(out, part.name);
         if (part.name !== part.local) {
             out.text(" as ");
             identifier(out, part.local);
         }
     }
-    if (wrap) out.text(",\n)");
+    if (wrap) {
+        out.text(",\n)");
+    }
     out.text("\n");
 }
 
