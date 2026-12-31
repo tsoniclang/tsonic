@@ -21,7 +21,7 @@ import {
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import { Choose, type StatementKind } from "../../../core/bodies/statements.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { BodyId, ExternalId } from "../../../core/storage/key.js";
+import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -220,6 +220,7 @@ export class CallbackSupplier implements ImplicitlyCopyable {
 }
 
 export class CallEffects {
+    scopedWorker: InstanceId | null;
     readonly fails: boolean;
     readonly requiresExecutor: boolean;
     readonly acknowledged: boolean;
@@ -232,6 +233,7 @@ export class CallEffects {
         retainsTask: boolean,
         suppliers: owned<List<List<CallbackSupplier> | null>>,
     ) {
+        this.scopedWorker = null;
         this.retainsTask = retainsTask;
         this.suppliers = move(suppliers);
         this.fails = fails;
@@ -241,6 +243,7 @@ export class CallEffects {
 }
 
 export class Invocation {
+    readonly scopedWorker: InstanceId | null;
     readonly target: Target;
     readonly domain: Domain;
     readonly device: uint32 | null;
@@ -277,6 +280,7 @@ export class Invocation {
         this.fails = effects.fails;
         this.requiresExecutor = effects.requiresExecutor;
         this.acknowledged = effects.acknowledged;
+        this.scopedWorker = effects.scopedWorker;
         this.retainsTask = effects.retainsTask;
         const emptySuppliers = createList<List<CallbackSupplier> | null>();
         this.suppliers = move(effects.suppliers);

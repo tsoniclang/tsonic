@@ -249,12 +249,15 @@ export function invocation(
     if (is<SelectionIssue>(supplied)) {
         return supplied;
     }
-    const effects = new CallEffects(
+    let effects = new CallEffects(
         view.selected.failures.operation(view.program, view.number, id),
         executor,
         proof.origin.role.same(roleAcknowledged),
         view.selected.index.retainsTask(view.number, id),
         move(supplied),
     );
+    if (host && is<Id<ExternalKey>>(to)) {
+        effects.scopedWorker = view.selected.index.job(view.number, id);
+    }
     return new Invocation(move(effects), move(target), view.domain, contract, device(view, id));
 }

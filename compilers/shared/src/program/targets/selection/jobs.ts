@@ -30,7 +30,7 @@ import { optionalPayload, type TypeContents } from "../../types/type-contents.js
 import { kindCallable, kindRecord } from "../../../types/domains/domains.js";
 import { type BodyList, SlotSpace } from "../../rows/body-list.js";
 import { argument, buildAt, namedFunction } from "../../rows/function-source.js";
-import type { Program } from "../../rows/program.js";
+import type { Program, ProgramRows } from "../../rows/program.js";
 import type { DemandIndex, UseSite } from "../../rows/demand.js";
 import type { Dispatch } from "./dispatch.js";
 import type { Context } from "./cycles.js";
@@ -708,7 +708,8 @@ function needsLaunch(context: Context, site: UseSite, graph: SupplyGraph, execut
     if (!is<Call>(call)) {
         throw new Error("Missing job transfer");
     }
-    const suppliers = graph.resolve(context.program, body, argument(rows, call, 0), id);
+    const position: uint32 = externalOfTarget(call.target) === null ? 0 : 1;
+    const suppliers = graph.resolve(context.program, body, argument(rows, call, position), id);
     if (suppliers === null) {
         return null;
     }
@@ -723,14 +724,14 @@ function needsLaunch(context: Context, site: UseSite, graph: SupplyGraph, execut
 
 export class Jobs {
     private sites: List<UseSite>;
-    private choices: List<InstanceId>;
+    private choices: List<InstanceId | null>;
     // The failed deferred call, even if a driver request failed in the same round.
     issue: UseSite | null;
     missingWorker: boolean;
 
     constructor() {
         this.sites = createList<UseSite>();
-        this.choices = createList<InstanceId>();
+        this.choices = createList<InstanceId | null>();
         this.issue = null;
         this.missingWorker = false;
     }
@@ -744,13 +745,17 @@ export class Jobs {
         return true;
     }
 
+    bounded(this: mut<Jobs>, site: UseSite): void {
+        appendRow(this.sites, site);
+    }
+
     count(): uint32 {
         return rowCount(this.choices);
     }
     site(at: uint32): UseSite {
         return rowAt(this.sites, at);
     }
-    choice(at: uint32): InstanceId {
+    choice(at: uint32): InstanceId | null {
         return rowAt(this.choices, at);
     }
 
@@ -762,7 +767,10 @@ export class Jobs {
             if (body === null || id === null) {
                 throw new Error("Missing selected job site");
             }
-            index.choose(body, id, this.choice(i));
+            const choice = this.choice(i);
+            if (choice !== null) {
+                index.choose(body, id, choice);
+            }
         }
     }
 
@@ -778,13 +786,24 @@ export class Jobs {
                 this.issue = this.site(i);
                 return;
             }
-            const target = needed ? context.program.rows.freshJob : context.program.rows.plainJob;
+            const site = this.site(i);
+            if (site.body === null || site.operation === null) {
+                throw new Error("Missing job input site");
+            }
+            const call = context.bodies.code(context.program, site.body).body.row(site.operation).operation;
+            const bounded = is<Call>(call) && externalOfTarget(call.target) !== null;
+            if (bounded && !needed) {
+                appendRow<InstanceId | null>(this.choices, null);
+                continue;
+            }
+            const rows: borrow<ProgramRows> = context.program.rows;
+            const target = bounded ? rows.scopedJob : needed ? rows.freshJob : rows.plainJob;
             if (target === null) {
                 this.issue = this.site(i);
                 this.missingWorker = true;
                 return;
             }
-            appendRow(this.choices, target);
+            appendRow<InstanceId | null>(this.choices, target);
         }
     }
 }

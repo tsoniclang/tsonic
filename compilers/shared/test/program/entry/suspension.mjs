@@ -374,6 +374,25 @@ export function jobTests(compile, client, whole) {
         export declare class Group {spawn(job:owned<()=>void>):void;}
         attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
         export declare function scope(body:(s:Group)=>void):void;`;
+    test("a scoped job gets its worker at the submission that needs it", () => {
+        const native = scopedGroup + "\nexport declare function need(): void;";
+        const named = [{ name: "need", id: "need", facts: { ...whole, executor: "caller" } }];
+        const check = (body, expected, worker = true) => {
+            const entry = `import {scope,need} from "./native.ts";
+                function helper():void { need(); }
+                export function run():void { scope(group => { ${body} }); }`;
+            const assembly = compile(entry, { native, named, executor: true, worker, assembly: true });
+            assert.equal(client().scopedWorkers(assembly).replace("WP", "PW"), expected, body);
+        };
+        const direct = "group.spawn(():void=>{ need(); });";
+        const plain = "group.spawn(():void=>{});";
+        check(direct, "W");
+        check("group.spawn(():void=>{ helper(); });", "W");
+        check("group.spawn(():void=>{ scope(inner=>{inner.spawn(():void=>{need();});}); });", "PW");
+        check(plain, "P", false);
+        check(plain + direct, "PW");
+        check(direct, "Missing driver worker", false);
+    });
     test("a scoped transfer proves both stored alternatives and rejects each unknown supplier", () => {
         function submit(body, refused = []) {
             const entry = `import {scope} from "./native.ts";

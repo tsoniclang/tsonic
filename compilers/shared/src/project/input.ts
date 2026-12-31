@@ -190,6 +190,7 @@ function driverText(driver: DriverSource): string {
         appendText(source, "import { ");
         appendText(source, worker);
         appendText(source, ' as work } from "implementation";\n');
+        appendText(source, "export function scoped(job: owned<() => void>): void { work(move(job)); }\n");
         appendText(
             source,
             "export function fresh(job: owned<Job>): Job { return move((): void => { work(move(job)); }); }\n",
