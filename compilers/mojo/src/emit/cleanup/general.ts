@@ -10,7 +10,6 @@ import {
     Guarded,
     Install,
     StepRef,
-    EndValue,
 } from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { type List, rowAt } from "@platform/list";
@@ -119,9 +118,8 @@ function writeAction(
         remaining = null;
     } else {
         const empty = writeEnd(reading, frame, work, step.site, installation);
-        const old = is<EndValue>(work) && work.hook === null;
-        if (installation !== null && (empty || old)) {
-            remaining = new Installation(installation.place, installation.value, installation.pointer, empty, null);
+        if (installation !== null && empty) {
+            remaining = new Installation(installation.place, installation.value, installation.pointer, empty);
         }
     }
     if (failure !== null && !passThrough(reading, frame, failure)) {

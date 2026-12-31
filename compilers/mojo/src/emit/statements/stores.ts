@@ -8,7 +8,6 @@ import { maybeValue } from "../values/arm.js";
 import { operatorLess } from "../../tree/operator.js";
 import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
 import { typedInput } from "../values/union.js";
-import { ending } from "../releases/ending.js";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -25,7 +24,6 @@ import {
     runtimeForget,
     runtimeTailof,
     runtimeSecondpart,
-    runtimeExchangeplace,
     runtimeFillplace,
 } from "../../runtime/catalog.js";
 import { handled } from "../frame/signals.js";
@@ -53,14 +51,11 @@ export class Installation implements ImplicitlyCopyable {
     readonly pointer: uint32 | null;
     // Nothing is in the place, and Mojo does not see that. An assignment would end a value.
     readonly empty: boolean;
-    // The type of an old value that no step of the plan has ended.
-    readonly old: TypeId | null;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, old: TypeId | null) {
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
         this.empty = empty;
-        this.old = old;
     }
 }
 
@@ -139,21 +134,6 @@ function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update
     );
 }
 
-// The plan names no end for the old value of a place behind a loan when nobody can observe it. The place is occupied all the
-// same, because nothing leaves it through a loan, and Mojo does not end such a value by itself.
-function keepsOld(reading: Reading, frame: Frame, node: Store<Use> | Update<Use>, place: ExpressionId): boolean {
-    const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
-    const selected: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
-    if (selected === null || !is<BindingRef>(selected.root) || frame.packed(place) !== null) {
-        return false;
-    }
-    let behind = !reading.body.binding(selected.root).mode.owned();
-    for (let i: uint32 = 0; i < rowCount(selected.path) && !behind; i += 1) {
-        behind = is<Deref>(rowAt(selected.path, i));
-    }
-    return behind && frame.link.layout.releasing.requiresPlan(reading.body.expression(written).type);
-}
-
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
@@ -197,12 +177,8 @@ function replaceAt(
                 }
             }
         }
-        const first = work !== null && immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position));
-        const ends = first && keepsOld(reading, frame, node, place);
-        const vacant = !ends && work !== null && unseenVacancy(reading, frame, node, place);
-        const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
-        const old = ends ? reading.body.expression(written).type : null;
-        const installation = new Installation(place, given, pointer, vacant, old);
+        const vacant = work !== null && unseenVacancy(reading, frame, node, place);
+        const installation = new Installation(place, given, pointer, vacant);
         entryBlock(reading, frame, entry, installation, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
@@ -222,13 +198,6 @@ function replaceAt(
                 }
             }
         }
-    }
-    if (keepsOld(reading, frame, node, place)) {
-        const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
-        const old = runtimeCall2(frame.link, runtimeExchangeplace, place, value);
-        const end = ending(frame.link, reading.body.expression(written).type, old, frame.loop);
-        frame.statement(end);
-        return false;
     }
     if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
@@ -250,7 +219,6 @@ export function install(
     }
     const target = installation.place;
     const given = installation.value;
-    const outgoing = installation.old;
     const root = work.destination.root;
     if (
         is<BindingRef>(root) &&
@@ -261,10 +229,6 @@ export function install(
         const home = frame.home(root);
         const fill = method1(frame.link.tree, home, "fill", given);
         frame.statement(new Evaluate(fill, true));
-    } else if (outgoing !== null) {
-        const old = runtimeCall2(frame.link, runtimeExchangeplace, target, given);
-        const end = ending(frame.link, outgoing, old, frame.loop);
-        frame.statement(end);
     } else if (installation.empty) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
         frame.statement(new Evaluate(fill, true));
