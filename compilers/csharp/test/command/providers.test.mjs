@@ -224,7 +224,11 @@ public static class units {
 }`,
     );
     invoke(cwd, "build", 0);
-    assert.match(moduleSource(cwd), /\.@?unit\(new global::Tsonic\.Runtime\.Text\.Input\(a0\), a1\)/);
+    const code = moduleSource(cwd);
+    assert.match(code, /\.@?unit\(new Text\.Input\(a0\), a1\)/);
+    for (const method of ["view", "copy"]) {
+        assert.match(code, new RegExp(String.raw`\.@?${method}\(new Text\.Input\(a0\), new Arrays\.Input\(a1\)\)`));
+    }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 

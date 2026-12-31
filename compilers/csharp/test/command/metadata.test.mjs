@@ -462,7 +462,7 @@ export function main(): void {
     const generated = moduleSource(cwd);
     assert.match(generated, /@Next\(out int out0, in a0\)/);
     assert.match(generated, /@Sum\(new global::@System\.@Int32\[\] \{ a0, a1 \}\)/);
-    assert.match(generated, /@Sum\(global::Tsonic\.Runtime\.Arrays\.Export\(a0\)\)/);
+    assert.match(generated, /@Sum\(Arrays\.Export\(a0\)\)/);
     execFileSync(
         "dotnet",
         ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)],

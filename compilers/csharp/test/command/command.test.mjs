@@ -194,7 +194,7 @@ export declare function width(value: string): uint32;`,
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.equal(code.match(/global::@render\.@width\(/g)?.length, 1);
-    assert.match(code, /global::@render\.@width\(global::Tsonic\.Runtime\.Text\.Export\(a0\)\)/);
+    assert.match(code, /global::@render\.@width\(Text\.Export\(a0\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
