@@ -51,7 +51,7 @@ function importVariant(symbols: Symbols, lines: mut<string[]>, shape: Projection
         const tag = shape.tags[i];
         const field = shape.fields[i];
         const input = pattern ? "item" : `source.a${tag}`;
-        const value = returned(field, input);
+        const value = returned(symbols, field, input);
         const match = pattern ? field.native + " item" : `${symbols.tag(tag)}`;
         lines.push(`        ${match} => ${tagged(symbols, slot.type, tag, value)},`);
     }
@@ -100,12 +100,14 @@ function importValue(symbols: Symbols, lines: mut<string[]>, shape: Projection):
     }
     const at = slot.type.inlineStorage.isEmpty() ? "value.Element(i)" : "value.Data[(int)i]";
     if (extent !== null) {
-        lines.push(`        for (uint i = 0; i < ${extent}U; ++i) ${at} = ${returned(shape.fields[0], "source[i]")};`);
+        lines.push(
+            `        for (uint i = 0; i < ${extent}U; ++i) ${at} = ${returned(symbols, shape.fields[0], "source[i]")};`,
+        );
     } else if (slot.type.block) {
-        lines.push(`        foreach (var item in source) value.Add(${returned(shape.fields[0], "item")});`);
+        lines.push(`        foreach (var item in source) value.Add(${returned(symbols, shape.fields[0], "item")});`);
     } else {
         for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
-            const item = returned(shape.fields[i], "source.@" + shape.names[i]);
+            const item = returned(symbols, shape.fields[i], "source.@" + shape.names[i]);
             lines.push(`        value.${symbols.field(type, i)} = ${item};`);
         }
     }

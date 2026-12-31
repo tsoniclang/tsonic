@@ -202,7 +202,7 @@ function receive(
         lines.push("            " + step);
     }
     const invoke = `target.Function<${call.type}>()(${values.join(", ")})`;
-    const expression = returned(call.result, invoke);
+    const expression = returned(symbols, call.result, invoke);
     lines.push(`            ${output === "void" ? "" : "return "}${expression};`);
     lines.push(
         "        } catch (global::System.Exception e) when (e is not global::Tsonic.Runtime.Fault && global::Tsonic.Runtime.Fault.Capture(e, out var savedFault)) {",

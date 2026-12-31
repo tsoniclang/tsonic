@@ -56,7 +56,7 @@ class Arguments {
             this.leases.push(`        global::System.ArgumentNullException.ThrowIfNull(a${i});`);
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
-                ? `global::Tsonic.Runtime.Loan.From(lease${i}, static place => ref place.Value)`
+                ? `${symbols.support("Loan")}.From(lease${i}, static place => ref place.Value)`
                 : `${passed}lease${i}.Value`;
             this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {
@@ -73,7 +73,7 @@ class Arguments {
                 this.waits = true;
             }
             this.locals.push(`        ${slot.type.keyword} t${i} = default;`);
-            this.conversions.push(`            t${i} = ${returned(slot, `a${i}`)};`);
+            this.conversions.push(`            t${i} = ${returned(symbols, slot, `a${i}`)};`);
             this.args.push(`t${i}.Part()`);
             this.ends.push(`            t${i}.End();`);
             if (slot.mode === "writeSlice") {
@@ -115,7 +115,9 @@ class Arguments {
             this.locals.push(`        ${type} t${i} = default!;`);
         }
         const source =
-            slot.conversion === "LentDelegate" ? `global::Tsonic.Runtime.Binding.Lend(a${i})` : returned(slot, `a${i}`);
+            slot.conversion === "LentDelegate"
+                ? `${symbols.support("Binding")}.Lend(a${i})`
+                : returned(symbols, slot, `a${i}`);
         this.conversions.push(`            ${name} = ${source};`);
         if (slot.type.storage()) {
             this.ends.push(`            ${name}.End();`);
@@ -124,9 +126,9 @@ class Arguments {
             this.writes.push(`            a${i} = ${converted(symbols, slot, name)};`);
         }
         if (slot.type.union && slot.mode === "in ") {
-            this.args.push(`global::Tsonic.Runtime.UnionLoan.Snapshot(${name})`);
+            this.args.push(`${symbols.support("UnionLoan")}.Snapshot(${name})`);
         } else if (slot.kept) {
-            this.args.push(`global::Tsonic.Runtime.Loan.Of(t${i})`);
+            this.args.push(`${symbols.support("Loan")}.Of(t${i})`);
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {
             this.args.push(`${name}.Take()`);
         } else {

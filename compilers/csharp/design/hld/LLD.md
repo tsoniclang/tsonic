@@ -391,7 +391,10 @@ Use a suffix only on collision with both names. Carry the owner of a
 runtime call separately from the member syntax until file names and local
 scopes are known. Nested calls preserve separate owner nodes. The printer
 uses the same lookup for these calls, loan projections, machine operations
-and type positions. Only a real ambiguity requires a longer spelling.
+and type positions. Provider conversions in each direction use that file's
+runtime names, including a loan around a returned handle. Keep the original
+type keys for selecting conversions and use the resolved spellings only to
+write the operation. Only a real ambiguity requires a longer spelling.
 
 Before writing methods, reserve the selected main, library entries,
 callable suppliers and interface implementations with explicit receivers

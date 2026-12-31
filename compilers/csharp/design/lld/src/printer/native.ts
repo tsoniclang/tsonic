@@ -2,11 +2,13 @@ import { design } from "../../design.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 
+/** [lld] Select the conversion by its closed transport, then resolve runtime receiver names in the use file. */
 export function converted(symbols: Symbols, input: Transport, name: string): string {
     design();
 }
 
-export function returned(output: Transport, call: string): string {
+/** [lld] Apply the return conversion using the same file scope as the call, including nested runtime operations. */
+export function returned(symbols: Symbols, output: Transport, call: string): string {
     design();
 }
 
