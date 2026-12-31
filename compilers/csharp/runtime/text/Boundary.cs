@@ -45,7 +45,7 @@ internal partial struct Text
         return Literal(repaired == null ? value : new string(repaired));
     }
 
-    internal static Fault Snapshot(Exception exception, uint? site = null)
+    internal static Fault Snapshot(Exception exception, string? site = null)
     {
         if (exception is Fault fault) return fault;
         // A throwing filter would skip the language handler altogether.

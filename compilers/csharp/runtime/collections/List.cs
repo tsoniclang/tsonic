@@ -95,9 +95,9 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     internal readonly bool HasStorage => data != null;
     internal readonly uint Count() => count;
     internal readonly Slice<T> Part() { return new(data, count); }
-    internal readonly Slice<T> Part(uint start, uint site) => Part().Part(start, site);
-    internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
-    internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
+    internal readonly Slice<T> Part(uint start, string? site = null) => Part().Part(start, site);
+    internal readonly Slice<T> Part(uint first, uint end, string? site = null) => Part().Part(first, end, site);
+    internal readonly void Exchange(uint first, uint second, string? site = null) => Part().Exchange(first, second, site);
 
     // The Core Bound has run, or the index is statically valid.
     internal readonly ref T Element(uint index) { return ref data![index]; }
@@ -140,7 +140,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         ++count;
     }
 
-    internal T Remove(uint index, uint site)
+    internal T Remove(uint index, string? site = null)
     {
         Bounds.Below(index, count, site);
         return RemoveKnown(index);
@@ -203,7 +203,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     // The pending release keeps the allocation live until this slot ends.
     internal ref T DetachLast() { return ref data![--count]; }
 
-    internal void DiscardAt(uint index, uint site, Policy policy = default)
+    internal void DiscardAt(uint index, Policy policy = default, string? site = null)
     {
         T old = Remove(index, site);
         if (Policy.Releases) { policy.Release(ref old); }
@@ -224,7 +224,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
 
     internal void DiscardLast(Policy policy = default)
     {
-        if (count != 0) { DiscardAt(count - 1, 0, policy); }
+        if (count != 0) { DiscardAt(count - 1, policy); }
     }
 
     internal void Range(ref ListBlock<T, Policy> source, uint first, uint end)
@@ -330,7 +330,7 @@ internal static class ListOps
         if (list.Count > 0) list.RemoveAt(list.Count - 1);
     }
 
-    internal static T Remove<T>(System.Collections.Generic.List<T> list, uint at, uint site)
+    internal static T Remove<T>(System.Collections.Generic.List<T> list, uint at, string? site = null)
     {
         Bounds.Below(at, (uint)list.Count, site);
         T value = list[(int)at];
@@ -338,7 +338,7 @@ internal static class ListOps
         return value;
     }
 
-    internal static void Exchange<T>(System.Collections.Generic.List<T> list, uint a, uint b, uint site)
+    internal static void Exchange<T>(System.Collections.Generic.List<T> list, uint a, uint b, string? site = null)
     {
         Bounds.Below(a, (uint)list.Count, site);
         Bounds.Below(b, (uint)list.Count, site);

@@ -968,7 +968,7 @@ export declare function call(x: Runs): int32;`,
     });
 });
 
-test("unquotable source paths keep escaped sites outside C# line directives", () => {
+test("unquotable source paths never leak into C# statements", () => {
     const cwd = temporaryDirectory("odd source ");
     invoke(cwd, "new", 0);
     application(cwd);
@@ -982,8 +982,8 @@ export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`,
     invoke(cwd, "build", 0);
     const code = markedSource(cwd);
     assert.doesNotMatch(code, /^\s*#line\b|\/\/ source .*odd/m);
-    const sites = readFileSync(join(cwd, "out/csharp/generated/FaultSites.cs"), "utf8");
-    assert.ok(sites.includes('odd\\"file.ts"'));
+    assert.doesNotMatch(code, /odd\\"file|FaultSites|AtThrow\(/);
+    assert.ok(!existsSync(join(cwd, "out/csharp/generated/FaultSites.cs")));
 });
 
 test("export refusals name the declaration, offending path and colliding arms", () => {

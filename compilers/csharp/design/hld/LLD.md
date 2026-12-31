@@ -342,9 +342,9 @@ Keep foreach on an ordinary stable value traversal.
 
 ## Source failures at entry
 
-Raise.located selects the constant site of the exception projection
-created at the throw statement. Fault.AtThrow(site) supplies this origin
-once on the same language fault. A residual CLR rethrow leaves it intact.
+Raise.located identifies the exception projection at the throw statement.
+The writer omits source locations by default. When it supplies a location,
+Fault.AtThrow(site) sets it once on the same language fault. A residual CLR rethrow leaves it intact.
 The entry catch writes the message and optional site from the escaping
 fault. See [entry and executor](05-tasks-and-threads.md#11-entry).
 

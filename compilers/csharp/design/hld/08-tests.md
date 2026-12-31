@@ -46,8 +46,8 @@ Require the three identical generations described below and report file, byte an
 * Check the tree, names and manifest byte for byte after relocation to
   another root. Require no line directives by default. Compile with keyword names, auxiliary
   assemblies, transitive resources and a source file outside the output.
-  Check a debugger stop in generated code. Exercise both a throw and a failed
-  index and require the original file, line and column at runtime. Compare
+  Check a debugger stop in generated code. Exercise a throw and a failed
+  index. Require the same messages and catches without a runtime location. Compare
   Release on the CLR and published NativeAOT for the same clients.
 * Check min/max across widths, modular wraparound, shifts at width and beyond,
   negative zero, rounding ties, NaN, infinities, 16-bit storage and exact
@@ -223,12 +223,8 @@ One SDK assembly can contain up to
 320 clients and 24 runtime profiles. Each profile has a distinct namespace.
 Clients share a runtime only for identical runtime file sets and message
 requirements. Each client gets a child namespace of its profile.
-For shared fault storage assign disjoint constant site ranges within the
-profile. Keep the embedded reader first. Bind each client's base to the
-end of the preceding range by its global name. A client may have a nested
-type C0 with the same name as the first client. On failure dispatch to the owning table.
-For two clients with local site 0 the exceptions must name the respective
-source operations. Never select an active client through mutable state.
+Check two clients sharing a runtime. Each fault retains its own message
+through rethrow and cleanup without a site argument or generated dispatch.
 Caller.cs reads only method names and inputs, resolves parameter
 types on the published class, runs under the public Host when present and
 writes answers separately from console output. The runner alone sees the

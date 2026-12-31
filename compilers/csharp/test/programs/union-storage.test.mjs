@@ -240,7 +240,7 @@ export function main(): void {
     assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
-test("fault sites retain escaped paths across 256-row groups and a change of source", () => {
+test("fault sites remain absent across many checks and a change of source", () => {
     const cwd = temporaryDirectory("fault paths ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -265,20 +265,18 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
-    const tables = readdirSync(folder, { recursive: true })
-        .filter(name => name === "FaultSites.cs")
-        .map(name => readFileSync(join(folder, name), "utf8"))
-        .join("\n");
-    const rows = [...tables.matchAll(/(\d+)U => new\(\d+U, (\d+)U, "([^"]+)", (\d+)U, \d+U\)/g)];
-    assert.ok(rows.every(row => row[1] === row[2]));
-    assert.ok(rows.some(row => row[3].endsWith("src/main.ts") && row[4] === "2"));
-    const lines = new Set(rows.filter(row => row[3].endsWith("src/r\\U000000E9ad.ts")).map(row => Number(row[4])));
-    for (let i = 0; i < checks.length; ++i) {
-        assert.ok(lines.has(i + 3), "missing site for line " + (i + 3));
-    }
+    const files = readdirSync(folder, { recursive: true }).filter(name => name.endsWith(".cs"));
+    assert.ok(!files.includes("FaultSites.cs"));
+    const code = files.map(file => readFileSync(join(folder, file), "utf8")).join("\n");
+    assert.doesNotMatch(code, /FaultSites|\.ts:\d+:\d+|^\s*#line\b/m);
+    assert.ok((code.match(/Fault\.At\(Messages\.Bounds\)/g) ?? []).length >= checks.length);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
 });
 
-test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
+test("two checks on one line and an explicit throw stay catchable through cleanup without source locations", () => {
     const cwd = temporaryDirectory("fault origins ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -310,14 +308,8 @@ export function main(): void {
     assert.doesNotMatch(code, /^\s*#line\b/m);
     const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
     assert.ok(read);
-    const sites = [...read.matchAll(/Fault\.At\(FaultSites\.ExternalFault\((\d+)U\), /g)];
-    assert.equal(sites.length, 2);
-    const entries = [...code.matchAll(/(\d+)U => new\((\d+)U, (\d+)U, "[^"]*src\/main\.ts", 3U, (\d+)U\)/g)];
-    const [first, second] = sites.map(site => entries.find(entry => entry[1] === site[1]));
-    assert.ok(first && second);
-    assert.equal(first[2], second[2]);
-    assert.notEqual(first[3], second[3]);
-    assert.deepEqual([first[4], second[4]], ["18", "26"]);
+    assert.equal(read.match(/Fault\.At\(Messages\.Bounds\)/g)?.length, 2);
+    assert.doesNotMatch(code, /FaultSites|\.AtThrow\(|\.ts:\d+:\d+/);
     assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
     writeFileSync(
         join(cwd, "Probe.cs"),
@@ -325,28 +317,23 @@ export function main(): void {
 namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
-    static Fault.Site Read(uint i, uint j) {
+    static Fault Read(uint i, uint j) {
         try { main_2.read(i, j); }
-        catch (Fault f) when (f.Message == "The index is out of range" && f.Origin != null) {
-            return f.Origin.Value;
+        catch (Fault f) when (f.Message == "The index is out of range" && f.Origin == null) {
+            return f;
         }
         throw new Exception("missing fault");
     }
     static void Main() {
         bool explicitFault = false;
         try { main_2.fail(); }
-        catch (Fault f) when (f.Message == "explicit" && f.Origin != null) {
-            var origin = f.Origin.Value;
-            if (!origin.Path.EndsWith("src/main.ts") || origin.Line != 8 || origin.Column != 5)
-                throw new Exception($"wrong throw origin {origin}");
+        catch (Fault f) when (f.Message == "explicit" && f.Origin == null) {
             explicitFault = true;
         }
         if (!explicitFault) throw new Exception("missing explicit throw");
         var a = Read(1, 0);
         var b = Read(0, 1);
-        if (a.Body != ${first[2]}U || b.Body != a.Body || a.Operation != ${first[3]}U || b.Operation != ${second[3]}U ||
-            !a.Path.EndsWith("src/main.ts") || b.Path != a.Path || a.Line != 3 || b.Line != 3 ||
-            a.Column != 18 || b.Column != 26) throw new Exception($"{a}, {b}");
+        if (ReferenceEquals(a, b)) throw new Exception("faults must remain distinct");
     }
 }`,
     );

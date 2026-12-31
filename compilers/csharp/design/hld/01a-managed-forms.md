@@ -61,7 +61,6 @@ Compiler-generated labels and temporary declarations never substitute
 a new site for an authored failure. Keep source maps stable through
 specialization, public wrappers and layout choices.
 
-Consecutive checks often share a source path. Reuse the escaped spelling
-for the current run of equal paths while printing the site table. Preserve
-every entry, its identifier, method, coordinates and order. The generated
-table requires no lookup or new storage for this reuse.
+The default writer omits positions in runtime calls. A language diagnostic
+from the compiler keeps its own source path, line and column. No generated
+method or batch client depends on an operation number for error handling.

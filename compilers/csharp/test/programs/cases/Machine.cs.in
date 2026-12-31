@@ -3,9 +3,8 @@ using Values = Tsonic.Runtime.ListBlock<int, Tsonic.Runtime.PlainItems<int>>;
 
 namespace Tsonic.Runtime;
 
-internal static class FaultSites
+internal static class MachineProbe
 {
-    internal static Fault.Site CheckSite(uint site) => new(0, site, "fixture", 1, 1);
 
     private static void Check(bool valid, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {

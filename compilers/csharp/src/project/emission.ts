@@ -26,7 +26,7 @@ import { library } from "../printer/publication.js";
 import { encoded } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/control/select";
 import { applyAttributes } from "../selection/attributes.js";
-import { runtimeFiles, needsFault } from "../runtime/files.js";
+import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../tree/catalog.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
@@ -190,7 +190,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     const modules = sourceFiles(tree, types, selected.facts.names);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
-    symbols.sourceRoot = options.sourceRoot;
+    symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
     if (!storage(project, layout, types, tree, used.pointerIdentity)) {
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }
@@ -204,7 +204,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.push(new CSharpFile("generated/Report.cs", report));
     }
     bridges(project, symbols, tree);
-    const parts = printModule(symbols, tree, types, needsFault(used));
+    const parts = printModule(symbols, tree, types);
     writeParts(project, parts);
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {

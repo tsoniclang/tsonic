@@ -249,8 +249,7 @@ definition or selected alias, even if it has no functions. A re-export changes
 no owner. Derive the internal static class from the file leaf. Use that owner
 on calls across classes, including callbacks, exports and the application entry.
 Keep receiver methods on their structs. Only target support belongs in
-`CompilerServices`, shapes without a source in `Layouts` and check locations
-in `Tsonic.Runtime.FaultSites`. Count output folders in relative source maps.
+`CompilerServices`, shapes without a source in `Layouts`.
 
 Preserve names of declared union aliases. For an anonymous union name
 the carrier by its payload types, for example `OptionalPosition` or
@@ -353,15 +352,17 @@ Pass interpolation pieces in order to Text.Concat. Its scoped parameter
 span accepts literals and Text directly through the same Part conversion.
 Keep typed conversions for character, floating and numeric formatting.
 Do not introduce string conversion, boxing or an extra array for the call.
-Resolve a local fault id through FaultSites.ExternalFault in the generated
-site table. Keep the package base there and preserve the id at every call.
 
-Emit no `#line` directives by default. The control writer owns that decision.
-C# diagnostics and debugger stepping refer to generated code. A language
-fault keeps its selected path, one-based line and column in the site table,
-including an expansion site and a path containing a quote or separator.
-The table and the lookup at the fault are independent of the debugger and
-the output folder. Keep language driver sites distinct from user paths.
+Keep the selected source positions in the compiler. One internal writer
+decision governs both debugger directives and runtime locations. It is off
+by default. Emit no `#line`, site identifier, source location or lookup
+table. Keep compiler diagnostics separate from generated runtime messages.
+A bounds check, conversion failure and authored throw still produce the
+same catchable fault and execute the same cleanup in the same order.
+A runtime operation takes its location as an optional final argument.
+When present, use a single escaped literal of the selected path, one-based
+line and column. Keep the first origin through rethrow. The program never
+parses or looks up a site. C# diagnostics refer to the generated code.
 Do not promise source lines in native stack
 traces. Capture the language message independently of debug symbols.
 
@@ -430,7 +431,6 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Messages.cs              fixed language faults when needed
         <package>/<path>.cs      module methods and types
         CompilerServices.cs      shared target helpers when used
-        FaultSites.cs            runtime check locations when used
         Layouts.cs               unowned shapes and inline storage
         Data<ordinal>.cs         constants and source locations
     runtime/                     selected C# runtime sources in their subfolders

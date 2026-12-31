@@ -29,7 +29,7 @@ function directive(path: string): boolean {
 }
 
 /** [lld]
- * The constructor disables mappings for normal output, even when a source
+ * The normal writer passes an empty mapping root, even when a source
  * root is known. Neither place nor end writes a directive or source comment
  * in that state. Runtime fault sites are collected independently.
  */

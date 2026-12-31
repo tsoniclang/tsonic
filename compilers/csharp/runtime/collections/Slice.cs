@@ -5,14 +5,14 @@ namespace Tsonic.Runtime;
 
 internal static class Bounds
 {
-    internal static void Below(uint index, uint count, uint site)
+    internal static void Below(uint index, uint count, string? site = null)
     {
-        if (index >= count) throw Fault.At(site, Messages.Bounds);
+        if (index >= count) throw Fault.At(Messages.Bounds, site);
     }
 
-    internal static void Through(uint index, uint count, uint site)
+    internal static void Through(uint index, uint count, string? site = null)
     {
-        if (index > count) throw Fault.At(site, Messages.Bounds);
+        if (index > count) throw Fault.At(Messages.Bounds, site);
     }
 }
 
@@ -32,7 +32,7 @@ internal readonly struct Slice<T>
     internal uint Count() => (uint)range.Length;
     internal ref T Element(uint index) => ref range.Span[(int)index];
 
-    private ref T At(uint index, uint site)
+    private ref T At(uint index, string? site = null)
     {
         Bounds.Below(index, Count(), site);
         return ref Element(index);
@@ -42,20 +42,20 @@ internal readonly struct Slice<T>
     internal Slice<T> Window(uint start, uint end) => new(range[(int)start..(int)end]);
     internal Slice<T> Window(uint start) => new(range[(int)start..]);
 
-    internal Slice<T> Part(uint start, uint site)
+    internal Slice<T> Part(uint start, string? site = null)
     {
         Bounds.Through(start, Count(), site);
         return Window(start);
     }
 
-    internal Slice<T> Part(uint start, uint end, uint site)
+    internal Slice<T> Part(uint start, uint end, string? site = null)
     {
-        if (end < start) throw Fault.At(site, Messages.Order);
+        if (end < start) throw Fault.At(Messages.Order, site);
         Bounds.Through(end, Count(), site);
         return Window(start, end);
     }
 
-    internal void Exchange(uint first, uint second, uint site)
+    internal void Exchange(uint first, uint second, string? site = null)
     {
         ref T a = ref At(first, site);
         ref T b = ref At(second, site);
@@ -83,32 +83,32 @@ internal static class BorrowedRange
     internal static Span<T> Window<T>(this Span<T> value, uint first, uint end) => value[(int)first..(int)end];
     internal static ReadOnlySpan<T> Window<T>(this ReadOnlySpan<T> value, uint first, uint end) => value[(int)first..(int)end];
 
-    private static Range Checked(uint first, uint end, uint count, uint site)
+    private static Range Checked(uint first, uint end, uint count, string? site = null)
     {
-        if (end < first) throw Fault.At(site, Messages.Order);
+        if (end < first) throw Fault.At(Messages.Order, site);
         Bounds.Through(end, count, site);
         return (int)first..(int)end;
     }
 
-    internal static Span<T> Part<T>(this Span<T> value, uint first, uint end, uint site) =>
+    internal static Span<T> Part<T>(this Span<T> value, uint first, uint end, string? site = null) =>
         value[Checked(first, end, (uint)value.Length, site)];
 
-    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, uint end, uint site) =>
+    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, uint end, string? site = null) =>
         value[Checked(first, end, (uint)value.Length, site)];
 
-    internal static Span<T> Part<T>(this Span<T> value, uint first, uint site)
+    internal static Span<T> Part<T>(this Span<T> value, uint first, string? site = null)
     {
         Bounds.Through(first, (uint)value.Length, site);
         return value[(int)first..];
     }
 
-    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, uint site)
+    internal static ReadOnlySpan<T> Part<T>(this ReadOnlySpan<T> value, uint first, string? site = null)
     {
         Bounds.Through(first, (uint)value.Length, site);
         return value[(int)first..];
     }
 
-    internal static void Exchange<T>(this Span<T> value, uint first, uint second, uint site)
+    internal static void Exchange<T>(this Span<T> value, uint first, uint second, string? site = null)
     {
         Bounds.Below(first, (uint)value.Length, site);
         Bounds.Below(second, (uint)value.Length, site);

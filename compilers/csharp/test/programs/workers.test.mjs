@@ -99,7 +99,7 @@ test("consuming calls and both worker roles transfer one outcome", () => {
     });
 });
 
-test("a worker without a selected driver start keeps the user's throw site", () => {
+test("a worker without a selected driver start keeps the user's failure without a location", () => {
     const cwd = temporaryDirectory("worker source ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -122,7 +122,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = markedSource(cwd);
     assert.doesNotMatch(code, /^\s*#line\b/m);
-    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{[^}]*\.AtThrow\(/);
+    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{[^}]*throw /);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 

@@ -1,3 +1,4 @@
+import { quoted } from "./machine/words.js";
 import { Declare, ForEach, Try } from "../tree/statement.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct, distinct, available, identifierKey } from "../tree/item.js";
@@ -11,6 +12,7 @@ export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
+    readonly locations: boolean;
     // From the folder of a generated file to the folder of the project. Empty without sources on disk.
     sourceRoot: string;
     readonly hidden: Set<string>;
@@ -38,7 +40,6 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
-    private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
         let scopes = memberScopes(modules);
@@ -46,6 +47,7 @@ export class Symbols {
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
         this.runtime = runtime;
+        this.locations = false;
         this.sourceRoot = "";
         this.hidden = conflicts(tree, types);
         this.scope = new Set<string>();
@@ -146,7 +148,6 @@ export class Symbols {
         this.received = "received";
         this.lists = new Map<uint32, string>();
         this.policies = new Map<uint32, string>();
-        this.offsets = new Map<uint32, uint32>();
         this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
@@ -159,15 +160,10 @@ export class Symbols {
     }
 
     private positions(this: mut<Symbols>, tree: Tree): void {
-        let next: uint32 = 0;
         let index: uint32 = 0;
         for (const row of tree.methods) {
             this.rows.set(row.method, index);
             index += 1;
-            if (row.expressionSites.len() !== 0) {
-                this.offsets.set(row.method, next);
-            }
-            next += row.expressionSites.len();
             while (this.slots.len() < row.variables.len()) {
                 const name = "";
                 this.slots.push(name);
@@ -367,16 +363,17 @@ export class Symbols {
         this.scope = move(taken);
     }
 
-    site(method: uint32, index: uint32 | null): string {
-        if (index === null) {
+    site(row: Routine, index: uint32 | null): string {
+        if (!this.locations || index === null || row.expressionSites.len() === 0) {
             return "";
         }
-        const offset = this.offsets.get(method);
-        if (offset === null) {
-            throw new Error("Missing check site range");
-        }
-        return `${this.support("FaultSites")}.ExternalFault(${offset + index}U)`;
+        const at = row.expressionSites[index];
+        return at.hidden ? "" : quoted(`${at.path}:${at.line}:${at.column}`);
     }
+}
+
+export function siteArgument(site: string): string {
+    return site.isEmpty() ? "" : ", " + site;
 }
 
 export function typeName(type: Type): string {

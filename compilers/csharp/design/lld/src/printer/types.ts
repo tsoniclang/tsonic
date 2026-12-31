@@ -9,6 +9,8 @@ export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
+    /** [lld] One internal decision for debugger mappings and runtime fault origins. Default off. */
+    readonly locations: boolean;
     /** [lld] From the folder of a generated file to the folder of the project. Only `#line` uses it. Empty without sources on disk. */
     sourceRoot: string;
     readonly hidden: Set<string>;
@@ -97,8 +99,8 @@ export class Symbols {
         design();
     }
 
-    /** [lld] Resolve the local expression offset with the site table's ExternalFault helper. Use the same collision-aware runtime qualifier as for other helpers. */
-    site(method: uint32, index: uint32 | null): string {
+    /** [lld] Omit the argument by default. Otherwise quote the selected path, line and column as one literal at the use. */
+    site(row: Routine, index: uint32 | null): string {
         design();
     }
 }
@@ -109,5 +111,10 @@ export function typeName(type: Type): string {
 
 /** [lld] Reserve the module class spelling inside that class before naming any members. */
 function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
+    design();
+}
+
+/** [lld] Include the comma only for a nonempty trailing site argument. */
+export function siteArgument(site: string): string {
     design();
 }

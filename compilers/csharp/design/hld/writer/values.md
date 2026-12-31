@@ -271,7 +271,7 @@ that can fail takes its failure edge at the same point.
 ## Numeric delivery and the bounds of an integer
 
 `runtime/numbers/Number.cs` replaces `Read<T>(T)` with
-`T Truncate<T>(double value, uint site) where T : struct, IBinaryInteger<T>, IMinMaxValue<T>`.
+`T Truncate<T>(double value, string? site = null) where T : struct, IBinaryInteger<T>, IMinMaxValue<T>`.
 The printer passes the operand once, before the site, converting
 a smaller floating value exactly to double. This is solely the
 `convertTruncateOrFault` rule in shared `types/domains/domains`.

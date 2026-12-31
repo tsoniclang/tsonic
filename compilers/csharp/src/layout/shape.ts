@@ -685,7 +685,6 @@ function productName(name: string, taken: mut<Set<string>>): string {
     // share its declaration space. The names of the runtime are taken already.
     if (
         name === "CompilerServices" ||
-        name === "FaultSites" ||
         name === "Start" ||
         name === "ExportCalls" ||
         name === "ProcessCells" ||

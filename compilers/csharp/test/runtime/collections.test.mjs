@@ -52,10 +52,10 @@ class Probe
     {
         inspect = () => {};
         trace = "";
-        Bounds.Through(uint.MaxValue, uint.MaxValue, 7);
-        Bounds.Below(uint.MaxValue - 1, uint.MaxValue, 7);
-        try { Bounds.Below(uint.MaxValue, uint.MaxValue, 7); throw new Exception(); } catch (Fault) {}
-        try { Bounds.Through(1, 0, 7); throw new Exception(); } catch (Fault) {}
+        Bounds.Through(uint.MaxValue, uint.MaxValue);
+        Bounds.Below(uint.MaxValue - 1, uint.MaxValue);
+        try { Bounds.Below(uint.MaxValue, uint.MaxValue); throw new Exception(); } catch (Fault) {}
+        try { Bounds.Through(1, 0); throw new Exception(); } catch (Fault) {}
         if (trace != "") throw new Exception("before handoff");
         list.Add(1); list.Add(2); list.Add(3); list.Add(4); list.Add(5);
         int head = list.TakeAt(0);

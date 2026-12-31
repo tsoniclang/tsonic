@@ -53,7 +53,7 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
     }
 
     internal readonly uint Count() => Length;
-    internal void Exchange(uint first, uint second, uint site) => S.Write(ref Data).Exchange(first, second, site);
+    internal void Exchange(uint first, uint second, string? site = null) => S.Write(ref Data).Exchange(first, second, site);
 
     internal T TakeAt(uint index)
     {
@@ -136,7 +136,7 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
     }
 
     internal readonly uint Count() => Live;
-    internal void Exchange(uint first, uint second, uint site) => S.Write(ref Data).Exchange(first, second, site);
+    internal void Exchange(uint first, uint second, string? site = null) => S.Write(ref Data).Exchange(first, second, site);
 
     internal T TakeAt(uint index)
     {

@@ -1,3 +1,4 @@
+import { siteArgument } from "../types.js";
 // LLD 11. Inputs are already evaluated. A retained result keeps the original place.
 import type { ExecutorInputs } from "../runtime/executor.js";
 import type { MachineUnit } from "../../tree/expression.js";
@@ -79,6 +80,6 @@ export function machineCall(
     if (name === "CharCode") {
         return args[0];
     }
-    const tail = owner === "Scalar" || name === "Import" ? ", " + site : "";
+    const tail = owner === "Scalar" || name === "Import" ? siteArgument(site) : "";
     return runtime + owner + "." + name + "(" + args[0] + tail + ")";
 }

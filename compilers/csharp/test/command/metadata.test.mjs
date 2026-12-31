@@ -99,7 +99,7 @@ test(
             .filter(file => file.startsWith("generated/") && file.endsWith(".cs"))
             .map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
         assert.ok(units.every(text => !/^\s*#line\b/m.test(text)));
-        assert.ok(units.some(text => text.includes('wo\\U00000001rker.ts"')));
+        assert.ok(units.every(text => !text.includes('wo\\U00000001rker.ts"')));
         assert.ok(units.every(text => !text.includes(worker)));
     },
 );

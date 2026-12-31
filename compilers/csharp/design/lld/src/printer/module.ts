@@ -10,7 +10,6 @@ export function programScope(runtime: boolean): string {
 }
 
 export class Part {
-    sites: boolean;
     members: string[];
     readonly path: string;
     readonly owner: string;
@@ -23,14 +22,9 @@ export class Part {
     }
 }
 
-/** [lld] Walk expression sites in method order. Emit ExternalFault beside SiteBase, adding that base exactly once for a local site index. Quote the first path and each change of path once. Carry the last path and literal across 256-entry groups, keeping every site ID and coordinate. */
-function checkSites(parts: mut<Part[]>, tree: Tree): void {
-    design();
-}
-
 /** [lld] Emit a capture environment as an internal nested partial struct of CompilerServices so methods on receiver structs can construct it. For ReadyTask return a Job with the completed CLR task, including a stored Fault and the result release policy. */
-/** [lld] Collect whole structs and method groups by definition module. Use its owner only for static members and correct the mapping root by folder depth. Keep check sites in FaultSites and shared helpers in CompilerServices. */
-export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], faults: boolean): Part[] {
+/** [lld] Collect whole structs and method groups by definition module. Use its owner only for static members and correct the mapping root by folder depth. Keep shared helpers in CompilerServices. There is no site table. */
+export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]): Part[] {
     design();
 }
 

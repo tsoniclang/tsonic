@@ -15,7 +15,7 @@ import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
 import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
-import { type Symbols, typeName } from "./types.js";
+import { type Symbols, typeName, siteArgument } from "./types.js";
 import type { Type } from "../tree/type.js";
 import {
     View,
@@ -280,7 +280,7 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
 }
 
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
-    const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, index);
+    const site = symbols.site(row, index);
     return expression(symbols, row, row.expressions[index], site);
 }
 
@@ -306,7 +306,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return choiceCode(symbols, row, value, false);
     }
     if (is<BoundFailure>(value)) {
-        return `${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.Bounds)`;
+        return `${symbols.support("Fault")}.At(${symbols.support("Messages")}.Bounds${siteArgument(site)})`;
     }
     if (is<TaskStart>(value)) {
         const text = childCode(symbols, row, value.task);
@@ -411,16 +411,16 @@ function numericCall(symbols: Symbols, row: Routine, call: NumericCall, site: st
     }
     if (name === "Divide" || name === "Remainder") {
         const remainder = name === "Remainder" ? "true" : "false";
-        return `${symbols.support("Number")}.Divide(${args}, ${remainder}, ${site})`;
+        return `${symbols.support("Number")}.Divide(${args}, ${remainder}${siteArgument(site)})`;
     }
     if (name === "Right" || name === "RightLogical") {
         const logical = name === "RightLogical" ? "true" : "false";
-        return `${symbols.support("Number")}.Right(${args}, ${logical}, ${site})`;
+        return `${symbols.support("Number")}.Right(${args}, ${logical}${siteArgument(site)})`;
     }
     if (name === "Power" || name === "WrappingPower") {
         return `${symbols.support("Number")}.${name}(${args})`;
     }
-    return `${symbols.support("Number")}.Left(${args}, ${site})`;
+    return `${symbols.support("Number")}.Left(${args}${siteArgument(site)})`;
 }
 
 function rounded(symbols: Symbols, type: Type, input: string): string {
@@ -603,7 +603,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
             return binaryExpression(symbols, row, part, true, false);
         }
         if (is<Cast>(part) && part.modular) {
-            const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, value.index);
+            const site = symbols.site(row, value.index);
             return castExpression(symbols, row, part, site, true);
         }
     }
@@ -624,7 +624,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
         return `${symbols.support("SmallFloat")}.${method}(${source})`;
     }
     if (value.truncating) {
-        return `${symbols.support("Number")}.Truncate<${name}>(${source}, ${site})`;
+        return `${symbols.support("Number")}.Truncate<${name}>(${source}${siteArgument(site)})`;
     }
     if ((name === "float" || name === "double") && value.symbol !== "") {
         if (value.symbol === "+") {
@@ -764,9 +764,6 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
         }
         return sliceAction(op, layout, args, site);
     }
-    if (!site.isEmpty()) {
-        inputs.push(site);
-    }
     if (
         slot !== null &&
         (value.method === "EndRange" ||
@@ -778,6 +775,9 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
         if (policy !== null) {
             inputs.push(policy);
         }
+    }
+    if (!site.isEmpty()) {
+        inputs.push(value.method === "DiscardAt" ? "site: " + site : site);
     }
     if (value.method === "Items") {
         return `[${inputs.join(", ")}]`;

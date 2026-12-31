@@ -84,7 +84,8 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         if (failure === null) {
             return "throw;";
         }
-        const origin = value.located ? `.AtThrow(${symbols.site(row.method, failure)})` : "";
+        const site = value.located ? symbols.site(row, failure) : "";
+        const origin = site.isEmpty() ? "" : `.AtThrow(${site})`;
         return "throw " + childCode(symbols, row, failure) + origin + ";";
     }
     if (is<Break>(value)) {

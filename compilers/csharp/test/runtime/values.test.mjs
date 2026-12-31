@@ -73,8 +73,8 @@ class Probe
             if (fault.Message != "a�b�c🌙" || cause.Reads != 1 || fault.InnerException != cause)
                 throw new Exception("foreign snapshot");
         }
-        var site = new Fault.Site(1, 7, "source.ts", 11, 14);
-        var raised = Fault.At(7, "bounds");
+        const string site = "src/odd\\\"name.ts:11:14";
+        var raised = Fault.At("bounds", site).AtThrow("other.ts:42:6");
         var stored = ErrorValue.Hold(raised);
         var moved = stored;
         if (moved.Export().Message != "bounds" || moved.Raise().Origin != site)
@@ -127,11 +127,11 @@ static class Probe {
             SmallFloat.ToDouble(low) != -Math.ScaleB(1, 127)) { return 6; }
         if (SmallFloat.ToBFloat(top + (UInt128.One << 92) + 1).Bits != 0x7181 ||
             !Half.IsNegativeInfinity(SmallFloat.ToHalf(low))) { return 7; }
-        if (Number.Divide(low, (Int128)(-1), false, 7) != low ||
-            Number.Divide(low, (Int128)(-1), true, 7) != 0) { return 8; }
+        if (Number.Divide(low, (Int128)(-1), false) != low ||
+            Number.Divide(low, (Int128)(-1), true) != 0) { return 8; }
         if (Number.WrappingPower(UInt128.One << 64, 2) != 0) { return 9; }
-        if (Number.Right(low, 127, true, 7) != 1 || Number.Left(UInt128.One, 127, 7) != high / 2 + 1) { return 10; }
-        try { Number.Left(low, 128, 7); return 11; } catch (Fault) {}
+        if (Number.Right(low, 127, true) != 1 || Number.Left(UInt128.One, 127) != high / 2 + 1) { return 10; }
+        try { Number.Left(low, 128); return 11; } catch (Fault) {}
         return 0;
     }
 }`,

@@ -5,19 +5,17 @@ namespace Tsonic.Runtime;
 
 internal sealed partial class Fault : Exception
 {
-    internal readonly record struct Site(uint Body, uint Operation, string Path, uint Line, uint Column);
-    internal Site? Origin { get; private set; }
+    internal string? Origin { get; private set; }
 
-    internal Fault AtThrow(uint site)
+    internal Fault AtThrow(string site)
     {
-        Origin ??= FaultSites.CheckSite(site);
+        Origin ??= site;
         return this;
     }
     private readonly Text message;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal static Fault At(uint site, string text) => new(text, site);
-    private Fault(string text, uint site) : this(text) { Origin = FaultSites.CheckSite(site); }
+    internal static Fault At(string text, string? site = null) => new(Text.Import(text), site: site);
 
     // The filter runs before unwinding a provider's finally blocks.
     internal static bool Capture(Exception error, out Fault saved)
@@ -27,10 +25,10 @@ internal sealed partial class Fault : Exception
         return true;
     }
 
-    internal Fault(Text owned, Exception? cause = null, uint? site = null) : base(null, cause)
+    internal Fault(Text owned, Exception? cause = null, string? site = null) : base(null, cause)
     {
         message = owned;
-        if (site.HasValue) Origin = FaultSites.CheckSite(site.Value);
+        Origin = site;
     }
     internal Fault(string value) : this(Text.Import(value)) {}
     internal Text Read() => message;

@@ -13,7 +13,7 @@ export function startModule(method: string, fails: boolean): CSharpFile {
             global::System.Console.Error.WriteLine("Error: " + failure.Message);
             if (failure.Origin is { } at)
             {
-                global::System.Console.Error.WriteLine($"    at {at.Path}:{at.Line}:{at.Column}");
+                global::System.Console.Error.WriteLine($"    at {at}");
             }
             return 1;
         }`

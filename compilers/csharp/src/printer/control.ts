@@ -129,8 +129,7 @@ class Mapping {
     last: uint32;
 
     constructor(root: string) {
-        // Normal output uses the runtime site table alone.
-        this.root = "";
+        this.root = root;
         this.path = null;
         this.line = 0;
         this.at = 0;

@@ -1,5 +1,5 @@
 // Part 11 §3. Representation is selected by storage, independently of each action.
-import type { Symbols } from "./types.js";
+import { type Symbols, siteArgument } from "./types.js";
 import type { IndexedMethod } from "../tree/operator.js";
 
 export class Indexed {
@@ -54,7 +54,7 @@ export function listAction(
         return layout.count(target);
     }
     if (row.name === "Exchange") {
-        const tail = args[1] + ", " + args[2] + ", " + site + ")";
+        const tail = args[1] + ", " + args[2] + siteArgument(site) + ")";
         if (layout.clrList) {
             return symbols.support("ListOps") + ".Exchange(" + target + ", " + tail;
         }
@@ -80,7 +80,7 @@ export function listAction(
         return append(symbols, layout, args, row.name === "AppendOwned");
     }
     if (row.name === "Remove") {
-        const tail = args[1] + ", " + site + ")";
+        const tail = args[1] + siteArgument(site) + ")";
         if (layout.clrList) {
             return symbols.support("ListOps") + ".Remove(" + target + ", " + tail;
         }
@@ -128,6 +128,6 @@ export function sliceAction(row: IndexedMethod, layout: Indexed, args: string[],
     if (args.len() === 1) {
         return source + ".Part()";
     }
-    const end = args.len() === 3 ? args[2] + ", " : "";
-    return source + ".Part(" + args[1] + ", " + end + site + ")";
+    const end = args.len() === 3 ? ", " + args[2] : "";
+    return source + ".Part(" + args[1] + end + siteArgument(site) + ")";
 }

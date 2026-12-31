@@ -98,7 +98,7 @@ export function main(): void {
         const result = run(project);
         assert.equal(result.status, expected === 42 ? 0 : 1, result.stderr);
         assert.equal(result.stdout, "");
-        assert.equal(result.stderr, expected === 42 ? "" : "Error: answer\n    at main.ts:5:9\n");
+        assert.equal(result.stderr, expected === 42 ? "" : "Error: answer\n");
     });
 }
 

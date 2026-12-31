@@ -1,3 +1,4 @@
+#nullable enable
 using System.Numerics;
 
 namespace Tsonic.Runtime;
@@ -5,7 +6,7 @@ namespace Tsonic.Runtime;
 internal static class Number
 {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal static T Truncate<T>(double value, uint site)
+    internal static T Truncate<T>(double value, string? site = null)
         where T : struct, IBinaryInteger<T>, IMinMaxValue<T>
     {
         double n = System.Math.Truncate(value);
@@ -14,18 +15,18 @@ internal static class Number
         double upper = lower < 0 ? -lower : double.CreateChecked(T.MaxValue) + 1.0;
         if (!(lower <= n && n < upper))
         {
-            throw Fault.At(site, Messages.ConversionRange);
+            throw Fault.At(Messages.ConversionRange, site);
         }
         return T.CreateTruncating(n);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal static T Divide<T>(T value, T divisor, bool remainder, uint site)
+    internal static T Divide<T>(T value, T divisor, bool remainder, string? site = null)
         where T : struct, IBinaryInteger<T>, IMinMaxValue<T>
     {
         if (divisor == T.Zero)
         {
-            throw Fault.At(site, Messages.ZeroDivisor);
+            throw Fault.At(Messages.ZeroDivisor, site);
         }
         if (T.IsNegative(value) && value == T.MinValue && divisor == ~T.Zero)
         {
@@ -70,19 +71,19 @@ internal static class Number
         return result;
     }
 
-    private static int Count<T>(uint count, uint site) where T : struct, IBinaryInteger<T>
+    private static int Count<T>(uint count, string? site = null) where T : struct, IBinaryInteger<T>
     {
         if (count >= T.Zero.GetByteCount() * 8)
         {
-            throw Fault.At(site, Messages.ShiftRange);
+            throw Fault.At(Messages.ShiftRange, site);
         }
         return (int)count;
     }
 
-    internal static T Left<T>(T value, uint count, uint site) where T : struct, IBinaryInteger<T>
+    internal static T Left<T>(T value, uint count, string? site = null) where T : struct, IBinaryInteger<T>
         => value << Count<T>(count, site);
 
-    internal static T Right<T>(T value, uint count, bool logical, uint site) where T : struct, IBinaryInteger<T>
+    internal static T Right<T>(T value, uint count, bool logical, string? site = null) where T : struct, IBinaryInteger<T>
     {
         int shift = Count<T>(count, site);
         return logical ? value >>> shift : value >> shift;

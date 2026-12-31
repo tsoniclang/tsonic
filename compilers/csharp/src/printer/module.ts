@@ -161,22 +161,17 @@ export function programScope(runtime: boolean): string {
 }
 
 export class Part {
-    sites: boolean;
     members: string[];
     readonly path: string;
     readonly owner: string;
     lines: string[];
     constructor(path: string, owner: string) {
-        this.sites = false;
         this.path = path;
         this.owner = owner;
         this.lines = [];
         this.members = [];
     }
     text(runtime: boolean): string {
-        if (this.sites) {
-            return "namespace Tsonic.Runtime;\ninternal static class FaultSites\n{\n" + this.lines.join("\n") + "\n}\n";
-        }
         let text = programScope(runtime) + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\n";
         if (this.lines.len() !== 0) {
             const modifier = this.owner === "CompilerServices" ? "partial " : "";
@@ -192,57 +187,7 @@ function append(parts: mut<Part[]>, current: uint32, member: string[]): void {
     }
 }
 
-function checkSites(parts: mut<Part[]>, tree: Tree): void {
-    const shared = parts.len();
-    let first = new Part("FaultSites", "FaultSites");
-    first.sites = true;
-    parts.push(move(first));
-    let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
-    header.push("        return ((id - SiteBase) >> 8) switch {");
-    let group: string[] = [];
-    let id: uint32 = 0;
-    let path = "";
-    let literal = "";
-    for (const row of tree.methods) {
-        for (const site of row.expressionSites) {
-            if (id === 0 || path !== site.path) {
-                path = site.path;
-                literal = quoted(path);
-            }
-            if (id % 256 === 0) {
-                const part = id / 256;
-                header.push(`            ${part}U => Sites${part}(id - SiteBase),`);
-                group.push(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
-            }
-            group.push(`        ${id}U => new(${row.method}U, ${id}U, ${literal}, ${site.line}U, ${site.column}U),`);
-            id += 1;
-            if (id % 256 === 0) {
-                group.push("        _ => throw new global::System.InvalidOperationException() };");
-                append(parts, shared, group);
-                group = [];
-            }
-        }
-    }
-    if (id === 0) {
-        let empty: string[] = [
-            "    internal static Fault.Site CheckSite(uint id) => throw new global::System.InvalidOperationException();",
-        ];
-        append(parts, shared, empty);
-        return;
-    }
-    if (group.len() !== 0) {
-        group.push("        _ => throw new global::System.InvalidOperationException() };");
-        append(parts, shared, group);
-    }
-    header.push("            _ => throw new global::System.InvalidOperationException() };");
-    header.push("    }");
-    header.push("    internal const uint SiteBase = 0U;");
-    header.push("    internal static uint ExternalFault(uint local) => SiteBase + local;");
-    header.push(`    internal const uint SiteCount = ${id}U;`);
-    append(parts, shared, header);
-}
-
-export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], faults: boolean): Part[] {
+export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]): Part[] {
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const file of symbols.modules.files) {
@@ -257,9 +202,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], 
     }
     const shared = parts.len();
     parts.push(new Part("CompilerServices", "CompilerServices"));
-    if (faults) {
-        checkSites(parts, tree);
-    }
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {

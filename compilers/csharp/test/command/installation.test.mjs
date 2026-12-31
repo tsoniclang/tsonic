@@ -342,7 +342,7 @@ export function main(): void {
 test("a synchronous uncaught error exits with the program status and message", () => {
     const app = loopProject('export function main(): void { throw new Error("synchronous failure"); }');
     app.build();
-    assert.equal(app.run(1).stderr, "Error: synchronous failure\n    at src/main.ts:1:32\n");
+    assert.equal(app.run(1).stderr, "Error: synchronous failure\n");
 });
 
 test("only a demanding library export takes the caller's executor and shares its slots", () => {

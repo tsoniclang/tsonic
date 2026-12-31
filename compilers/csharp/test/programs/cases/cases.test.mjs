@@ -365,7 +365,7 @@ test("a transient returned place takes the store directly", async () => {
     assert.doesNotMatch(text, /\b(?:Cell|Loan)</);
 });
 
-test("clients sharing a runtime resolve the same local fault number in their own tables", () => {
+test("clients sharing a runtime keep distinct caught faults without a site table", () => {
     const rows = [21, 42].map(line => ({
         name: "fault in client " + line,
         calls: [{ call: "run" }],
@@ -378,19 +378,13 @@ test("clients sharing a runtime resolve the same local fault number in their own
                     text: `namespace Tsonic.Generated;
 internal static class main {
     private static class C0 { }
-    internal static int Fail() => (int)global::Tsonic.Runtime.Fault.At(
-        global::Tsonic.Runtime.FaultSites.ExternalFault(0U), "test").Origin!.Value.Line;
-}`,
-                },
-                {
-                    path: "generated/FaultSites.cs",
-                    text: `namespace Tsonic.Runtime;
-internal static class FaultSites {
-    internal const uint SiteBase = 0U;
-    internal static uint ExternalFault(uint local) => SiteBase + local;
-    internal const uint SiteCount = 1U;
-    internal static Fault.Site CheckSite(uint id) => id == SiteBase ? new(3, 1, "probe.ts", ${line}, 1)
-        : throw new global::System.InvalidOperationException();
+    internal static int Fail() {
+        var failure = global::Tsonic.Runtime.Fault.At("failure ${line}");
+        try { throw failure; }
+        catch (global::Tsonic.Runtime.Fault caught) when (caught.Message == "failure ${line}") {
+            return caught == failure && caught.Origin == null ? ${line} : -1;
+        }
+    }
 }`,
                 },
                 {

@@ -182,7 +182,7 @@ export function fixtureProgram(runtime: string): string {
         const method = machineMethod(op);
         requireMachine(used, method);
         const unit = new MachineUnit(method, owner, "int", true);
-        calls.push(machineCall(executor, unit, names, `${i}U`, false));
+        calls.push(machineCall(executor, unit, names, "", false));
     }
     const files = runtimeFiles(used);
     return files.join(",") + "\n" + calls.join("\n") + "\n" + messages().text;

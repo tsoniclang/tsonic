@@ -386,9 +386,10 @@ where required. A managed wrapper must preserve the same closed type,
 ownership and entry effects. Never install a second executor.
 Return Environment.ExitCode on success. If a Fault escapes main or start,
 including a replacement during shutdown, write `Error: <message>` to
-standard error. If the fault has a source origin, write a second line
+standard error. The default writer supplies no source origins. If the fault
+has an explicit source origin, write a second line
 `    at <file>:<line>:<column>` with four leading spaces and one-based
-coordinates. Return 1. Use the constant site selected for the throw.
+coordinates. Return 1. Keep the location as one string.
 A rethrow retains the original site. A provider exception without a
 source origin has only the first line. No CLR trace or runtime stack
 collection is involved. Route a detached task failure to the

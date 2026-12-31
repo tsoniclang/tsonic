@@ -20,7 +20,7 @@ export class Indexed {
     }
 }
 
-/** [lld] Emit the selected storage operation using the current scope for runtime helper names. For a counted block Reserve takes the checked capacity. Resize and ResizeFrom share Extend's growth rule before copying new elements. With no capacity use the checked length, otherwise use Capacity.Grow if needed. Shrink and explicit reserve retain their own semantics. */
+/** [lld] Emit the selected storage operation using the current scope for runtime helper names. An optional site follows the operands of checked operations. For a counted block Reserve takes the checked capacity. Resize and ResizeFrom share Extend's growth rule before copying new elements. With no capacity use the checked length, otherwise use Capacity.Grow if needed. Shrink and explicit reserve retain their own semantics. */
 export function listAction(
     symbols: Symbols,
     row: IndexedMethod,

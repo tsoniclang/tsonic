@@ -43,7 +43,7 @@ export function tagged(fieldName: string, type: Type, armIndex: uint32, value: s
     design();
 }
 
-/** [lld] Print an operand from the native routine with its own fault site. */
+/** [lld] Read a possible fault location from this expression in the current routine. Pass no site argument when the writer omits locations. */
 /** [lld] In an already grouped position omit outer parentheses around a binary expression or a tag test. Retain selected casts, overflow context and child grouping. */
 export function directCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
