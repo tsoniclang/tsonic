@@ -91,6 +91,15 @@ Retain the original guards, reverse field order, failure routing and
 replacement boundary. Neither separation nor a missing field on a
 vacant arrival is an additional end.
 
+An occupied holder may separate inside one arm and end after the arms
+meet. For a guarded field crossing a native block, declare one empty
+slot beside the holder. Populate it only at the shared separation. The
+sibling arm starts with the incoming names. On completion of the choice
+make the surviving slots visible in the enclosing block for the common
+guarded end. A whole replacement hides the old field names. A later
+separation of the new installation can use the same empty storage.
+A location for a field never authorizes a read or an end by itself.
+
 When the ends of two or more fields can fail, every one of them runs and the last failure is the result, as for a whole holder. endFields then writes an Endings of its own around them: each field ends with Remember, and the failure block of the holder follows. Inside an Endings that is already open the fields record there. An installation that is common to a success and a failure needs one Result of the old value, so a separated holder with two failing fields takes the two ways apart.
 
 ### Unions at a delivery

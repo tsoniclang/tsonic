@@ -184,7 +184,8 @@ export class Frame {
         design();
     }
 
-    /** [lld] Name a field in the current block. Its slot has the same occupancy representation as its holder at this boundary. */
+    /** [lld] Name a field in the current block. Match the occupancy of its holder.
+     * Initialize a new optional slot here or reserve it beside its enclosing holder. Reuse an existing reservation. */
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         design();
     }

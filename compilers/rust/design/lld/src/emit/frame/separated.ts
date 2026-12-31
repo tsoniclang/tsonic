@@ -6,9 +6,11 @@
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { mut, uint32 } from "@platform/core";
+import type { IdList } from "@base/identity/list";
+import type { Statement } from "../../tree/statement.js";
 import type { Binding } from "../../tree/binding.js";
 
-/** [lld] Rows of holder, field, native name and event. The innermost row of a field decides. */
+/** [lld] Rows of holder, field and native name. The innermost row of a field decides. */
 export class SeparatedFields {
     constructor() {
         design();
@@ -19,6 +21,43 @@ export class SeparatedFields {
         design();
     }
     close(this: mut<SeparatedFields>): void {
+        design();
+    }
+
+    /** [lld] Record the native block of a guarded holder declaration. */
+    storage(this: mut<SeparatedFields>, holder: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] A field of an enclosing guarded holder has one slot across arms and installations. */
+    reserved(root: uint32, field: uint32): Id<Binding> | null {
+        design();
+    }
+
+    /** [lld] Reserve an empty slot beside an enclosing holder. Return false for a local declaration. */
+    reserve(
+        this: mut<SeparatedFields>,
+        root: uint32,
+        field: uint32,
+        name: Id<Binding>,
+        holder: Id<Binding>,
+        declaration: Id<Statement>,
+    ): boolean {
+        design();
+    }
+
+    /** [lld] Append the reserved empty slots immediately after this holder in its native block. */
+    declarations(holder: Id<Binding>, block: mut<IdList<Statement>>): void {
+        design();
+    }
+
+    /** [lld] Leave the incoming names visible to every sibling until the native choice completes. */
+    divide(this: mut<SeparatedFields>): void {
+        design();
+    }
+
+    /** [lld] Publish surviving names of enclosing guarded holders together at the join. */
+    join(this: mut<SeparatedFields>): void {
         design();
     }
 
