@@ -168,6 +168,9 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
     const binding = link.struct(type);
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        if (link.names.families.variable(type, null, i) === null) {
+            continue;
+        }
         const actual = link.program.types.argument(type, i);
         const declared = source === null ? null : link.program.types.argument(source, i);
         inputs.append(declaredType(link, declared, actual));
@@ -192,10 +195,20 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
             const subject = link.program.types.at(owner).shape;
             belongs = is<ClassType>(subject) && subject.declaration.same(shape.declaration);
         }
-        if (!shape.asked && belongs && shape.position < scope.count) {
-            const binding = link.tree.bindings.item(scope, shape.position);
+        const index = link.names.families.variable(owner, routine, shape.position);
+        if (!shape.asked && belongs && index !== null) {
+            const binding = link.tree.bindings.item(scope, index);
             return link.plain(new VariableName(binding, owner !== null && routine === null));
         }
+    }
+    const arm = onlyArm(link.program, source);
+    if (arm !== null) {
+        const actual = onlyArm(link.program, type);
+        if (actual === null) {
+            throw new Error("Missing optional substitution");
+        }
+        const inside = declaredType(link, arm, actual);
+        return link.typeOf1(intrinsicOptional, inside);
     }
     if (link.program.types.kind(source).same(kindList)) {
         const inner = link.program.types.argument(source, 0);
@@ -213,11 +226,18 @@ export function declaredContent(link: mut<Link>, source: TypeId | null, type: Ty
     if (link.variables === null || source === null || !link.program.types.at(source).open) {
         return contentType(link, type, content);
     }
-    const value = declaredType(link, source, type);
-    if (content.owned() || loanForm(link.program, type, content.mutable()).same(loanValue)) {
-        return value;
+    const form = loanForm(link.program, type, content.mutable());
+    if (!content.owned() && form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, source);
+        const actual = onlyArm(link.program, type);
+        if (arm === null || actual === null) {
+            throw new Error("Missing optional loan substitution");
+        }
+        const inside = declaredContent(link, arm, actual, content);
+        return link.typeOf1(intrinsicOptional, inside);
     }
-    return pointerTo(link, value, content.mutable());
+    const value = declaredType(link, source, type);
+    return content.owned() || form.same(loanValue) ? value : pointerTo(link, value, content.mutable());
 }
 
 export function declaredInput(
@@ -229,7 +249,7 @@ export function declaredInput(
     if (link.variables === null || source === null || !link.program.types.at(source).open) {
         return inputForm(link, type, content);
     }
-    if (cellInput(link, type, content)) {
+    if (cellInput(link, type, content) || (content.read() && loanForm(link.program, type, false).same(loanMaybe))) {
         return new SignatureInput(conventionRead, declaredContent(link, source, type, content));
     }
     const value = declaredType(link, source, type);

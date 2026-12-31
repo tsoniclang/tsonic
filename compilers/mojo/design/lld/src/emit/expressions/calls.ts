@@ -1,3 +1,4 @@
+/** [lld] Specialize the selected routine using precisely the parameter positions on its definition, including owner positions for a free method. Keep each open argument at its original index before projecting the list. */
 /** [lld] When the selected stable copy of an arm has no wider backing, materialize it at the whole parameter conversion. An input already widened at its backing passes directly. */
 /** [lld] Classify the direct parameter before evaluating a stable input. A read of a whole union uses its own representation even when a choice of other arms could have been borrowed from the source. */
 import type { TypeId } from "@types/rows/type-rows";

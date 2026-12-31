@@ -1,10 +1,13 @@
+import type { TemplateTypes } from "@core/bodies/body";
+import { ExpressionRef } from "@core/bodies/structure";
+import { onlyArm } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindStaticValue } from "@types/domains/domains";
+import { kindStaticValue, kindVariable, kindNominal, kindList } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { is, move, type borrow, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, ConstructorBody } from "@program/targets/control/bodies";
@@ -12,7 +15,7 @@ import { Definitions, type Representatives } from "@program/targets/definitions"
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
 import type { Layout } from "./layout.js";
-import { loanForm, loanPointer, loanValue } from "./loan.js";
+import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
 
 function layoutCounts(groups: Representatives, count: uint32): Uint32Vector {
     let sizes = zeros(count);
@@ -52,6 +55,38 @@ function argument(program: Program, layout: Layout, type: TypeId): uint32 {
     return plainType(program, type) ? 1 : program.implicit(type) ? 2 : 3;
 }
 
+// A fixed position may coincide with an actual. Only retained open positions vary.
+function nativePath(program: Program, layout: Layout, declared: TypeId | null, type: TypeId): boolean {
+    if (declared === null || !program.types.at(declared).open) {
+        return true;
+    }
+    const kind = program.types.kind(declared);
+    if (kind.same(kindVariable)) {
+        return true;
+    }
+    const arm = onlyArm(program, declared);
+    if (arm !== null) {
+        const actual = onlyArm(program, type);
+        return actual !== null && !layout.boxes.has(actual) && nativePath(program, layout, arm, actual);
+    }
+    if (!kind.same(program.types.kind(type)) || !(kind.same(kindList) || kind.same(kindNominal))) {
+        return false;
+    }
+    if (kind.same(kindNominal) && !program.types.nominalOwner(declared).same(program.types.nominalOwner(type))) {
+        return false;
+    }
+    const count = program.types.argumentCount(declared);
+    if (count !== program.types.argumentCount(type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!nativePath(program, layout, program.types.argument(declared, i), program.types.argument(type, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type: TypeId): uint32 {
     if (
         !ownStruct(program, type) ||
@@ -61,6 +96,16 @@ function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type
         layout.selected.facts.names.alias(type) !== null
     ) {
         return 0;
+    }
+    const shape = program.classLayout(type);
+    if (shape === null) {
+        return 0;
+    }
+    for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
+        const field = program.field(program.at(shape.fields, i));
+        if (!nativePath(program, layout, field.declared, field.type)) {
+            return 0;
+        }
     }
     let key = step(index, 0, program.implicit(type) || layout.bits.has(type) ? 1 : 2);
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
@@ -73,12 +118,31 @@ function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type
     return key;
 }
 
-function routineKey(program: Program, layout: Layout, index: mut<PairIndex>, id: InstanceId): uint32 {
+function routineKey(
+    program: Program,
+    layout: Layout,
+    index: mut<PairIndex>,
+    id: InstanceId,
+    source: Definitions,
+): uint32 {
     const body = layout.selected.body(id.position, new Host());
     const owner = body.definition.owner;
     const count = rowCount(body.definition.actuals);
     if (owner === null ? count === 0 : count !== 0) {
         return 0;
+    }
+    if (!nativePath(program, layout, source.result(id), body.signature.result.type)) {
+        return 0;
+    }
+    const template: borrow<TemplateTypes | null> = program.instance(id).code.body.rows.template;
+    if (template !== null) {
+        for (let i: uint32 = 0; i < template.expressions.count(); i += 1) {
+            const ref = new ExpressionRef(body.owner, i);
+            const row = body.expression(ref);
+            if (row.reachable && !nativePath(program, layout, template.expressions.at(i), row.type)) {
+                return 0;
+            }
+        }
     }
     let key = step(index, 0, count);
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -91,10 +155,25 @@ function routineKey(program: Program, layout: Layout, index: mut<PairIndex>, id:
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
+        if (!nativePath(program, layout, declared, row.type)) {
+            return 0;
+        }
         if (declared === null || !program.types.at(declared).open || row.mode.owned()) {
             continue;
         }
         const form = loanForm(program, row.type, row.mode.mutable());
+        if (form.same(loanMaybe)) {
+            const arm = onlyArm(program, row.type);
+            if (
+                arm === null ||
+                onlyArm(program, declared) === null ||
+                !loanForm(program, arm, false).same(loanPointer)
+            ) {
+                return 0;
+            }
+            key = step(index, key, 4);
+            continue;
+        }
         if (!form.same(loanPointer) && !form.same(loanValue)) {
             return 0;
         }
@@ -131,7 +210,68 @@ function separateMembers(program: Program, layout: Layout, groups: Representativ
     return changed;
 }
 
+// A partially shared family can still call a specialization fixed in one position.
+function varyingLayouts(program: Program, groups: Representatives): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const id = new Id<TypeRow>(i);
+        const first = groups.layout(id);
+        if (first.same(id)) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < program.types.argumentCount(id); j += 1) {
+            if (!program.types.argument(first, j).same(program.types.argument(id, j))) {
+                result.insert(first.position, j, 1);
+            }
+        }
+    }
+    return move(result);
+}
+
+function varyingRoutines(program: Program, groups: Representatives): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        const first = groups.routine(id);
+        if (first.same(id)) {
+            continue;
+        }
+        const current = program.instance(id).application;
+        const other = program.instance(first).application;
+        const owner = current.owner;
+        const base = other.owner;
+        if (owner !== null && base !== null) {
+            for (let j: uint32 = 0; j < program.types.argumentCount(owner); j += 1) {
+                if (!program.types.argument(base, j).same(program.types.argument(owner, j))) {
+                    result.insert(first.position, j, 1);
+                }
+            }
+        } else {
+            for (let j: uint32 = 0; j < current.actuals.count; j += 1) {
+                if (!program.at(current.actuals, j).same(program.at(other.actuals, j))) {
+                    result.insert(first.position, j, 1);
+                }
+            }
+        }
+    }
+    return move(result);
+}
+function rank(positions: PairIndex, first: uint32, position: uint32): uint32 | null {
+    if (positions.lookup(first, position) === null) {
+        return null;
+    }
+    let index: uint32 = 0;
+    for (let i: uint32 = 0; i < position; i += 1) {
+        if (positions.lookup(first, i) !== null) {
+            index += 1;
+        }
+    }
+    return index;
+}
+
 export class Families {
+    private readonly layoutsOpen: PairIndex;
+    private readonly routinesOpen: PairIndex;
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     private readonly shapes: Uint32Vector;
@@ -164,7 +304,7 @@ export class Families {
             }
             let key: uint32 = 0;
             if (!layout.demand.entry(id)) {
-                key = routineKey(program, layout, paths, id);
+                key = routineKey(program, layout, paths, id, source);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
         }
@@ -174,8 +314,16 @@ export class Families {
         }
         this.shapes = layoutCounts(groups, types);
         this.calls = routineCounts(groups, bodies);
+        this.layoutsOpen = varyingLayouts(program, groups);
+        this.routinesOpen = varyingRoutines(program, groups);
         this.groups = move(groups);
         this.source = move(source);
+    }
+    variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {
+        if (routine !== null) {
+            return rank(this.routinesOpen, this.groups.routine(routine).position, position);
+        }
+        return owner === null ? null : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
     }
     member(id: InstanceId, owner: TypeId): boolean {
         const size = this.shapes.at(this.groups.layout(owner).position);

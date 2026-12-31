@@ -137,3 +137,53 @@ test("a saved loan uses the original local for a later call and iteration", () =
     assert.match(code, /\bvar saved(?:: String)? = row\.text\.copy\(\)/);
     assert.equal(runOutput(files, "saved-local-loan"), "");
 });
+
+test("nested generic names preserve each parameter through optional fields, calls and lists", () => {
+    const source = `
+        import { Copy } from "lang:capabilities";
+        class Id<T> implements Copy {
+            readonly index: uint32;
+            constructor(index: uint32) { this.index = index; }
+        }
+        class Change<K,V> implements Copy {
+            readonly key: Id<K>;
+            readonly before: Id<V> | null;
+            constructor(key: Id<K>, before: Id<V> | null) {
+                this.key = key;
+                this.before = before;
+            }
+        }
+        class Facts<K,V> {
+            values: (Id<V> | null)[];
+            log: Change<K,V>[];
+            constructor() { this.values = []; this.log = []; }
+            append(this: mut<Facts<K,V>>, key: Id<K>, value: Id<V> | null): void {
+                this.log.push(new Change<K,V>(key, value));
+                this.values.push(value);
+            }
+            last(): Id<V> | null { return this.values[0]; }
+        }
+        function index<T>(item: Id<T> | null): uint32 {
+            if (item === null) return 0;
+            return item.index;
+        }
+        function run<K,V>(key: Id<K>, item: Id<V> | null): uint32 {
+            let data = new Facts<K,V>();
+            data.append(key, item);
+            const previous: Id<V> | null = data.last();
+            return index(previous) + data.log[0].key.index + index(data.log[0].before);
+        }
+        export function main(): void {
+            const a = new Id<int32>(3);
+            const b = new Id<boolean>(5);
+            if (run<int32,int32>(a, a) !== 9 || run<boolean,int32>(b, a) !== 11 ||
+                run<int32,boolean>(a, b) !== 13 || run<boolean,boolean>(b, null) !== 5) throw new Error("positions");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /struct Id\[/);
+    assert.match(code, /var key: Id\[Self\.Element\]/);
+    assert.match(code, /var values: List\[Optional\[Id\[/);
+    assert.equal(runOutput(files, "nested-nominal"), "");
+});

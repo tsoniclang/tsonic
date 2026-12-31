@@ -351,12 +351,18 @@ export function prepareCall(
             if (owner !== null) {
                 const declared = source === null ? null : source.owner;
                 for (let i: uint32 = 0; i < frame.link.program.types.argumentCount(owner); i += 1) {
+                    if (frame.link.names.families.variable(owner, target, i) === null) {
+                        continue;
+                    }
                     const open = declared === null ? null : frame.link.program.types.argument(declared, i);
                     const actual = frame.link.program.types.argument(owner, i);
                     argumentsList.append(declaredType(frame.link, open, actual));
                 }
             }
             for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+                if (frame.link.names.families.variable(null, target, i) === null) {
+                    continue;
+                }
                 const open = source === null ? null : frame.link.program.types.argument(source.actuals, i);
                 const actual = frame.link.program.at(key.actuals, i);
                 argumentsList.append(declaredType(frame.link, open, actual));

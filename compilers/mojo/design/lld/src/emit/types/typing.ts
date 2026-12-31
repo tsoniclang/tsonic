@@ -1,3 +1,5 @@
+/** [lld] Apply only the arguments varying in the selected layout. Resolve a declared variable by its original position and the current family. A fixed position uses the selected closed type even when another parameter had the same first actual. */
+/** [lld] Follow each retained type through nominal arguments, list elements and optional payloads. Match absence independently in each union. A stored read of an optional contains the read form of its payload. A parameter accepting such a read uses that same optional by read. A direct read of a type variable uses Mojo read unless the selected place has to escape. */
 import type { Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 /** [lld] Identify the owner declaration from its selected class shape. */

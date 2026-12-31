@@ -133,7 +133,7 @@ import { checkAt } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
 import { armOut, copiedArm } from "../values/arm.js";
-import { filled } from "../values/array.js";
+import { constructed } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
@@ -240,8 +240,7 @@ function writeExpressionForm(
     }
     if (is<Construct<Use>>(node)) {
         if (emptyLiteral(frame, node, use)) {
-            const row = reading.body.binding(node.receiver);
-            const fresh = filled(frame, row.type, row.declared);
+            const fresh = constructed(frame, id, node.receiver);
             complete(reading, frame, node.complete);
             return fresh;
         }
@@ -847,13 +846,13 @@ export function writeConstruct(
     const before = frame.unfinishedParts();
     let start: uint32 = 0;
     if (kind.same(kindList)) {
-        const count = listStart(reading, frame, node, type);
+        const count = listStart(reading, frame, node, id);
         if (count === null) {
             return null;
         }
         start = count;
     } else if (collection) {
-        const value = filled(frame, type, reading.body.binding(node.receiver).declared);
+        const value = constructed(frame, id, node.receiver);
         settle(reading, frame, node.receiver, value);
     }
     for (let i: uint32 = start; i < rowCount(node.parts); i += 1) {
@@ -965,7 +964,7 @@ function extendPlace(
             } else {
                 if (!collected) {
                     collected = true;
-                    const fresh = filled(frame, type, reading.body.binding(node.receiver).declared);
+                    const fresh = constructed(frame, id, node.receiver);
                     settle(reading, frame, node.receiver, fresh);
                 }
                 appendRange(reading, frame, node.receiver, part, value);
@@ -992,7 +991,7 @@ function extendPlace(
 }
 
 // ArrayBuild takes all leading operands together. Until then failure and suspension still see their original homes.
-function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): uint32 | null {
+function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, id: ExpressionRef): uint32 | null {
     let items = new IdList<Expression>();
     let install: Point | null = null;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -1010,7 +1009,7 @@ function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, ty
         }
         items.append(listOperand(reading, frame, part.value, value));
     }
-    const fresh = filled(frame, type, reading.body.binding(node.receiver).declared);
+    const fresh = constructed(frame, id, node.receiver);
     settle(reading, frame, node.receiver, fresh);
     installLeading(reading, frame, node, items);
     if (install !== null) {

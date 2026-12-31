@@ -1,8 +1,10 @@
+/** [lld] Use the final refined family to assign native generic positions. Compare every member with its representative at the same original position. A parameter that has a single actual in this family is fixed, including when a different family of the same declaration fixes it to another type. Use the method family for a free method, the struct family inside a struct. The native index is the rank among varying positions. */
+/** [lld] Before joining a layout or routine, require a native path for every open type. Descend by nominal declaration and argument position, by list element and by the sole non-absent alternative of a native optional. Keep a distinct key for an unsupported shape, a boxed optional or a loan whose native form cannot be expressed. Preserve the difference between a loan of the payload and a value in an optional. Methods that differ may stay outside the common struct. */
 /** [lld] Only a constructor or an operation which must run on the actual self can force separation of an owner. Permit specialized ordinary functions on the closed receiver. Compare the native move and copy contracts of arguments including the silent scalar case. */
 /** [lld] Refine common host definitions by native representation, ownership, parameter constraints and links. A difference may separate candidates, never join them. Keep the final representative and multiplicity for each definition. A singleton has no Mojo type parameters. */
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
-import type { origins } from "@platform/core";
+import type { origins, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import type { Definitions, Representatives } from "@program/targets/definitions";
@@ -13,6 +15,9 @@ export class Families {
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
+        design();
+    }
+    variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {
         design();
     }
     member(id: InstanceId, owner: TypeId): boolean {

@@ -1,3 +1,7 @@
+import { Id } from "@base/identity/id";
+import type { InstanceKey } from "@core/storage/key";
+import { is } from "@platform/core";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { declaredType } from "../types/typing.js";
 import { list, typeValue, invoke0, type ExpressionId } from "../frame/expression.js";
 import { IdList } from "@base/identity/list";
@@ -14,6 +18,17 @@ function emptyArray(program: Program, type: TypeId): boolean {
     }
     const size = program.types.size(program.types.extent(type));
     return size !== null && size === 0;
+}
+
+export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    const caller = frame.body.id;
+    const type = frame.body.expression(id).type;
+    const declared =
+        frame.link.variables !== null && is<Id<InstanceKey>>(caller)
+            ? (frame.link.names.families.source.expression(caller, id) ??
+              frame.link.names.families.source.binding(caller, receiver))
+            : frame.body.binding(receiver).declared;
+    return filled(frame, type, declared);
 }
 
 export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {

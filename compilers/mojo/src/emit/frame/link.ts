@@ -169,13 +169,19 @@ export class Link {
         if (owner !== null) {
             for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
                 const type = this.program.types.argument(owner, i);
-                variables.append(this.variable(type, i));
+                const index = this.names.families.variable(owner, routine, i);
+                if (index !== null) {
+                    variables.append(this.variable(type, index));
+                }
             }
         } else if (routine !== null) {
             const key = this.program.instance(routine).application;
             for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
                 const type = this.program.at(key.actuals, i);
-                variables.append(this.variable(type, i));
+                const index = this.names.families.variable(owner, routine, i);
+                if (index !== null) {
+                    variables.append(this.variable(type, index));
+                }
             }
         }
         this.variables = this.tree.bindings.run(variables);

@@ -1,3 +1,4 @@
+/** [lld] Allocate parameters in original declaration order for exactly the positions varying in this family. Keep the positions of a free method independent of its owner layout. */
 import type { owned } from "@platform/core";
 /** [lld] An item or plain type name delivered for storage moves into its destination without a borrowed whole-union conversion. */
 /** [lld] Select native constraints from the same representation requirement used when separating declarations. */
