@@ -110,6 +110,17 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
 }
 
 /** [lld]
+ * A strict operand before a saved sibling cannot leave an effect or
+ * failure in the parent expression. Find its existing result slot at
+ * the verified observation, including an effect in a nested operand.
+ * A stable read, a literal or a loan needs no extra saved value.
+ * Never synthesize a slot, move the observation or cross an arm.
+ */
+export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
+    design();
+}
+
+/** [lld]
  * Decide once whether a value needs a snapshot from its maker to its
  * actual use. Apply the same test to early reads, handoffs and updates.
  * Keep a snapshot across a block boundary or suspension. Ignore unreachable
@@ -120,7 +131,9 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
  * position. A strict later sibling in the same evaluation does not delay
  * the earlier child when the parent takes its value directly, once and
  * in order. Prove that relation from the checked operands and their
- * actual consumers. Do not apply it to work outside those siblings,
+ * actual consumers. A later saved observation is a separate evaluation.
+ * Apply beforeSavedOperand in that case for early reads and handoffs alike.
+ * Do not apply the strict sibling exemption to work outside those siblings,
  * a repeated or conditional use, or a value needed on a sibling's exit.
  * A single direct use does not guarantee a stable place. For a copy
  * crossing work by later siblings, require stableRead through the

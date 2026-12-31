@@ -302,6 +302,16 @@ export class Observations {
     }
 
     /** [lld]
+     * Apply the ordinary use decision. If a later strict operand has a
+     * saved observation, also preserve earlier effects and failures at
+     * their observations using beforeSavedOperand. Leave the actual
+     * handoff, activation, support and access unchanged.
+     */
+    ordered(child: Child, savedLater: boolean): Use {
+        design();
+    }
+
+    /** [lld]
      * At the recorded delivery bind the verified item access separately from the source use.
      * Prove stability over the entire active traversal, including back edges, writes through
      * aliases, selected calls, intervening ends and suspension. A change to the collection

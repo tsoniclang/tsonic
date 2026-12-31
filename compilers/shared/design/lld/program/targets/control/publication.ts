@@ -3,6 +3,12 @@
  * Close a selected body's executable rows over the verified facts.
  * Only Selection.body and the four reads on SelectedBody expose those rows.
  * Return a failed local callback proof at the selected call with its specific reason. Never publish the unproved invocation.
+ *
+ * For strict operands of a scalar, comparison, call or interpolation,
+ * determine saved observations from right to left, including callee
+ * and receiver. Use Observations.ordered for each. Publish operands in
+ * their original order. A conditional arm is not a strict sibling and
+ * a construction installs each item at its individual checked point.
  */
 
 import { design } from "../../../design.js";

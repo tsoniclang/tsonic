@@ -56,6 +56,28 @@ export function directOperands(api) {
     }
 }
 
+export async function orderedText(api) {
+    const cases = await readCases(["text/templates"]);
+    const { content } = cases.find(row => row.name.endsWith(":saved-sibling"));
+    for (const name of ["run", "nested", "joined"]) {
+        const body = api.textBody(selection(api, content, name), name, null);
+        const row = body.rows.expressions.find(item => api.variantExpression(item.kind) === "Interpolate");
+        const parts = row.kind.value.parts;
+        const effects = parts.filter(part =>
+            ["Call", "Scalar"].includes(api.variantExpression(body.rows.expressions[part.expression.position].kind)),
+        );
+        assert.equal(effects.length, 2, name);
+        assert.ok(effects[0].save, name);
+        assert.equal(effects[1].save, null, name);
+        if (name === "run") {
+            assert.deepEqual(
+                parts.map(part => part.save !== null),
+                [true, true, true, false],
+            );
+        }
+    }
+}
+
 export async function earlierOperand(api) {
     const cases = await readCases(["functions/arguments/operand-order"]);
     const shapes = {
