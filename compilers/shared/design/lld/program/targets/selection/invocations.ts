@@ -27,7 +27,7 @@ import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Requirement } from "../../../core/storage/layout.js";
 import { Dispatch, Nodes } from "./dispatch.js";
-import { type borrow, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import { BodyList } from "../../rows/body-list.js";
@@ -78,6 +78,15 @@ type Walks = (program: Program, bodies: BodyList, body: uint32) => Uint32Vector;
 
 export class Invocations {
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
+        design();
+    }
+
+    /** [lld]
+     * Append the numbered instances in callee-first order over the instance
+     * edges of this graph. Return the length of the ordered prefix. Append
+     * unresolved instances in number order without assuming any cycle is safe.
+     */
+    inputOrder(instances: uint32, order: mut<Uint32Vector>): uint32 {
         design();
     }
 

@@ -4,12 +4,13 @@
  * Excludes: Choosing the public platform facade
  */
 
+import type { Input } from "../../../core/storage/signature.js";
 import type { ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow } from "../../loans/flow.js";
@@ -97,6 +98,21 @@ export class LoanLifetimes {
 
 /** [lld] One owner for all demand, target, effect and support decisions. Never reads published bodies. */
 export class Facts {
+    /** [lld] Map an instance rank to the original number. Preserve other body numbers. */
+    publicationOrder(rank: uint32): uint32 {
+        design();
+    }
+
+    /** [lld] Record the final proof for a distinct instance input only in the acyclic prefix. */
+    recordRead(this: mut<Facts>, rank: uint32, input: Id<Input>): void {
+        design();
+    }
+
+    /** [lld] False until the selected callee has proved this exact formal read only. */
+    readsInput(input: Id<Input>): boolean {
+        design();
+    }
+
     /** [lld] Resolved entry points in caller order. */
     readonly entries: List<Entry>;
     /** [lld] Closed demand chain, including implicit requests. */

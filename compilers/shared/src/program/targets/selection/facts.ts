@@ -4,10 +4,11 @@ import type { LoanNodes } from "../../loans/nodes.js";
 import type { Origin } from "../../../core/storage/origin.js";
 import type { Field, Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
+import type { Input } from "../../../core/storage/signature.js";
 import type { ExternalId } from "../../../core/storage/key.js";
 import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     type borrow,
@@ -248,6 +249,10 @@ export class LoanLifetimes {
 }
 
 export class Facts {
+    private readonly order: Uint32Vector;
+    private readonly ordered: uint32;
+    private reads: Uint32Vector;
+
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
     readonly index: DemandIndex;
@@ -287,6 +292,8 @@ export class Facts {
         let outside: Outside;
         let dispatch: Dispatch;
         let executor: Reached;
+        let order = new Uint32Vector(bodies.instances);
+        let ordered: uint32;
         // Keep the graph from the final round. Each additional round closes new job or launch requests.
         while (true) {
             index = discovery.selected(context, entries);
@@ -301,9 +308,13 @@ export class Facts {
                 continue;
             }
             if (!discovery.driver(context, entries, executor, outside)) {
+                ordered = calls.inputOrder(bodies.instances, order);
                 break;
             }
         }
+        this.order = move(order);
+        this.ordered = ordered;
+        this.reads = zeros((program.rows.inputs.count() >> 5) + 1);
         discovery.attributes(program, attributes);
         const graph = new DemandGraph(program, entries, demand);
         const job = discovery.jobs.issue;
@@ -358,6 +369,25 @@ export class Facts {
     providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
         const graph = new DemandGraph(program, this.entries, this.demand);
         return locatedIssue(graph, this.index, demand.origin, demand.body, reason);
+    }
+
+    publicationOrder(rank: uint32): uint32 {
+        return rank < this.order.count() ? this.order.at(rank) : rank;
+    }
+
+    // Each concrete signature owns distinct input rows, including its receiver.
+    recordRead(this: mut<Facts>, rank: uint32, input: Id<Input>): void {
+        if (rank < this.ordered) {
+            const word = input.position >> 5;
+            const bit: uint32 = 1 << (input.position & 31);
+            const old = this.reads.at(word);
+            this.reads.replace(word, old | bit);
+        }
+    }
+
+    readsInput(input: Id<Input>): boolean {
+        const bit: uint32 = 1 << (input.position & 31);
+        return (this.reads.at(input.position >> 5) & bit) !== 0;
     }
 
     // Includes calls and cleanup. An executor loan alone does not tie a body to the program thread.

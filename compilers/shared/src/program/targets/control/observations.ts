@@ -158,7 +158,7 @@ function insertion(target: Target): boolean {
 function directOperand(homes: Homes, slot: SlotId, use: Use): boolean {
     return (
         homes.state(slot).direct() &&
-        homes.consumers.at(slot.position) === 1 &&
+        homes.consumers().at(slot.position) === 1 &&
         !homes.required(slot.position) &&
         use.until.count === 0 &&
         use.support.count === 0
@@ -257,7 +257,7 @@ export class Observations {
         this.unresolved = unresolved;
         this.modes = move(modes);
         this.homes = move(homes);
-        this.subjects = directSubjects(code, points, this.homes.consumers);
+        this.subjects = directSubjects(code, points, this.homes.consumers());
         this.points = move(points);
         this.makers = move(makers);
         this.readSaves = readObservations(code, this.points, this.makers, this.homes);
@@ -727,7 +727,7 @@ export class Observations {
             return home;
         }
         if (use.access.read() && is<Call>(this.code.body.row(site).operation)) {
-            const source = borrowedCopy(this.code, this.makers, this.homes.consumers, maker);
+            const source = borrowedCopy(this.code, this.makers, this.homes.consumers(), maker);
             if (source !== null) {
                 if (use.until.count === 0 && stableRead(this.code, this.homes.outline, source, site)) {
                     return this.homes.localInput(this.program, this.selected, this.code, source, site)

@@ -635,8 +635,9 @@ export class Storage {
     /** [lld]
      * The selected body only reads this input. No reachable use observes
      * its identity, changes it, moves it, stores it, captures it or passes
-     * it out, even through a part or a loan. Reading a scalar field and
-     * returning the comparison result is allowed. Returning the input is
+     * it out, even through a part or a loan. A temporary may carry a
+     * read to a proven read-only formal of a direct synchronous callee.
+     * Returning the comparison of a scalar field is allowed. Returning the input is
      * not. False for other bindings and whenever the proof is incomplete.
      *
      * This describes the callee alone. At a direct call of the selected

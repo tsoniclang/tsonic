@@ -56,6 +56,10 @@ export class SlotState {
      * reads and comparisons of their values. A detached scalar field
      * copy is a read even when the scalar is returned. Do not treat
      * a loan, a whole input copy or a non-scalar part as detached.
+     * Follow a unique temporary read loan or implicit copy through its
+     * dependent uses. A synchronous direct call observes the value only
+     * at a proved read formal, with no retained loan or borrowed result.
+     * Use completed callee proofs once. Never assume a recursive proof.
      * A write to any part, a move, a stored or returned input, capture,
      * address identity or transfer to an unproved consumer rules out
      * the proof. A separate owned entry home does not establish read-only
@@ -94,7 +98,9 @@ export class Homes {
     /** [lld] Direct completion ownership shared by departures and cleanup. */
     readonly initial: Initializations;
     /** [lld] Number of verified value uses of each slot, excluding puts. */
-    readonly consumers: Uint32Vector;
+    consumers(): borrow<Uint32Vector, this> {
+        design();
+    }
     /** [lld] One operation order for cleanup supplies, reads, handoffs and updates. */
     readonly outline: Outline;
 
