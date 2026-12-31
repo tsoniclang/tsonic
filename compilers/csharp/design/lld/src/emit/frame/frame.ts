@@ -179,12 +179,12 @@ export function finishNever(frame: mut<Frame>, value: uint32): void {
     design();
 }
 
-/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
+/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Keep the slot name for the sole declaration of a local. For a separate cell beside a formal or method receiver reserve its identifier with Cell appended, skipping authored names. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
 export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }
 
-/** [lld] Give the receiver of a struct constructor a cell of its own and print the constructor as the static factory of part 4. A lambda of a loan cannot name `this` of a struct. The factory returns the value of the cell. */
+/** [lld] Give the receiver of a struct constructor a cell of its own and print the constructor as the static factory of part 4. A lambda of a loan cannot name `this` of a struct. The factory declares the cell under the reserved receiver name and returns its value. */
 export function factoryHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }

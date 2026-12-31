@@ -597,7 +597,8 @@ function join(box: Box, n: int32): int32 { return box.n + n; }
 async function tick(): Task<int32> { return 2; }
 async function count(base: owned<int32>): Task<int32> {
     const next = base + 1;
-    const box = new Box(7);
+    const box_2: int32 = 7;
+    const box = new Box(box_2);
     return next + join(box, await tick());
 }
 function add(n: mut<int32>, value: int32): void { n += value; }
@@ -628,8 +629,9 @@ export async function main(): Task<void> {
         [bodies[1], "n"],
     ]) {
         assert.equal(body.match(/Loan\.Of\(new Cell</g)?.length, 1, body);
-        assert.match(body, new RegExp(`var ${field}_\\d+ = Loan\\.Of\\(new Cell<`));
+        assert.match(body, new RegExp(`var ${field} = Loan\\.Of\\(new Cell<`));
     }
+    assert.match(bodies[0], /int box_2 = /);
     assert.match(bodies[0], /int next = /);
     assert.match(bodies[1], /Job<int, PlainItems<int>> pending = (?:global::Tsonic\.Generated\.)?@?\w+\.tick\(\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {

@@ -265,6 +265,9 @@ types. Prefer the destination, then a noun from the producing operation,
 then the type, then the result of the operation. Try the next candidate
 when a spelling conflicts. Reserve actual authored declarations before
 any generated names and number only after exhausting the alternatives.
+A cell that replaces a local is its only declaration and keeps the local's
+reserved spelling. Only a cell beside a formal needs a distinct name. Start
+with the parameter name followed by Cell and reserve it in the same plan.
 An implicit copy uses the shared name derived from its closed owner.
 For an additional save of count use count_2. Two generated counters become
 counter_1 and counter_2. One stays counter. Use shared value suggestions for
