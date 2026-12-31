@@ -110,6 +110,7 @@ export class Symbols {
 
     /** [lld] Qualify static calls with the same module class that declares the method. Use the global namespace when a value hides the owner, including a type-only escaped owner. Receiver calls and lexical calls keep their native syntax. */
     /** [lld] Collect direct callees, types of expressions, inputs and fields by file. Record all names made visible by static imports before resolving any call in the file. */
+    /** [lld] Collect every nested constant product from the initializer tree in the declaring file. */
     collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
         design();
     }

@@ -125,9 +125,13 @@ test("imported products shadow the runtime even when only their neighbour is nam
     const runtime = join(import.meta.dirname, "../../runtime");
     const names = new Set();
     for (const path of readdirSync(runtime, { recursive: true })) {
-        if (!path.endsWith(".cs")) continue;
+        if (!path.endsWith(".cs")) {
+            continue;
+        }
         const source = readFileSync(join(runtime, path), "utf8");
-        if (!source.includes("namespace Tsonic.Runtime;")) continue;
+        if (!source.includes("namespace Tsonic.Runtime;")) {
+            continue;
+        }
         for (const declaration of source.matchAll(
             /^(?:internal|public) [^\n]*?\b(?:class|struct|interface|enum|delegate (?:ref )?\w+) (\w+)/gm,
         )) {
@@ -135,7 +139,9 @@ test("imported products shadow the runtime even when only their neighbour is nam
         }
     }
     const all = [...names].sort();
-    for (const name of ["Fault", "Text", "Cell", "Binding", "Loan"]) assert.ok(names.has(name), name);
+    for (const name of ["Fault", "Text", "Cell", "Binding", "Loan"]) {
+        assert.ok(names.has(name), name);
+    }
     const models = all.map(name => `class ${name} { n: int32; constructor() { this.n = 1; } }`).join("\n");
     const checks = all.map(name => `    total += new ${name}().n;`).join("\n");
     const code = run(
@@ -165,7 +171,9 @@ ${checks}
     );
     assert.match(code, /catch \(global::Tsonic\.Runtime\.Fault\b/);
     assert.match(code, /global::Tsonic\.Runtime\.Text\.Literal/);
-    for (const name of all) assert.ok(code.includes("struct " + name), name);
+    for (const name of all) {
+        assert.ok(code.includes("struct " + name), name);
+    }
 });
 
 test("a retained constant uses its single declared cell and preserves read access", () => {

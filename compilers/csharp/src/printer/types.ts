@@ -1,7 +1,18 @@
-import { Invoke, Reference, FieldAccess, type Operand, type Expression } from "../tree/expression.js";
+import { Invoke, Reference, Aggregate, FieldAccess, type Operand, type Expression } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
-import { Declare, ForEach, For, While, If, Try, Switch, BlockStatement, type Statement } from "../tree/statement.js";
+import {
+    Declare,
+    ForEach,
+    For,
+    While,
+    If,
+    Try,
+    Switch,
+    BlockStatement,
+    type Reader,
+    type Statement,
+} from "../tree/statement.js";
 import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct, distinct, identifierKey, initial, reserveStorage, suffixed } from "../tree/item.js";
@@ -374,6 +385,7 @@ export class Symbols {
             const home = item.module;
             if (home !== null) {
                 importType(files[home], this.modules, item.type.keyword);
+                importInitializer(files[home], this.modules, item.value);
                 classes[this.modules.spaces[home] + "." + this.modules.owners[home]].push(this.constants[item.id]);
             }
         }
@@ -768,9 +780,8 @@ function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserv
                 }
             } else if (is<Try>(node)) {
                 let edges: (uint32 | null)[] = [node.body, node.handler, node.finalizer, node.closing];
-                const reader = node.reader;
+                const reader: borrow<Reader | null> = node.reader;
                 if (reader !== null) {
-                    edges.push(reader.selector);
                     edges.push(reader.continuation);
                 }
                 for (const target of edges) {
@@ -866,6 +877,15 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
+}
+
+function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Operand): void {
+    if (is<Aggregate>(value)) {
+        importType(file, modules, value.type.keyword);
+        for (const item of value.items) {
+            importInitializer(file, modules, item);
+        }
+    }
 }
 
 // Only type spellings enter here, including CLR array and generic arguments.
