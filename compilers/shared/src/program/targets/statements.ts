@@ -31,9 +31,9 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Statement } from "./control/bodies.js";
-import { points } from "./control/cleanup.js";
+import { binding, points } from "./control/cleanup.js";
 import type { Use, Suspension, ItemDelivery } from "./control/events.js";
-import { access, arithmetic, binding, events, operands, uses } from "./equivalence.js";
+import { access, arithmetic, events, operands, uses } from "./equivalence.js";
 
 function label(a: string | null, b: string | null): boolean {
     return a === null ? b === null : b !== null && a === b;

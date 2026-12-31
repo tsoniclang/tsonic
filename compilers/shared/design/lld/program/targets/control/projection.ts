@@ -38,7 +38,13 @@ export class CleanupPlan {
         design();
     }
 
-    /** [lld] Compare unfiltered entries and regions by local position. Preserve failure routing and the complete direct installation. Decline guards, ends and continuations. */
+    /** [lld]
+     * Compare unfiltered plans in template order. Match each entry and region by local
+     * position, including initial, sampled and changed guards, ordered ends, graph steps,
+     * both failure routes and installation destinations. Require corresponding storage
+     * and end work. For a structural end the location determines its type. Keep explicit
+     * hooks identical. Reject frame occupancy, continuations and unsupported work.
+     */
     equivalent(other: CleanupPlan): boolean {
         design();
     }

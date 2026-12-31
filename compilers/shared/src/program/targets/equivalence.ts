@@ -1,6 +1,4 @@
 import {
-    BindingRef,
-    Point,
     type Phase,
     Enter,
     SelectPlace,
@@ -26,34 +24,27 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Fault, NumericOperation } from "../../types/domains/operators.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
-import { sameSite, points, location, components } from "./control/cleanup.js";
+import { sameDeparture, sameSite, points, location, components, binding } from "./control/cleanup.js";
 import type { SourceSite } from "../rows/program.js";
 import {
     type Access,
     type Activation,
     AlwaysCheck,
     BoundCheck,
-    BreakTo,
-    ContinueAt,
-    CatchAt,
-    type Departure,
     ContinueHere,
     CopyValue,
     Deferred,
     type Event,
-    Finish,
     Immediate,
     Impossible,
     Lend,
     type Location,
     MeasuredLength,
     MoveValue,
-    Normal,
     type Outcome,
     Outcomes,
     Path,
     Proven,
-    Raise,
     ReturnResult,
     SelectOnly,
     Simultaneous,
@@ -63,10 +54,6 @@ import {
 } from "./control/events.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
-
-export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
-    return a === null ? b === null : b !== null && a.position === b.position;
-}
 
 export function support(a: List<Support>, b: List<Support>): boolean {
     if (rowCount(a) !== rowCount(b)) {
@@ -188,44 +175,7 @@ function outcome(a: Outcome | null, b: Outcome | null): boolean {
     if (!is<Path>(b) || !site(a.fault, b.fault)) {
         return false;
     }
-    const x: borrow<Departure> = a.transfer;
-    const y: borrow<Departure> = b.transfer;
-    if (
-        x.entry.position !== y.entry.position ||
-        rowCount(x.crossed) !== rowCount(y.crossed) ||
-        rowCount(x.continuation) !== 0 ||
-        rowCount(y.continuation) !== 0 ||
-        rowCount(x.context.waiting) !== 0 ||
-        rowCount(y.context.waiting) !== 0 ||
-        rowCount(x.context.closing) !== 0 ||
-        rowCount(y.context.closing) !== 0
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
-        if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
-            return false;
-        }
-    }
-    const u = x.pending.reason;
-    const v = y.pending.reason;
-    const end = x.arrival;
-    const other = y.arrival;
-    return (
-        ((is<Normal>(u) && is<Normal>(v)) ||
-            (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
-            (is<Raise>(u) && is<Raise>(v)) ||
-            (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
-            (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
-        binding(x.pending.payload, y.pending.payload) &&
-        x.pending.mode.same(y.pending.mode) &&
-        ((is<Finish>(end) && is<Finish>(other)) ||
-            (is<CatchAt>(end) &&
-                is<CatchAt>(other) &&
-                end.handler.position === other.handler.position &&
-                binding(end.error, other.error)) ||
-            (is<Point>(end) && is<Point>(other) && points(end, other)))
-    );
+    return sameDeparture(a.transfer, b.transfer);
 }
 
 function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId | null): boolean {

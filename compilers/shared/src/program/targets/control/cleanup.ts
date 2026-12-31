@@ -18,7 +18,7 @@ import {
     StatementRef,
     ExpressionRef,
     type BodyStamp,
-    type Enter,
+    Enter,
     type Point,
     samePoint,
     type ScopeRef,
@@ -28,6 +28,12 @@ import { InstanceKey, type InstanceId, type ExternalId } from "../../../core/sto
 import { sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
 import {
+    BreakTo,
+    CatchAt,
+    ContinueAt,
+    Finish,
+    Normal,
+    ReturnResult,
     ArmPath,
     type Change,
     type Component,
@@ -522,14 +528,13 @@ function sameLocation(a: Location, b: Location): boolean {
     return true;
 }
 
-function sameWork(a: Work, b: Work): boolean {
+export function sameWork(a: Work, b: Work, template: boolean): boolean {
     if (is<EndValue>(a)) {
         if (
             !is<EndValue>(b) ||
             a.storageOnly !== b.storageOnly ||
             a.mayWait !== b.mayWait ||
-            !a.type.same(b.type) ||
-            !sameLocation(a.value, b.value)
+            (template ? !location(a.value, b.value) : !a.type.same(b.type) || !sameLocation(a.value, b.value))
         ) {
             return false;
         }
@@ -547,12 +552,12 @@ function sameWork(a: Work, b: Work): boolean {
         return (
             is<EndRange>(b) &&
             a.source.position === b.source.position &&
-            samePoint(a.bounds, b.bounds) &&
+            (template ? points(a.bounds, b.bounds) : samePoint(a.bounds, b.bounds)) &&
             a.element.same(b.element)
         );
     }
     if (is<EndOffer>(a)) {
-        return is<EndOffer>(b) && a.value.position === b.value.position;
+        return !template && is<EndOffer>(b) && a.value.position === b.value.position;
     }
     return is<ReleaseStorage>(a) && is<ReleaseStorage>(b) && a.binding.position === b.binding.position;
 }
@@ -566,11 +571,11 @@ export function sameEnd(a: Action, b: Action): boolean {
         sameSite(a.site, b.site) &&
         (a.failure === null) === (b.failure === null) &&
         sameChanges(a.before, b.before) &&
-        sameWork(a.work, b.work)
+        sameWork(a.work, b.work, false)
     );
 }
 
-function sameChanges(a: List<Change>, b: List<Change>): boolean {
+export function sameChanges(a: List<Change>, b: List<Change>): boolean {
     if (rowCount(a) !== rowCount(b)) {
         return false;
     }
@@ -588,7 +593,7 @@ function sameChanges(a: List<Change>, b: List<Change>): boolean {
     return true;
 }
 
-function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
+export function sameInstallation(a: InstallValue | null, b: InstallValue | null, template: boolean): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
@@ -597,7 +602,14 @@ function sameInstallation(a: InstallValue | null, b: InstallValue | null): boole
     if (is<Guard>(left) ? !is<Guard>(right) || !sameGuard(left, right) : is<Guard>(right) || left !== right) {
         return false;
     }
-    if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)) {
+    if (
+        template
+            ? a.frameOccupancy !== null ||
+              b.frameOccupancy !== null ||
+              !points(a.at, b.at) ||
+              !location(a.destination, b.destination)
+            : !samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)
+    ) {
         return false;
     }
     const x = a.source;
@@ -695,7 +707,7 @@ class Comparison {
         }
         const first = rowAt(this.all.entries, x.entry.position);
         const second = rowAt(this.all.entries, y.entry.position);
-        return first.install !== null && sameInstallation(first.install, second.install);
+        return first.install !== null && sameInstallation(first.install, second.install, false);
     }
 
     // Each pair of plans uses its own step indices. A failed end can
@@ -741,7 +753,7 @@ class Comparison {
             return false;
         }
         if (
-            !sameInstallation(a.install, b.install) ||
+            !sameInstallation(a.install, b.install, false) ||
             !this.failure(a.failure, b.failure) ||
             rowCount(a.sample) !== rowCount(b.sample) ||
             !sameChanges(a.changes, b.changes) ||
@@ -847,6 +859,10 @@ function sameSignals(all: Cleanup, a: Outcomes, b: Outcomes, resumes: boolean): 
     );
 }
 
+export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
+    return a === null ? b === null : b !== null && a.position === b.position;
+}
+
 // Local positions correspond only within a single established template.
 export function points(a: Point | null, b: Point | null): boolean {
     if (a === null || b === null) {
@@ -905,137 +921,70 @@ export function location(a: Location | null, b: Location | null): boolean {
     );
 }
 
+export function sameDeparture(x: Departure, y: Departure): boolean {
+    if (
+        x.entry.position !== y.entry.position ||
+        rowCount(x.crossed) !== rowCount(y.crossed) ||
+        rowCount(x.continuation) !== 0 ||
+        rowCount(y.continuation) !== 0 ||
+        rowCount(x.context.waiting) !== 0 ||
+        rowCount(y.context.waiting) !== 0 ||
+        rowCount(x.context.closing) !== 0 ||
+        rowCount(y.context.closing) !== 0
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
+        if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
+            return false;
+        }
+    }
+    const u = x.pending.reason;
+    const v = y.pending.reason;
+    const end = x.arrival;
+    const other = y.arrival;
+    return (
+        ((is<Normal>(u) && is<Normal>(v)) ||
+            (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
+            (is<Raise>(u) && is<Raise>(v)) ||
+            (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
+            (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
+        binding(x.pending.payload, y.pending.payload) &&
+        x.pending.mode.same(y.pending.mode) &&
+        ((is<Finish>(end) && is<Finish>(other)) ||
+            (is<CatchAt>(end) &&
+                is<CatchAt>(other) &&
+                end.handler.position === other.handler.position &&
+                binding(end.error, other.error)) ||
+            (is<Point>(end) && is<Point>(other) && points(end, other)))
+    );
+}
+
 // Compare the unprojected plan. Installation can be the only work of a
 // constructor. A bound failure with no work still has a failure destination.
-function failure(a: Failure | null, b: Failure | null): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
+function active(a: Enter | Point | null, b: Enter | Point | null): boolean {
+    if (is<Enter>(a) || is<Enter>(b)) {
+        return is<Enter>(a) && is<Enter>(b);
     }
-    return (is<PassOn>(a) && is<PassOn>(b)) || (is<Handler>(a) && is<Handler>(b));
+    return points(a, b);
 }
 
-function installation(a: InstallValue | null, b: InstallValue | null): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
-    }
-    const left = a.occupied;
-    const right = b.occupied;
-    if (
-        is<Guard>(left) ||
-        is<Guard>(right) ||
-        left !== right ||
-        a.frameOccupancy !== null ||
-        b.frameOccupancy !== null ||
-        !points(a.at, b.at) ||
-        !location(a.destination, b.destination)
-    ) {
+export function sameOrdered(a: Ordered, b: Ordered): boolean {
+    if (rowCount(a.ends) !== rowCount(b.ends)) {
         return false;
     }
-    const from = a.source;
-    const other = b.source;
-    if (from === null || other === null) {
-        return from === null && other === null;
-    }
-    return is<BindingRef>(from)
-        ? is<BindingRef>(other) && from.position === other.position
-        : !is<BindingRef>(other) && from.same(other);
-}
-
-function entry(a: Entry, b: Entry): boolean {
-    const l = a.scope;
-    const r = b.scope;
-    const left = a.success;
-    const right = b.success;
-    if (
-        a.key.position !== b.key.position ||
-        (l === null ? r !== null : r === null || l.position !== r.position) ||
-        (is<Arrive>(left) ? !is<Arrive>(right) : is<Arrive>(right) || left.position !== right.position) ||
-        rowCount(a.sample) !== 0 ||
-        rowCount(b.sample) !== 0 ||
-        rowCount(a.changes) !== 0 ||
-        rowCount(b.changes) !== 0 ||
-        a.onFailure !== null ||
-        b.onFailure !== null ||
-        !failure(a.failure, b.failure) ||
-        !installation(a.install, b.install)
-    ) {
-        return false;
-    }
-    const x = a.start;
-    const y = b.start;
-    if (is<NoWork>(x)) {
-        return is<NoWork>(y);
-    }
-    return is<StepRef>(x) && is<StepRef>(y) && x.plan.position === y.plan.position && x.position === y.position;
-}
-
-export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
-    if (
-        rowCount(a.entries) !== rowCount(b.entries) ||
-        rowCount(a.regions) !== rowCount(b.regions) ||
-        rowCount(a.generals) !== rowCount(b.generals)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.entries); i += 1) {
-        if (!entry(rowAt(a.entries, i), rowAt(b.entries, i))) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(a.regions); i += 1) {
-        const x = rowAt(a.regions, i);
-        const y = rowAt(b.regions, i);
-        if (x === null || y === null) {
-            if (x !== null || y !== null) {
-                return false;
-            }
-            continue;
-        }
-        const l: borrow<Ordered | GeneralRef> = x.form;
-        const r: borrow<Ordered | GeneralRef> = y.form;
+    for (let i: uint32 = 0; i < rowCount(a.ends); i += 1) {
+        const x = rowAt(a.ends, i);
+        const y = rowAt(b.ends, i);
         if (
-            x.scope.position !== y.scope.position ||
-            !points(x.enter, y.enter) ||
-            rowCount(x.initial) !== 0 ||
-            rowCount(y.initial) !== 0 ||
-            !is<GeneralRef>(l) ||
-            !is<GeneralRef>(r) ||
-            l.position !== r.position
+            x.fails !== y.fails ||
+            !sameSite(x.site, y.site) ||
+            !active(x.activeFrom, y.activeFrom) ||
+            !sameGuard(x.condition, y.condition) ||
+            !sameChanges(x.before, y.before) ||
+            !sameWork(x.work, y.work, true)
         ) {
             return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(a.generals); i += 1) {
-        const x = rowAt(a.generals, i);
-        const y = rowAt(b.generals, i);
-        if (rowCount(x.steps) !== rowCount(y.steps)) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < rowCount(x.steps); j += 1) {
-            const l = rowAt(x.steps, j);
-            const r = rowAt(y.steps, j);
-            if (
-                !is<Action>(l) ||
-                !is<Action>(r) ||
-                l.failure !== null ||
-                r.failure !== null ||
-                l.success !== null ||
-                r.success !== null ||
-                rowCount(l.before) !== 0 ||
-                rowCount(r.before) !== 0 ||
-                !sameSite(l.site, r.site)
-            ) {
-                return false;
-            }
-            const one: borrow<Work> = l.work;
-            const two: borrow<Work> = r.work;
-            if (is<ReleaseStorage>(one)) {
-                if (!is<ReleaseStorage>(two) || one.binding.position !== two.binding.position) {
-                    return false;
-                }
-            } else if (!is<Install>(one) || !is<Install>(two) || one.entry.position !== two.entry.position) {
-                return false;
-            }
         }
     }
     return true;

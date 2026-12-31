@@ -144,11 +144,47 @@ export function writtenDefinitions(api) {
     assert.equal(base[left], base[right]);
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
+    cleanupDefinitions(api);
     boundDefinitions(api);
     unionDefinitions(api);
+    ambiguousArms(api);
     listDefinitions(api);
     literalDefinitions(api);
     checkedOperations(api);
+}
+
+// A guarded move and a fallible operation leave different things to do
+// depending on the exit. The same plan must still match in two instances.
+function cleanupDefinitions(api) {
+    const source = `
+        class File { @drop close(this: mut<File>): void {} }
+        function take(file: owned<File>): void {}
+        function check<T>(value: T, takeIt: boolean, index: uint32, rows: int32[]): int32 {
+            const a = new File();
+            const b = new File();
+            if (takeIt) { take(move(b)); }
+            return rows[index];
+        }
+        function finish<T>(value: owned<T>): void {}
+        export function run(flag: boolean, rows: int32[]): int32 {
+            finish<File>(new File());
+            finish<int32>(2);
+            return check<int32>(2, flag, 0, rows) + check<boolean>(true, flag, 1, rows);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const copies = name => rows.filter(b => b.definition.name === name).map(b => groups[b.number + 1]);
+    const paired = copies("check");
+    const different = copies("finish");
+    assert.equal(paired.length, 2);
+    assert.equal(different.length, 2);
+    assert.equal(paired[0], paired[1]);
+    assert.notEqual(different[0], different[1]);
 }
 
 // A constraint selects different concrete methods. A split in a direct
@@ -185,6 +221,34 @@ function boundDefinitions(api) {
     assert.equal(groups[callers[0] + 1], groups[callers[1] + 1]);
     const separate = api.writtenDefinitions(assembly, selected, null, callers[0]);
     assert.notEqual(separate[callers[0] + 1], separate[callers[1] + 1]);
+}
+
+// Neither sorting by the substituted id nor guessing the first matching
+// declaration gives a writer an unambiguous arm in both directions.
+function ambiguousArms(api) {
+    const source = `
+        class Tag<T> {}
+        class Buffer<T> {
+            rows: (Tag<T> | Tag<int32>)[];
+            constructor() { this.rows = []; }
+            count(): uint32 { return this.rows.len(); }
+        }
+        export function run(): uint32 {
+            const first = new Buffer<boolean>();
+            const second = new Buffer<string>();
+            return first.count() + second.count();
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .filter(row => row.definition.name === "count");
+    assert.equal(rows.length, 2);
+    const [left, right] = rows.map(row => groups[groups[0] + 1 + row.definition.owner.position]);
+    assert.notEqual(left, right);
 }
 
 function unionDefinitions(api) {
@@ -224,6 +288,16 @@ function unionDefinitions(api) {
     assert.equal(groups[a], groups[b]);
     const separated = api.writtenDefinitions(assembly, selected, null, stacks[1].number);
     assert.equal(separated[a], separated[b]);
+    const [first, second] = stacks.map(row => api.originalTypes(assembly, selected, row.number));
+    for (const i of [1, 4]) {
+        assert.ok(Number.isInteger(first[i + 1]));
+        assert.equal(first[i + 1], second[i + 1]);
+        assert.notEqual(first[i], second[i]);
+        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
+        const refined = api.writtenDefinitions(assembly, selected, first[i], null);
+        assert.notEqual(refined[offset + first[i]], refined[offset + second[i]]);
+        assert.notEqual(refined[a], refined[b]);
+    }
     // Every varying arm and optional payload remains a layout dependency.
     for (const type of owners) {
         const split = api.writtenDefinitions(assembly, selected, type, null);

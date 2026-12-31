@@ -11,12 +11,8 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { List } from "../../platform/list.js";
 import type { NumericOperation } from "../../types/domains/operators.js";
-import type { BindingRef } from "../../core/bodies/structure.js";
 import type { Access, Event, Use, Support } from "./control/events.js";
 
-export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
-    design();
-}
 export function access(a: Access, b: Access): boolean {
     design();
 }
