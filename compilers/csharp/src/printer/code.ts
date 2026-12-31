@@ -280,12 +280,12 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     if (is<AsyncReader>(value)) {
         const text = childCode(symbols, row, value.cursor);
         const cursor = is<Await>(row.expressions[value.cursor]) ? "(" + text + ")" : text;
-        const caller = row.flow.isEmpty() ? "this" : row.flow;
+        const caller = row.flow.isEmpty() ? "this" : row.flow + " ??= new()";
         return `${cursor}.ReadAsync(${caller})`;
     }
     if (is<Await>(value)) {
         const target = childCode(symbols, row, value.value);
-        const caller = row.flow.isEmpty() ? "this" : row.flow;
+        const caller = row.flow.isEmpty() ? "this" : "ref " + row.flow;
         const gate = value.job ? target + ".Wait(" + caller + ")" : target;
         return "await " + gate;
     }

@@ -709,6 +709,9 @@ export async function main():Task<void> { const a = await nested(); if (a!==6) t
     // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
     assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
     assert.match(code, /M0\.seed\(\);/);
+    assert.match(code, /\.Wait\(ref flow\)/);
+    assert.match(code, /\.Start\(Run\(\), flow\)/);
+    assert.doesNotMatch(code, /new Execution</);
     // A body that waits gets the executor of its caller, which closes it.
     assert.match(code, /M0\.nested\(__executor\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);

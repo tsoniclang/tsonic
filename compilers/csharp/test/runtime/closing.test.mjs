@@ -113,7 +113,86 @@ class Probe
         if (trace != "9") throw new Exception(trace);
     }
 
-    static void Main() { ChildFirstAction(); Depth(); Occupancy(); Completed(); }
+    static void Waits()
+    {
+        var parent = new Execution<int,PlainItems<int>>();
+        var ready = new Job<int,PlainItems<int>>[1024];
+        for (int i = 0; i < ready.Length; i++)
+            ready[i] = new Execution<int,PlainItems<int>>().Attach(Task.FromResult(i));
+        if (ready[0].Wait(parent).GetResult() != 0) throw new Exception("warmup");
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 1; i < ready.Length; i++)
+        {
+            var completed = ready[i].Wait(parent);
+            if (!completed.IsCompleted || completed.GetResult() != i) throw new Exception("ready value");
+        }
+        if (before != GC.GetAllocatedBytesForCurrentThread() || parent.Current != null)
+            throw new Exception("ready wait needed a gate");
+
+        var fault = new Fault("stored");
+        var bad = new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(fault));
+        var failed = bad.Wait(parent);
+        if (!failed.IsCompleted) throw new Exception("ready failure parked");
+        try { failed.GetResult(); throw new Exception("lost failure"); }
+        catch (Fault e) when (e == fault) {}
+
+        var source = new TaskCompletionSource<int>();
+        var pending = new Execution<int,PlainItems<int>>().Attach(source.Task);
+        var wait = pending.Wait(parent);
+        var copy = wait;
+        if (wait.IsCompleted) throw new Exception("pending");
+        source.SetResult(7);
+        int resumes = 0;
+        wait.UnsafeOnCompleted(() => { resumes++; });
+        var gate = parent.Current ?? throw new Exception("missing gate");
+        gate.Resume();
+        gate.Resume();
+        if (resumes != 1 || parent.Current != null || copy.GetResult() != 7)
+            throw new Exception("pending wait lost its gate");
+    }
+
+    static void LazyOwner()
+    {
+        Execution<int, PlainItems<int>>? flow = null;
+        var child = new Execution<int, PlainItems<int>>();
+        var pending = child.Attach(Block(child));
+        async Task<int> Run()
+        {
+            var first = new Job<int, PlainItems<int>>(Task.FromResult(3));
+            if (await first.Wait(ref flow) != 3 || flow != null) throw new Exception("eager execution");
+            try { return await pending.Wait(ref flow); }
+            finally { trace += "P"; }
+        }
+        trace = "";
+        var job = Execution<int, PlainItems<int>>.Start(Run(), flow);
+        if (flow?.Current == null) throw new Exception("lost second wait");
+        job.End();
+        job.End();
+        if (trace != "P") throw new Exception(trace);
+
+        var stored = new Job<int, Item>(Task.FromResult(5));
+        var owned = stored.Retain((_, _) => throw new Exception("ready task scheduled"));
+        stored.End();
+        try { owned.End(); throw new Exception("lost release failure"); }
+        catch (Fault e) when (e.Message == "unread") {}
+        owned.End();
+        if (trace != "P5") throw new Exception(trace);
+        var failed = new Job<int, Item>(Task.FromException<int>(new Fault("stored")));
+        failed.End();
+        if (trace != "P5") throw new Exception("released a missing result");
+
+        var bound = new Job<int, PlainItems<int>>(Task.FromResult(11));
+        bool rejected = false;
+        var thread = new System.Threading.Thread(() => {
+            try { bound.Wait(ref flow); }
+            catch (InvalidOperationException) { rejected = true; }
+        });
+        thread.Start();
+        thread.Join();
+        if (!rejected || bound.Wait(ref flow).GetResult() != 11) throw new Exception("thread ownership");
+    }
+
+    static void Main() { ChildFirstAction(); Depth(); Occupancy(); Completed(); Waits(); LazyOwner(); }
 }`;
 
 const requests = `using System;

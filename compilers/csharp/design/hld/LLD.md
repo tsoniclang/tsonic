@@ -302,11 +302,27 @@ The native input modes already exclude every suspended byref. Keep
 the selected storage on the binding. A second list of fields would
 repeat that decision. Both sequence forms keep the request mode and
 read the single unopened close block from `Routine.unopened`.
-The surrounding function creates the runtime Execution and attaches the
-returned CLR task. The local function shares that Execution as caller.
-An explicit activation instead passes itself. A Job hands the child to
-Wait exactly once. The CLR awaiter consumes a ready child immediately
-and installs the owner gate only when the child is pending. A native producer request already has its awaitable. No CLR task
+A nonsuspending method builds Job directly from its completed CLR task
+or stored Fault. The local async form captures a nullable execution.
+Pass it by reference to Job.Wait. Create it only for a pending child
+or a cursor gate. Evaluate the local function first, then take the
+execution and apply the result release policy. With no execution,
+the CLR task must already be complete. An explicit activation passes
+itself.
+
+A Job holds either that completed task with owner thread and release
+policy or the sole execution which owns the outcome. Check the thread
+before consuming either. Retire a retained execution before transfer,
+clear the source once and preserve the existing discard rule on both
+paths. Retaining a completed task never schedules it. Materialize a flow
+for background or publication roots when the root needs it.
+A Job hands the child to
+Wait exactly once. The value awaiter samples child readiness once at
+construction. A ready child needs no gate. A pending child keeps one
+gate across copies of the awaiter to register, resume or close this
+wait. IsCompleted tests for absence of that gate. GetResult propagates
+a close before reading the child, otherwise reads its result or fault
+directly. A native producer request already has its awaitable. No CLR task
 scheduler owns language cancellation. A span enumerator cannot survive
 a yield or wait. For such a traversal use the supplied stable collection
 with a native index and form the short-lived element access per iteration.
