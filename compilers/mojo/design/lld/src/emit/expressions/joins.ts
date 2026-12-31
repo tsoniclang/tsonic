@@ -1,3 +1,4 @@
+/** [lld] The selected order supplies the waits of a branch. */
 /** [lld]
  * Owns: The variable of a choice, its common mode and the value of each arm.
  * Excludes: The test of a choice and the order of its events.

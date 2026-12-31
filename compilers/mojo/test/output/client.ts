@@ -7,7 +7,7 @@ import { startModule } from "../../src/project/start.js";
 import { printModule } from "../../src/printer/module.js";
 import { Binding } from "../../src/tree/binding.js";
 import type { Block } from "../../src/tree/block.js";
-import { Binary, Choice, Invoke, Reference, Unary, type Expression } from "../../src/tree/expression.js";
+import { Binary, Choice, Invoke, Member, Reference, Unary, type Expression } from "../../src/tree/expression.js";
 import {
     type Intrinsic,
     intrinsicBool,
@@ -261,6 +261,9 @@ export function nameBinding(builder: mut<Builder>, wanted: string | null): uint3
 }
 export function reference(builder: mut<Builder>, id: uint32): uint32 {
     return builder.tree.addExpression(new Reference(binding(id))).position;
+}
+export function fieldRead(builder: mut<Builder>, base: uint32, name: string): uint32 {
+    return builder.tree.addExpression(new Member(expression(base), name, null)).position;
 }
 export function intrinsic(builder: mut<Builder>, name: string): uint32 {
     return builder.tree.addExpression(intrinsicOf(name)).position;

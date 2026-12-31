@@ -18,7 +18,6 @@ import { CatchBoundary, ReturnSlot } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { needsFrame } from "../../selection/frames.js";
-import type { Order } from "../../selection/order.js";
 import { Binding } from "../../tree/binding.js";
 
 // Whether every way out of the body that comes to the finalizer goes on behind it.
@@ -101,6 +100,5 @@ export function catchBoundary(
 }
 
 export function continued(frame: Frame, loop: StatementRef): boolean {
-    const order: borrow<Order | null> = frame.order;
-    return order === null || order.continued(loop);
+    return frame.link.names.records.order(frame.body).continued(loop);
 }

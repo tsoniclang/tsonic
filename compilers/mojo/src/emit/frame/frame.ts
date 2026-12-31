@@ -25,7 +25,6 @@ import type { Link } from "./link.js";
 import { valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
-import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -164,7 +163,7 @@ export class Frame {
     splits: Splits | null;
     // The records with fields that are there on some ways only.
     loose: Loose | null;
-    order: Order | null;
+
     growing: Growing | null;
     grown: IdList<Expression>;
 
@@ -359,7 +358,6 @@ export class Frame {
         this.blockParts = new Uint32Vector(0xffff_ffff);
         this.splits = null;
         this.loose = null;
-        this.order = null;
         this.growing = null;
         this.grown = new IdList<Expression>();
         this.destinations = new PairIndex();

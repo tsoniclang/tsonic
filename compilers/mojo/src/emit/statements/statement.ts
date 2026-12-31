@@ -1,3 +1,4 @@
+import { concat } from "../../platform/format.js";
 import { attach } from "../frame/comments.js";
 import { Evaluate } from "@core/bodies/statements";
 import type { Id } from "@base/identity/id";
@@ -410,6 +411,14 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, su
     }
 }
 
+// The last row is the native loop itself, before any exit dispatch or cleanup.
+function loopLabel(frame: mut<Frame>, label: string | null): void {
+    if (label !== null) {
+        const loop = frame.writtenId(frame.written() - 1);
+        frame.link.tree.remarks.add(loop, false, concat(label, ":"));
+    }
+}
+
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
     const again = frame.body.canSuspend || continued(frame, id);
@@ -489,6 +498,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const body = frame.end();
         frame.statement(new While(null, body));
     }
+    loopLabel(frame, node.label);
     finishLoop(frame);
     const code = frame.end();
     childBlock(frame, before, code);
@@ -963,6 +973,7 @@ export function request(
         complete(reading, frame, loop.onContinue);
         const body = frame.end();
         frame.statement(new While(null, body));
+        loopLabel(frame, loop.label);
     }
     if (protectedLoop) {
         const code = frame.end();
@@ -988,6 +999,7 @@ function each(
     const body = frame.end();
     const binder = direct && frame.aliasesUsed.at(loop.item.position) === 0 ? null : name;
     frame.statement(new For(binder, source, body));
+    loopLabel(frame, loop.label);
 }
 
 function producer(
@@ -1001,4 +1013,5 @@ function producer(
     complete(reading, frame, loop.onContinue);
     const body = frame.end();
     frame.statement(new While(null, body));
+    loopLabel(frame, loop.label);
 }

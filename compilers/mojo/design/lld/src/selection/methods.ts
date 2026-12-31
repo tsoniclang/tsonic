@@ -1,3 +1,5 @@
+import type { RecordUses } from "./constructors.js";
+/** [lld] Reserve a consuming method only when selected operations can unpack this type. */
 /** [lld]
  * Owns: Native methods for selected declarations and variants.
  * Excludes: Rescanning element operations or inferring invocation sites.
@@ -24,7 +26,7 @@ function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean 
 
 /** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
 export class Methods {
-    constructor(program: Program, layout: Layout, structs: OutputStructs) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
         design();
     }
 

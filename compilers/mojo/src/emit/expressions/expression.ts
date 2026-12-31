@@ -59,7 +59,7 @@ import {
     settle,
     partName,
 } from "./places.js";
-import { received } from "./use.js";
+import { received, sameTag } from "./use.js";
 import {
     writeLiteral,
     writeRead,
@@ -244,7 +244,18 @@ function writeTypeTest(
     id: ExpressionRef,
     node: TypeTest<Use>,
 ): ExpressionId | null {
-    const value = required(reading, frame, node.value);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+        node.value.expression,
+    ).kind;
+    let value: ExpressionId;
+    if (is<Cast<Use>>(kind) && sameTag(reading, frame, node.value, kind)) {
+        const given = required(reading, frame, kind.value);
+        const loan = readInput(reading, frame, kind.value, given);
+        complete(reading, frame, kind.value.handoff);
+        value = received(reading, frame, node.value, loan, true);
+    } else {
+        value = required(reading, frame, node.value);
+    }
     const saved = node.value.save;
     const subject = saved === null ? value : frame.local(saved);
     const read = deliveredRead(reading, frame, node.value);
@@ -824,8 +835,6 @@ export function writeConstruct(
     } else if (collection) {
         const value = filled(frame, type);
         settle(reading, frame, node.receiver, value);
-    } else {
-        frame.link.initializers.append(type);
     }
     for (let i: uint32 = start; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);

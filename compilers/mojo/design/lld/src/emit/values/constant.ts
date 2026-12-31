@@ -1,3 +1,4 @@
+/** [lld] A kept constant uses the same constant_N suffix at each read, where N is the shared constant number. The joined-program test instantiates the same keys. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";

@@ -18,6 +18,106 @@ const cells = `
 
 export const traversals = [
     {
+        name: "building records before a traversal leaves its source stable",
+        source: `type Row = { key: int32; amount: int32 };
+            export function records(count: int32): int32 {
+                let rows: Row[] = [];
+                for (let i: int32 = 0; i < count; i += 1) rows.push({ key: i, amount: i });
+                let total: int32 = 0;
+                for (const row of rows) {
+                    if (row.key < 10) total += row.amount;
+                }
+                return total;
+            }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: true,
+    },
+    {
+        name: "prior changes to point fields end before the read calls",
+        source: `class Point {
+                x: float64;
+                y: float64;
+                constructor(x: float64, y: float64) { this.x = x; this.y = y; }
+                size(): float64 { return this.x * this.x + this.y * this.y; }
+            }
+            export function points(count: int32): float64 {
+                let rows: Point[] = [];
+                for (let i: int32 = 0; i < count; i += 1) rows.push(new Point(float64(i), 0.5));
+                for (let i: uint32 = 0; i < rows.len(); i += 1) rows[i].y += rows[i].x;
+                let sum = 0.0;
+                for (const row of rows) sum += row.size();
+                return sum;
+            }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: true,
+    },
+    {
+        name: "a push at the end of each outer round is outside the active traversal",
+        source: `export function rounds(count: int32): int32 {
+            let rows: int32[] = [1];
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < count; i += 1) {
+                for (const x of rows) sum += x;
+                rows.push(i);
+            }
+            return sum;
+        }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: true,
+    },
+    {
+        name: "a push to an element through interior mutation is an active change",
+        source: `import { UnsafeCell, enclose, access } from "lang:cell";
+            import { unsafe } from "lang:unsafe";
+            class Bucket {
+                items: UnsafeCell<int32[]>;
+                constructor() { this.items = enclose<int32[]>([]); }
+            }
+            export function run(): void {
+                let rows: Bucket[] = [new Bucket()];
+                for (const row of rows) {
+                    let items: mut<int32[]> = unsafe(() => access(row.items));
+                    items.push(1);
+                }
+            }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: false,
+    },
+    {
+        name: "a closure can change an element of a captured list during traversal",
+        source:
+            cells +
+            `
+            export function run(): void {
+                const rows: Counter[] = [new Counter()];
+                const update = (): void => { rows[0].increment(); };
+                for (const row of rows) {
+                    if (row.value() === 0) update();
+                }
+            }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: false,
+    },
+    {
+        name: "an awaited task can change a local element while traversal is suspended",
+        source:
+            cells +
+            `
+            async function update(row: Counter): Task<void> { row.increment(); }
+            export async function run(): Task<void> {
+                const rows: Counter[] = [new Counter()];
+                for (const row of rows) await update(row);
+            }`,
+        protocol: "elements",
+        access: "lend",
+        unchanged: false,
+    },
+    {
         name: "sum",
         source: `export function sum(xs: int32[]): int32 {
             let total: int32 = 0;

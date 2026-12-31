@@ -12,7 +12,7 @@ import {
     Read,
 } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
-import { Choose } from "../../../core/bodies/statements.js";
+import { Choose, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     Acquire,
     BindingRef,
@@ -42,13 +42,13 @@ import {
 } from "../../../core/bodies/verified.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
-import { Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
+import { Advance, Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
 import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
-import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
@@ -530,7 +530,13 @@ export function modeOf(
     return new MoveValue();
 }
 
-function unchanged(selected: Facts, number: uint32, source: SlotId): boolean {
+function unchanged(
+    selected: Facts,
+    number: uint32,
+    source: SlotId,
+    outline: Outline | null,
+    loop: OperationId | null,
+): boolean {
     let seen = zeros(selected.loans.nodes.count());
     let pending = new Uint32Vector(selected.loans.nodes.count());
     const first = selected.loans.nodes.slot(number, source);
@@ -538,7 +544,11 @@ function unchanged(selected: Facts, number: uint32, source: SlotId): boolean {
     pending.append(first);
     while (pending.count() !== 0) {
         const node = pending.pop();
-        if (selected.loans.changed(node) || selected.loans.replaced(node)) {
+        const changed =
+            outline !== null && loop !== null
+                ? selected.loans.changedDuring(node, number, outline, loop)
+                : selected.loans.changed(node) || selected.loans.replaced(node);
+        if (changed) {
             return false;
         }
         for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
@@ -564,11 +574,8 @@ export function unchangedSource(
     points: PointUses,
     selected: Facts,
     number: uint32,
-    source: Child | SlotId,
+    source: Child,
 ): boolean {
-    if (is<Id<Slot>>(source)) {
-        return unchanged(selected, number, source);
-    }
     const expression = rowAt(code.body.structure().expressions, source.expression.position);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
     if (!is<Invoke<Child, Target>>(kind) || kind.receiver === null) {
@@ -579,7 +586,64 @@ export function unchangedSource(
         return false;
     }
     const subject = code.use(keys.at(0)).subject;
-    return is<Id<Slot>>(subject) && unchanged(selected, number, subject);
+    return is<Id<Slot>>(subject) && unchanged(selected, number, subject, null, null);
+}
+
+// Only a locally owned collection can discard effects from earlier or
+// later rounds of an enclosing loop. A captured or suspended owner keeps
+// the whole-program check, including changes through another task.
+function activeLoop(
+    code: Verified,
+    outline: Outline,
+    selected: Facts,
+    number: uint32,
+    request: OperationId,
+): OperationId | null {
+    const tree = code.body.structure();
+    const node = tree.link(request).point.node;
+    if (!is<StatementRef>(node)) {
+        return null;
+    }
+    const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, node.position).kind;
+    if (!is<Traversal<Child, Pause, Point>>(kind)) {
+        return null;
+    }
+    const read = rowAt(tree.expressions, kind.source.expression.position);
+    if (!is<Read>(read.kind) || !is<BindingRef>(read.kind.root)) {
+        return null;
+    }
+    const slot = rowAt(tree.bindings, read.kind.root.position).slot;
+    const owner = code.body.slot(slot);
+    if (
+        !owner.content.owned() ||
+        !isLocal(owner) ||
+        selected.lifetimes.escapes(selected.loans.nodes.slot(number, slot))
+    ) {
+        return null;
+    }
+    let block = outline.spot(request).block;
+    while (block !== 0) {
+        const outer = new Id<OperationRow>(outline.owner(block) - 1);
+        if (is<Loop>(code.body.row(outer).operation)) {
+            return outer;
+        }
+        block = outline.spot(outer).block;
+    }
+    return null;
+}
+
+export function unchangedElements(
+    code: Verified,
+    outline: Outline,
+    selected: Facts,
+    number: uint32,
+    request: OperationId,
+): boolean {
+    const op = code.body.row(request).operation;
+    return (
+        is<Advance>(op) &&
+        unchanged(selected, number, op.source, outline, activeLoop(code, outline, selected, number, request))
+    );
 }
 
 // The read argument can be a loan of a widened copy. Each temporary

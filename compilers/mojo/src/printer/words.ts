@@ -3,7 +3,9 @@ import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import type { Writer } from "./writer.js";
 
-// Words that Mojo 1.3.0 does not read as a name.
+// Mojo 1.3.0. Lexical keywords take backticks in all ordinary identifier positions.
+// https://mojolang.static.modular.com/docs/reference/keywords/
+// The convention position is handled separately by conventionWord below.
 function reserved(text: string): boolean {
     return (
         text === "_" ||
@@ -24,7 +26,6 @@ function reserved(text: string): boolean {
         text === "comptime" ||
         text === "continue" ||
         text === "def" ||
-        text === "deinit" ||
         text === "del" ||
         text === "elif" ||
         text === "else" ||
@@ -44,19 +45,15 @@ function reserved(text: string): boolean {
         text === "lambda" ||
         text === "let" ||
         text === "match" ||
-        text === "mut" ||
         text === "nonlocal" ||
         text === "not" ||
         text === "or" ||
-        text === "out" ||
         text === "owned" ||
         text === "pass" ||
         text === "raise" ||
         text === "raises" ||
-        text === "read" ||
         text === "ref" ||
         text === "return" ||
-        text === "self" ||
         text === "struct" ||
         text === "thin" ||
         text === "trait" ||

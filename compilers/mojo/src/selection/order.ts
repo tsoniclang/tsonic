@@ -49,7 +49,13 @@ import {
 import { BindingRef, type StatementRef, ExpressionRef } from "@core/bodies/structure";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { ConstructorBody, type Form, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import {
+    Device,
+    ConstructorBody,
+    type Form,
+    type Invocation,
+    type SelectedBody,
+} from "@program/targets/control/bodies";
 import {
     ArmPath,
     FieldPath,
@@ -70,6 +76,10 @@ export class Order {
     refilled: Uint32Vector;
     // The owner of every field that leaves.
     moves: Uint32Vector;
+    // Types made from fields, opened by a whole transfer, or supplied as a zero on device.
+    assemblies: Uint32Vector;
+    transfers: Uint32Vector;
+    zeros: Uint32Vector;
     // Statement, owner, start, and one if the statement itself moves the field.
     sites: Uint32Vector;
     // Statement, first and last order of each loop.
@@ -104,6 +114,9 @@ export class Order {
         this.whole = zeros(count);
         this.refilled = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
+        this.assemblies = new Uint32Vector(0xffff_ffff);
+        this.transfers = new Uint32Vector(0xffff_ffff);
+        this.zeros = new Uint32Vector(0xffff_ffff);
         this.sites = new Uint32Vector(0xffff_ffff);
         this.loops = new Uint32Vector(0xffff_ffff);
         this.jumps = new Uint32Vector(0xffff_ffff);
@@ -333,6 +346,9 @@ function visitUses(
         walk.declare(node.binding);
     } else if (is<Destructure<Use>>(node)) {
         use(body, walk, node.source);
+        if (node.source.mode.owned() && node.count === null) {
+            walk.transfers.append(body.expression(node.source.expression).type.position);
+        }
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
             const part = rowAt(node.parts, i);
             optional(body, walk, part.selector);
@@ -474,6 +490,9 @@ function operands(
     if (is<Projection<Use>>(node)) {
         use(body, walk, node.base);
         if (is<Element<Use>>(node.part)) {
+            if (is<Device>(body.domain)) {
+                walk.zeros.append(body.expression(id).type.position);
+            }
             use(body, walk, node.part.selector);
         }
     } else if (is<TypeTest<Use>>(node)) {
@@ -508,6 +527,7 @@ function operands(
         use(body, walk, node.fallback);
         walk.branched(id.position, 1, before);
     } else if (is<Construct<Use>>(node)) {
+        walk.assemblies.append(body.expression(id).type.position);
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
             const part: borrow<ConstructionPart<Use>> = rowAt(node.parts, i);
             if (is<Initializer<Use>>(part)) {
@@ -516,6 +536,10 @@ function operands(
                 use(body, walk, part.source);
             } else {
                 use(body, walk, part.source);
+                const whole = body.binding(part.binding);
+                if (whole.mode.owned() && rowCount(part.parts) !== 0) {
+                    walk.transfers.append(whole.type.position);
+                }
                 for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                     use(body, walk, rowAt(part.fields, j).value);
                 }
