@@ -574,7 +574,7 @@ Reserve one name in the module for each representative and link every member to 
 
 ### Declaration loans and comments
 
-Rules 31, 39–47. Choose storage once for each selected binding. Binding.lendInitial permits a read of an implicit initializer at this declaration. Keep explicit ends and selected saves in their own homes. Read a stable option through its borrowed payload, carry that form across a conditional and reuse the view until a consumer requires an owned value. Copy bitwise payloads by value. A later owned delivery retains its independent acquisition.
+Rules 31, 39–47. Choose storage once for each selected binding. Binding.lendInitial permits a read of an implicit initializer at this declaration. Keep explicit ends and selected saves in their own homes. Read a stable option through its borrowed payload, carry that form across a conditional and reuse the view until a consumer requires an owned value. Copy bitwise payloads by value. A later owned delivery retains its independent acquisition. In particular a projection through a loan still denotes borrowed storage even when there is no independent location for the projection. A saved copy of a non-bitwise referent acquires its own value before the handoff.
 
 Rules 71–72. CommentGroup belongs to a source site. Preserve a break before the first surviving statement of a group only after earlier output in its block. Put leading comments there and trailing comments after the last output. Keep comment lines inert in Rust.
 

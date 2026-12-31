@@ -107,3 +107,20 @@ test("a final copy of a different root stays in the call after a mutable argumen
     assert.match(body, /push\(&mut names, Clone::clone\(&word\)\)/);
     checkClient(project, "assert!(library::run()?);");
 });
+
+test("an indirect call saves a copy of a loaned argument without moving the referent", () => {
+    const { body, project } = example(`
+        import { Clone } from "lang:capabilities";
+        type Listener<T> = { handler: (item:T) => boolean };
+        function notify<T extends Clone>(listener:Listener<T>, item:T):boolean {
+            return listener.handler(item.clone());
+        }
+        function matches(item:string):boolean {return item==="read";}
+        export function run():boolean {
+            const listener:Listener<string>={handler:matches};
+            return notify<string>(listener,"read");
+        }
+    `);
+    assert.doesNotMatch(body, /let \w+ = \*item;/);
+    checkClient(project, "assert!(library::run());");
+});

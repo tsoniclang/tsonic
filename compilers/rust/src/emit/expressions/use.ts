@@ -1,7 +1,7 @@
 import { requireCopy } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
-import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
+import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
@@ -290,12 +290,14 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return observed;
     }
     const root = used === null ? null : used.root;
-    const heldByLoan = is<BindingRef>(root) && !localMode(page.layout, page.body.binding(root)).owned();
+    const through = is<Projection<Use>>(kind) && is<ThroughLoan>(kind.part);
+    const borrowed =
+        loan || through || (is<BindingRef>(root) && !localMode(page.layout, page.body.binding(root)).owned());
     if (
         is<CopyValue>(use.access) &&
-        (loan || heldByLoan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
-        !page.layout.bitwise(page.body.expression(use.expression).type) &&
-        (use.place !== null || loan)
+        (borrowed || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
+        !page.layout.bitwise(expression.type) &&
+        (use.place !== null || borrowed)
     ) {
         return frame.expression(new Cloned(observed));
     }
