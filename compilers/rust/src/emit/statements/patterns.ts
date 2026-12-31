@@ -395,7 +395,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             !use.mode.owned() ||
             !is<Variable>(place) ||
             !local(frame, page, place.name) ||
-            !frame.followsGuard(test, proof.taken, owner.value)
+            !frame.immediateArm(test, proof.taken, owner.value)
         ) {
             return null;
         }
@@ -417,8 +417,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     if (first !== null) {
         const previous = first.tag;
         if (
-            moving ||
-            !frame.tree.reference(first.name) ||
+            moving === frame.tree.reference(first.name) ||
             address !== first.byReference ||
             page.program.types.memberCount(owner.type) !== 2 ||
             previous === null ||

@@ -1,7 +1,7 @@
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.
  * Select the initializer storage mode before evaluating the expression. Attach each statement group to the surviving output range in its block.
- * Enter the selected decision before either arm. Keep the pattern in the continuation only when the opposite arm exits.
+ * Enter the selected decision and record the start of each outcome before emitting its block. Keep the pattern in the continuation only when the opposite arm exits.
  * Direct returns, throws and loop exits need no source sequence wrapper to end a guard.
  * For a nonempty step record the need for a separate body scope independently of the step label.
  * A guard with its own arm binding cannot introduce a second binding on the path after the guard.

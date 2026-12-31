@@ -227,8 +227,13 @@ export class Frame {
         design();
     }
 
-    /** [lld] A move can bind at the last guard of this block only if the chosen edge is its empty continuation and the subject is the only pending expression. */
-    followsGuard(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+    /** [lld] Before a statement arm, remember which test and outcome would consume its first expression. The first statement or a deeper block forecloses a direct move. */
+    openArm(this: mut<Frame>, test: ExpressionId, taken: boolean): void {
+        design();
+    }
+
+    /** [lld] The only pending expression must begin this outcome, or immediately follow the last guard on its empty continuation. */
+    immediateArm(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
         design();
     }
 

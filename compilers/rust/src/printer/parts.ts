@@ -1,3 +1,5 @@
+import { inferredInteger } from "./numbers.js";
+import { Literal } from "../tree/literal.js";
 import { patternInput } from "./condition.js";
 import type { Block } from "../tree/block.js";
 import type { Run } from "../tree/run.js";
@@ -346,6 +348,11 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
             out.text(" ");
             out.text(op);
             out.text("= ");
+            const right = tree.expressionAt(value.right);
+            const text = is<Literal>(right) ? inferredInteger(right) : null;
+            if (text !== null) {
+                return out.text(text);
+            }
             expression(out, tree, value.right);
             return;
         }

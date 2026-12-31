@@ -3,6 +3,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import type { Branch, CheckedPayload } from "../tree/statement.js";
 /** [lld]
+ * A primitive compound assignment fixes the integer literal type from its left place. Use the existing bounded integer spelling.
  * Discard the supplied value at its installation if no separate field will hold it. Keep all evaluation effects.
  * Owns: Binding patterns for records and sequences.
  * Render the pattern and scrutinee of a selected payload without repeating the original test.

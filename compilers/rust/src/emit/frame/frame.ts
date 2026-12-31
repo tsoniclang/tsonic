@@ -270,6 +270,10 @@ export class Frame {
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.armTest = null;
+        this.armTaken = false;
+        this.armDepth = 0;
+        this.armFirst = 0;
         this.decisions = new PairIndex();
         this.closedPatterns = new PairIndex();
         this.wholeInputs = new PairIndex();
@@ -490,15 +494,35 @@ export class Frame {
         return staged;
     }
 
-    followsGuard(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+    private armTest: ExpressionId | null;
+    private armTaken: boolean;
+    private armDepth: uint32;
+    private armFirst: uint32;
+
+    openArm(this: mut<Frame>, test: ExpressionId, taken: boolean): void {
+        this.armTest = test;
+        this.armTaken = taken;
+        this.armDepth = this.blocks.count() + 1;
+        this.armFirst = this.tree.expressions.count();
+    }
+
+    immediateArm(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
         const depth = this.blocks.count();
-        const end = this.pending.count();
+        if (depth === 0 || this.tree.expressions.count() !== subject.position + 1) {
+            return false;
+        }
+        const opening = this.armTest;
         if (
-            depth === 0 ||
-            end <= this.blocks.at(depth - 1) ||
-            subject.position !== this.settled.at(this.settled.count() - 1) ||
-            this.tree.expressions.count() !== subject.position + 1
+            opening !== null &&
+            opening.same(test) &&
+            taken === this.armTaken &&
+            this.armDepth === depth &&
+            subject.position === this.armFirst
         ) {
+            return true;
+        }
+        const end = this.pending.count();
+        if (end <= this.blocks.at(depth - 1) || subject.position !== this.settled.at(this.settled.count() - 1)) {
             return false;
         }
         const last = this.tree.statementAt(this.pending.at(end - 1));
@@ -526,6 +550,7 @@ export class Frame {
     }
 
     statement(this: mut<Frame>, value: owned<Statement>): void {
+        this.armTest = null;
         if (this.boundary !== null) {
             if (is<Finish>(value)) {
                 this.prefixExits = true;

@@ -450,6 +450,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const incoming = frame.assembled;
     enterDecision(frame, at, test, page);
     const first = frame.tree.expressions.count();
+    frame.openArm(test, true);
     const yes = block(frame, page, node.yes);
     const present =
         frame.tree.checkedPayload(test) === null && frame.tree.chain(test) === null
@@ -457,6 +458,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
             : null;
     const afterYes = frame.assembled;
     frame.assembled = incoming;
+    frame.openArm(test, false);
     const no =
         node.no === null && excludesMiss(frame, page, node.test.decision)
             ? excludedBlock(frame)

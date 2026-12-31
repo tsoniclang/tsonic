@@ -670,5 +670,98 @@ test("an already staged replacement survives the old end without a second local"
     `);
     const fn = body.match(/fn run\([^]*?\n\}/)[0];
     assert.doesNotMatch(fn, /let (\w+) = match [^;]*item\([^]*?\n\s*\};\s*let \w+ = \1;/);
-    checkClient(project, "assert_eq!(library::run(false)?,2143);assert_eq!(library::run(true)?,215);");
+    checkClient(project, "assert_eq!(library::run(false),2143);assert_eq!(library::run(true),215);");
+});
+
+test("a stable optional keeps its guard binding through loop tests and bodies", () => {
+    const { body, project } = example(`
+        function sum(input:int32[]|null):int32 {
+            if(input===null){return 0;}
+            let total:int32=0;
+            for(let i:uint32=0;i<input.len();i+=1){total+=input[i];}
+            return total;
+        }
+        export function run():int32{
+            const input:int32[]=[2,5,7];
+            return sum(input)+sum(null);
+        }
+    `);
+    const fn = body.match(/fn sum\([^]*?\n\}/)[0];
+    assert.match(fn, /let Some\(/);
+    assert.doesNotMatch(fn, /\.unwrap\(\)|unreachable!\(\)/);
+    checkClient(project, "assert_eq!(library::run()?,14);");
+});
+
+test("the inner arm of a tested variant binds in the same lazy chain", () => {
+    const { body, project } = example(`
+        type Left={n:int32};
+        type Right={m:int32};
+        type Group={value:Left|Right};
+        type Missing={empty:boolean};
+        function score(x:Group|Missing):int32{
+            if(is<Group>(x)&&is<Left>(x.value)){return x.value.n;}
+            return 0;
+        }
+        export function run():int32 {
+            const l:Left={n:7};const r:Right={m:2};
+            const a:Group={value:l};const b:Group={value:r};
+            const c:Missing={empty:true};
+            return score(a)+score(b)+score(c);
+        }
+    `);
+    const fn = body.match(/fn score\([^]*?\n\}/)[0];
+    assert.match(fn, /if let [^\n]+::Group\(\w+\) = [^\n]+ && let [^\n]+::Left\(\w+\)/);
+    assert.doesNotMatch(fn, /unreachable!\(\)|matches!\(/);
+    checkClient(project, "assert_eq!(library::run(),7);");
+});
+
+test("a selected immediate transfer is bound by the branch and delayed work keeps its order", () => {
+    const { body, project } = example(`
+        type Pair={left:int32,right:int32};
+        function choose(ok:boolean):Pair|string {
+            const pair:Pair={left:19,right:23};
+            if(ok){return pair;}
+            return "missing";
+        }
+        function take(ok:boolean):Pair {
+            const row=choose(ok);
+            if(is<Pair>(row)){return row;}
+            throw new Error("missing");
+        }
+        function check(row:owned<Pair|string>, fail:boolean):Pair {
+            if(is<Pair>(row)){
+                if(fail){throw new Error("early");}
+                return row;
+            }
+            throw new Error("missing");
+        }
+        export function run(ok:boolean,fail:boolean):int32 {
+            const pair=take(ok);
+            const next=check(choose(true),fail);
+            return pair.left+next.right;
+        }
+    `);
+    const take = body.match(/fn take\([^]*?\n\}/)[0];
+    assert.match(take, /if let \w+::Pair\((\w+)\) = row \{\s*return Ok\(\1\)/);
+    assert.doesNotMatch(take, /unreachable!|matches!|\.clone\(/);
+    checkClient(
+        project,
+        "assert_eq!(library::run(true,false)?,42);assert!(library::run(false,false).is_err());assert!(library::run(true,true).is_err());",
+    );
+});
+
+test("disjunctions keep conjunctions together and typed additions use inferred literals", () => {
+    const { body, project } = example(`
+        export function run(a:boolean,b:boolean,c:boolean,d:boolean):uint32{
+            let count:uint32=0;
+            if(a || b || (c && d) || !d){count+=1;}
+            return count;
+        }
+    `);
+    assert.match(body, /a \|\| b \|\| \(c && d\) \|\| !d/);
+    assert.match(body, /count \+= 1;/);
+    checkClient(
+        project,
+        "assert_eq!(library::run(false,false,false,true),0);assert_eq!(library::run(false,false,true,true),1);",
+    );
 });

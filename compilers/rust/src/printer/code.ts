@@ -316,6 +316,10 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         out.text(")");
     }
 }
+function disjunctionLevel(row: Expression): uint32 {
+    return is<Binary>(row) && row.operator.text === "||" ? 0 : 2;
+}
+
 function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     if (row.operator.method) {
         postfix(out, tree, row.left);
@@ -330,10 +334,10 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     const level = row.operator.level();
     const comparison = row.operator.compares();
     const bitwise = operator === "&" || operator === "|" || operator === "^";
-    const leftLevel: uint32 = operator === "||" ? 2 : comparison ? level + 1 : level;
-    const rightLevel: uint32 = operator === "||" ? 2 : level + 1;
     const left = tree.expressionAt(row.left);
     const right = tree.expressionAt(row.right);
+    const leftLevel: uint32 = operator === "||" ? disjunctionLevel(left) : comparison ? level + 1 : level;
+    const rightLevel: uint32 = operator === "||" ? disjunctionLevel(right) : level + 1;
     const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;
     if (first === null) {
         operand(out, tree, row.left, leftLevel);
@@ -602,7 +606,9 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             if (row.item.directMethod(is<Address>(receiver) || tree.isReference(id))) {
                 const place = is<Address>(receiver) ? receiver.place : id;
                 const base = tree.expressionAt(place);
-                postfix(out, tree, is<Load>(base) && base.safe ? base.pointer : place);
+                const pointer = is<Load>(base) ? tree.expressionAt(base.pointer) : null;
+                const direct = is<Field>(pointer) && pointer.storage === "direct";
+                postfix(out, tree, is<Load>(base) && (base.safe || direct) ? base.pointer : place);
                 out.text(concat(".", row.item.name));
                 first = 1;
             }

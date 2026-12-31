@@ -896,3 +896,9 @@ gives false. Print a borrowed predicate on the tested place. Only the direct
 field read moves into the closure. Leave preparations, transfers, failures
 and nonlocal control in their own arms. An explicit match on an optional
 value names the absent arm with `None`.
+
+A selected move from an immutable, unshared local may bind the payload
+directly in a branch pattern if the move is the first evaluation on that
+edge. The same applies immediately after a guard exits on the opposite
+edge. Do not bring a move ahead of intervening work. Both arms of a binary
+match may take their own payload if each independently meets this rule.
