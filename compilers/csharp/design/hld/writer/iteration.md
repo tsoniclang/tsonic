@@ -68,67 +68,6 @@ handle. Dispose after either is a no-op. Do not retain the old
 the published reader. No interface conversion of these structs is
 required.
 
-## Closing an offer that enters a yielding finalizer
-
-Inspect the closed departure’s `arrival` followed by its ordered
-`continuation`. Use the first `FinalizeAt` targeting an active explicit
-join of a finalizer with `Protected.offers.finalizer`. That join serves
-a yield inside the finalizer, which C# forbids in a native finally.
-Errors in the finalizer replace pending transfers and await keeps
-ordinary CLR suspension. An ordinary inner finally may precede the
-join. The CLR runs each intervening native finally once as the jump
-leaves the protected region. Do not inline those bodies or use their
-entry indices for the outer jump. Without an active explicit join leave
-the offer on normal disposal. Otherwise disposal alone would skip the
-code after the yield. Mark that offer for resumption. The writer records
-`Routine.resumeOnClose` if it emits such an offer. It uses the
-existing iterator activation even with no unopened duties. With an
-empty unopened close it exits immediately on `Interrupted` before
-executing any source statement.
-
-The ordinary runtime has one disposal operation in each iterator base.
-
-```cs
-// async/Sequence.cs on Iterator<T>
-protected virtual void CloseCurrent(IEnumerator<T> active)
-// async/AsyncSequence.cs on AsyncIterator<T>
-protected virtual void CloseCurrent(IAsyncEnumerator<T> active)
-```
-
-The sync default calls `Dispose`. The async default calls `DisposeAsync`
-and consumes its completed result. Suspension here is an invariant error.
-The existing close paths set `Interrupted`, preserve unopened behavior,
-settle any outstanding move first and call this operation at disposal.
-There is no additional field or conditional in either ordinary iterator.
-Registration is detached before close, so a second close does nothing.
-
-Only a generated activation with `resumeOnClose` declares a private
-Boolean and overrides `CloseCurrent`. The writer evaluates the offered
-value first. It sets the Boolean immediately before that yield. The
-first instruction after it checks `Interrupted`. Normal resumption clears
-the Boolean before further source work. On close the override consumes
-the Boolean before one move. For sync this is `MoveNext()`. For async
-this is `MoveNextAsync()`, whose result must be complete and is read
-once. A new item or suspension is an invariant error. Always call
-`base.CloseCurrent(active)` in a CLR finally. An ordinary yield inside
-the same activation leaves the Boolean clear and goes directly to
-disposal. No other activation has an override.
-
-The interrupted branch enters the exact closed cleanup, including
-the claim of the delivered item, and jumps to `FinalizeAt.context`
-at the existing join. A surviving close ends iteration. A replacing
-error follows its own destination. A return, break or continue cannot
-leave the finalizer. A fault escapes to the closer through the existing
-fault path. No exception is used for a loop jump.
-
-Exercise both iterator kinds before the first item, at a plain
-offer and at a protected offer. Check that closing twice has no
-additional effect, a throwing finalizer reaches the closer and no
-next request runs. A protected offer runs the intervening native
-finalizers in order. A yield in a finalizer reached in ordinary
-execution can itself be closed. Check that close runs any remaining
-outer cleanup exactly once and never produces another item.
-
 ## Ordered activation, offers and close
 
 For a region whose ordered ends all have an unconditional
@@ -139,6 +78,21 @@ it protects in the supplied order. A move that can skip the action
 requires the individual entry, as do missing or conditional intervals.
 No ordering of point positions is involved.
 
+The ordinary runtime closes a started iterator with the CLR `Dispose`
+or `DisposeAsync` operation. The synchronous path calls `Dispose`. The
+asynchronous path calls `DisposeAsync` and reads its completed result
+once. Suspension at that disposal is an invariant error. The existing
+close paths set `Interrupted`, preserve unopened behavior, settle any
+outstanding move first and then dispose. Registration is detached
+before close, so a second close does nothing. Every source finalizer is
+a native CLR `try/finally` and runs during that disposal. Exercise both
+iterator kinds before the first item, at a plain offer and at a
+protected offer. Check that closing twice has no additional effect, a
+throwing finalizer reaches the closer and no next request runs. A
+protected offer runs the intervening native finalizers in order. Check
+that close runs any remaining outer cleanup exactly once and never
+produces another item.
+
 For a producer with unopened work use the supplied close block before
 any body work and outside protection of the started body. Synchronous
 `Iterator.Close` enters `Produce` with `Interrupted` set. Run the
@@ -148,12 +102,12 @@ call `protected virtual void CloseUnopened()`. The default is empty.
 Only an activation with initial work overrides it. Render that block
 directly against its parameters without a yield, move or user body.
 Report any `Fault` to the closer through `Discard`. Reserve `Produce`,
-`CloseCurrent`, `CloseUnopened`, `Interrupted` and `__resumeClose` with
-the ordinary name allocator before assigning iterator fields.
-A started CLR iterator disposes inside the active native finalizers.
-In particular an inner source finally precedes the local end and
-then the end of the owned input. Preserve an unstarted plain iterator's
-lazy entry without a wrapper when it has no such work.
+`CloseUnopened` and `Interrupted` with the ordinary name allocator
+before assigning iterator fields. A started CLR iterator disposes inside
+the active native finalizers. In particular an inner source finally
+precedes the local end and then the end of the owned input. Preserve an
+unstarted plain iterator's lazy entry without a wrapper when it has no
+such work.
 
 ## Starting an asynchronous iterator
 
@@ -186,14 +140,13 @@ and produce the empty representation without accessing `a0`.
 
 ## Offers in protected code
 
-Read `Protected.offers` together with handler and finalizer reachability.
-A reachable finalizer containing an offer uses the explicit pending
-join, since C# forbids yielding in a finally. That join serves yield.
-Errors replace pending transfers and await remains native CLR
-suspension. A body with no live
-handler can yield inside native `try/finally`. A yielding handler
-uses a saved `Fault` and executes after the catch. A native finally
-still encloses the handler and the body.
+Read `Protected.offers` for the protected body and handler. Every
+source finalizer is a native CLR `try/finally` and contains no yield.
+Errors in a finalizer replace pending transfers and await remains
+ordinary CLR suspension under CLOSE01. A body with no live handler can
+yield inside native `try/finally`. A yielding handler uses a saved
+`Fault` and executes after the catch. A native finally still encloses
+the handler and the body.
 
 Only a yielding body under a live catch needs a local iterator. It
 costs one extra iterator object plus any captured local storage.
@@ -201,12 +154,11 @@ Protect each `MoveNext` or awaited `MoveNextAsync`, then yield
 `Current` outside the catch. Dispose the reader outside the catch
 before entering the source handler. A failure on advancement reaches
 the handler. A failure from the caller closing the sequence propagates
-to that caller. The same rule applies when a pending join must catch
-the failure of a yielding protected prefix.
+to that caller.
 
 The local iterator's selector starts at zero for early sequence end.
-Fallthrough assigns one. An explicit exit to an enclosing loop or join
-sets its own code from two upward and ends that reader. After disposal,
-a caught fault takes priority. Otherwise resume the chosen exit in the
-outer scope. Use the current loop and join depths at the transfer,
-without inspecting already generated statements or rediscovering offers.
+Fallthrough assigns one. An explicit exit to an enclosing loop sets
+its own code from two upward and ends that reader. After disposal, a
+caught fault takes priority. Otherwise resume the chosen exit in the
+outer scope. Use the current loop depth at the transfer, without
+inspecting already generated statements or rediscovering offers.

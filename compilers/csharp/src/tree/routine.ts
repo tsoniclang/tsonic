@@ -77,7 +77,6 @@ export class Routine {
     elementBinding: boolean;
     unopened: uint32 | null;
     gated: boolean;
-    resumeOnClose: boolean;
     // C# takes a body for an iterator only when it contains a yield.
     yields: boolean;
     result: Type;
@@ -163,7 +162,6 @@ export class Routine {
         this.elementBinding = false;
         this.unopened = null;
         this.gated = false;
-        this.resumeOnClose = false;
         this.yields = false;
         this.attributes = [];
         this.captures = [];

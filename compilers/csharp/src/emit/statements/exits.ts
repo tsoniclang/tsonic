@@ -1,17 +1,8 @@
-import {
-    type Frame,
-    redirect,
-    FinalizerJoin,
-    acrossReader,
-    ReaderExit,
-    OpenReader,
-    jumpToJoin,
-} from "../frame/frame.js";
+import { type Frame, acrossReader, ReaderExit, OpenReader } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Departure,
     FinalizeAt,
-    Normal,
     Finish,
     ReturnResult,
     Raise,
@@ -19,12 +10,8 @@ import {
     type Use,
     type Outcome,
     Path,
-    type Arrival,
     type Event,
     Outcomes,
-    type Waiting,
-    BreakTo,
-    ContinueAt,
     type Suspension,
     type ItemDelivery,
 } from "@program/targets/control/events";
@@ -43,22 +30,17 @@ import {
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { rowCount, rowAt, type List } from "@platform/list";
 import { signalLeft, SequenceBody, AsyncSequence, signalCompleted, Task } from "@program/targets/control/bodies";
-import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
 
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
     enterCleanup(frame, source, departure, null);
-    arrive(frame, source, departure);
+    arrive(frame, departure);
 }
 
-export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): void {
+export function arrive(frame: mut<Frame>, transfer: Departure): void {
     const arrival = transfer.arrival;
-    if (is<FinalizeAt>(arrival) && is<Normal>(transfer.pending.reason)) {
-        redirect(frame, arrival, null, null, null);
-        return;
-    }
     if (!is<Finish>(arrival)) {
         // A local point resumes in its block. CLR protection owns handler and finally arrivals.
         return;
@@ -85,7 +67,7 @@ export function leaving(
     node: ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop | CloseBody,
     payload: uint32 | null,
     mode: string,
-): WrittenExit {
+): uint32 | null {
     const prefix = frame.routine.child();
     frame.routine.enter(prefix);
     if (is<ReturnValue<Use>>(node)) {
@@ -104,7 +86,6 @@ export function leaving(
         const local = binding === null ? null : frame.departureLocal(binding);
         let held = payload !== null && count > 1 ? holdResult(frame, local, payload, mode) : payload;
         let installed = false;
-        let redirected: uint32 = 0;
         for (let j: uint32 = 0; j < count; j += 1) {
             const group = rowAt(groups, j);
             const outcome: borrow<Outcome | null> = event.at(group.representative).left;
@@ -112,45 +93,29 @@ export function leaving(
             if (!is<Path>(outcome)) {
                 continue;
             }
-            const work = frame.routine.child();
-            frame.routine.enter(work);
-            enterCleanup(frame, source, outcome.transfer, null);
-            frame.routine.leave();
-            const destination = outcome.transfer.arrival;
-            const pending = outcome.transfer.pending;
-            const saved = pending.payload;
-            const arm = frame.routine.child();
-            frame.routine.enter(arm);
-            let jumps = false;
-            if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
-                const target = saved === null ? null : frame.homes.local(saved);
-                jumps = redirect(frame, destination, held, target, work);
-                const continuation: borrow<List<Arrival>> = outcome.transfer.continuation;
-                for (let k: uint32 = 0; !jumps && k < rowCount(continuation); k += 1) {
-                    const next = rowAt(continuation, k);
-                    if (is<FinalizeAt>(next)) {
-                        jumps = redirect(frame, next, held, target, work);
-                    }
-                }
-                if (!jumps && target !== null && held !== null && frame.pendingResults.contains(target)) {
-                    frame.routine.leave();
+            const transfer = outcome.transfer;
+            const saved = transfer.pending.payload;
+            if (
+                !installed &&
+                held !== null &&
+                saved !== null &&
+                is<FinalizeAt>(transfer.arrival) &&
+                is<ReturnResult>(transfer.pending.reason)
+            ) {
+                const target = frame.homes.local(saved);
+                if (frame.pendingResults.contains(target)) {
                     const previous = frame.type;
                     frame.type = frame.routine.variables[target].type;
                     const place = frame.add(new Reference(target));
                     frame.type = previous;
-                    if (!installed) {
-                        frame.emit(new Assign(place, held, "="));
-                        installed = true;
-                    }
+                    frame.emit(new Assign(place, held, "="));
+                    installed = true;
                     held = place;
-                    frame.routine.enter(arm);
                 }
             }
-            if (jumps) {
-                redirected += 1;
-            } else {
-                frame.routine.appendPrefix(work);
-            }
+            const arm = frame.routine.child();
+            frame.routine.enter(arm);
+            enterCleanup(frame, source, transfer, null);
             frame.routine.leave();
             frame.routine.enter(prefix);
             emitGroup(frame, event, group, count, arm);
@@ -159,24 +124,16 @@ export function leaving(
         if (binding !== null && shared !== null) {
             frame.homes.rebind(binding, shared);
         }
-        if (redirected !== 0 && redirected === count) {
-            frame.routine.appendPrefix(prefix);
-            if (count > 1) {
-                const invalid = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
-                frame.emit(new Throw(invalid));
-            }
-            return new WrittenExit(null, true);
-        }
         if (frame.routine.blocks[prefix].nodes.len() === 0) {
-            return new WrittenExit(held, false);
+            return held;
         }
         const result = held === null || count > 1 || installed ? held : holdResult(frame, local, held, mode);
         frame.routine.appendPrefix(prefix);
-        return new WrittenExit(result, false);
+        return result;
     }
     frame.routine.leave();
     frame.routine.appendPrefix(prefix);
-    return new WrittenExit(payload, false);
+    return payload;
 }
 
 // A failing end releases the value that leaves under the binding that the departure names. The binding gets a local
@@ -196,125 +153,6 @@ function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | n
 
 function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
     return local === null ? frame.hold(value, mode) : frame.declare(local, value);
-}
-
-export class WrittenExit implements ImplicitlyCopyable {
-    readonly value: uint32 | null;
-    readonly redirected: boolean;
-    constructor(value: uint32 | null, redirected: boolean) {
-        this.value = value;
-        this.redirected = redirected;
-    }
-}
-
-export function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
-    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
-    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
-    let selector: uint32 | null = null;
-    if (count > 1) {
-        const home = frame.temporary(new Type("uint"), "pending");
-        const zero = frame.add(new Syntax(["0U"], []));
-        frame.emit(new Declare(home, zero, false));
-        selector = home;
-    }
-    let join = new FinalizerJoin(last.position, frame.nextLabel, selector);
-    frame.nextLabel += 1;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const wait = waiting(entry, i);
-        const payload = wait.pending.payload;
-        if (!is<ReturnResult>(wait.pending.reason) || payload === null) {
-            continue;
-        }
-        const home = frame.homes.local(payload);
-        if (!join.results.insert(home)) {
-            continue;
-        }
-        let live = frame.pendingResults.contains(home);
-        for (const outer of frame.joins) {
-            if (outer.results.contains(home)) {
-                live = true;
-            }
-        }
-        if (!live) {
-            const outer = frame.type;
-            frame.type = frame.routine.variables[home].type;
-            const initial = frame.add(new DefaultValue());
-            frame.emit(new Declare(home, initial, false));
-            frame.type = outer;
-        }
-    }
-    frame.joins.push(move(join));
-}
-
-export function waiting(entry: Event, index: uint32): borrow<Waiting, entry> {
-    return rowAt(entry.at(index).context.waiting, 0);
-}
-
-export function finishJoin(
-    frame: mut<Frame>,
-    source: Source,
-    join: FinalizerJoin,
-    entry: Event,
-    fault: uint32 | null,
-): void {
-    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
-    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
-    const selector = join.selector;
-    let normal = false;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const wait = waiting(entry, i);
-        if (is<Normal>(wait.pending.reason)) {
-            normal = true;
-            continue;
-        }
-        if (selector === null) {
-            resumeWaiting(frame, source, wait, fault);
-            return;
-        }
-        const subject = frame.add(new Reference(selector));
-        const condition = frame.add(new Syntax(["", ` == ${i}U`], [subject]));
-        const block = frame.routine.child();
-        frame.routine.enter(block);
-        resumeWaiting(frame, source, wait, fault);
-        frame.routine.leave();
-        frame.emit(new If(condition, block, null));
-    }
-    if (!normal) {
-        const invalid = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
-        frame.emit(new Throw(invalid));
-    }
-}
-
-function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
-    const reason = pending.pending.reason;
-    const slot = pending.pending.payload;
-    const home = slot === null ? null : frame.homes.local(slot);
-    const result = home === null ? null : frame.add(new Reference(home));
-    for (let i: uint32 = 0; !is<Raise>(reason) && i < rowCount(pending.resume); i += 1) {
-        const next = rowAt(pending.resume, i);
-        if (is<FinalizeAt>(next)) {
-            const prefix = frame.routine.child();
-            if (redirect(frame, next, result, home, prefix)) {
-                return;
-            }
-        }
-    }
-    if (is<ReturnResult>(reason)) {
-        if (is<SequenceBody | AsyncSequence>(source.body.form)) {
-            frame.emit(new Yield(null));
-        } else {
-            frame.emit(new Return(result, !frame.routine.result.refReturn.isEmpty()));
-        }
-    } else if (is<BreakTo>(reason)) {
-        loopExit(frame, reason.loop, true);
-    } else if (is<ContinueAt>(reason)) {
-        loopExit(frame, reason.loop, false);
-    } else if (is<Closing>(reason)) {
-        frame.emit(new Yield(null));
-    } else if (is<Raise>(reason) && fault !== null) {
-        const error = frame.add(new Reference(fault));
-        frame.emit(new Throw(error));
-    }
 }
 
 export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
@@ -402,7 +240,7 @@ export function reservePending(frame: mut<Frame>, source: Source, last: Statemen
     const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
     const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const wait = waiting(entry, i);
+        const wait = rowAt(entry.at(i).context.waiting, 0);
         const payload = wait.pending.payload;
         if (payload === null || !is<ReturnResult>(wait.pending.reason) || !wait.pending.mode.owned()) {
             continue;
@@ -415,25 +253,17 @@ export function reservePending(frame: mut<Frame>, source: Source, last: Statemen
         if (!frame.pendingResults.insert(local)) {
             continue;
         }
-        let declared = false;
-        for (const join of frame.joins) {
-            if (join.results.contains(local)) {
-                declared = true;
-            }
-        }
-        if (!declared) {
-            const outer = frame.type;
-            frame.type = type;
-            const initial = frame.add(new DefaultValue());
-            frame.emit(new Declare(local, initial, false));
-            frame.type = outer;
-        }
+        const outer = frame.type;
+        frame.type = type;
+        const initial = frame.add(new DefaultValue());
+        frame.emit(new Declare(local, initial, false));
+        frame.type = outer;
     }
 }
 
 export function openReader(frame: mut<Frame>): void {
     const selector = frame.temporary(new Type("uint"), "departure");
-    frame.readers.push(new OpenReader(selector, frame.loops.len(), frame.joins.len()));
+    frame.readers.push(new OpenReader(selector, frame.loops.len()));
 }
 
 export function closeReader(frame: mut<Frame>): Reader {
@@ -448,12 +278,7 @@ export function closeReader(frame: mut<Frame>): Reader {
         const exit = reader.exits[i];
         const branch = frame.routine.child();
         frame.routine.enter(branch);
-        const loop = exit.loop;
-        if (loop === null) {
-            jumpToJoin(frame, exit.position);
-        } else {
-            loopExit(frame, loop, exit.breaking);
-        }
+        loopExit(frame, exit.loop, exit.breaking);
         frame.routine.leave();
         const test = frame.add(new Syntax(["", ` == ${i + 2}U`], [selector]));
         frame.emit(new If(test, branch, null));

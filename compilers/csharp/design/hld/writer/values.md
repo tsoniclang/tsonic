@@ -90,19 +90,19 @@ call. The test executor used by a public export must itself be public.
 
 On a reachable sequence exit use the projected entry once. Where
 `Event.resumesWaiting` holds, execute the completed entry, including
-residual ends after resumption. Leave the pending transfer to the CLR
-or its explicit join. Other completions retain their selected paths.
+residual ends after resumption. Leave the pending transfer to the CLR.
+Other completions retain their selected paths.
 For local work on a multi-row event ask `Cleanup.nativeGroups`. Only
 one group permits using its representative without a selector. For
 different work use the innermost `Waiting.entry` of each original
-row at this event. While constructing a finalizer, keep its identity
-on a stack distinct from the stack of joins awaiting control.
+row at this event. While constructing a finalizer, push its identity
+on the active finalizer stack.
 The selector applies equally to a nested block, a failed call,
 a replacement, a bounds check, a loop exit and the final fallthrough.
 A completed departure can enter a second finalizer even if its
-own cleanup is empty. Carry its selector before skipping empty work. In either form
-the original pending transfer retains its own wait and close chains.
-A representative never selects the continuation of an explicit join.
+own cleanup is empty. Carry its selector before skipping empty work.
+The original pending transfer retains its own wait and close chains.
+A representative never selects a different waiting context.
 
 At a return, save its evaluated payload before executing the selected
 `Install` and `Leave` events in order. The former can arm the guard
@@ -110,15 +110,14 @@ that releases this payload if an error in a finalizer replaces the
 pending return.
 On `resumesWaiting`, emit only local work from the completed entry.
 For distinct native groups keep the checked indices in each group.
-Match each member by its own `Waiting.entry` at this finalizer. The
-explicit form already has that selector. For the native form construct
-the finalizer block first, so a selector is declared only if a group
-has residual statements after CLR scope protection. At each actual
-departure record the corresponding `FinalizeAt.context` (including
-later destinations in the supplied continuation). Leave the reason,
-payload and native finally execution with the CLR. Select at the
-event and run the matching group’s work once. Never choose by ordinal
-of a jump, payload type or inferred reason.
+Match each member by its own `Waiting.entry` at this finalizer.
+Construct the finalizer block first, so a selector is declared only if
+a group has residual statements after CLR scope protection. At each
+actual departure record the corresponding `FinalizeAt.context`
+(including later destinations in the supplied continuation). Leave the
+reason, payload and native finally execution with the CLR. Select at
+the event and run the matching group’s work once. Never choose by
+ordinal of a jump, payload type or inferred reason.
 
 `installField` and `installGroup` take `Construct.receiver` itself.
 Its binding distinguishes a fixed array backed by a block from a

@@ -1,5 +1,12 @@
 import { IdList } from "../../base/identity/list.js";
-import { issueBODY01, issueBODY02, issueFIELD07, issueFINALLY01, issueSWITCH03 } from "../../diagnostics/codes.js";
+import {
+    issueBODY01,
+    issueBODY02,
+    issueFIELD07,
+    issueFINALLY01,
+    issueFINALLY02,
+    issueSWITCH03,
+} from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -623,6 +630,11 @@ class Checker {
             const result = thrown(context, this.rows, node, data, reports);
             leave(context, routeError, site, reports);
             return result;
+        }
+        if (this.finalizerDepth !== null && (data.role.same(evaluateYield) || data.role.same(evaluateRelay))) {
+            const site = context.bindings.syntax().span(node);
+            reports.report(Finding.plain(issueFINALLY02, site, null));
+            return null;
         }
         if (data.role.same(evaluateYield)) {
             return this.yielded(context, node, data, reports);

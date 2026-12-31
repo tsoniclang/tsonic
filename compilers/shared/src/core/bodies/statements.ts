@@ -439,12 +439,10 @@ export class Handler implements ImplicitlyCopyable {
 export class ProtectedOffers implements ImplicitlyCopyable {
     readonly body: boolean;
     readonly handler: boolean;
-    readonly finalizer: boolean;
 
-    constructor(body: boolean, handler: boolean, finalizer: boolean) {
+    constructor(body: boolean, handler: boolean) {
         this.body = body;
         this.handler = handler;
-        this.finalizer = finalizer;
     }
 }
 

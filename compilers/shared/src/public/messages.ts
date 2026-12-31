@@ -313,6 +313,9 @@ function groupL(code: string): string {
     if (code === "FINALLY01") {
         return "A return, break or continue cannot leave a finally block.";
     }
+    if (code === "FINALLY02") {
+        return "A finally block cannot yield a value.";
+    }
     if (code === "LOOP01") {
         return "This jump has no enclosing loop in the current function.";
     }

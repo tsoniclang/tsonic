@@ -93,9 +93,7 @@ export class Homes {
         if (is<SequenceBody | AsyncSequence>(body.form)) {
             routine.taken.insert("Produce");
             routine.taken.insert("Interrupted");
-            routine.taken.insert("CloseCurrent");
             routine.taken.insert("CloseUnopened");
-            routine.taken.insert("__resumeClose");
         }
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const id = new BindingRef(body.owner, i);

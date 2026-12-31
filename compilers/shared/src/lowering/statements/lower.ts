@@ -552,7 +552,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     const finalizer = last === null ? null : frame.occurrences.branch();
     const after = frame.builder.point(new Complete());
     const parts = new ProtectedParts(protectedBody, rescue, finalizer);
-    const offers = new ProtectedOffers(false, false, false);
+    const offers = new ProtectedOffers(false, false);
     frame.occurrences.endStatement(frame.builder, new Protected(parts, offers, after));
 }
 

@@ -113,19 +113,22 @@ its actual successor. The encompassing scope keeps its own form.
 ## Protected transfers
 
 Use CLR return, break, continue, rethrow and finally whenever they
-execute the given arrival and continuation. A pending return displaced
-by a failed end may itself have a duty. A source finalizer cannot
-return, break or continue out of it, including on unreachable code. An
-error or throwing call in the finalizer replaces the pending return,
-break or continue and ends a displaced return owner at its residual
-entry. A locally handled error preserves the outer transfer. An await
-in a finalizer uses the ordinary CLR suspension. A yield in a finalizer
-uses the explicit join because C# forbids yielding in finally. When CLR
-cannot express the selected error loss directly, save the typed result
-or fault and only the necessary reason distinctions. Leave the protected
-block, run the source finalizer once and dispatch the surviving reason
-outside it. Consult the matching `Context.waiting` entry and `closing`
-stack for inner exits. An escaping error executes its exact loss and
-residual work before delivery. Preserve the original exception and site
-when forwarding an unchanged failure. No result, error or transfer is
-boxed to carry it through this join.
+execute the given arrival and continuation. Every source finalizer is
+a native CLR `try/finally`. A pending return displaced by a failed end
+may itself have a duty. A source finalizer cannot return, break or
+continue out of it, including on unreachable code. A yield in a
+finalizer is refused unless it belongs to another function, even on
+unreachable code. An error or throwing call in the finalizer replaces
+the pending return, break
+or continue and ends a displaced return owner at its residual entry. A
+locally handled error preserves the outer transfer. An await in a
+finalizer uses the ordinary CLR suspension under CLOSE01. When the
+selected residual work after the finalizer differs by incoming reason,
+save the typed result or fault and only the necessary reason
+distinctions. Keep the pending transfer and the native finally with
+the CLR, select the native waiting context at the event and run its
+residual work once. Consult the matching `Context.waiting` entry and
+`closing` stack for inner exits. An escaping error executes its exact
+loss and residual work before delivery. Preserve the original exception
+and site when forwarding an unchanged failure. No result, error or
+transfer is boxed to carry it through this selection.

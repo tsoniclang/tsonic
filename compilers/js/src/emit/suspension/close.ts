@@ -3,12 +3,9 @@ import { signalClosed as closed } from "@program/targets/control/bodies";
 import { writeSignal } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { Binding } from "../../tree/binding.js";
-import type { Block } from "../../tree/block.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { Assign } from "../../tree/expression.js";
-import { operatorOr } from "../../tree/operator.js";
-import { Caught, Constant, If, Protect, Raise } from "../../tree/statement.js";
-import { binary, reference } from "../frame/expression.js";
+import { If, Raise } from "../../tree/statement.js";
+import { reference } from "../frame/expression.js";
 import type { mut } from "@platform/core";
 import type { Suspension } from "@program/targets/control/events";
 import { eventAt } from "../frame/events.js";
@@ -49,32 +46,4 @@ export function bypassClosed(frame: mut<Frame>, caught: Id<Binding>): void {
     const items = frame.leave();
     const block = frame.link.tree.block(items);
     frame.statement(new If(closing, block, null));
-}
-
-export function preserveClose(frame: mut<Frame>, body: Block): Block {
-    const flag = frame.closing;
-    if (flag === null) {
-        return body;
-    }
-    const previous = frame.link.tree.bindings.add(new Binding("wasClosing"));
-    const error = frame.link.tree.bindings.add(new Binding("error"));
-    const current = reference(frame.link.tree, flag);
-    const saved = reference(frame.link.tree, previous);
-    const no = frame.link.tree.addExpression(new TruthLiteral(false));
-    const clear = frame.link.tree.addExpression(new Assign(current, no));
-    const either = binary(frame.link.tree, operatorOr, current, saved);
-    const restore = frame.link.tree.addExpression(new Assign(current, either));
-    frame.enter();
-    frame.statement(new Constant(previous, current));
-    frame.effect(clear);
-    frame.enter();
-    frame.effect(restore);
-    const raised = reference(frame.link.tree, error);
-    frame.statement(new Raise(raised));
-    const caught = frame.leave();
-    const handler = frame.link.tree.block(caught);
-    frame.statement(new Protect(body, new Caught(error, handler, null)));
-    frame.effect(restore);
-    const wrapped = frame.leave();
-    return frame.link.tree.block(wrapped);
 }

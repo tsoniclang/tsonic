@@ -455,7 +455,6 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         const offers = new ProtectedOffers(
             exits.offers(op.body),
             exits.offers(op.handler === null ? null : op.handler.body),
-            exits.offers(op.finalizer),
         );
         return new Protected(parts, offers, view.point(op.after));
     }
