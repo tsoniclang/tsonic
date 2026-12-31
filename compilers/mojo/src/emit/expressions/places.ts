@@ -31,7 +31,7 @@ import {
     Literal,
     ThroughLoan,
 } from "@core/bodies/expressions";
-import type { Invocation, Storage, Target } from "@program/targets/control/bodies";
+import { Callable, type Invocation, type Storage, type Target } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { copiedArm, lentValue } from "../values/arm.js";
