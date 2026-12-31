@@ -2,7 +2,7 @@ import { concat } from "../platform/format.js";
 import { type Remap, Load, Binary, Field, Variable, Truth } from "../tree/expression.js";
 import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
-import { Branch, Group, type CheckedPayload, type ConditionChain } from "../tree/statement.js";
+import { Branch, Group, type ConditionChain } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
 import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -27,12 +27,14 @@ export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>
 
 // A closure can read the selected field. A block or call may also have
 // an exit belonging to the surrounding function, so keep those in a match.
-function optionalPredicate(
-    tree: Tree,
-    payload: CheckedPayload,
-    present: Id<Expression>,
-    absent: Id<Expression>,
-): Id<Expression> | null {
+export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | null {
+    const yes = row.yes;
+    const payload = tree.checkedPayload(row.test);
+    if (yes === null || payload === null || tree.otherPayload(row.test) !== null || tree.chain(row.test) !== null) {
+        return null;
+    }
+    const present = payload.taken ? yes : row.no;
+    const absent = payload.taken ? row.no : yes;
     if (payload.tag !== null || !tree.reference(payload.name)) {
         return null;
     }
@@ -95,7 +97,7 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
             const other = tree.otherPayload(row.test);
             const present = payload.taken ? yes : row.no;
             const absent = payload.taken ? row.no : yes;
-            const receiver = other === null ? optionalPredicate(tree, payload, present, absent) : null;
+            const receiver = optionalPredicate(tree, row);
             if (receiver !== null) {
                 render(out, tree, receiver, true);
                 out.text(".as_ref().is_some_and(|");

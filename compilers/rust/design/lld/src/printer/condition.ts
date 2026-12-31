@@ -51,3 +51,8 @@ export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: P
 export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>, reference: boolean): Id<Expression> {
     design();
 }
+
+/** [lld] Supply the receiver only when the conditional prints as a field predicate. Use the same selection for precedence and spelling. */
+export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | null {
+    design();
+}

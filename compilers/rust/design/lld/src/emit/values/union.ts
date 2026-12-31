@@ -10,6 +10,7 @@
  * An input supplied by address reads the stored enum place and selects its owned variant spelling. All other union loans retain the view representation.
  * A direct call returning a complete address provides the place of its owned enumeration, with the same tags as a stored owner. Read the actual result before widening or narrowing.
  * Consult the emitted binding form for a lent initializer. Keep its shared address distinct from a view that lends only payloads.
+ * When an immediate second remap only renames every possible output tag, compose it with the first. Match the full intermediate variant including optionality. Retain the first source, payload action, borrowing and excluded arms. Never bypass a saved result.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

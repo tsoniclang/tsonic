@@ -1,4 +1,5 @@
 /** [lld]
+ * A conditional printed as a method predicate has postfix precedence. Group actual matches as before.
  * Use native prefix precedence for logical negation. Delimit conjunctions within a disjunction. A comparison with a typed peer fixes the integer literal type on either side.
  * Pass an existing read loan directly for the address of its safely dereferenced payload.
  * Call the selected inherent method on its first operand. Rust supplies the reborrow. Keep qualified paths for consuming trait collisions with a borrowed receiver, and for jointly unpacked receivers.

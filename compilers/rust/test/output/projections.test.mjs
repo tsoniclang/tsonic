@@ -569,15 +569,15 @@ export function run(text:string):boolean{
 test("a borrowed optional predicate reads its field only on presence and keeps other fallbacks", () => {
     const { body, project } = example(`
         type Flag={once:boolean};
-        function active(x:Flag|null):boolean {return x!==null ? x.once : false;}
+        function active(x:Flag|null,always:boolean):boolean {return always || (x!==null ? x.once : false);}
         function otherwise(x:Flag|null):boolean {return x===null ? true : x.once;}
         export function run():boolean {
             const f:Flag={once:true};
             const g:Flag={once:false};
-            return active(f) && !active(g) && !active(null) && otherwise(null) && !otherwise(g);
+            return active(f,false) && !active(g,false) && !active(null,false) && active(null,true) && otherwise(null) && !otherwise(g);
         }
     `);
-    assert.match(body, /\.as_ref\(\)\.is_some_and\(\|(\w+)\| \1\.once\)/);
+    assert.match(body, /always \|\| x\.as_ref\(\)\.is_some_and\(\|(\w+)\| \1\.once\)/);
     assert.match(body, /None => true/);
     checkClient(project, "assert!(library::run());");
 });
@@ -607,4 +607,68 @@ test("private reads of small Copy records use values unless their address escape
     assert.match(body, /fn borrowed[^\n]*\(key: &[^)]*Key\) -> &/);
     assert.match(body, /fn first\(wide: &Wide\)/);
     checkClient(project, "assert_eq!(library::run(7),7);");
+});
+
+test("consecutive changes of union tags keep the initial exclusions and copy only once", () => {
+    const { body, project } = example(`
+        type Left={name:string};
+        type Right={count:int32};
+        type Other={value:boolean};
+        function narrow(x:Left|Right|null):Left|Other|null {
+            if(x===null || is<Left>(x)){return x;}
+            return null;
+        }
+        export function run(n:int32):boolean{
+            const l:Left={name:"name"};
+            const r:Right={count:n};
+            const value=narrow(n===0?null:n===1?l:r);
+            return value!==null && is<Left>(value) && value.name==="name";
+        }
+    `);
+    const fn = body.match(/fn narrow\([^]*?\n\}/)[0];
+    assert.doesNotMatch(fn, /match\s+match/);
+    assert.match(fn, /None => None/);
+    assert.match(fn, /unreachable!\("excluded union arm"\)/);
+    assert.equal((fn.match(/\.clone\(\)/g) ?? []).length, 1);
+    checkClient(project, "assert!(!library::run(0));assert!(library::run(1));assert!(!library::run(2));");
+});
+
+test("an already staged replacement survives the old end without a second local", () => {
+    const { body, project } = example(`
+        import { drop } from "lang:classes";
+        import { UnsafeCell, enclose, access, inspect } from "lang:cell";
+        import { unsafe } from "lang:unsafe";
+        class Trace {
+            digits:UnsafeCell<int32>;
+            constructor(){this.digits=enclose<int32>(0);}
+            add(n:int32):void {
+                let d:mut<int32> = unsafe(()=>access(this.digits));
+                d=d*10+n;
+            }
+            value():int32{return unsafe(()=>inspect(this.digits));}
+        }
+        class Item {
+            trace:borrow<Trace,trace>;
+            id:int32;
+            constructor(trace:Trace,id:int32){this.trace=trace;this.id=id;}
+            @drop close(this:mut<Item>):void{this.trace.add(this.id);}
+        }
+        function item(trace:Trace,fail:boolean):origins<Item,trace>{
+            trace.add(2);
+            if(fail){throw new Error("stop");}
+            return new Item(trace,3);
+        }
+        export function run(fail:boolean):int32{
+            const log=new Trace();
+            try{
+                let current=new Item(log,1);
+                current=item(log,fail);
+                log.add(4);
+            }catch(e){log.add(5);}
+            return log.value();
+        }
+    `);
+    const fn = body.match(/fn run\([^]*?\n\}/)[0];
+    assert.doesNotMatch(fn, /let (\w+) = match [^;]*item\([^]*?\n\s*\};\s*let \w+ = \1;/);
+    checkClient(project, "assert_eq!(library::run(false)?,2143);assert_eq!(library::run(true)?,215);");
 });

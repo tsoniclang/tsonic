@@ -1,5 +1,5 @@
 import { argumentsOf } from "./types.js";
-import { conditional, remap } from "./condition.js";
+import { conditional, optionalPredicate, remap } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -304,7 +304,8 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
     const grouped =
         (is<Matches>(row) && is<boolean>(row.tags)) ||
         (is<Instruction>(row) && instructionCast(row)) ||
-        is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
+        is<Cast | Minus | Remap | Fallible | TailValue>(row) ||
+        (is<IfValue>(row) && optionalPredicate(tree, row) === null) ||
         (is<Extract>(row) && row.consume) ||
         (is<Binary>(row) && !row.operator.method && row.operator.level() < level);
     if (grouped) {
@@ -356,7 +357,8 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
         return out.text(numberText(row, true));
     }
     const grouped =
-        is<Payload | Extract | Common | Address | Load | IfValue | Cast | Minus | Remap>(row) ||
+        is<Payload | Extract | Common | Address | Load | Cast | Minus | Remap>(row) ||
+        (is<IfValue>(row) && optionalPredicate(tree, row) === null) ||
         (is<Field>(row) && row.structure !== null && new ArmPrinter(expression).reaches(tree, id)) ||
         (is<Binary>(row) && !row.operator.method);
     if (grouped) {

@@ -375,6 +375,34 @@ function contains(program: Program, union: TypeId, arm: TypeId): boolean {
     return false;
 }
 
+// A second, total tag change does not need the intermediate enum.
+// Keep the first match's payload operations and its exact domain.
+function retag(tree: mut<Tree>, first: Remap, next: Remap): Remap | null {
+    if (next.reference) {
+        return null;
+    }
+    let maps = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < first.mappings.count; i += 1) {
+        const before = tree.mappings.at(tree.mappings.item(first.mappings, i));
+        let target: VariantPath | null = null;
+        for (let j: uint32 = 0; j < next.mappings.count; j += 1) {
+            const after = tree.mappings.at(tree.mappings.item(next.mappings, j));
+            if (before.target.path === after.source.path && before.target.optional === after.source.optional) {
+                if (after.action !== "same") {
+                    return null;
+                }
+                target = after.target;
+                break;
+            }
+        }
+        if (target === null) {
+            return null;
+        }
+        maps.append(tree.mappings.add(new Mapping(before.source, target, before.action)));
+    }
+    return new Remap(first.value, tree.mappings.run(maps), first.reference, first.partial);
+}
+
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
 export function convertUnion(
@@ -487,6 +515,13 @@ export function convertUnion(
         maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
     }
     const mapping = new Remap(origin, frame.tree.mappings.run(maps), reference, partial);
+    const before = frame.tree.expressionAt(origin);
+    if (is<Remap>(before)) {
+        const direct = retag(frame.tree, before, mapping);
+        if (direct !== null) {
+            return frame.expression(direct);
+        }
+    }
     return frame.expression(mapping);
 }
 
