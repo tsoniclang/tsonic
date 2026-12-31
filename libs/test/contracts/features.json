@@ -178,7 +178,7 @@
         "entry": "threads/slot-release.ts",
         "expect": "pass",
         "timeoutMs": 15000,
-        "js": "SEND01",
+        "js": "JS_PROVIDER",
         "stdout": "retired\n"
     },
     {

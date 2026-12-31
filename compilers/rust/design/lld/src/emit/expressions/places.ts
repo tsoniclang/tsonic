@@ -49,7 +49,7 @@ export function indexedPlace(
     design();
 }
 
-/** [lld] Use the occupancy slot for a guarded local, reserved save, movable capture or separated field. A field supplies its native name directly. An end or move takes the owner, a loan projects in place. A conditional move of an enclosing loan holder empties its local with a direct assignment. */
+/** [lld] Use the occupancy slot for a guarded local, reserved save, movable capture or separated field. A field supplies its native name directly. An end or move takes the owner, a loan projects in place. Take the value at the move. The invocation owns any later explicit vacancy. */
 export function ownerValue(
     frame: mut<Frame>,
     root: BindingRef | Id<Binding>,

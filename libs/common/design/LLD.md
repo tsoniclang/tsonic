@@ -1693,14 +1693,20 @@ When a record names companion files, copy only the selected target's files
 under their indicated names in `src`. Select the corresponding SDK or
 crate references as in the target's other applications. A passed program
 must exit successfully with empty output unless the record specifies
-exact stdout. In slot-release the two final releases share an atomic
-counter. Only the second writes one line through the standard output
-stream. This checks both releases after the caller has returned without
-opening a new slot during shutdown. A diagnostic must be reported
+exact stdout. In slot-release, two joined threads must have
+released their thread owners before the joining caller checks both counts.
+Give each thread its own counter so an early exit of one thread cannot
+change the other thread’s live-owner check.
+Use a permanent process slot as a negative control. Its destructor would
+change the count seen by the executor owner. Only the executor retirement
+may write the expected line, after the caller has returned. This uses the
+standard output stream without opening another slot at shutdown.
+A diagnostic must be reported
 at compilation. Check any required hint as well. A missing JavaScript provider
-gives JS_PROVIDER when the program passes shared checks. On JavaScript the
-process slot in slot-release fails SEND01 first. Its cleanup calls a host
-stream operation with no transfer guarantee. Run the non-cancelling queue
+gives JS_PROVIDER when the program passes shared checks. The process owner in
+slot-release touches only the atomic. The test needs a thread provider
+and the process control detects a premature release before the executor
+writes its line. Run the non-cancelling queue
 checks in channel-queue on every target. The cancellation races in
 channel-async and channel-drops require ordinary release of an owned task,
 which JavaScript rejects with JS_ASYNC01.

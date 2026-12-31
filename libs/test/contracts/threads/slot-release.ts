@@ -16,21 +16,19 @@ class Local {
 }
 
 class Resident {
-    readonly bit: uint32;
     private readonly retired: Arc<Atomic<uint32>>;
-    constructor(bit: uint32, retired: owned<Arc<Atomic<uint32>>>) {
-        this.bit = bit;
+    constructor(retired: owned<Arc<Atomic<uint32>>>) {
         this.retired = move(retired);
     }
 
     @drop
     release(this: mut<Resident>): void {
         // A lost release leaves the transcript incomplete. Do not open a console slot here.
-        const old = this.retired.value.fetchAdd(this.bit);
+        const old = this.retired.value.fetchAdd(1);
         try {
-            if (old + this.bit === 3) {
+            if (old === 0) {
                 stdout().write("retired\n");
-            } else if (old !== 0) {
+            } else {
                 stdout().write("duplicate\n");
             }
         } catch {
@@ -68,27 +66,28 @@ function child(count: Arc<Atomic<uint32>>): void {
 }
 
 export function main(): void {
-    const drops = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
-    const a = drops.clone();
-    const b = drops.clone();
+    const left = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const right = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const a = left.clone();
+    const b = right.clone();
     const first = spawn(() => child(a));
     const second = spawn(() => child(b));
     move(first).join();
     move(second).join();
-    if (drops.value.load() !== 2) {
+    if (left.value.load() !== 1 || right.value.load() !== 1) {
         throw new Error("thread slot survived join");
     }
 
     const retired = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     const proc = retired.clone();
     const loop = retired.clone();
-    slot<Resident>(
+    slot<Local>(
         process,
-        move(() => new Resident(1, proc.clone())),
+        move(() => new Local(proc.clone())),
     );
     slot<Resident>(
         executor,
-        move(() => new Resident(2, loop.clone())),
+        move(() => new Resident(loop.clone())),
     );
     if (retired.value.load() !== 0) {
         throw new Error("lifetime ended with the local handle");

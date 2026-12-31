@@ -27,7 +27,7 @@ export function handoff(
     design();
 }
 
-/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use the declaration ABI for direct, uniform and requirement calls. Leave the selected failure edge and task admission to rawCall. */
+/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use the declaration ABI for direct, uniform and requirement calls. Leave the selected failure edge and task admission to rawCall. When an input consumes a guarded outer loan holder, keep the invocation result and clear the now empty input slot before routing either outcome. */
 export function invoke(
     frame: mut<Frame>,
     page: Source,
