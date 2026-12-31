@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import { createList, type List } from "@platform/list";
 import { Comments } from "./comments.js";
 import { Arena } from "@base/identity/arena";
@@ -128,7 +129,7 @@ export class Tree {
     form(id: Id<Expression>): NativeForm {
         return this.forms.at(new Id<NativeForm>(id.position));
     }
-    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
+    addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
         const literal =
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
@@ -150,10 +151,10 @@ export class Tree {
         }
         const contextual = literal || is<ListLiteral>(row) || text;
         this.forms.add(new NativeForm(literal, contextual, text, new PlaceForm(followed, lent, projection)));
-        return this.expressions.add(row);
+        return this.expressions.add(move(row));
     }
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
-        return this.statements.add(statement);
+    addStatement(this: mut<Tree>, statement: owned<Statement>): Id<Statement> {
+        return this.statements.add(move(statement));
     }
 
     statementAt(id: Id<Statement>): Statement {

@@ -1,3 +1,5 @@
+import type { owned } from "@platform/core";
+/** [lld] Accept a row by value for insertion and transfer it into the arena. Reading a row still borrows it. */
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -12,7 +14,7 @@ export class Rows<Row extends ImplicitlyCopyable> {
     count(): uint32 {
         design();
     }
-    add(this: mut<Rows<Row>>, row: Row): Id<Row> {
+    add(this: mut<Rows<Row>>, row: owned<Row>): Id<Row> {
         design();
     }
     at(id: Id<Row>): origins<Row, this> {

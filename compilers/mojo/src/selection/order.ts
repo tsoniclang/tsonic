@@ -76,11 +76,14 @@ export class Order {
     refilled: Uint32Vector;
     // The owner of every field that leaves.
     moves: Uint32Vector;
+    movedFields: Uint32Vector;
+    // Binding, first field (or a whole replacement), order.
+    writes: Uint32Vector;
     // Types made from fields, opened by a whole transfer, or supplied as a zero on device.
     assemblies: Uint32Vector;
     transfers: Uint32Vector;
     zeros: Uint32Vector;
-    // Statement, owner, start, and one if the statement itself moves the field.
+    // Statement, owner, start, direct move, first field.
     sites: Uint32Vector;
     // Statement, first and last order of each loop.
     loops: Uint32Vector;
@@ -114,6 +117,8 @@ export class Order {
         this.whole = zeros(count);
         this.refilled = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
+        this.movedFields = new Uint32Vector(0xffff_ffff);
+        this.writes = new Uint32Vector(0xffff_ffff);
         this.assemblies = new Uint32Vector(0xffff_ffff);
         this.transfers = new Uint32Vector(0xffff_ffff);
         this.zeros = new Uint32Vector(0xffff_ffff);
@@ -284,15 +289,17 @@ function visit(body: SelectedBody, walk: mut<Order>, id: StatementRef): void {
     }
     for (let i = before; i < walk.moves.count(); i += 1) {
         const owner = walk.moves.at(i);
+        const field = walk.movedFields.at(i);
         let known = walk.declared.at(owner) >= start;
         for (let j = before; j < i && !known; j += 1) {
-            known = walk.moves.at(j) === owner;
+            known = walk.moves.at(j) === owner && walk.movedFields.at(j) === field;
         }
         if (!known) {
             walk.sites.append(id.position);
             walk.sites.append(owner);
             walk.sites.append(start);
             walk.sites.append(i < own && walk.whole.at(owner) < start ? 1 : 0);
+            walk.sites.append(field);
         }
     }
 }
@@ -429,6 +436,16 @@ function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
         walk.refilled.replace(place.root.position, walk.order);
+        let field: uint32 = 0xffff_ffff;
+        if (rowCount(place.path) > 0) {
+            const step = rowAt(place.path, 0);
+            if (is<FieldPath>(step)) {
+                field = step.index;
+            }
+        }
+        walk.writes.append(place.root.position);
+        walk.writes.append(field);
+        walk.writes.append(walk.order);
     }
 }
 
@@ -470,15 +487,37 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const place: borrow<Location | null> = row.place;
     if (is<MoveValue>(input.access) && place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
-        const depth = rowCount(place.path);
-        if (
-            (depth === 1 || (depth === 2 && is<ArmPath>(rowAt(place.path, 1)))) &&
-            is<FieldPath>(rowAt(place.path, 0))
-        ) {
-            walk.moves.append(place.root.position);
-        }
+        fieldMove(walk, place, place.root.position);
     }
     operands(body, walk, input.expression, node);
+}
+
+// A selected alternative consumes its union. Only fields can have intermediate record homes.
+function fieldMove(walk: mut<Order>, place: Location, owner: uint32): void {
+    let depth = rowCount(place.path);
+    if (depth > 0 && is<ArmPath>(rowAt(place.path, depth - 1))) {
+        depth -= 1;
+    }
+    if (depth === 0) {
+        return;
+    }
+    for (let i: uint32 = 0; i < depth; i += 1) {
+        if (!is<FieldPath>(rowAt(place.path, i))) {
+            return;
+        }
+    }
+    for (let i: uint32 = 0; i < depth; i += 1) {
+        const step = rowAt(place.path, i);
+        if (is<FieldPath>(step)) {
+            if (i === 0) {
+                walk.moves.append(owner);
+                walk.movedFields.append(step.index);
+            }
+            if (i + 1 < depth) {
+                walk.transfers.append(step.type.position);
+            }
+        }
+    }
 }
 
 function operands(

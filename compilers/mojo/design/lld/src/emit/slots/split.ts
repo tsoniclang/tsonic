@@ -1,3 +1,4 @@
+/** [lld] Never split an owner with a whole end hook. Bind all siblings before any possibly failing operation. Use the field homes for the selected cleanup in its original order, even when a sibling has been refilled. */
 /** [lld] Consult the same selected order at the split and at the first whole use. */
 /** [lld]
  * Owns: Taking a record apart before one of its fields leaves for good, and the variables of the fields that are there on some ways only.
@@ -14,8 +15,8 @@ import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] Split a followed record once into the same field homes for a statement or a just-evaluated projection base. Only the latter can split a fresh saved result, since its home does not exist on entry to the statement. */
-export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
+/** [lld] Resolve a checked permanent transfer from a named or freshly saved record, splitting each nested field only as needed. Return its actual final home, or null for an unsplit place. */
+export function splitPath(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId | null {
     design();
 }
 

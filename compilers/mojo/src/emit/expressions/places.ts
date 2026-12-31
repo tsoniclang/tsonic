@@ -88,7 +88,10 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const step = rowAt(place.path, i);
         if (is<FieldPath>(step)) {
-            const part = i === 0 && is<BindingRef>(root) ? frame.unfinished(root, step.index) : null;
+            const part =
+                i === 0 && is<BindingRef>(root)
+                    ? frame.unfinished(root, step.index)
+                    : frame.unfinished(selected, step.index);
             selected = part ?? projectField(frame, type, step.index, selected);
             if (!reading.program.types.kind(type).same(kindArray) && !reading.program.types.kind(type).same(kindList)) {
                 const mode = fieldAt(reading.program, type, step.index).content;

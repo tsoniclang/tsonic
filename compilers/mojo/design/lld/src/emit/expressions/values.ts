@@ -1,3 +1,4 @@
+/** [lld] Select a nested field from its own home if its parent has been split. A move with an owned field path opens the necessary intermediate records once, from the outside in. */
 /** [lld] A permanent move from a saved expression result splits its owned record after evaluating the base and before selecting its field. Use the same field homes as for a named local. Keep field reads and refilled places intact. */
 /** [lld] Include the frame representation in the decision whether the value is a fresh owner. */
 /** [lld] For a zero-filled value preserve its original type when a host parameter is in scope. */

@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
 import { sourceOrder } from "../../selection/modules.js";
 import { type DeviceVariant, KernelOutput } from "./kernel.js";
@@ -198,9 +199,9 @@ export class Link {
         return this.tree.bindings.add(binding);
     }
 
-    item(this: mut<Link>, item: Item): void {
+    item(this: mut<Link>, item: owned<Item>): void {
         this.starts.append(this.start);
-        appendRow(this.items, item);
+        appendRow(this.items, move(item));
     }
 
     private use(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
@@ -482,8 +483,8 @@ export class Link {
     }
 
     // A type without parts.
-    plain(this: mut<Link>, name: TypeName): Id<Type> {
-        return this.tree.types.add(new Type(name, this.nothing));
+    plain(this: mut<Link>, name: owned<TypeName>): Id<Type> {
+        return this.tree.types.add(new Type(move(name), this.nothing));
     }
 
     // The type of the output for a type of the program in one of its forms, or null if it was not made yet.

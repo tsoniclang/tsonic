@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import { loanForm, loanView, loanWide } from "../../layout/loan.js";
 import { absence, armTag } from "../../layout/union.js";
 import {
@@ -100,8 +101,8 @@ function routine(link: mut<Link>, inputs: IdList<Parameter>, outcome: Outcome, s
     return new Routine(parameters, outcome, body, false, null);
 }
 
-function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void {
-    statements.append(link.tree.addStatement(statement));
+function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: owned<Statement>): void {
+    statements.append(link.tree.addStatement(move(statement)));
 }
 
 // def __init__(out self, parts: UnionParts[_])

@@ -1,4 +1,4 @@
-import type { Field } from "@core/storage/layout";
+import { Cleanup, type Field } from "@core/storage/layout";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
@@ -46,7 +46,7 @@ export function splitRecords(reading: Reading, frame: mut<Frame>, statement: Sta
 }
 
 // var kind, code = report^.unpack()
-export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
+function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
     const type = reading.body.binding(id).type;
     const home = rowAt(frame.storage, id.position);
     const name = frame.link.names.methods.transfer(type);
@@ -69,6 +69,20 @@ export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef)
     if (!(is<Reference>(row) || (some && is<Receiver>(row))) || !movable(frame.link.tree, object)) {
         return;
     }
+    bindRecord(frame, id, type, object, name);
+}
+
+function bindRecord(
+    frame: mut<Frame>,
+    id: BindingRef | ExpressionId,
+    type: TypeId,
+    object: ExpressionId,
+    name: string,
+): void {
+    const cleanup = frame.link.program.cleanup(type);
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+        return;
+    }
     const count = fieldRun(frame.link.program, type).count;
     let bindings = new IdList<Binding>();
     let places = new IdList<Expression>();
@@ -86,7 +100,7 @@ export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef)
     bindParts(frame, type, owner, name, bindings);
     for (let i: uint32 = 0; i < count; i += 1) {
         const place = places.at(i);
-        if (loosely(frame, id, i)) {
+        if (is<BindingRef>(id) && loosely(frame, id, i)) {
             const field = fieldAt(frame.link.program, type, i);
             const home = partKeep(frame, field);
             const value = movedOut(frame.link, field.type, place);
@@ -97,6 +111,46 @@ export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef)
             frame.part(id, i, place);
         }
     }
+}
+
+// Each enclosing field already has a variable before its own unpack.
+export function splitPath(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || frame.link.inDevice() || reading.body.canSuspend) {
+        return null;
+    }
+    const binding = reading.body.binding(root);
+    if (!binding.storage.partial || !binding.mode.owned()) {
+        return null;
+    }
+    if (binding.name === null) {
+        splitRecord(reading, frame, root);
+    }
+    let parent: ExpressionId | null = null;
+    let type = binding.type;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const step = rowAt(place.path, i);
+        if (!is<FieldPath>(step)) {
+            return null;
+        }
+        if (parent === null) {
+            parent = frame.unfinished(root, step.index);
+        } else {
+            if (frame.unfinished(parent, step.index) === null) {
+                const method = frame.link.names.methods.transfer(type);
+                if (method === null || !movable(frame.link.tree, parent)) {
+                    return null;
+                }
+                bindRecord(frame, parent, type, parent, method);
+            }
+            parent = frame.unfinished(parent, step.index);
+        }
+        if (parent === null) {
+            return null;
+        }
+        type = step.type;
+    }
+    return parent;
 }
 
 // Whether a flag decides about the end of this field, or of any part of the record.

@@ -1,3 +1,5 @@
+import type { owned } from "@platform/core";
+/** [lld] Move each completed statement directly into the tree when appending its id. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -9,7 +11,7 @@ import { type Statement } from "../../tree/statement.js";
 import { type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
-export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void {
+export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: owned<Statement>): void {
     design();
 }
 

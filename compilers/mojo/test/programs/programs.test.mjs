@@ -300,3 +300,35 @@ test("a forwarded background task reports each failure exactly once", async () =
         assert.equal(answer.errors.match(/^Error: forwarded failure/gm)?.length ?? 0, expected, content.name);
     }
 });
+
+builds("a failure between two field moves ends each part in order", [memory], async options => {
+    const folder = background(`import { drop } from "lang:classes";
+        class Ticket {
+            name: string;
+            constructor(name: string) { this.name = name; }
+            @drop end(this: mut<Ticket>): void { print(this.name); }
+        }
+        class Pair {
+            first: Ticket;
+            second: Ticket;
+            constructor() { this.first = new Ticket("first"); this.second = new Ticket("second"); }
+        }
+        function finish(item: owned<Ticket>): void { print("use"); }
+        function between(fail: boolean): void { if (fail) throw new Error("stop"); }
+        function send(fail: boolean): void {
+            let pair = new Pair();
+            finish(move(pair.first));
+            between(fail);
+            finish(move(pair.second));
+        }
+        export function main(): void {
+            try { send(true); } catch (e) { print("caught"); }
+            send(false);
+        }
+    `);
+    assert.deepEqual(await installedProgram("split-failure", folder, [], options), {
+        code: 0,
+        output: "use\nfirst\nsecond\ncaught\nuse\nfirst\nuse\nsecond\n",
+        errors: "",
+    });
+});

@@ -1,3 +1,5 @@
+import type { owned } from "@platform/core";
+/** [lld] Take ownership of each incoming statement and expression. Inspect an expression to build its form, then move the union directly into the row table. */
 import type { List } from "@platform/list";
 import { Comments } from "./comments.js";
 import { design } from "../../design.js";
@@ -84,10 +86,10 @@ export class Tree {
         design();
     }
     /** [lld] The single insertion point for native expressions. Publish its form at the same position as the row. Record literal, contextual list and static text separately. A choice is static text exactly when both children are. Read prior child forms in constant time and never inspect a finished subtree to guess how a value is represented. */
-    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
+    addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
         design();
     }
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: owned<Statement>): Id<Statement> {
         design();
     }
     statementAt(id: Id<Statement>): Statement {

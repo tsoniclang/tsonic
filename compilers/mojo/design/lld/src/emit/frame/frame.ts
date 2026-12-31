@@ -1,3 +1,4 @@
+/** [lld] Field homes live on the block stack. Distinguish roots by source binding from nested parents by their actual native field expression. Reuse the same home for every subsequent projection within that scope. */
 /** [lld] For authored local bindings and fallback suggestions pass the selected spelling to the native binding. Retain the source stem for scope priority. */
 import type { Suggestion } from "@program/targets/selection/suggestions";
 /** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
@@ -146,7 +147,7 @@ export class Frame {
     /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
     outstanding: BindingRef | null;
     /** [lld] The name of a part of an object under construction, or null. Read by selectPlace at the first field. */
-    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
+    unfinished(root: BindingRef | ExpressionId, field: uint32): ExpressionId | null {
         design();
     }
     /** [lld] Name a part that an end can reach before the object is complete. */
@@ -164,7 +165,7 @@ export class Frame {
     /** [lld] The calls that append to that place and wait for the store. */
     grown: IdList<Expression>;
     /** [lld] A field that has its own variable from here to the end of the block. `end` drops it with the block. */
-    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
+    part(this: mut<Frame>, root: BindingRef | ExpressionId, field: uint32, value: ExpressionId): void {
         design();
     }
     /** [lld] Drop the parts of this root: the object is whole, and its own name reaches the fields from here on. */

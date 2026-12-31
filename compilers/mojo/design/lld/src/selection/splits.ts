@@ -1,3 +1,4 @@
+/** [lld] A move that is followed by a refill of that same field needs no split. A sibling refill leaves the split in force. Do not lift a split across a whole replacement. In a loop whose tail replaces the owner, split in the iteration and leave the replacement on the original binding. */
 /** [lld]
  * Owns: The statements before which a record is taken apart because one of its fields leaves for good.
  * Excludes: The native form of the split and the choice of the records that Mojo follows.

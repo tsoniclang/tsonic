@@ -157,7 +157,7 @@ export class Frame {
     private resumes: Uint32Vector;
     fields: Uint32Vector;
     outstanding: BindingRef | null;
-    // Holder, field and name of each part of the objects under construction, the innermost object last.
+    // Kind of parent (binding or expression), parent, field and home, innermost last.
     private unbuilt: Uint32Vector;
     private blockParts: Uint32Vector;
     splits: Splits | null;
@@ -168,9 +168,21 @@ export class Frame {
     grown: IdList<Expression>;
 
     // The name of a part of an object that is not finished yet.
-    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
-        for (let i = this.unbuilt.count(); i > 0; i -= 3) {
-            if (this.unbuilt.at(i - 3) === root.position && this.unbuilt.at(i - 2) === field) {
+    unfinished(root: BindingRef | ExpressionId, field: uint32): ExpressionId | null {
+        let nested = false;
+        let position: uint32;
+        if (is<BindingRef>(root)) {
+            position = root.position;
+        } else {
+            nested = true;
+            position = root.position;
+        }
+        for (let i = this.unbuilt.count(); i > 0; i -= 4) {
+            if (
+                (this.unbuilt.at(i - 4) === 1) === nested &&
+                this.unbuilt.at(i - 3) === position &&
+                this.unbuilt.at(i - 2) === field
+            ) {
                 return new Id<Expression>(this.unbuilt.at(i - 1));
             }
         }
@@ -178,22 +190,26 @@ export class Frame {
     }
     buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
         const name = this.temporary(value, false);
-        this.unbuilt.append(root.position);
-        this.unbuilt.append(field);
-        this.unbuilt.append(name.position);
+        this.part(root, field, name);
         return name;
     }
     // A field with a variable of its own from here to the end of the block.
-    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
-        this.unbuilt.append(root.position);
+    part(this: mut<Frame>, root: BindingRef | ExpressionId, field: uint32, value: ExpressionId): void {
+        if (is<BindingRef>(root)) {
+            this.unbuilt.append(0);
+            this.unbuilt.append(root.position);
+        } else {
+            this.unbuilt.append(1);
+            this.unbuilt.append(root.position);
+        }
         this.unbuilt.append(field);
         this.unbuilt.append(value.position);
     }
     // The object of the constructor is whole, and `self` reaches its fields from here on.
     joined(this: mut<Frame>, root: BindingRef): void {
-        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 3) {
-            if (this.unbuilt.at(i) === root.position) {
-                this.unbuilt.replace(i, 0xffff_ffff);
+        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 4) {
+            if (this.unbuilt.at(i) === 0 && this.unbuilt.at(i + 1) === root.position) {
+                this.unbuilt.replace(i + 1, 0xffff_ffff);
             }
         }
     }

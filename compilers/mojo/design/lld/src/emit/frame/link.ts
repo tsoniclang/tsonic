@@ -1,3 +1,5 @@
+import type { owned } from "@platform/core";
+/** [lld] An item or plain type name delivered for storage moves into its destination without a borrowed whole-union conversion. */
 /** [lld] Select native constraints from the same representation requirement used when separating declarations. */
 import type { Run } from "../../tree/run.js";
 /** [lld] Intern functions and types by their final representative. Keep the actual arguments of individual references separate from that binding. */
@@ -84,7 +86,7 @@ export class Link {
         design();
     }
 
-    item(this: mut<Link>, item: Item): void {
+    item(this: mut<Link>, item: owned<Item>): void {
         design();
     }
 
@@ -173,7 +175,7 @@ export class Link {
         design();
     }
 
-    plain(this: mut<Link>, name: TypeName): Id<Type> {
+    plain(this: mut<Link>, name: owned<TypeName>): Id<Type> {
         design();
     }
 

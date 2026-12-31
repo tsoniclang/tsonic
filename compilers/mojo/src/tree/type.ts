@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -186,8 +187,8 @@ export class Type implements ImplicitlyCopyable {
     readonly name: TypeName;
     readonly inputs: Run<Type>;
 
-    constructor(name: TypeName, inputs: Run<Type>) {
-        this.name = name;
+    constructor(name: owned<TypeName>, inputs: Run<Type>) {
+        this.name = move(name);
         this.inputs = inputs;
     }
 }

@@ -1,3 +1,5 @@
+import type { owned } from "@platform/core";
+/** [lld] The type owns its incoming name and stores it once. */
 /** [lld] Represent a declared type parameter by its binding in a local scope and its qualification by Self inside its owner. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
@@ -157,7 +159,7 @@ export class Type implements ImplicitlyCopyable {
     readonly name: TypeName;
     readonly inputs: Run<Type>;
 
-    constructor(name: TypeName, inputs: Run<Type>) {
+    constructor(name: owned<TypeName>, inputs: Run<Type>) {
         design();
     }
 }

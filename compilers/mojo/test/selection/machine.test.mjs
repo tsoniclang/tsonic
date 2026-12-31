@@ -335,3 +335,74 @@ test("owned field moves split fresh results and keep earlier observations valid"
     assert.doesNotMatch(entry.slice(entry.indexOf("def main_entry")), /\w+\.text\^/);
     assert.equal(runOutput(files, "saved-record-projection"), "");
 });
+
+test("a nested transfer keeps siblings and loop replacements in their proper homes", () => {
+    const source = `
+        class Child implements Copy {
+            text: string;
+            n: int32;
+            constructor(text: string) { this.text = text; this.n = 5; }
+        }
+        class Parent implements Copy {
+            child: Child;
+            tag: string;
+            constructor(child: Child) { this.child = child; this.tag = "key"; }
+        }
+        function make(): Parent { return new Parent(new Child("value")); }
+        function select(): string {
+            let row = make();
+            const word = row.child.text;
+            const key = move(row.tag);
+            row.tag = "new";
+            if (row.child.n !== 5 || key !== "key" || row.tag !== "new") return "";
+            return word;
+        }
+        function loop(): string {
+            let row = make();
+            let count: int32 = 0;
+            while (true) {
+                const key = row.tag;
+                if (row.child.n !== 5) return "";
+                if (count === 2) return key;
+                row = make();
+                count += 1;
+            }
+        }
+        export function main(): void {
+            const value = make().child.text;
+            if (value !== "value" || select() !== value || loop() !== "key") throw new Error("nested");
+        }`;
+    runApplication(source, "nested-record-projection");
+});
+
+test("the owner of an end hook cannot lose a field permanently", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        class Row {
+            text: string;
+            constructor() { this.text = "live"; }
+            @drop end(this: mut<Row>): void { this.text = ""; }
+        }
+        function take(): string { let row = new Row(); return move(row.text); }
+        export function main(): void { take(); }`;
+    assert.throws(() => projectsOf({ source }), /The case is refused:/);
+});
+
+test("a temporary move that refills its field keeps the complete record", () => {
+    const source = `
+        class Row {
+            text: string;
+            constructor() { this.text = "live"; }
+        }
+        function observe(row: Row): string { return row.text; }
+        export function main(): void {
+            let row = new Row();
+            const old = move(row.text);
+            row.text = "new";
+            if (old !== "live" || observe(row) !== "new") throw new Error("whole");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.doesNotMatch(entry, /\.unpack\(\)/);
+    assert.equal(runOutput(files, "refilled-whole-record"), "");
+});

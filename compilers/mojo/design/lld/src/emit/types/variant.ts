@@ -1,3 +1,4 @@
+/** [lld] The statement builder owns the statement it appends. Transfer that statement to the tree. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { type mut } from "@platform/core";
