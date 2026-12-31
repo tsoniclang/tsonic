@@ -1,4 +1,3 @@
-using Claim = Tsonic.Runtime.Shared<int, Tsonic.Runtime.PlainItems<int>>;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -186,10 +185,30 @@ internal static partial class Hand
         return sum;
     }
 
+    // Model the local strong count explicitly, without depending on compiler internals.
+    private sealed class Claim(int data)
+    {
+        private int count = 1;
+        internal readonly int Data = data;
+
+        internal Claim Copy()
+        {
+            if (count == 0) throw new InvalidOperationException();
+            count = checked(count + 1);
+            return this;
+        }
+
+        internal void End()
+        {
+            if (count == 0) throw new InvalidOperationException();
+            --count;
+        }
+    }
+
     // Same loop with the explicit claim and both possible departures.
     internal static int CountedBreak(int count, int seed)
     {
-        Claim[] items = [Claim.Create(seed, false), Claim.Create(seed + 2, false)];
+        Claim[] items = [new(seed), new(seed + 2)];
         try
         {
             int sum = 0;

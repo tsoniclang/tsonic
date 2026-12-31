@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import { application, markedSource, sdkTargets } from "../support/project.mjs";
@@ -74,6 +74,9 @@ for (const group of Object.keys(groups)) {
         const source = read(join(shared, group + ".ts"));
         const rows = probes(group, source);
         const lines = source.split("\n");
+        if (group === "lists") {
+            lines.unshift('import { byteCount } from "common:text";');
+        }
         for (const row of rows) {
             row.line = lines.push(row.definition);
         }
@@ -98,6 +101,11 @@ for (const group of Object.keys(groups)) {
             cwd,
             stdio: "inherit",
         });
+        // This driver publishes jobs into CLR tasks even in an application with no public exports.
+        if (group === "waits" && !existsSync(join(cwd, "out/csharp/runtime/async/Publication.cs"))) {
+            const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve(import.meta.dirname, "../../runtime");
+            copyFileSync(join(runtime, "async/Publication.cs"), join(cwd, "Publication.cs"));
+        }
         copyFileSync(join(dir, "Hand.cs"), join(cwd, "Hand.cs"));
         copyFileSync(join(import.meta.dirname, "Measure.cs"), join(cwd, "Measure.cs"));
         writeFileSync(join(cwd, "Driver.cs"), driver(markedSource(cwd), rows));
@@ -108,3 +116,49 @@ for (const group of Object.keys(groups)) {
         });
     });
 }
+
+test("a synchronous fixed array slice allocates no managed backing", () => {
+    const cwd = temporaryDirectory("csharp-cost-slice-");
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
+function sumPair(data: Slice<int32>): int32 { return data[0] + data[1]; }
+function sliceCost(n: int32): int32 {
+    const values: int32[3] = [0, n, 2];
+    return sumPair(values.slice(1, 3));
+}
+export function main(): void {
+    if (sliceCost(5) !== 7) throw new Error("slice");
+}
+`,
+    );
+    application(cwd);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    assert.match(markedSource(cwd), /int sumPair\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
+    writeFileSync(
+        join(cwd, "SliceCost.cs"),
+        `using System;
+using Tsonic.Generated;
+internal static class SliceCost
+{
+    public static int Main()
+    {
+        for (int i = 0; i < 1000; i++) if (M0.sliceCost(i) != i + 2) return 1;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int sum = 0;
+        for (int i = 0; i < 10000; i++) sum += M0.sliceCost(i);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (sum != 50015000 || bytes != 0) throw new Exception($"sum {sum}, allocated {bytes} bytes");
+        return 0;
+    }
+}
+`,
+    );
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "-c", "Release", "-p:StartupObject=SliceCost", ...sdkTargets(cwd)],
+        { cwd, timeout: 90000 },
+    );
+});

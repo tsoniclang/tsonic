@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { application, moduleSource, sdkTargets } from "../support/project.mjs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
@@ -684,5 +684,84 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
+    });
+});
+
+test("a stored cleanup receiver restores its changed child on every exit", () => {
+    const cwd = temporaryDirectory("stored receiver ");
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    const file = join(cwd, "src/main.ts");
+    const program = `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+
+function fail(message: string): void { throw new Error(message); }
+class Child {
+    log: Arc<Atomic<int32>>;
+    digit: int32;
+    fail: boolean;
+    constructor(log: Arc<Atomic<int32>>, fail: boolean) {
+        this.log = log.clone();
+        this.digit = 2;
+        this.fail = fail;
+    }
+    @drop end(this: mut<Child>): void {
+        this.log.value.store(this.log.value.load() * 10 + this.digit);
+        if (this.fail) fail("child");
+    }
+}
+class Edit {
+    item: mut<Child, item>;
+    constructor(item: mut<Child>) { this.item = item; }
+}
+class Parent {
+    child: Child;
+    fail: boolean;
+    constructor(log: Arc<Atomic<int32>>, mode: int32) {
+        this.child = new Child(log, mode === 2);
+        this.fail = mode === 1;
+    }
+    @drop end(this: mut<Parent>): void {
+        let edit = new Edit(this.child);
+        edit.item.log.value.store(edit.item.log.value.load() * 10 + 1);
+        edit.item.digit = 7;
+        if (this.fail) fail("parent");
+    }
+}
+function check(mode: int32, expected: int32): void {
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    { const parent = new Parent(log, mode); }
+    if (log.value.load() !== expected) throw new Error("receiver");
+}
+export function main(): void {
+    check(0, 17);
+    check(1, 137);
+    check(2, 174);
+}`;
+    const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    writeFileSync(file, program);
+    const refused = spawnSync(process.execPath, [command, "check"], { cwd, encoding: "utf8", timeout: 90000 });
+    assert.equal(refused.status, 1);
+    assert.equal(((refused.stdout + refused.stderr).match(/DROP03/g) ?? []).length, 2);
+    // Both hooks must contain their own failures. Keep a distinct digit for each handler.
+    const handled = program
+        .replace(
+            'fail("parent");',
+            '{ try { fail("parent"); } catch { edit.item.log.value.store(edit.item.log.value.load() * 10 + 3); } }',
+        )
+        .replace(
+            'fail("child");',
+            '{ try { fail("child"); } catch { this.log.value.store(this.log.value.load() * 10 + 4); } }',
+        );
+    writeFileSync(file, handled);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
+    const source = moduleSource(cwd);
+    assert.match(source, /finally \{ __releasePlace = __releaseHome\.Value; \}/);
+    assert.doesNotMatch(source, /Cell<Child>\(__releasePlace\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
     });
 });

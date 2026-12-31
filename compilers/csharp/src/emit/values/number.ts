@@ -20,6 +20,7 @@ import {
 import { convertTruncateOrFault, conversionRule, floating } from "@types/domains/domains";
 import {
     Binary,
+    Syntax,
     Cast as NativeCast,
     type Expression,
     Literal,
@@ -29,6 +30,7 @@ import {
     NumericCall,
 } from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
+import { storedHandle } from "../../layout/class.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
@@ -46,7 +48,7 @@ import {
 } from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
 
-export function comparison(frame: mut<Frame>, node: Compare<Use>, left: uint32, right: uint32): uint32 {
+export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>, left: uint32, right: uint32): uint32 {
     const relation = node.relation;
     const op = relation.same(relationEqual)
         ? "=="
@@ -63,7 +65,15 @@ export function comparison(frame: mut<Frame>, node: Compare<Use>, left: uint32, 
     const subject = node.subject;
     if (is<PlainSubject>(subject)) {
         value.text = subject.same(compareText);
-        value.pointerIdentity = subject.same(compareIdentity);
+        if (subject.same(compareIdentity)) {
+            if (storedHandle(source.program, source.body.expression(node.left.expression).type)) {
+                const prefix = relation.same(relationEqual) ? "" : "!";
+                return frame.add(
+                    new Syntax([`${prefix}global::System.Object.ReferenceEquals(`, ", ", ")"], [left, right]),
+                );
+            }
+            value.pointerIdentity = true;
+        }
     } else {
         value.floating = floating(subject);
     }

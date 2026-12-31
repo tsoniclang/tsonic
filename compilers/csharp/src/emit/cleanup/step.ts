@@ -5,7 +5,9 @@ import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
+import { Host } from "@program/targets/control/bodies";
+import { storedInput } from "../../layout/loan.js";
+import { armType, blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -118,6 +120,13 @@ export function stepRelease(
         return;
     }
     const target = releasing.group(type);
+    if (target !== null && carrier !== null && carrierUnsafeCell.same(carrier.kind)) {
+        // The cell has no action of its own. Push takes and clears its only field.
+        let child = location(place);
+        child.fields.push(new Member("cell", null));
+        stepRelease(steps, carrier.element, child, routine, group);
+        return;
+    }
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine, false);
         return;
@@ -183,6 +192,14 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         if (hook !== null) {
             const body = steps.shapes.selected.facts.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, false);
+            const selected = steps.shapes.selected.body(body, new Host());
+            const formal = selected.signature.receiver;
+            if (formal !== null) {
+                const receiver = armType(steps.shapes, type);
+                if (storedInput(selected, formal, receiver)) {
+                    invoke.storedReceiver = receiver;
+                }
+            }
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.add(move(invoke), new Line("", 1, 1, true));
         }

@@ -789,3 +789,58 @@ export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
         assert.match(code, /yield return [^;]+;\s*}\s*finally\s*\{/);
     });
 }
+
+test("recursive interior cells transfer their elements on the existing work stack", () => {
+    const cwd = run(`import { reference, drop } from "lang:classes";
+import { UnsafeCell, enclose } from "lang:cell";
+class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Mark>): void {
+        while (this.n < 0) {}
+        this.n = -1;
+    }
+}
+@reference class Chain {
+    child: UnsafeCell<Chain | null>;
+    mark: Mark;
+    constructor(next: owned<Chain | null>, n: int32) {
+        this.child = enclose(move(next));
+        this.mark = new Mark(n);
+    }
+}
+export function main(): void {
+    let head: Chain | null = null;
+    for (let i: int32 = 0; i < 100000; i += 1) head = new Chain(move(head), i);
+}
+`);
+    assert.match(moduleSource(cwd), /Work<M0\.S\d+>\.Push\(ref pending, ref [^;]+\.child\.Value\);/);
+});
+
+test("a forwarded slice enters an activation before the first wait", () => {
+    const cwd = run(`async function pause(): Task<void> {}
+function readNow(data: Slice<int32>): int32 { return data[0]; }
+function forward(early: Slice<int32>, late: Slice<int32>, n: int32): Task<int32> {
+    return readBoth(early, late, n);
+}
+async function readBoth(early: Slice<int32>, late: Slice<int32>, n: int32): Task<int32> {
+    if (n > 0) return await forward(early, late, n - 1);
+    const first = readNow(early) + late[0];
+    const last = late[1];
+    await pause();
+    return first + last;
+}
+export async function main(): Task<void> {
+    const first: int32[3] = [1, 5, 2];
+    const next: int32[4] = [3, 7, 11, 9];
+    const answer = await forward(first.slice(1, 3), next.slice(1, 3), 2);
+    if (answer !== 23) throw new Error("slice entry");
+}
+`);
+    const code = moduleSource(cwd);
+    assert.match(code, /int readNow\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
+    assert.match(code, /forward\([^)]*Slice<int> early, Slice<int> late, int n\)/);
+    assert.match(code, /readBoth\([^)]*Slice<int> early, Slice<int> late, int n\)/);
+    assert.match(code, /await [^.]+\.Wait\(flow\);\s*return \(first \+ last\);/);
+    assert.doesNotMatch(code, /internal (?:global::System\.)?(?:ReadOnly)?Span<int> \w+;/);
+});

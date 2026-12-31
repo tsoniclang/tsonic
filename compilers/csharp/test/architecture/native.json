@@ -56,7 +56,7 @@
     ["test/cost/basics/Hand.cs", 54, "e796385ca376640713adf3744e484a8ba0e5405fdc43870761882ab4a221b32d"],
     ["test/cost/growth/Hand.cs", 26, "b5ec659a17b26b0d931c0cb545cfa27ce5e0660cd0a95ab93f06009d5637eb3f"],
     ["test/cost/lists/Hand.cs", 123, "c43cbb70bfda675af84c0fced18bd495003ad8d6e96824f6c5e2776737b390c8"],
-    ["test/cost/operations/Hand.cs", 221, "ca3e7fc76297fad60f2e1c69269172c18f4f10ad6c858b02b59b7752e8f057c7"],
+    ["test/cost/operations/Hand.cs", 240, "f36956be6473ac139cdb0812de4dbc190cb126f10e8935e3eb4c460e133057e4"],
     ["test/cost/waits/clock.cs", 13, "4a6c28c0985448e296c0cd3afd72a4f6527e04a2b91a643b863ab5381e6738fa"]
   ]
 }
