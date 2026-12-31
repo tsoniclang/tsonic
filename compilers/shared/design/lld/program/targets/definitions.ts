@@ -1,5 +1,5 @@
 /** [lld]
- * Own the written representative of every selected host instance and nominal layout.
+ * Own the written representative of every selected host instance and nominal or union layout.
  * Retain the verified rows and ids. Record open type positions before substitution.
  * Start together only within a single template or nominal declaration. Compare ordered
  * fields, signatures, storage, operations, uses and outcomes with the parameters restored.
@@ -56,6 +56,15 @@ export class Definitions {
 
     /** [lld] Read a retained static interface requirement, disjoint from direct applications. Validate the expression stamp for either lookup. */
     requirement(id: InstanceId, ref: ExpressionRef): RequirementKey | null {
+        design();
+    }
+
+    /** [lld] The open union that supplies the family's binder positions. Each writer refines union identities by the same layout keys used for classes. */
+    union(type: TypeId): TypeId | null {
+        design();
+    }
+    /** [lld] Return the unique corresponding arm in the requested union in either direction. */
+    arm(union: TypeId, member: TypeId): TypeId | null {
         design();
     }
 

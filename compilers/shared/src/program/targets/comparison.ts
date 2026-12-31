@@ -1,5 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { arm } from "./unions.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
@@ -65,7 +66,7 @@ import {
     kindUnion,
     kindVariable,
 } from "../../types/domains/domains.js";
-import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
+import { sameTypeId, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import {
     ConstructorBody,
@@ -85,8 +86,8 @@ import {
 import type { Use, Suspension } from "./control/events.js";
 import type { Selection } from "./control/select.js";
 import { statement } from "./statements.js";
-import { support, events, uses, operands, arithmetic, binding } from "./equivalence.js";
-import { location, points } from "./control/cleanup.js";
+import { support, events, uses, operands, arithmetic } from "./equivalence.js";
+import { binding, location, points } from "./control/cleanup.js";
 
 function bindings(a: Binding, b: Binding): boolean {
     const x: borrow<Storage> = a.storage;
@@ -174,7 +175,7 @@ function signature(a: Signature, b: Signature): boolean {
     return true;
 }
 
-function projection(a: Projection<Use>, b: Projection<Use>): boolean {
+function projection(a: Projection<Use>, b: Projection<Use>, left: TypeId, right: TypeId): boolean {
     if (!points(a.acquire, b.acquire) || !uses(a.base, b.base)) {
         return false;
     }
@@ -190,7 +191,7 @@ function projection(a: Projection<Use>, b: Projection<Use>): boolean {
         return is<ThroughLoan>(y);
     }
     if (is<ArmValue>(x)) {
-        return is<ArmValue>(y) && x.type.same(y.type);
+        return is<ArmValue>(y) && x.type.same(left) && y.type.same(right);
     }
     if (
         !is<SharedField>(y) ||
@@ -359,37 +360,24 @@ function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>): boolean {
     return true;
 }
 
-// Union type ids are sorted *after* substitution. An applied arm keeps its
-// declaration, not its index. Two arms with the same head need more evidence.
-function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
-    let found: TypeId | null = null;
-    const nominal = types.kind(source).same(kindNominal);
-    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
-        const item = types.member(union, i);
-        if (
-            nominal
-                ? types.kind(item).same(kindNominal) && types.nominalOwner(source).same(types.nominalOwner(item))
-                : item.same(source)
-        ) {
-            if (found !== null) {
-                return null;
-            }
-            found = item;
-        }
-    }
-    return found;
-}
-
 export class Comparison {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
     private readonly layouts: borrow<Uint32Vector, layouts>;
+    private readonly unions: borrow<Uint32Vector, unions>;
     private readonly routines: borrow<Uint32Vector, routines>;
 
-    constructor(program: Program, selected: Selection, layouts: Uint32Vector, routines: Uint32Vector) {
+    constructor(
+        program: Program,
+        selected: Selection,
+        layouts: Uint32Vector,
+        routines: Uint32Vector,
+        unions: Uint32Vector,
+    ) {
         this.program = program;
         this.selected = selected;
         this.layouts = layouts;
+        this.unions = unions;
         this.routines = routines;
     }
 
@@ -398,21 +386,6 @@ export class Comparison {
         const count = types.memberCount(source);
         if (count !== types.memberCount(a) || count !== types.memberCount(b)) {
             return false;
-        }
-        // The absence arm identifies its complement even for an arbitrary T.
-        if (count === 2) {
-            for (let i: uint32 = 0; i < 2; i += 1) {
-                const item = types.member(source, i);
-                if (types.kind(item).same(kindAbsence)) {
-                    const left: uint32 = types.member(a, 0).same(item) ? 0 : 1;
-                    const right: uint32 = types.member(b, 0).same(item) ? 0 : 1;
-                    return (
-                        types.member(a, left).same(item) &&
-                        types.member(b, right).same(item) &&
-                        this.type(types.member(source, 1 - i), types.member(a, 1 - left), types.member(b, 1 - right))
-                    );
-                }
-            }
         }
         for (let i: uint32 = 0; i < count; i += 1) {
             const item = types.member(source, i);
@@ -443,7 +416,7 @@ export class Comparison {
             return false;
         }
         if (kind.same(kindUnion)) {
-            return this.union(source, a, b);
+            return this.layouts.at(a.position) === this.layouts.at(b.position) && this.union(source, a, b);
         }
         if (kind.same(kindNominal)) {
             if (
@@ -468,6 +441,23 @@ export class Comparison {
     }
 
     layout(first: TypeId, second: TypeId): boolean {
+        const source = this.unions.at(first.position);
+        if (source !== 0) {
+            if (this.unions.at(second.position) !== source) {
+                return false;
+            }
+            const types: borrow<Types> = this.program.types;
+            const left = types.withoutAbsence(first);
+            const right = types.withoutAbsence(second);
+            // A platform may write the present alternatives as their own enum.
+            if (
+                left.same(first) !== right.same(second) ||
+                (!left.same(first) && this.layouts.at(left.position) !== this.layouts.at(right.position))
+            ) {
+                return false;
+            }
+            return this.union(new Id<TypeRow>(source - 1), first, second);
+        }
         const a = this.program.classLayout(first);
         const b = this.program.classLayout(second);
         if (
@@ -576,15 +566,33 @@ export class Comparison {
     }
 
     private test(open: TemplateTypes, x: TypeTest<Use>, y: TypeTest<Use>): boolean {
-        if (!this.fixed(open, x.value) || !uses(x.value, y.value) || rowCount(x.types) !== rowCount(y.types)) {
+        if (!uses(x.value, y.value) || rowCount(x.types) !== rowCount(y.types)) {
             return false;
         }
+        const source = open.expressions.at(x.value.expression.position);
+        const types: borrow<Types> = this.program.types;
         for (let j: uint32 = 0; j < rowCount(x.types); j += 1) {
-            if (!rowAt(x.types, j).same(rowAt(y.types, j))) {
+            const left = rowAt(x.types, j);
+            const right = rowAt(y.types, j);
+            if (!types.open(source)) {
+                if (!left.same(right)) {
+                    return false;
+                }
+                continue;
+            }
+            const one = arm(types, source, left);
+            const two = arm(types, source, right);
+            if (
+                one === null ||
+                two === null ||
+                !one.same(two) ||
+                types.kind(one).same(kindVariable) ||
+                !this.type(one, left, right)
+            ) {
                 return false;
             }
         }
-        return true;
+        return rowCount(x.types) !== 0 || !types.open(source);
     }
 
     private cast(open: TemplateTypes, i: uint32, x: Cast<Use>, y: Cast<Use>): boolean {
@@ -617,10 +625,28 @@ export class Comparison {
         return true;
     }
 
+    private optional(open: TemplateTypes, value: Use, other: Use): boolean {
+        const types: borrow<Types> = this.program.types;
+        const source = open.expressions.at(value.expression.position);
+        if (
+            !types.kind(source).same(kindUnion) ||
+            !types.kind(open.expressions.at(other.expression.position)).same(kindAbsence)
+        ) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < types.memberCount(source); i += 1) {
+            if (types.kind(types.member(source, i)).same(kindAbsence)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private relation(open: TemplateTypes, x: Compare<Use>, y: Compare<Use>): boolean {
         return (
-            this.fixed(open, x.left) &&
-            this.fixed(open, x.right) &&
+            ((this.fixed(open, x.left) && this.fixed(open, x.right)) ||
+                this.optional(open, x.left, x.right) ||
+                this.optional(open, x.right, x.left)) &&
             subject(x.subject, y.subject) &&
             x.relation.same(y.relation) &&
             uses(x.left, y.left) &&
@@ -672,7 +698,7 @@ export class Comparison {
             return is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r);
         }
         if (is<Projection<Use>>(x)) {
-            return is<Projection<Use>>(y) && projection(x, y);
+            return is<Projection<Use>>(y) && projection(x, y, a.type, b.type);
         }
         if (is<Call<Use, Invocation>>(x)) {
             return (

@@ -28,8 +28,14 @@ test("writers can split a definition family without reading its proof rows", () 
         import { Variable } from "@types/rows/type-rows";
         import { is } from "@platform/core";
         import type { RequirementKey } from "@core/storage/key";
-        function constraint(program: Program, defs: Definitions, id, ref) {
-            const key: RequirementKey | null = defs.requirement(id, ref);
+        import type { SelectedBody } from "@program/targets/control/bodies";
+        function alternatives(defs: Definitions, closed, member) {
+            const open = defs.union(closed);
+            return open === null ? null : [defs.groups.layout(closed), defs.arm(open, member)];
+        }
+        function constraint(program: Program, defs: Definitions, body: SelectedBody, id, n) {
+            if (n >= body.expressionCount()) return null;
+            const key: RequirementKey | null = defs.requirement(id, body.expressionRef(n));
             return key === null ? null : [key.owner, key.contract, program.name(key.member), key.signature, key.actuals];
         }
         function binder(program: Program, defs: Definitions, id, ref) {
@@ -46,6 +52,10 @@ test("writers can split a definition family without reading its proof rows", () 
         }
     `);
     assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
+    assert.throws(
+        () => check('import { ExpressionRef } from "@core/bodies/structure"; new ExpressionRef(owner, 0);'),
+        /cannot construct ExpressionRef/,
+    );
     assert.throws(
         () => check('import { Variable } from "@types/rows/type-rows"; const v = new Variable(d, 0, false);'),
         /cannot construct Variable/,

@@ -260,6 +260,7 @@ export const sources = [
     "program/targets/definitions.ts",
     "program/targets/equivalence.ts",
     "program/targets/statements.ts",
+    "program/targets/unions.ts",
     "program/assembly/packed-layouts.ts",
     "program/assembly/packed-addresses.ts",
     "program/assembly/compile.ts",
