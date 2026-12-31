@@ -70,7 +70,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const captures = concat("crate::tsonic_types::", environmentName(id));
-        const environment = new Type(scoped ? concat(captures, "<'scope>") : captures, null, null, null);
+        const environment = new Type(scoped ? concat(captures, "<'env>") : captures, null, null, null);
         const closure = page.program.closure(id);
         const exclusive = page.layout.environments.mutates(id);
         const mode = page.program.callableOnce(closure.type)
@@ -125,7 +125,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
-    item.scoped = scoped;
+    item.outlives = scoped;
     item.prefix = frame.prefix;
     item.prefixExits = frame.prefixExits;
     const form = page.body.form;
@@ -140,7 +140,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     return item;
 }
 
-// The body of a scope can lend a captured place to a job, so its captures live as long as the jobs of the group.
+// The body of a scope can lend a captured place to a job, so its captured loans outlive the region of the group.
 function lendsToJobs(page: Source, signature: Signature, id: Id<ClosureKey>): boolean {
     if (rowCount(signature.parameters) === 0) {
         return false;

@@ -207,7 +207,7 @@ function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void 
         const type = tree.types.at(tree.types.item(row.inputs, i));
         const group = type.inner;
         if (names && i === 0 && row.scoped && group !== null) {
-            out.text(concat("&", concat(tree.types.at(group).name, "<'env, '_>")));
+            out.text(concat("&", concat(tree.types.at(group).name, "<'scope, '_>")));
         } else {
             printType(out, tree, type);
         }
@@ -573,12 +573,24 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     endArrow(out, tree, row);
 }
 
+// The captured loans of a scope body outlive the region of its group.
+function callLifetimes(row: Arrow): string {
+    if (!row.scoped) {
+        return generics(row.result);
+    }
+    let names = "<'scope";
+    for (let i: uint32 = 0; row.result.bound && i < row.result.declared; i += 1) {
+        names = concat(names, concat(", ", lifetimeName(i + 1)));
+    }
+    return concat(names, ">");
+}
+
 function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
-    out.text(concat("pub fn call", generics(row.result)));
+    out.text(concat("pub fn call", callLifetimes(row)));
     out.text(row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
     inputs(out, tree, row, true);
     result(out, tree, row);
-    out.text(" { ");
+    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
     suppliedCall(out, tree, row, false);
     out.text("match self { Self::Plain(f) => ");
     invoke(out, row.inputs.count, "f(", false);
@@ -605,10 +617,10 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
 
 // A shared loan reaches only functions that change nothing. The checker lends a changing one exclusively.
 function readCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
-    out.text(concat("pub fn call_ref", concat(generics(row.result), "(&self")));
+    out.text(concat("pub fn call_ref", concat(callLifetimes(row), "(&self")));
     inputs(out, tree, row, true);
     result(out, tree, row);
-    out.text(" { ");
+    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
     suppliedCall(out, tree, row, true);
     out.text("match self { Self::Plain(f) => ");
     invoke(out, row.inputs.count, "f(", false);
