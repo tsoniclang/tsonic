@@ -31,6 +31,7 @@ export function elementOf(
 }
 
 /** [lld] Allocate the selected receiver before the first incremental install. Keep the binding on the empty list aggregate so that generic selection can open the factory. Start lists empty and allocate the closed extent of fixed arrays. For an indirect nominal use Allocate with the closed payload type. The resulting Owner is created once before any fields are written. */
+/** [lld] Emit the native element key of an incremental array and the receiver of a block factory as type uses. Keep imported element aliases visible in both the array declaration and its allocation. */
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     design();
 }

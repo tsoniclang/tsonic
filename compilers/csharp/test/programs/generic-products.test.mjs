@@ -856,6 +856,27 @@ export function main(): void {
     assert.match(code, /using Eastern = East\.Parcel;/);
 });
 
+test("types in one namespace use a distinguishing file word before a number", () => {
+    const code = run(
+        `import { Parcel as Original } from "./shipping/order";
+import { Parcel as Replacement } from "./shipping/stock";
+export function main(): void {
+    const a = new Original(7);
+    const b = new Replacement(8);
+    if (a.n + b.n !== 15) throw new Error("delivery");
+}`,
+        false,
+        undefined,
+        {
+            "shipping/order.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+            "shipping/stock.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+        },
+    );
+    assert.equal(code.match(/internal struct Parcel\b/g)?.length, 1);
+    assert.equal(code.match(/internal struct (?:Order|Stock)Parcel\b/g)?.length, 1);
+    assert.doesNotMatch(code, /struct Parcel_\d+/);
+});
+
 test("present union arguments and returns use the destination conversion exactly once", () => {
     const code = run(`class Left { n: int32; constructor(n: int32) { this.n = n; } }
 class Right { n: int32; constructor(n: int32) { this.n = n; } }

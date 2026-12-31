@@ -1,3 +1,4 @@
+import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import { design } from "../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -59,5 +60,16 @@ export class Members {
 
 /** [lld] Mark a parameter fixed only when every application of this refined layout has the representative's type identity at that position. */
 export function fixArguments(program: Program, families: mut<Map<uint32, Product>>): void {
+    design();
+}
+
+/** [lld] Use the shared application name when distinct. For a reserved name or a homonym, try its file and containing directories from nearest to farthest, leaving authored names free even when their declarations come later. Return the last choice to the common allocator on a remaining tie. */
+export function qualifiedProduct(
+    naming: TypeNames,
+    type: TypeId,
+    stems: Set<string>,
+    used: Set<string>,
+    style: boolean,
+): string {
     design();
 }

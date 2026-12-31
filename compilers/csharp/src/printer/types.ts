@@ -420,8 +420,13 @@ export class Symbols {
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
-                if (is<Syntax>(expression) && !expression.qualifier.isEmpty()) {
-                    importType(files[id], this.modules, expression.qualifier);
+                if (is<Syntax>(expression)) {
+                    if (!expression.qualifier.isEmpty()) {
+                        importType(files[id], this.modules, expression.qualifier);
+                    }
+                    if (!expression.typeArgument.isEmpty()) {
+                        importType(files[id], this.modules, expression.typeArgument);
+                    }
                 }
                 if (is<Aggregate>(expression) && expression.armIndex !== null && expression.armIndex === 0) {
                     this.absent.insert(expression.type.keyword);

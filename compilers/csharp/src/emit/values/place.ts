@@ -18,6 +18,7 @@ import {
     ArmTest,
     Child,
     placeStep,
+    typedSyntax,
     Syntax,
     runtimeCall,
     FieldAccess,
@@ -76,7 +77,12 @@ export function projection(
 
 export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
-    const base = owner.indirect ? frame.add(placeStep(["", `.Data<${owner.keyword}>()`], [receiver])) : receiver;
+    let base = receiver;
+    if (owner.indirect) {
+        let projection = placeStep(["", ".Data"], [receiver]);
+        projection.typeArgument = owner.keyword;
+        base = frame.add(move(projection));
+    }
     return frame.add(new FieldAccess(base, owner.keyword, position));
 }
 
@@ -247,8 +253,9 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
                 if (arm.scalar) {
                     return null;
                 }
-                const place = `.Place<${arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword}>()`;
-                return new Origin(frame.add(new Syntax(["", place], [base])), true, at, index);
+                let place = new Syntax(["", ".Place"], [base]);
+                place.typeArgument = arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword;
+                return new Origin(frame.add(move(place)), true, at, index);
             }
         } else {
             const key = row.children[1];
@@ -286,6 +293,7 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
     }
     const typeArgument = row.typeArgument;
     const qualifier = row.qualifier;
+    const prefix = row.typePrefix;
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.parts.len(); i += 1) {
         parts.push(row.parts[i]);
@@ -299,9 +307,8 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
         children.push(rebased(frame, child, origin));
     }
     frame.type = frame.routine.expressionTypes[value];
-    let step = new Syntax(move(parts), move(children));
+    let step = typedSyntax(prefix, qualifier, move(parts), move(children));
     step.typeArgument = typeArgument;
-    step.qualifier = qualifier;
     return frame.add(move(step));
 }
 

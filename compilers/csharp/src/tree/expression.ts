@@ -242,6 +242,7 @@ export class MachineUnit {
 
 export class Syntax {
     typeArgument: string;
+    typePrefix: string;
     qualifier: string;
     transfer: boolean;
     readonly parts: string[];
@@ -249,6 +250,7 @@ export class Syntax {
     projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
         this.typeArgument = "";
+        this.typePrefix = "";
         this.qualifier = "";
         this.transfer = false;
         this.projection = false;
@@ -257,16 +259,19 @@ export class Syntax {
     }
 }
 
+export function typedSyntax(prefix: string, type: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    let value = new Syntax(move(parts), move(children));
+    value.typePrefix = prefix;
+    value.qualifier = type;
+    return move(value);
+}
+
 export function runtimeCall(owner: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
-    let call = new Syntax(move(parts), move(children));
-    call.qualifier = "global::Tsonic.Runtime." + owner;
-    return move(call);
+    return typedSyntax("", "global::Tsonic.Runtime." + owner, move(parts), move(children));
 }
 
 export function readUnion(keyword: string, source: uint32): Syntax {
-    let value = new Syntax([".Read(", ")"], [source]);
-    value.qualifier = keyword;
-    return move(value);
+    return typedSyntax("", keyword, [".Read(", ")"], [source]);
 }
 
 export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {

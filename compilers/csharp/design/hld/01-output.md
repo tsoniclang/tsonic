@@ -796,3 +796,16 @@ file can see a declaration from the root namespace and one from a library
 at the same time. Import each displaced key from its declaring namespace,
 including the root, so the spelling of the first declaration cannot capture
 the second.
+
+For a remaining conflict use the selected application name when it
+distinguishes the type. Otherwise try the defining file and then the
+nearest enclosing directory words. Keep every authored stem available
+before choosing one of these names. A number only resolves a collision
+left after these choices. The support alias and any declaration that
+still conflicts locally use the same distinguishing name.
+
+Keep a referenced type separate from punctuation, even in an array
+allocation, a slice cast, an inline initializer, a cleanup call or a
+projection through a loan. Resolve that type in the same file as its
+declaration or use. The local variable and its allocation must use the
+same binding for the element type.

@@ -6,7 +6,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowCount, type List, rowAt } from "@platform/list";
 import { carrierWord, carrierBlock } from "@types/rows/carrier";
 import { location } from "../expressions/places.js";
-import { Syntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Syntax, typedSyntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
 import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
 import { Cleanup } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
@@ -145,7 +145,7 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
     const block = frame.routine.child();
     frame.routine.enter(block);
     const type = armType(source.layout.shapes, end.element);
-    const call = frame.add(new Syntax([`${type.keyword}.End(ref `, "[(int)--", "])"], [value, index]));
+    const call = frame.add(typedSyntax("", type.keyword, [".End(ref ", "[(int)--", "])"], [value, index]));
     frame.emit(new Evaluate(call));
     frame.routine.leave();
     frame.emit(new While(more, block, false));

@@ -5,6 +5,7 @@ import type { Use } from "@program/targets/control/events";
 import { rowCount, rowAt } from "@platform/list";
 import {
     placeStep,
+    typedSyntax,
     Syntax,
     Aggregate,
     Child,
@@ -34,8 +35,12 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, v
         }
         parts.push(values.len() === 0 ? "[]" : "]");
         if (type.listForm === "slice") {
-            parts[0] = `Slice<${type.viewItem}>.Restore((${type.viewItem}[])` + parts[0];
-            parts[parts.len() - 1] += ")";
+            parts[0] = ")" + parts[0];
+            const elements = type.viewItem + "[]";
+            frame.type = new Type(elements);
+            const array = frame.add(typedSyntax("(", elements, move(parts), move(children)));
+            frame.type = type;
+            return frame.add(typedSyntax("", `Slice<${type.viewItem}>`, [".Restore(", ")"], [array]));
         }
         return frame.add(new Syntax(move(parts), move(children)));
     }
@@ -128,12 +133,12 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
         if (count === null) {
             throw new Error("Missing incremental array extent");
         }
-        return frame.add(new Syntax([`${type.keyword}.Create(${count}U)`], []));
+        return frame.add(typedSyntax("", type.keyword, [`.Create(${count}U)`], []));
     }
     if (kind.same(kindList)) {
         if (type.listForm === "array") {
             const count = rowCount(node.parts);
-            return frame.add(new Syntax([`new ${type.viewItem}[${count}]`], []));
+            return frame.add(typedSyntax("new ", type.viewItem, [`[${count}]`], []));
         }
         let empty = new Aggregate(type);
         empty.receiver = node.receiver.position;
@@ -141,7 +146,7 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
         return frame.add(move(empty));
     }
     // A value whose fields stand in an object of its own needs that object before its first field.
-    return frame.add(type.separate ? new Syntax([`new ${type.keyword}()`], []) : new DefaultValue());
+    return frame.add(type.separate ? typedSyntax("new ", type.keyword, ["()"], []) : new DefaultValue());
 }
 
 export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
@@ -158,7 +163,7 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     if (type.listForm === "array") {
         const row: borrow<Expression> = frame.routine.expressions[collection];
         const base = is<Reference>(row) ? collection : frame.keep(collection);
-        result = frame.add(new Syntax([`new ${view.keyword}(`, ", (uint)", ".Length)"], [base, base]));
+        result = frame.add(typedSyntax("new ", view.keyword, ["(", ", (uint)", ".Length)"], [base, base]));
     } else if (!type.inlineStorage.isEmpty()) {
         const entry: borrow<Expression> = frame.routine.expressions[collection];
         const read = is<Reference>(entry) && (entry.constant || frame.routine.variables[entry.slot].mode === "in ");

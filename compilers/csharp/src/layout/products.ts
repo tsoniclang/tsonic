@@ -1,3 +1,6 @@
+import type { TypeNames } from "@program/types/public-names";
+import { className, title } from "./platform.js";
+import { identifierKey } from "../tree/item.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
@@ -208,4 +211,34 @@ export function fixArguments(program: Program, families: mut<Map<uint32, Product
             }
         }
     }
+}
+
+export function qualifiedProduct(
+    naming: TypeNames,
+    type: TypeId,
+    stems: Set<string>,
+    used: Set<string>,
+    style: boolean,
+): string {
+    let name = className(title(naming.type(type), style));
+    const home = naming.home(type);
+    if (home === null || (!stems.contains(name) && !used.contains(name))) {
+        return name;
+    }
+    const path = naming.path(home).split("/");
+    for (let end = path.len(); end !== 0; end -= 1) {
+        const part = path[end - 1];
+        if (part.isEmpty() || (end === 1 && part === "project")) {
+            continue;
+        }
+        const word = identifierKey(className(title(part, style)));
+        if (word === identifierKey(name)) {
+            continue;
+        }
+        name = className(word + identifierKey(name));
+        if (!stems.contains(name) && !used.contains(name)) {
+            break;
+        }
+    }
+    return name;
 }

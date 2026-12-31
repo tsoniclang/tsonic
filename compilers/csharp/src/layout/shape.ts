@@ -1,5 +1,5 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Members, Product, fixArguments } from "./products.js";
+import { Members, Product, fixArguments, qualifiedProduct } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -275,12 +275,11 @@ export function prepareShapes(
         const chosen = aliases.get(type.position) ?? type;
         const plain = selected.facts.names.plainType(chosen);
         const stem = className(title(plain, styleNames));
-        const ambiguous = repeated.contains(stem);
-        if (ambiguous) {
-            used.insert(stem);
-        }
-        const name = ambiguous ? selected.facts.names.type(chosen) : plain;
-        aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
+        const name =
+            repeated.contains(stem) || reservedProduct(stem) || used.contains(stem)
+                ? qualifiedProduct(selected.facts.names, chosen, stems, used, styleNames)
+                : stem;
+        aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
     for (const type of carriers) {

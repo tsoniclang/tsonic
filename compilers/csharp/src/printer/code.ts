@@ -397,7 +397,13 @@ function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
             return `${row.transfer}(ref ${childCode(symbols, row, source)})`;
         }
     }
-    let text = value.qualifier.isEmpty() ? value.parts[0] : symbols.qualifier(value.qualifier) + value.parts[0];
+    let text = value.parts[0];
+    if (!value.qualifier.isEmpty()) {
+        const name = value.typePrefix.isEmpty()
+            ? symbols.qualifier(value.qualifier)
+            : symbols.spelling(value.qualifier);
+        text = value.typePrefix + name + text;
+    }
     for (let i: uint32 = 0; i < value.children.len(); i += 1) {
         text += childCode(symbols, row, value.children[i]) + value.parts[i + 1];
     }

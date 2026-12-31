@@ -194,6 +194,8 @@ export class MachineUnit {
 export class Syntax {
     /** [lld] Apply the file spelling to a projection type argument or to a static call receiver only when the file and routine are known. */
     typeArgument: string;
+    /** [lld] Syntax before a named type, such as new or an opening cast. Only an unprefixed static qualifier can be captured by a local expression. */
+    typePrefix: string;
     qualifier: string;
     transfer: boolean;
     readonly parts: string[];
@@ -203,6 +205,11 @@ export class Syntax {
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
         design();
     }
+}
+
+/** [lld] Retain a type key until file imports are known. Member syntax and brackets follow the key. */
+export function typedSyntax(prefix: string, type: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    design();
 }
 
 /** [lld] Mark a location projection at construction. Its first operand supplies the base. */
