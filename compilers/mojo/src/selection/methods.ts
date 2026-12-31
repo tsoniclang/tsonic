@@ -1,3 +1,4 @@
+import { loanForm, loanValue } from "../layout/loan.js";
 import type { Families } from "../layout/definitions.js";
 import { sourceOrder } from "./modules.js";
 import type { RecordUses } from "./constructors.js";
@@ -48,14 +49,28 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     if (!input.type.same(owner)) {
         return null;
     }
-    // A nested field instantiated with Self's origin differs from the
-    // closed type at an ordinary call boundary. A direct loan does not.
     if (layout.reads(owner) || layout.changes(owner)) {
         const count = fieldRun(program, owner).count;
+        let mutable = false;
         for (let position: uint32 = 0; position < count; position += 1) {
-            const field = fieldAt(program, owner, position).type;
-            if (layout.reads(field) || layout.changes(field)) {
+            const field = fieldAt(program, owner, position);
+            if (layout.reads(field.type) || layout.changes(field.type)) {
                 return null;
+            }
+            // Nested carriers retain Self's abstract origin at a closed boundary.
+            if (field.content.read()) {
+                const form = loanForm(program, field.type, false);
+                if (form.whole && !form.same(loanValue)) {
+                    return null;
+                }
+            }
+            // Two mutable pointers with the same abstract origin cannot be
+            // jointly projected by a native method, even to disjoint places.
+            if (field.content.mutable()) {
+                if (mutable) {
+                    return null;
+                }
+                mutable = true;
             }
         }
     }

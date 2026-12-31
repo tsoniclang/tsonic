@@ -175,6 +175,10 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const named = is<Read>(kind) && is<BindingRef>(kind.root);
+    // The join is new storage for an address, not an owner of its payload.
+    if ((is<Conditional<Use>>(kind) || is<Coalesce<Use>>(kind)) && readCarrier(reading, use)) {
+        return copiedRead(reading, frame, type, value, lent);
+    }
     if (lent && (is<CopyValue>(access) || (is<Call<Use, Invocation>>(kind) && reading.program.implicit(type)))) {
         return copiedRead(reading, frame, type, value, true);
     }
@@ -235,7 +239,7 @@ export function earlier(
     if (form.literal || form.place.followed || is<Take>(row) || is<AbsentLiteral>(row)) {
         return value;
     }
-    if (use.mode.mutable() || readCarrier(reading, use)) {
+    if (use.mode.mutable() || readCarrier(reading, use) || (use.mode.read() && standing(frame.link.tree, value))) {
         return called(frame, deliveredType(reading, use), use.mode, start, value);
     }
     const named = frame.answered(start, value);

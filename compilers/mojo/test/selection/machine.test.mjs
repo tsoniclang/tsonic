@@ -187,3 +187,82 @@ test("a stable initializer lends its source but an owned text result keeps its c
     assert.match(code, /def independent\([^\n]*\n    .*input\.text\.copy\(\)/);
     assert.equal(runOutput(files, "initial-read"), "");
 });
+
+test("a receiver can pass two distinct mutable loans together and read a stored optional loan", () => {
+    runApplication(
+        `
+        class Cell {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function bump(first: mut<Cell>, second: mut<Cell>): void {
+            first.n += 1;
+            second.n += 2;
+        }
+        class Pair {
+            private left: mut<Cell, left>;
+            private right: mut<Cell, right>;
+            constructor(left: mut<Cell>, right: mut<Cell>) {
+                this.left = left;
+                this.right = right;
+            }
+            change(this: mut<Pair>): void { bump(this.left, this.right); }
+        }
+        class View {
+            private readonly cell: borrow<Cell | null, cell>;
+            constructor(cell: Cell | null) { this.cell = cell; }
+            number(): int32 {
+                const selected: borrow<Cell | null> = this.cell;
+                return selected === null ? 0 : selected.n;
+            }
+        }
+        export function main(): void {
+            let a = new Cell(3);
+            let b = new Cell(7);
+            {
+                let pair = new Pair(a, b);
+                pair.change();
+            }
+            const view = new View(a);
+            if (view.number() !== 4 || b.n !== 9) throw new Error("receiver");
+        }
+        `,
+        "separate-receiver-loans",
+    );
+});
+
+test("borrowed branches deliver the selected owned value and preserve an indexed nested list", () => {
+    runApplication(
+        `
+        class Entry implements Copy {
+            readonly n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        class Row {
+            items: int32[];
+            constructor(items: owned<int32[]>) { this.items = move(items); }
+        }
+        function choose(first: boolean, left: Entry, right: Entry): Entry {
+            const result = first ? left : right;
+            return result;
+        }
+        function maybe(first: boolean, left: Entry | null, right: Entry | null): Entry | null {
+            const result = first ? left : right;
+            return result;
+        }
+        function read(rows: Row[], row: uint32, index: uint32): int32 {
+            return rows[row].items[index];
+        }
+        export function main(): void {
+            const a = new Entry(3);
+            const b = new Entry(7);
+            const rows: Row[] = [new Row([4, 6])];
+            if (choose(false, a, b).n !== 7 || choose(true, a, b).n !== 3) throw new Error("choice");
+            const x = maybe(true, a, null);
+            if (x === null || x.n !== 3 || maybe(false, a, null) !== null) throw new Error("optional");
+            if (read(rows, 0, 1) !== 6 || read(rows, 0, 0) !== 4) throw new Error("indexed");
+        }
+        `,
+        "borrowed-joins",
+    );
+});

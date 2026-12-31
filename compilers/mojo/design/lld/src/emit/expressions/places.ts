@@ -1,3 +1,4 @@
+/** [lld] A read join has a loan carrier even when no single place describes the result. Supply its payload once at owned observation. Before later operand effects, preserve the address of a standing read exactly as for a mutable place. An owned expression still requires its value. */
 /** [lld] Decide whether the binding can be a reference before requesting a pointer-producing helper. An operand bound directly has no pointer conversion or import. */
 /** [lld] A selected declaration loan may name the same native place when both representations agree. Share the ordinary reference declaration path and retain the selected copy if the source is a computed value or a loan view. */
 /** [lld] An implicitly copied union returned on loan stays a read until a consuming observation copies it. The transfer of the result does not take the source of the loan. */

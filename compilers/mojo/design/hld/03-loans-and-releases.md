@@ -44,6 +44,8 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
 
 **Origins and separation.** Use `ref`, `Pointer(to=place)` or a span tied to the actual owner. Project a field, optional payload or recursive box from that owner. Keep the owner through its last dependent use, including a hidden use at release. An origin that suppresses checking neither proves separation (P18 accepted two conflicting inputs) nor preserves the owner. It can also prevent an unrelated move (P31). Do not introduce one for an ordinary loan.
 
+A read of a selected place stays a loan across the evaluation of a later operand, including an index that requires its own statement. Preserve the native address before the later statements. A choice of two loans still supplies a loan, even if the whole choice has no address of its own. At an owned delivery materialize the selected payload exactly once, using the loan carrier for an optional or a tagged arm.
+
 For two granted elements of the same collection retain the one backing and the two evaluated indices. Follow [part 4 §5](04-functions.md#two-changes-in-a-call) for direct and indirect calls. Use `swap_elements` for an exchange after both checks. Restore a temporarily detached element on each exit before the caller can observe the collection. This requires proof that the places differ and that no moved element has a stable address requirement, remaining alias or escaping right. Other projections retain their original backing.
 
 For suspension or a loan returned by a producer keep the actual owner and selection of [part 3A](03a-projections.md). Do not repeat a call, visible bound or test to rediscover that selection.
