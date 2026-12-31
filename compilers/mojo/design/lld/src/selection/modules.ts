@@ -1,4 +1,4 @@
-/** [lld] Build the emitted package and relative file from the selected shared path. Resolve Mojo file versus package conflicts once and use the result for both imports and output paths. Native implementation paths keep their source linkage. */
+/** [lld] Build the emitted package and relative file from the selected shared path. Reserve all authored paths before naming any displaced file. With a conflicting folder try Module, then File, then number the module name. Resolve Mojo file versus package conflicts once and use the result for both imports and output paths. Native implementation paths keep their source linkage. */
 /** [lld]
  * Owns: Module ordering and exports from the closed demand.
  * Excludes: Reselecting entries or inspecting code.

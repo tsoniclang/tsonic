@@ -97,7 +97,7 @@ return String("Both ", first, " and ", second)
 
 Use Call.target's selected Invocation. Its target, signature and domain fix the direct, dispatch, machine, known callable, dynamic or external invocation. Handle an Expression.kernel Forward on either Call or FunctionValue by its host number. Use Submissions.launches at formal positions. Bind device calls by Invocation.device. Never scan callee bodies to find suppliers.
 
-Define a direct synchronous receiver method in the object's own struct. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function.
+Define a direct synchronous receiver method in the object's own struct. A struct parameterized by the origins of its fields keeps the same method rule. Mojo infers the receiver type from its enclosing struct and the struct's origin parameters. Read and mutable methods retain the same field origins as the corresponding ordinary argument. Distinct instantiated owner structs can each use the same authored method name. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function.
 
 ### Two changes in a call
 

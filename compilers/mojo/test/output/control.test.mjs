@@ -1010,3 +1010,30 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "native-order"), "");
 });
+
+test("imports share a declaration and qualify only a colliding local spelling", () => {
+    const moduleOf = (module, text) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    });
+    const long = ["first", "second", "third", "fourth"].map(word => word + "DistinctLongExportedName");
+    const names = ["amount", "extra", ...long];
+    const helpers = names.map((word, i) => `export function ${word}(): int32 { return ${i + 1}; }`).join("\n");
+    const entry = `import { amount as base, extra, ${long.join(", ")} } from "./numbers.js";
+function amount(): int32 { return 100; }
+export function main(): void {
+    if (amount() + base() + extra() + ${long.map(name => name + "()").join(" + ")} !== 121) throw new Error("imports");
+}`;
+    const modules = [moduleOf("entry", entry), moduleOf("numbers", helpers)];
+    const { files } = projectsOf({ modules }).projects[0];
+    const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(code.match(/^from tsonic_program\.app\.numbers import /gm)?.length, 1);
+    assert.match(code, /from tsonic_program\.app\.numbers import \(\n/);
+    assert.match(code, /amount as numbers_amount,/);
+    assert.match(code, /numbers_amount\(\)/);
+    assert.match(code, /^def amount\(/m);
+    assert.equal(runOutput(files, "grouped-imports"), "");
+});

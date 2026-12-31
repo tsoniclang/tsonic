@@ -19,6 +19,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     design();
 }
 
+/** [lld] Attach each selected receiver method to its single declaring struct. For a struct with origin parameters leave the type of self implicit so it inherits those parameters, preserving access and transfer. */
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     design();
 }

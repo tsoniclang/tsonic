@@ -1,4 +1,6 @@
 import type { Id } from "@base/identity/id";
+import { TextIndex } from "@base/text/text-index";
+import { createList, appendRow, editRow, rowAt, rowCount, type List } from "@platform/list";
 import type { Binding } from "../tree/binding.js";
 import { appendText, createText, finishText } from "@platform/unicode";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
@@ -29,15 +31,67 @@ function path(out: mut<Writer>, module: string): void {
     }
 }
 
-function link(out: mut<Writer>, module: string, name: string, own: string): void {
+class Imported {
+    readonly name: string;
+    readonly local: string;
+    constructor(name: string, local: string) {
+        this.name = name;
+        this.local = local;
+    }
+}
+
+class Imports {
+    private paths: TextIndex;
+    private groups: List<List<Imported>>;
+
+    constructor() {
+        this.paths = new TextIndex(0xffff_fff0);
+        this.groups = createList<List<Imported>>();
+    }
+
+    add(this: mut<Imports>, module: string, name: string, local: string): void {
+        const id = this.paths.intern(module);
+        if (id === null) {
+            throw new Error("Too many imported modules");
+        }
+        if (id === rowCount(this.groups)) {
+            appendRow(this.groups, createList<Imported>());
+        }
+        appendRow(editRow(this.groups, id), new Imported(name, local));
+    }
+
+    write(out: mut<Writer>): void {
+        for (let i: uint32 = 0; i < this.paths.count(); i += 1) {
+            group(out, this.paths.key(i), rowAt(this.groups, i));
+        }
+    }
+}
+
+function group(out: mut<Writer>, module: string, names: List<Imported>): void {
     out.text("from ");
     path(out, module);
     out.text(" import ");
-    identifier(out, name);
-    if (name !== own) {
-        out.text(" as ");
-        identifier(out, own);
+    let width: uint32 = 13 + unitLength(module);
+    for (let i: uint32 = 0; i < rowCount(names); i += 1) {
+        const part = rowAt(names, i);
+        width += unitLength(part.name);
+        if (part.name !== part.local) {
+            width += 4 + unitLength(part.local);
+        }
+        if (i !== 0) width += 2;
     }
+    const wrap = width > 110 && rowCount(names) > 1;
+    if (wrap) out.text("(\n    ");
+    for (let i: uint32 = 0; i < rowCount(names); i += 1) {
+        const part = rowAt(names, i);
+        if (i !== 0) out.text(wrap ? ",\n    " : ", ");
+        identifier(out, part.name);
+        if (part.name !== part.local) {
+            out.text(" as ");
+            identifier(out, part.local);
+        }
+    }
+    if (wrap) out.text(",\n)");
     out.text("\n");
 }
 
@@ -46,7 +100,7 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
         return code.notice(item);
     }
     if (is<Import>(item)) {
-        return link(code.text.out, item.module, item.name, code.text.names.of(item.binding));
+        return;
     }
     if (is<StructItem>(item) || is<FunctionItem>(item)) {
         code.text.out.text("\n\n");
@@ -79,15 +133,23 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
     code.text.out.text("\n");
 }
 
-// The names of Mojo that the module hides are imported under another name. Only the finished text says which ones it needs.
-function hidden(code: Code): string {
-    let out = new Writer();
+// Printing the body records which hidden prelude names it actually uses.
+function imports(code: Code, tree: Tree): string {
+    let groups = new Imports();
     for (let position: uint32 = 0; position < code.text.names.hiddenCount(); position += 1) {
         const alias = code.text.names.hiddenAlias(position);
         if (alias !== null) {
-            link(out, "std.prelude", code.text.names.hiddenName(position), alias);
+            groups.add("std.prelude", code.text.names.hiddenName(position), alias);
         }
     }
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Import>(item)) {
+            groups.add(item.module, item.name, code.text.names.of(item.binding));
+        }
+    }
+    let out = new Writer();
+    groups.write(out);
     return out.finish();
 }
 
@@ -124,7 +186,7 @@ function declare(code: mut<Code>, tree: Tree): void {
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
         if (is<Import>(item)) {
-            code.declare(item.binding);
+            code.text.names.imported(item.binding, tree, item.module);
         }
     }
 }
@@ -144,7 +206,7 @@ export function printModule(tree: Tree): string {
         printItem(code, tree, item);
     }
     let text = createText();
-    appendText(text, hidden(code));
+    appendText(text, imports(code, tree));
     appendText(text, code.text.out.finish());
     return finishText(text);
 }

@@ -39,7 +39,7 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
         return null;
     }
     const module = structs.at(owner).module;
-    if (module === null || !module.same(instance.module) || layout.reads(owner) || layout.changes(owner)) {
+    if (module === null || !module.same(instance.module)) {
         return null;
     }
     const input = program.input(program.at(instance.signature.inputs, 0));

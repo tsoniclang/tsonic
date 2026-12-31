@@ -141,7 +141,7 @@ test("a module, another module of the same output spelling and a folder have dis
         .sort();
     assert.deepEqual(
         names,
-        ["a_b/c", "a_b_1", "a_b_2"].map(name => "tsonic_program/app/" + name + ".mojo"),
+        ["a_b/c", "a_bFile", "a_bModule"].map(name => "tsonic_program/app/" + name + ".mojo"),
     );
 });
 
@@ -909,4 +909,25 @@ export function second(): A | B | C | E { return new B(); }`);
     assert.match(code, /item_BoxInt32: Optional/);
     assert.match(code, /item_BoxInt32_\d+: Optional/);
     assert.doesNotMatch(code, /\b(?:Union|item|take)_\d+\b/);
+});
+
+test("a file displaced by a package respects authored siblings and re-exports", () => {
+    const program = checked(
+        [
+            'export { run } from "./ast";',
+            'export { child } from "./ast/node";',
+            'export { other } from "./astModule";',
+        ].join("\n"),
+        input("ast", 'import { child } from "./ast/node"; export function run(): int32 { return child(); }'),
+        input("ast/node", "export function child(): int32 { return 1; }"),
+        input("astModule", "export function other(): int32 { return 2; }"),
+    );
+    const options = api.createOptions();
+    api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
+    const { files } = emit(program, options);
+    const outputOf = name => files.find(file => file.path === "tsonic_program/app/" + name + ".mojo")?.text;
+    assert.match(outputOf("astFile"), /^def run\(/m);
+    assert.match(outputOf("astFile"), /^from tsonic_program\.app\.ast\.node import child/m);
+    assert.match(outputOf("ast/node"), /^def child\(/m);
+    assert.match(outputOf("astModule"), /^def other\(/m);
 });

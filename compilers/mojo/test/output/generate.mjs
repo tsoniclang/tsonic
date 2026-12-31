@@ -188,7 +188,7 @@ export function generate(seed) {
     return kinds.map((kind, index) => {
         const binding = bindings[index];
         if (kind === "import") {
-            return { kind, binding, module: "tsonic_program.m" + index, name: r.pick(["x", "in", "λ"]) };
+            return { kind, binding, module: "tsonic_program.m" + (index % 2), name: r.pick(["x", "in", "λ"]) };
         }
         if (kind === "constant") {
             return { kind, binding, type: type(), value: expression(bindings, 1) };

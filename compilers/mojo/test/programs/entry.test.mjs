@@ -349,3 +349,36 @@ export function main(): void {
     const result = execute(project);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("a method of an owner with a borrowed field uses the original receiver and referent", () => {
+    const project = compile(`import { Error } from "lang:basics";
+import { mut } from "lang:ownership";
+import { int32 } from "lang:numbers";
+class Cell {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+class View {
+    target: mut<Cell, target>;
+    count: int32;
+    constructor(target: mut<Cell>) { this.target = target; this.count = 0; }
+    step(this: mut<View>): void { this.count += 1; this.target.value += 2; }
+    total(): int32 { return this.count + this.target.value; }
+}
+export function main(): void {
+    let cell = new Cell(7);
+    {
+        let view = new View(cell);
+        view.step();
+        if (view.total() !== 10) throw new Error("receiver");
+    }
+    if (cell.value !== 9) throw new Error("referent");
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /^    def step\(mut self\b/m);
+    assert.match(text, /^    def total\(self\b/m);
+    assert.match(text, /view\.step\(\)/);
+    assert.match(text, /view\.total\(\)/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});

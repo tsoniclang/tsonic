@@ -1,3 +1,4 @@
+import { sliceUnits, unitLength } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import { rowAt } from "@platform/list";
 import type { Tree } from "../tree/tree.js";
@@ -173,9 +174,39 @@ export class Names {
         }
     }
 
+    imported(this: mut<Names>, id: Id<Binding>, tree: Tree, module: string): void {
+        let stem = stemOf(tree.bindings.at(id));
+        let end = unitLength(module);
+        while (end > 0) {
+            const key = this.word(stem);
+            if (this.taken.at(key) === 0) {
+                break;
+            }
+            let start = end;
+            while (start > 0) {
+                const unit = sliceUnits(module, start - 1, start);
+                if (unit !== null && unit === ".") {
+                    break;
+                }
+                start -= 1;
+            }
+            const word = sliceUnits(module, start, end);
+            if (word === null) {
+                throw new Error("Invalid import path component");
+            }
+            stem = concat(word, concat("_", stem));
+            end = start === 0 ? 0 : start - 1;
+        }
+        this.assignName(id, tree, stem);
+    }
+
     give(this: mut<Names>, id: Id<Binding>, tree: Tree): void {
+        this.assignName(id, tree, stemOf(tree.bindings.at(id)));
+    }
+
+    private assignName(this: mut<Names>, id: Id<Binding>, tree: Tree, proposed: string): void {
         const binding = tree.bindings.at(id);
-        let stem = stemOf(binding);
+        let stem = proposed;
         let base = this.word(stem);
         if (stem === "self" && this.taken.at(base) !== 0) {
             stem = "_self";

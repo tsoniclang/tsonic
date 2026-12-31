@@ -483,6 +483,14 @@ Shared supplies the path, declaring module, stem of each type and function insta
 
 A single closed application of `Stack` is `Stack`. With both integer and text stacks in that module, use `Stack_int32` and `Stack_string`. Count applications in the native scope, including methods in the same struct. Distinguish equal expanded names by a number only when needed.
 
+Name a source file beside an equally named directory with the role `Module` after its stem. For `ast.ts` and `ast/node.ts` write `astModule.mojo` and `ast/node.mojo`. Reserve the paths of actual files and packages before assigning a generated name. If the author already used `astModule`, try `astFile` before a number. Exports, imports, entry and re-exports all use the same selected path.
+
+Group bindings from the same module in first-use order, retaining each binding's public spelling and local alias. A long group may span several lines. Resolve a colliding import in the importing file. Add the nearest module component, then successive enclosing package components if needed. The declaration and unrelated files keep their own name. Include hidden prelude names only when referenced. For example, a module with a local `Entry` importing two functions and a second `Entry` from the parser can write
+
+```mojo
+from project.parser import parse, Entry as parser_Entry, token
+```
+
 Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
 
 For direct growth the store itself finishes the expression. Use the old place once and install the queued writes there. No intermediate binding receives a copy of the growing text or list.
