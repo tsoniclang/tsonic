@@ -21,6 +21,13 @@ export class ArrowBodies implements Bodies {
 }
 
 /** [lld]
+ * Within one callable remember the loop depth at entry to the innermost
+ * finalizer. Restore the previous boundary on leaving it. Check even
+ * unreachable statements. Report FINALLY01 on a return with a boundary,
+ * or a loop exit whose resolved target is outside that boundary. Keep
+ * LOOP01 for a missing loop and SWITCH03 for an unlabelled case break.
+ * Nested functions start without a boundary. Check generic definitions
+ * before instantiation.
  * Thread each clause through Cases in order, including nested switches.
  * Only the final round owns arm lists. Preserve the original statement kind
  * for each conditional, loop, traversal, handler and jump.

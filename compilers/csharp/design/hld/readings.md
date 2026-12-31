@@ -487,7 +487,7 @@ static int change(int a, int b)
 }
 ```
 
-## 13. Return inside try, catch and finally
+## 13. Return inside try and catch with a finally
 
 Only a language fault from the try enters catch. Both returns pass through finish. An exception from finish replaces either pending value. No transfer exits the finally itself.
 

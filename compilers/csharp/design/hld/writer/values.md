@@ -106,7 +106,8 @@ A representative never selects the continuation of an explicit join.
 
 At a return, save its evaluated payload before executing the selected
 `Install` and `Leave` events in order. The former can arm the guard
-that releases this payload if a finalizer overrides the return.
+that releases this payload if an error in a finalizer replaces the
+pending return.
 On `resumesWaiting`, emit only local work from the completed entry.
 For distinct native groups keep the checked indices in each group.
 Match each member by its own `Waiting.entry` at this finalizer. The

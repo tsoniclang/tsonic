@@ -28,7 +28,7 @@ export function bypassClosed(frame: mut<Frame>, caught: Id<Binding>): void {
     design();
 }
 
-/** [lld] Keep an incoming close out of the finalizer's own local handlers. Restore it after normal completion or a propagated failure. An overriding return or jump skips restoration. */
+/** [lld] Keep an incoming close out of the finalizer's own local handlers during a yield in that finalizer. Restore it after normal completion or a propagated failure. Errors replace pending transfers. A return, break or continue cannot leave the finalizer. */
 export function preserveClose(frame: mut<Frame>, body: Block): Block {
     design();
 }

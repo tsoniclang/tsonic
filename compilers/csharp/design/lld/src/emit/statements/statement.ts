@@ -95,7 +95,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With Protected.leavesFinalizer use overriding instead. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. Protected.offers.finalizer forces an explicit join. For a reachable handler use protectedRegion with the supplied body and handler offers. Do not walk nested statements to select the C# form. */
+/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With a reachable finalizer that has Protected.offers.finalizer use yieldingFinalizer instead. That explicit join serves yield, which CLR forbids inside finally. Errors or throwing calls in the finalizer replace pending returns and loop transfers and release displaced owners. Await in the finalizer keeps ordinary CLR suspension. A return, break or continue cannot leave a finally. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. For a reachable handler use protectedRegion with the supplied body and handler offers. Do not walk nested statements to select the C# form. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }
@@ -168,8 +168,8 @@ function writeProducer(
     design();
 }
 
-/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
-export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
+/** [lld] Keep protected execution and any handler inside the join so the yielding finalizer runs after it. The explicit join serves yield only. An error or throwing call in the finalizer still replaces a pending transfer and reaches the outer join with its displaced-owner end. Await keeps ordinary CLR suspension. A return, break or continue cannot leave the finalizer. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
+export function yieldingFinalizer(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
     design();
 }
 

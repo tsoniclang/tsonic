@@ -59,7 +59,7 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
-    /** [lld] Only source finalizers that may override a transfer have an explicit join. */
+    /** [lld] Only source finalizers that yield have an explicit join. Errors replace pending transfers through ordinary CLR propagation and await keeps ordinary suspension. */
     joins: FinalizerJoin[];
     /** [lld] Active Sequence.enter selectors by finalizer body. Explicit joins publish their existing selector. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;

@@ -226,11 +226,14 @@ error to the closer. No queued second request or awaited disposal.
 
 ### Loop transfers during close
 
-Follow arrival on the actual transfer. For `while(true){try{yield 1}
-finally{break}} fail()` an exit to `after: fail();` may resume ordinary
-handling. A break within the finalizer's own inner loop can retain the
-outer close. A failed end before that jump still has the original close.
-Do not infer a close bit by scanning loops or catching every exception.
+Follow arrival on the actual transfer. A return, break or continue
+cannot leave a source finalizer, including during close. An error or
+throwing call in a finalizer replaces a pending return, break, continue
+or an earlier close failure. A break or continue in the finalizer's own
+inner loop remains local to that loop and retains the outer close. A
+failed end before that local jump still has the original close. An await
+or yield in a finalizer keeps its ordinary suspension. Do not infer a
+close bit by scanning loops or catching every exception.
 
 ## 7. Sequences
 

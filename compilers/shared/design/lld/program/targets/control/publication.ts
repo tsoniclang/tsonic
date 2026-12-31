@@ -44,10 +44,6 @@ import type { Observations } from "./observations.js";
  * expressionInputs iteratively, starting only at these keys. Preserve
  * the predicates for targets that emit the comparisons themselves.
  * Bind the existing statement and expression alternatives in place order.
- * On Protected, publish Departures.leavesFinalizer for its own finalizer
- * sequence. A writer can choose a native finally at the protected statement
- * without walking its children. FinalizeAt.context still selects the
- * incoming transfer and does not decide whether the finalizer can leave.
  * Summarize offers once per selected body in child-before-parent order.
  * Count an Offer exactly when its waiting.point event is reachable in
  * some context. Entry alone can precede an operand that never completes.

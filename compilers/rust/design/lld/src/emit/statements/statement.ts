@@ -106,7 +106,7 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual handler, including entry on a failed end. Write the finalizer once. Use nativeGroups for local work. Resume the exact incoming route after its residual cleanup and preserve a locally caught error. */
+/** [lld] Protect the body with its actual handler, including entry on a failed end. Write the finalizer once. Use nativeGroups for local work. Resume the exact incoming route after its residual cleanup and preserve a locally caught error. A return, break or continue cannot leave a finalizer. An error or throwing call in the finalizer replaces the pending transfer and releases a displaced owner. Await and yield suspend in the saved context. Native finalizer selection does not test whether the finalizer has outward transfers because lexical rules already refuse returns and jumps from the finalizer. */
 function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node: Protected): void {
     design();
 }

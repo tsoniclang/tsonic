@@ -13,7 +13,7 @@ export function closePaused(frame: mut<Frame>, source: Source, wait: Suspension)
     design();
 }
 
-/** [lld] Native yield transfers its item to the requesting consumer. Try offerAtJoin on the closed arrival then on FinalizeAt entries of its ordered continuation until the first active join. Leave any intervening native finally to the CLR. A close between that yield and its resume takes the selected closed path at Suspension.point, omitting only the claimed offer and ends already protected by outer finally blocks. With no work emit yield alone. Otherwise use try/finally around yield with a local resume flag. Use the selected group at the suspension operation for a close during a finalizer. */
+/** [lld] Native yield transfers its item to the requesting consumer. Try offerAtJoin on the closed arrival then on FinalizeAt entries of its ordered continuation until the first active join for a yielding finalizer. Leave any intervening native finally to the CLR. A close between that yield and its resume takes the selected closed path at Suspension.point, omitting only the claimed offer and ends already protected by outer finally blocks. With no work emit yield alone. Otherwise use try/finally around yield with a local resume flag. Use the selected group at the suspension operation for a close during a yielding finalizer. Errors in a finalizer replace pending transfers and await keeps ordinary CLR suspension. */
 export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): void {
     design();
 }

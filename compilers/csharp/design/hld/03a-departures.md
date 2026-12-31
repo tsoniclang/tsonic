@@ -114,13 +114,18 @@ its actual successor. The encompassing scope keeps its own form.
 
 Use CLR return, break, continue, rethrow and finally whenever they
 execute the given arrival and continuation. A pending return displaced
-by a failed end may itself have a duty. A source finalizer may return,
-throw, break or continue. When CLR cannot express this directly, save
-the typed result or fault and only the necessary reason distinctions.
-Leave the protected block, run the source finalizer once and dispatch
-the surviving reason outside it. Consult the matching `Context.waiting`
-entry and `closing` stack for inner exits. A failure handled within
-the finalizer preserves the outer transfer. An escaping replacement
-executes its exact loss and residual work before delivery. Preserve
-the original exception and site when forwarding an unchanged failure.
-No result, error or transfer is boxed to carry it through this join.
+by a failed end may itself have a duty. A source finalizer cannot
+return, break or continue out of it, including on unreachable code. An
+error or throwing call in the finalizer replaces the pending return,
+break or continue and ends a displaced return owner at its residual
+entry. A locally handled error preserves the outer transfer. An await
+in a finalizer uses the ordinary CLR suspension. A yield in a finalizer
+uses the explicit join because C# forbids yielding in finally. When CLR
+cannot express the selected error loss directly, save the typed result
+or fault and only the necessary reason distinctions. Leave the protected
+block, run the source finalizer once and dispatch the surviving reason
+outside it. Consult the matching `Context.waiting` entry and `closing`
+stack for inner exits. An escaping error executes its exact loss and
+residual work before delivery. Preserve the original exception and site
+when forwarding an unchanged failure. No result, error or transfer is
+boxed to carry it through this join.

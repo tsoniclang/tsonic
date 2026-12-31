@@ -65,7 +65,7 @@ The [tests](hld/08-tests.md) are part 8, and the [source maps](hld/09-source-map
 
 `/` needs no check for zero here, because the selected divisor check is proved. JavaScript has no reference to a number, so a loan for change of one is a base and a key.
 
-**Control.** Keep structured JS. Native `finally` can carry `return x`. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](hld/03-loans-and-releases.md) maps actions to visible work.
+**Control.** Keep structured JS. A native `finally` preserves a pending return, break or continue from the protected body. A return, break or continue cannot leave a finalizer, even in unreachable code. An error or throwing call in the finalizer replaces the pending transfer and releases a displaced owner. Await and yield keep their ordinary suspension. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](hld/03-loans-and-releases.md) maps actions to visible work.
 
 **Iteration.** [Part 4](hld/04-functions.md#9-loops-over-values) reads `Traversal.protocol`. Use a native element, scalar or producer loop when its delivery, failure and close agree. A user cursor advances by the supplied call.
 

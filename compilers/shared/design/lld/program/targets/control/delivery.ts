@@ -31,8 +31,7 @@ export class Deliveries {
 
 /** [lld]
  * Inspect possible ordinary starts and their ordered work. Ignore unproved
- * guards, partial remainders, closing and raising. Include a displaced owned
- * result. Preserve the losing operation site and the unique task creation or
+ * guards, partial remainders, closing and raising. Preserve the losing operation site and the unique task creation or
  * mandatory field declaration, including a related site from a different module.
  */
 export function taskLoss(view: Observations, fields: TaskFields): TaskLoss | null {

@@ -148,13 +148,8 @@ export class Frame {
     scope(): ScopeId {
         design();
     }
-    openFinalizer(this: mut<Frame>): void {
-        design();
-    }
-    closeFinalizer(this: mut<Frame>): void {
-        design();
-    }
 
+    /** [lld] Reuse one result slot for all delivering returns of this callable. */
     returning(this: mut<Frame>): SlotId | null {
         design();
     }

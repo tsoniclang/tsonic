@@ -26,7 +26,7 @@ Use [the shared size rule](../../../shared/design/hld/body-examples.md#4-size-te
 | 11 · File.close | 5 / 5 / 131 | 6 / 6 / 132 | 6 | 1.20× |
 | 11 · visit | 4 / 4 / 85 | 8 / 8 / 129 | 8 | 2.00× |
 | 12. Replace a live owner | 5 / 5 / 110 | 14 / 14 / 252 | 14 | 2.80× |
-| 13. Return inside try, catch and finally | 10 / 10 / 181 | 10 / 10 / 167 | 10 | 1.00× |
+| 13. Return inside try and catch with a finally | 10 / 10 / 181 | 10 / 10 / 167 | 10 | 1.00× |
 | 14. Two awaits with a live owner | 5 / 5 / 117 | 9 / 9 / 172 | 9 | 1.80× |
 
 The component rows for readings 5 and 11 show the individual limits. They are already included in the enclosing rows. Do not add them twice.
@@ -454,7 +454,7 @@ function change(a, b) {
 }
 ```
 
-## 13. Return inside try, catch and finally
+## 13. Return inside try and catch with a finally
 
 The protected call delivers a language failure. Its handler cannot catch an error thrown by log or finish. Either native return carries a scalar through finally. A failure from finish replaces the earlier result or error. No payload needs an explicit end.
 

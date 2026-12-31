@@ -594,18 +594,12 @@ export class Protected implements ImplicitlyCopyable {
     readonly handler: Handler | null;
     /** [lld] Finalizer sequence whose enter event receives each FinalizeAt context. */
     readonly finalizer: StatementRef | null;
-    /** [lld]
-     * In a selected body, a reachable nonfailure transfer can leave this
-     * finalizer in place of its pending transfer. Normal resumption does
-     * not count. False before selection and when there is no finalizer.
-     */
-    readonly leavesFinalizer: boolean;
-    /** [lld] Reachable item offers, independent of exits that replace a pending transfer. */
+    /** [lld] Reachable item offers in each protected part. */
     readonly offers: ProtectedOffers;
     /** [lld] Continuation on normal completion. */
     readonly after: Point;
 
-    constructor(parts: ProtectedParts, leavesFinalizer: boolean, offers: ProtectedOffers, after: Point) {
+    constructor(parts: ProtectedParts, offers: ProtectedOffers, after: Point) {
         design();
     }
 }
