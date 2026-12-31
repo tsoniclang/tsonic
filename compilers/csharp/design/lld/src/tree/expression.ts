@@ -132,8 +132,8 @@ export class Invoke {
     callee: Operand | null;
     method: uint32;
     arguments: Operand[];
+    /** [lld] A projected receiver keeps the copyable handle as the source of a stored field loan. */
     modes: string[];
-    address: boolean;
     /** [lld] The result does not outlive its statement or its ref struct local. */
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {

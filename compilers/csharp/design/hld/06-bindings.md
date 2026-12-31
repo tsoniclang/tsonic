@@ -470,10 +470,14 @@ a mismatched signature without retrying as a product. A copy aliases the same CL
 Emit a constructor as a call with the checked argument list, including
 an empty list. Transfer an owned argument in its selected representation, including
 its cleanup duty. A method returning it by value transfers that duty
-back. For a loan of a field through the receiver, retain the handle
-and project the actual field by ref. A read grant remains read-only
-in the language. Do not copy the field or cast a readonly reference.
-Check two distinct arguments, a recursive payload and an interior cell.
+back. For a field lent from a copyable handle by a receiver-only
+accessor, pass the handle by value and return the field by CLR ref.
+The handle identifies the same object after a copy. Keep the ref through
+a confined call or return. Only a stored loan needs the handle and a
+projection that can find its field again. Use that same accessor as
+the projection. Keep a read grant read-only in the language. Never
+copy the field or cast a readonly reference. Check both uses of one
+accessor, two distinct arguments, a recursive payload and an interior cell.
 
 ### Evidence on source operations
 
