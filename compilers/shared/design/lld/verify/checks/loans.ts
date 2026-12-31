@@ -8,6 +8,8 @@
  * Preserve release observations before any change. Clearing a collection
  * leaves its possible origins in place until the last demand on it.
  * An assignment installs fresh support on the successful path only.
+ * A loan of interior contents retains the exclusive grant on the path
+ * to the cell and only a read right on the shared backing.
  * Excludes: The state of owners
  */
 

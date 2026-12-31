@@ -4,6 +4,8 @@
  *   storage can lead to the requested type through UnsafeCell. Use the
  *   cached placement for its backing. Preserve the parent loans on that
  *   path. The authority for exclusive access does not extend their lifetime.
+ *   Mark the backing reached across the read edge. Keep it separate from
+ *   a path with authority to write, even when both lead to the same place.
  * Excludes: Which types fit
  */
 

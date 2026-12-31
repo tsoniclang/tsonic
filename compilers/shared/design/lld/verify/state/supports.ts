@@ -2,6 +2,7 @@
  * Owns: Cells, entries and supports, each stored once
  * Include the extent of a shared origin in each entry key. Preserve
  * distinct alternatives when required cells and projection are equal.
+ * Include the read right on the backing in the entry key.
  * Excludes: What an operation does
  */
 
