@@ -11,6 +11,8 @@ class Counter implements Read {
     read(): int32 { return this.value; }
     type(): int32 { return this.value; }
     into(): int32 { return this.value; }
+    eq(n: int32): boolean { return this.value === n; }
+    as_ref(): int32 { return this.value; }
     reset(this: mut<Counter>): void { this.add(1); }
     clone(): int32 { return this.value; }
     take(this: owned<Counter>): int32 { return this.value; }
@@ -29,6 +31,7 @@ export function main(): void {
     let c = new Counter(2);
     c.reset();
     if (c.into() !== 3) throw new Error("trait collision");
+    if (!c.eq(3) || c.as_ref() !== 3) throw new Error("ordinary methods");
     c.add(Counter.start());
     if (c.read() !== 7 || readIt(c) !== 7) throw new Error("wrong receiver");
     if (c.choose<int32>(2) !== 7 || c.choose<boolean>(true) !== 7) throw new Error("wrong member");
@@ -48,6 +51,8 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /impl Counter \{/);
     assert.match(code, /self\.add\(1(?:i32)?\)/);
     assert.match(code, /c\.reset\(\)/);
+    assert.match(code, /c\.eq\(3(?:i32)?\)/);
+    assert.match(code, /c\.as_ref\(\)/);
     assert.match(code, /Counter::into\(&c\)/);
     assert.match(code, /c\.r#type\(\)/);
     assert.match(code, /label\.get\(\)/);

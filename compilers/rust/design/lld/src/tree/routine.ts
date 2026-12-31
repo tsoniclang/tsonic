@@ -47,8 +47,8 @@ export class RoutineName implements ImplicitlyCopyable {
         design();
     }
 
-    /** [lld] Use the selected receiver unless a Rust trait can intercept the call. */
-    directMethod(): boolean {
+    /** [lld] Use the selected receiver unless a consuming conversion or release trait would precede an inherent borrow. */
+    directMethod(byReference: boolean): boolean {
         design();
     }
 

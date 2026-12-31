@@ -1,5 +1,3 @@
-import { findUnits } from "@platform/strings";
-import { concat } from "../platform/format.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
@@ -59,14 +57,10 @@ export class RoutineName implements ImplicitlyCopyable {
         this.name = name;
     }
 
-    directMethod(): boolean {
-        if (!this.method) {
-            return false;
-        }
-        // A blanket implementation on a reference can precede autoderef to Self.
-        const traits =
-            " clone clone_from into try_into as_ref as_mut to_owned clone_into to_string eq ne lt le gt ge cmp partial_cmp min max clamp drop ";
-        return findUnits(traits, concat(" ", concat(this.name, " ")), 0) === null;
+    directMethod(byReference: boolean): boolean {
+        // A consuming trait can win before Rust borrows the receiver for an inherent method.
+        const consumes = this.name === "into" || this.name === "try_into" || this.name === "release";
+        return this.method && !(byReference && consumes);
     }
 
     scope(): string {

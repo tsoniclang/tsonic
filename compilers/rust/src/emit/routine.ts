@@ -71,11 +71,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     let ownerNames: uint32 | null = null;
     const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
     if (receiver !== null) {
-        if (is<Id<InstanceKey>>(id) && page.layout.routines.at(id).method) {
-            frame.tree.markReceiver(frame.name(receiver));
-        }
         const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
         const name = frame.name(receiver);
+        if (is<Id<InstanceKey>>(id) && page.layout.routines.at(id).method) {
+            frame.tree.markReceiver(name);
+        }
         inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
         const own = lending.input(0);
         // With one name for its address too, the receiver would stay lent for as long as its content lives.

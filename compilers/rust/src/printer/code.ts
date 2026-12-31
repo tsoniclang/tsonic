@@ -573,16 +573,21 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         }
     } else if (is<Builtin>(row)) {
         out.path(row.path);
-    } else if (row.item.directMethod() && (groups === null || groups.at(0) === 0)) {
-        const id = tree.expressions.item(row.inputs, 0);
-        const receiver = tree.expressionAt(id);
-        const place = is<Address>(receiver) ? receiver.place : id;
-        const base = tree.expressionAt(place);
-        postfix(out, tree, is<Load>(base) && base.safe ? base.pointer : place);
-        out.text(concat(".", row.item.name));
-        first = 1;
     } else {
-        routinePath(out, row.item);
+        if (row.item.method && (groups === null || groups.at(0) === 0)) {
+            const id = tree.expressions.item(row.inputs, 0);
+            const receiver = tree.expressionAt(id);
+            if (row.item.directMethod(is<Address>(receiver) || tree.isReference(id))) {
+                const place = is<Address>(receiver) ? receiver.place : id;
+                const base = tree.expressionAt(place);
+                postfix(out, tree, is<Load>(base) && base.safe ? base.pointer : place);
+                out.text(concat(".", row.item.name));
+                first = 1;
+            }
+        }
+        if (first === 0) {
+            routinePath(out, row.item);
+        }
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
