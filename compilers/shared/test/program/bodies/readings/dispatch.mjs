@@ -121,6 +121,35 @@ export function closureUses(api) {
 }
 
 export function callableStorage(api) {
+    const captures = checked(api, {
+        library: true,
+        source: `
+            type Poll = () => int32;
+            function stable(): int32 { return 7; }
+            class Wrapped {
+                readonly invoke: origins<Poll, f>;
+                constructor(f: owned<Poll>) { this.invoke = move(f); }
+            }
+            function keep(f: owned<Poll>): int32 {
+                const wrapped = new Wrapped(move((): int32 => f()));
+                return wrapped.invoke();
+            }
+            function forward(g: owned<Poll>): int32 {
+                return keep(move((): int32 => g()));
+            }
+            export function closed(): int32 { return forward(stable); }
+            export function ownedValue(n: int32): int32 { return forward(move((): int32 => n)); }
+            export function borrowed(n: int32): int32 { return forward((): int32 => n); }
+            export function outside(next: owned<Poll>): int32 { return forward(move(next)); }
+            export function mixed(n: int32): int32 { return forward(stable) + forward((): int32 => n); }
+        `,
+    });
+    for (const root of ["closed", "ownedValue", "borrowed", "outside", "mixed"]) {
+        const selection = api.textSelection(captures, root);
+        const independent = root === "closed" || root === "ownedValue";
+        assert.equal(api.independentMember(captures, selection, "Wrapped", 0), independent, root);
+        assert.equal(api.independentFormal(selection, "keep", 0), independent, root);
+    }
     const records = checked(api, {
         library: true,
         source: `

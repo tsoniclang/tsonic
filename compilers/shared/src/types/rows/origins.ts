@@ -336,8 +336,13 @@ export class LoanContents {
     addApplied(this: mut<LoanContents>, owner: DeclarationId): boolean {
         return this.add(owner, appliedRow);
     }
-    addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32): boolean {
-        return this.add(owner, firstParameter + slot);
+    // Direct native storage is seeded before the first propagation through fields.
+    addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32, hidden: boolean): boolean {
+        this.rows.insert(owner.position, anyRow, 0);
+        return this.rows.insert(owner.position, firstParameter + slot, hidden ? 1 : 0) === null;
+    }
+    hidden(owner: DeclarationId, slot: uint32): boolean {
+        return (this.rows.lookup(owner.position, firstParameter + slot) ?? 0) === 1;
     }
 
     none(owner: DeclarationId): boolean {

@@ -5,8 +5,9 @@ import type { Types } from "../../types/formation/formation.js";
 import { expandOrigins } from "../../types/relations/origin-projection.js";
 import { FieldNames } from "../../types/rows/records.js";
 import { PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { externalClass } from "../../syntax/nodes/production.js";
 import { classRole, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
-import { Contract as Aggregate, TypeAlias, Field } from "../../syntax/nodes/declaration.js";
+import { Constructor, Contract as Aggregate, TypeAlias, Field } from "../../syntax/nodes/declaration.js";
 import {
     LoanPath,
     type OriginLayouts,
@@ -208,10 +209,41 @@ class PathRequest {
         return this.bindings.syntax().span(this.annotation);
     }
 
-    descend(owner: DeclarationId, actuals: uint32 | null, walk: mut<Traversal>, reports: mut<Reports>): boolean {
+    descend(
+        owner: DeclarationId,
+        actuals: uint32 | null,
+        walk: mut<Traversal>,
+        paths: mut<List<LoanPath>>,
+        reports: mut<Reports>,
+    ): boolean {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const root = bindings.definition(owner);
+        // A hidden argument has no field step. Its applied value is opaque,
+        // just like a value held inside a container. A constructor names fields only.
+        if (
+            externalClass(syntax.production(root)) &&
+            (actuals !== null || !is<Constructor>(syntax.production(this.annotation)))
+        ) {
+            const list = typeParameters(syntax, root);
+            const use = walk.scope(actuals);
+            for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
+                if (!this.layouts.contents.hidden(owner, slot)) {
+                    continue;
+                }
+                if (use === null) {
+                    const leaf = new Leaf(valueMode, subtreeOrigin, this.naming ? slot : null, true);
+                    if (!this.add(walk, leaf, paths, reports)) {
+                        return false;
+                    }
+                } else {
+                    const actual = this.given(use, syntax.child(list, slot), slot, walk);
+                    if (actual !== null && !this.contents(actual, walk, paths, reports)) {
+                        return false;
+                    }
+                }
+            }
+        }
         const limit = bindings.count();
         const first = owner.position + 1;
         let end = first;
@@ -332,7 +364,7 @@ class PathRequest {
         const actuals = cursor.actuals;
         const data = syntax.production(node);
         if (is<ArrayType | IntersectionType>(data) || is<UnionType>(data) || insideOf(bindings, node) !== null) {
-            return this.contents(cursor, walk, paths, reports);
+            return this.contents(new Below(node, actuals), walk, paths, reports);
         }
         if (is<TypeSequence>(data)) {
             return this.fields(cursor, walk, reports);
@@ -376,14 +408,14 @@ class PathRequest {
         const definition = bindings.definition(meeting.owner);
         const declaration = syntax.production(definition);
         if (!is<TypeAlias>(declaration)) {
-            return this.descend(meeting.owner, scope, walk, reports);
+            return this.descend(meeting.owner, scope, walk, paths, reports);
         }
         walk.visit(declaration.target.of(definition), null, scope);
         return true;
     }
 
     // Everything in a container shares the path of the container. It has one row for a loan, or else one for each parameter.
-    private contents(cursor: Cursor, walk: mut<Traversal>, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
+    private contents(cursor: Below, walk: mut<Traversal>, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const contents: borrow<LoanContents> = this.layouts.contents;
@@ -392,7 +424,7 @@ class PathRequest {
         let slots = new PairIndex();
         let parts = new IdList<Node>();
         let pending = createList<Below>();
-        appendRow(pending, new Below(cursor.node, cursor.actuals));
+        appendRow(pending, cursor);
         while (rowCount(pending) !== 0) {
             if (!reports.admitWork(chargeHeaders, 1, this.site())) {
                 return false;
@@ -517,7 +549,7 @@ function collectPaths(request: PathRequest, reports: mut<Reports>): List<LoanPat
         walk.visit(request.annotation, null, null);
     } else if (request.layouts.empty(constructing)) {
         return move(result);
-    } else if (!request.descend(constructing, null, walk, reports)) {
+    } else if (!request.descend(constructing, null, walk, result, reports)) {
         return null;
     }
     const site = request.bindings.syntax().span(request.annotation);

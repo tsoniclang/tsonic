@@ -1,4 +1,9 @@
 /** [lld]
+ * For storage independence follow an owned callable capture at its creation
+ * operation in the same supply graph. Examine each body and creation point once.
+ * Every supplier must qualify. A borrowed capture or an unproved nested supplier
+ * blocks independence. Other owned captures still require a loan-free type.
+ * This proof grants neither permission to call nor permission to retain.
  * Owns: Expose the selected supplies of job inputs from the part 24 graph (section 6)
  * Resolve the selected call's input in the same graph. Read the invoked body from Supplier. Keep the source
  * and separate executor needs for that call and for ending its owned environment.

@@ -1,7 +1,7 @@
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
-import { pairedTests } from "./externals.mjs";
+import { hiddenStorageTests, pairedTests } from "./externals.mjs";
 import { addExecutor } from "./executor.mjs";
 import { nativeAddressInputs, platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
@@ -835,6 +835,7 @@ test("a no-call promise conflicts with positive result calls", () => {
 });
 
 pairedTests(() => api);
+hiddenStorageTests(compile);
 suspensionTests(compile, () => api, whole);
 jobTests(compile, () => api, whole);
 freshJobTests(compile, () => api, whole);

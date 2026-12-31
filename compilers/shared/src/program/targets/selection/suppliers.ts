@@ -15,7 +15,15 @@ import { argument, buildAt } from "../../rows/function-source.js";
 import { ArmStep, SharedStep, type Taken } from "../../../core/storage/place.js";
 import { AggregateConstant, type Constant, storedType } from "../../../core/storage/constant.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    is,
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./jobs.js";
@@ -70,14 +78,22 @@ function callable(program: Program, type: TypeId): boolean {
     return program.types.kind(optionalPayload(program, type) ?? type).same(kindCallable);
 }
 
-function independentSources(program: Program, selection: Facts, sources: List<Supplier> | null): boolean {
+function independentSources(
+    program: Program,
+    selection: Facts,
+    graph: SupplyGraph,
+    sources: owned<List<Supplier> | null>,
+): boolean {
     if (sources === null) {
         return false;
     }
+    // Reuse the supplier list as the work list. A captured callable can
+    // itself own another callable, including one built at the same site.
+    let seen = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(sources); i += 1) {
-        const supplier = rowAt(sources, i);
+        const supplier: Supplier = rowAt(sources, i);
         const source = supplier.source;
-        if (is<Id<InstanceKey>>(source)) {
+        if (is<Id<InstanceKey>>(source) || seen.insert(supplier.body, source.position, 0) !== null) {
             continue;
         }
         const creator: borrow<Body> = selection.bodies.code(program, supplier.body).body;
@@ -85,8 +101,21 @@ function independentSources(program: Program, selection: Facts, sources: List<Su
         for (let j: uint32 = 0; j < build.captures.count; j += 1) {
             const capture = creator.capture(creator.at(build.captures, j));
             const value = creator.slot(capture.value);
-            if (!value.content.owned() || selection.contents.containsLoan(value.type)) {
+            if (!value.content.owned()) {
                 return false;
+            }
+            if (!selection.contents.containsLoan(value.type)) {
+                continue;
+            }
+            if (!callable(program, value.type)) {
+                return false;
+            }
+            const nested = graph.stored(program, supplier.body, capture.value, source);
+            if (nested === null) {
+                return false;
+            }
+            for (let k: uint32 = 0; k < rowCount(nested); k += 1) {
+                appendRow(sources, rowAt(nested, k));
             }
         }
     }
@@ -170,7 +199,7 @@ export class Suppliers {
                 const input = owner.at(owner.inputs, i);
                 if (
                     callable(program, owner.slot(input).type) &&
-                    independentSources(program, selection, this.graph.stored(program, body, input, null))
+                    independentSources(program, selection, this.graph, this.graph.stored(program, body, input, null))
                 ) {
                     result.insert(body + 1, i, 1);
                 }
@@ -202,7 +231,10 @@ export class Suppliers {
                     stores.fields.replace(index, 2);
                 } else if (stores.fields.at(index) !== 2) {
                     const sources = this.graph.stored(program, body, op.value, id);
-                    stores.fields.replace(index, independentSources(program, selection, sources) ? 1 : 2);
+                    stores.fields.replace(
+                        index,
+                        independentSources(program, selection, this.graph, move(sources)) ? 1 : 2,
+                    );
                 }
             }
         }

@@ -1,4 +1,8 @@
 /** [lld]
+ * Start the fixed point with each hidden type parameter whose value can carry
+ * a loan and is held by the class, including a result pending delivery. Exposed
+ * and absent arguments contribute nothing. Propagate held parameters through
+ * aliases and visible fields just like other parameter uses.
  * Data and work: What a value of each class and alias can have inside: a loan, or values of its type parameters
  * Excludes: paths of fields
  */
