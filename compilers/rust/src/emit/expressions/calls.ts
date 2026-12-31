@@ -345,18 +345,17 @@ function formalInput(
     use: Use,
     delivered: ExpressionId,
     mode: PassingMode | null,
-    address: boolean,
-    selects: boolean,
+    takeAddress: boolean,
 ): ExpressionId {
     if (mode !== null && mode.read()) {
         const direct = frame.tree.expressionAt(delivered);
         const native = is<Load>(direct) && frame.tree.isReference(direct.pointer) ? direct.pointer : delivered;
         return frame.tree.isReference(native) ? native : borrowPlace(frame, page, use, native, true);
     }
-    if (address && mode !== null && mode.owned()) {
+    if (mode !== null && mode.owned()) {
         return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
     }
-    if (address && (selects || !is<Lend>(use.access)) && !frame.tree.isReference(delivered)) {
+    if (takeAddress && !frame.tree.isReference(delivered)) {
         return borrowPlace(frame, page, use, delivered, true);
     }
     return delivered;
@@ -440,7 +439,8 @@ export function handoff(
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
                 converted.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
-            values.replace(i, formalInput(frame, page, use, delivered, mode, address, selects));
+            const takeAddress = address && (selects || !is<Lend>(use.access));
+            values.replace(i, formalInput(frame, page, use, delivered, mode, takeAddress));
         }
         const grant = jointGrant(page, use);
         if (grant !== null) {
