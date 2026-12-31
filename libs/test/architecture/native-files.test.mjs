@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        45,
-        "dec8aa79b8ef1b71cfc69a98563c660ff8249cd5f07005af54ae15b5a7efbaf0",
-        "Lena and Noor, 31 December 2026, lena2/from-noor-006. Identical immutable ranges short-circuit comparisons.",
+        47,
+        "f4fbe8abaf06e2d01057b3722ae1d94d445dd099da1dab271ca54db3dada8964",
+        "Ada and Noor 039, 31 December 2026, Claude B-3060 and B-3061. Report checked UTF-16 slice and scalar failures without argument suffixes.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -115,9 +115,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/text.js",
-        10,
-        "536b04f1cc95bd88b1bed6ddca2f021e5055eef3dc51196add78d74d1f3bef7f",
-        "Claude and Ada, 29 December 2026, 325 and A-2616. Platform JS LLD §Machine boundary.",
+        26,
+        "56de50441cee7fdc044b0fd0540ab0e70ac22da557855264576ced2fb5409bdf",
+        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Check UTF-16 slice endpoints and scalars before calling the host.",
     ],
     [
         "platform/js/src/native/threads.js",
@@ -181,9 +181,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/text.mojo",
-        38,
-        "d4fe939d98c19d5b9efd899de0544d7165e0f60a0ff2317b60912b5be801c499",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        36,
+        "e11d217d68281807e89eacdcd1bf1ef92d2eb07af49212a789171ae109a21357",
+        "Ada and Kira 030, 31 December 2026, Claude B-3060 and B-3061. Match the checked UTF-8 slice and scalar messages during evaluation.",
     ],
     [
         "platform/mojo/src/native/threads.mojo",
@@ -265,9 +265,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/text.rs",
-        18,
-        "02ad8285da308b72ab8dd100dfafa56296ef6e375693a5c44e9fad359a31dd86",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        21,
+        "16e43b81dab7324e9b556b55e75b09d8f86d0c8307a81af16c4a1d927adf47e8",
+        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Map invalid UTF-8 endpoints and scalar values to catchable failures.",
     ],
     [
         "platform/rust/src/native/threads.rs",

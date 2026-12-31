@@ -1,5 +1,5 @@
 from std.os import abort
-from tsonic_runtime.fault import Failure, bounds, conversion, wrongorder
+from tsonic_runtime.fault import Failure
 from tsonic_runtime.text import characterat
 
 
@@ -23,10 +23,8 @@ def scalar_at(text: String, offset: UInt32) -> Optional[UInt32]:
 
 
 def slice_units(text: String, first: UInt32, last: UInt32) raises Failure -> String:
-    if first > last:
-        raise wrongorder("")
-    if not _boundary(text, first) or not _boundary(text, last):
-        raise bounds("")
+    if first > last or not _boundary(text, first) or not _boundary(text, last):
+        raise Failure("The index is out of range", "")
     # Both ends were checked as scalar boundaries of the same UTF-8 string.
     var bytes = text.as_bytes()[Int(first):Int(last)]
     return String(StringSpan(unsafe_from_utf8=bytes))
@@ -34,5 +32,5 @@ def slice_units(text: String, first: UInt32, last: UInt32) raises Failure -> Str
 
 def scalar_text(code: UInt32) raises Failure -> String:
     if code > 0x10ffff or (code >= 0xd800 and code <= 0xdfff):
-        raise conversion("")
+        raise Failure("The value is not a Unicode scalar", "")
     return chr(Int(code))
