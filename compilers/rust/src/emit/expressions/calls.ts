@@ -291,7 +291,7 @@ function consumedInputs(
     call: Call<Use, Invocation>,
     result: ExpressionId,
 ): ExpressionId {
-    const receiver = call.receiver;
+    const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     let saved: ExpressionId | null = null;
     for (let i: uint32 = 0; i < rowCount(call.inputs) + offset; i += 1) {
