@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Produce module trees and collect the declarations requested by those trees.
+ * Start the group of each selected type, routine or constant at its origin. Keep synthetic helpers after the authored groups.
  * Attach source lines to the definition of each selected function, constant and constant maker.
  * Excludes: Running the body writer as a discovery pass.
  */

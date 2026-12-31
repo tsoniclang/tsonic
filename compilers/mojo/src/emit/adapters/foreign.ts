@@ -83,7 +83,8 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     if (object !== null) {
         return link.tree.addExpression(new Member(object, row.name, types));
     }
-    const binding = link.library(row.module, owner ?? row.name);
+    const origin = link.program.external(id).origin;
+    const binding = owner === null ? link.namedLibrary(row.module, row.name, origin) : link.library(row.module, owner);
     if (owner === null && types !== null) {
         return link.tree.addExpression(new Specialize(binding, types));
     }

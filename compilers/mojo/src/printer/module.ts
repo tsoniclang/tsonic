@@ -110,9 +110,6 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
     if (is<Import>(item)) {
         return;
     }
-    if (is<StructItem>(item) || is<FunctionItem>(item)) {
-        code.text.out.text("\n\n");
-    }
     const binding = declaredBinding(item);
     if (binding !== null) {
         code.text.out.before(tree.declarations.at(binding, false));
@@ -189,12 +186,14 @@ function declare(code: mut<Code>, tree: Tree): void {
                 code.declare(binding);
             }
         }
-    }
-    code.text.names.reserve(tree.bindings);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const item = tree.items.row(position);
-        if (is<Import>(item)) {
-            code.text.names.imported(item.binding, tree, item.module);
+        if (pass === 1) {
+            code.text.names.reserve(tree.bindings);
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const item = tree.items.row(position);
+            if (is<Import>(item) && tree.bindings.at(item.binding).fixed === (pass === 0)) {
+                code.text.names.imported(item.binding, tree, item.module);
+            }
         }
     }
 }
@@ -203,18 +202,27 @@ export function printModule(tree: Tree): string {
     let code = new Code(tree);
     declare(code, tree);
     const count = tree.items.count();
-    let linked = false;
+    let written = false;
+    let separate = false;
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
-        // An empty line ends the imports.
-        if (linked && is<ConstantItem>(item)) {
+        if (is<Import>(item)) {
+            continue;
+        }
+        const block = is<StructItem>(item) || is<FunctionItem>(item);
+        if (written && (block || separate)) {
             code.text.out.text("\n");
         }
-        linked = is<Import>(item);
         printItem(code, tree, item);
+        written = true;
+        separate = block;
     }
     let text = createText();
-    appendText(text, imports(code, tree));
+    const header = imports(code, tree);
+    appendText(text, header);
+    if (header !== "" && written) {
+        appendText(text, "\n");
+    }
     appendText(text, code.text.out.finish());
     return finishText(text);
 }

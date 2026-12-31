@@ -36,6 +36,7 @@ import { valueType } from "./types/typing.js";
 import { writeScalarArm, writeUnion } from "./types/variant.js";
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
+    link.begin(program.instance(id).origin);
     const number = layout.bodies.instance(id);
     const routine = writeBody(link, program, layout.selected, number, new Host());
     const name = link.instance(id);
@@ -45,6 +46,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
     const row = program.constant(id);
+    link.begin(row.origin);
     const value = constantValue(link, program, row.value);
     const binding = link.constant(id);
     attach(link.tree.declarations, program.comments(siteOf(program, row.origin)), binding, binding);
@@ -93,6 +95,7 @@ function writeStructs(
         if (!here) {
             continue;
         }
+        link.begin(row.origin);
         if (kind.same(kindCallable)) {
             // Public names are roots even when the body makes only direct calls.
             if (own !== null) {
@@ -117,6 +120,7 @@ function writeStructs(
             link.item(new AliasItem(alias, target));
         }
     }
+    link.begin(null);
     if (module === null) {
         // Registering a signature can reach another descriptor. Link.struct interns every type once.
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
@@ -181,6 +185,7 @@ export function emitModule(
             writeFunction(link, program, layout, id);
         }
     }
+    link.begin(null);
     writeHosts(link, program, layout, module.module);
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
         const id = module.closures.at(position);

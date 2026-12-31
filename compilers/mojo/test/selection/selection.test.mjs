@@ -931,3 +931,33 @@ test("a file displaced by a package respects authored siblings and re-exports", 
     assert.match(outputOf("ast/node"), /^def child\(/m);
     assert.match(outputOf("astModule"), /^def other\(/m);
 });
+
+test("the authored local imports of a type, constant and function name the selected bindings", () => {
+    const program = checked(
+        `import { Cell as Slot, seed as initial, make as create } from "./cells";
+export function run(): int32 {
+    const cell: Slot = create(initial);
+    return cell.value;
+}`,
+        input(
+            "cells",
+            `export const seed: int32 = 3;
+export class Cell {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+export function make(value: int32): Cell { return new Cell(value); }`,
+        ),
+    );
+    const { files } = emit(program, select(program));
+    const code = files.find(file => /^def run\(/m.test(file.text)).text;
+    assert.match(code, /make as create/);
+    assert.match(code, /create\(/);
+    assert.match(code, /Cell as Slot/);
+    assert.match(code, /seed as initial/);
+    const argument = code.match(/create\((\w+)\)/)?.[1];
+    assert.ok(argument);
+    if (argument !== "initial") {
+        assert.match(code, new RegExp(`var ${argument}(?:: Int32)? = initial\\n`));
+    }
+});

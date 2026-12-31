@@ -1011,7 +1011,7 @@ export function main(): void {
     assert.equal(runOutput(files, "native-order"), "");
 });
 
-test("imports share a declaration and qualify only a colliding local spelling", () => {
+test("imports share a declaration and preserve an explicit rename across a local collision", () => {
     const moduleOf = (module, text) => ({
         instance: "app",
         module,
@@ -1032,8 +1032,8 @@ export function main(): void {
     const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.equal(code.match(/^from tsonic_program\.app\.numbers import /gm)?.length, 1);
     assert.match(code, /from tsonic_program\.app\.numbers import \(\n/);
-    assert.match(code, /amount as numbers_amount,/);
-    assert.match(code, /numbers_amount\(\)/);
+    assert.match(code, /amount as base,/);
+    assert.match(code, /base\(\)/);
     assert.match(code, /^def amount\(/m);
     assert.equal(runOutput(files, "grouped-imports"), "");
 });

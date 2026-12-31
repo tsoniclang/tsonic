@@ -1,3 +1,4 @@
+import { OrderedPositions } from "@base/order/order";
 import { concat } from "../platform/format.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -166,4 +167,12 @@ function freePath(known: mut<TextIndex>, authored: TextIndex, wanted: string): s
     }
     known.intern(path);
     return path;
+}
+
+export function sourceOrder(positions: Uint32Vector): OrderedPositions {
+    return new OrderedPositions(positions.count(), (a, b) => {
+        const first = positions.at(a);
+        const second = positions.at(b);
+        return first === second ? 0 : first < second ? -1 : 1;
+    });
 }

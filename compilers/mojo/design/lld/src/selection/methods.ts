@@ -14,7 +14,7 @@ import type { Layout } from "../layout/layout.js";
 import type { OutputStructs } from "./structs.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
-/** [lld] The struct that takes the function as a method, or null. A field origin parameter does not change the receiver location or disqualify the declaring struct. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. A struct with loans keeps functions: the receiver of a `deinit` method has the origins of the struct and not the wildcard. */
+/** [lld] The struct that takes the function as a method, or null. A field origin parameter does not change the receiver location or disqualify the declaring struct. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. The receiver inherits the origins of its struct. */
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     design();
 }
@@ -24,7 +24,7 @@ function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean 
     design();
 }
 
-/** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
+/** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Link selected methods in stable source order before resolving collisions. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
 export class Methods {
     constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
         design();

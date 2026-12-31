@@ -382,3 +382,38 @@ export function main(): void {
     const result = execute(project);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("source order across declarations and receiver methods survives reverse call order", () => {
+    const project = compile(`import { Error } from "lang:basics";
+import { int32 } from "lang:numbers";
+function inspect(value: RecordValue): int32 { return value.second() + value.first(); }
+class RecordValue {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+    first(): int32 { return this.value; }
+    second(): int32 { return this.value + 1; }
+}
+function create(): RecordValue { return new RecordValue(10); }
+export function main(): void {
+    if (inspect(create()) !== 21) throw new Error("declarations");
+}`);
+    const text = project.files.find(file => file.path.endsWith("/app/main.mojo")).text;
+    const needles = [
+        "def inspect(",
+        "struct RecordValue",
+        "    def first(",
+        "    def second(",
+        "def create(",
+        "def main",
+    ];
+    let last = -1;
+    for (const needle of needles) {
+        const index = text.indexOf(needle);
+        assert.ok(index > last, needle + " was missing or out of order in " + text);
+        last = index;
+    }
+    assert.doesNotMatch(text, /^\n|\n\n\n/);
+    assert.match(text, /\n\nstruct RecordValue/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});

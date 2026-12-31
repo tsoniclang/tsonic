@@ -1,3 +1,4 @@
+import { sourceOrder } from "./modules.js";
 import type { RecordUses } from "./constructors.js";
 import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
 import { Cleanup } from "@core/storage/layout";
@@ -5,7 +6,7 @@ import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import { type borrow, move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
@@ -134,6 +135,7 @@ export class Methods {
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
+            this.inSourceOrder(program, i);
             for (let at = this.heads.at(i); at !== 0; at = this.next.at(at - 1)) {
                 const id = new Id<InstanceKey>(at - 1);
                 const name = stems.choose(
@@ -163,6 +165,32 @@ export class Methods {
                 appendRow<string | null>(this.transfers, null);
             }
         }
+    }
+
+    private inSourceOrder(this: mut<Methods>, program: Program, group: uint32): void {
+        const head = this.heads.at(group);
+        if (head === 0 || this.next.at(head - 1) === 0) {
+            return;
+        }
+        let ids = new Uint32Vector(0xffff_ffff);
+        let starts = new Uint32Vector(0xffff_ffff);
+        for (let at = head; at !== 0; at = this.next.at(at - 1)) {
+            const instance = program.instance(new Id<InstanceKey>(at - 1));
+            ids.append(at);
+            starts.append(program.site(instance.origin).start);
+        }
+        const order = sourceOrder(starts);
+        let previous: uint32 = 0;
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            const id = ids.at(order.at(i));
+            if (previous === 0) {
+                this.heads.replace(group, id);
+            } else {
+                this.next.replace(previous - 1, id);
+            }
+            previous = id;
+        }
+        this.next.replace(previous - 1, 0);
     }
 
     requirement(type: TypeId, position: uint32): string {

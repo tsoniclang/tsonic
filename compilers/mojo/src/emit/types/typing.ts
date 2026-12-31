@@ -226,7 +226,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
             return link.typeOf2(intrinsicPointer, target, from);
         }
         const struct = link.names.functions.type(type.position);
-        const binding = link.library(struct.module, struct.name);
+        const binding = link.namedLibrary(struct.module, struct.name, type);
         let inputs = new IdList<Type>();
         const count = link.program.types.argumentCount(type);
         for (let position: uint32 = 0; position < count; position += 1) {

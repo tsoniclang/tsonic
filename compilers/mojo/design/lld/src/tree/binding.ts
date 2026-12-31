@@ -5,6 +5,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
+    /** [lld] A declaration fixed by selection or an authored local name of an import, ahead of generated bindings in this scope. */
     fixed: boolean;
     suggestion: string;
     firstSuffix: uint32;

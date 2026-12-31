@@ -647,6 +647,26 @@ Before changing the native tree, read the closed type and selected binding. Copy
 
 Shared selects comments for each source site and removes directives. The writer carries their lines on the corresponding declaration, method, field or statement. The first emitted statement receives leading lines and the last receives trailing lines. If a construct emits nothing it has no place for a comment. Reusing a statement reuses its identity and its comments. The printer writes Mojo comment markers at the indentation of the destination. Both ordinary and documentation comments stay outside the executable expressions. A statement with comments keeps its own line when a single-line conditional would hide its comments.
 
+## Authored imports
+
+    from app.numbers import amount as base, Count as Total
+
+The shared program chooses the local name from the importing module and the selected definition or closed type. An explicit rename has priority over an unrenamed import. Ties follow source order. Keep the remote symbol separate from the binding used here. This also holds for directly imported external operations and types. Do not rename the member of a native owner, or change the native module used to link it. Give declarations of the module and authored imports their names before generated bindings. Resolve any remaining conflicts using the same path and scope rules for all imports.
+
+## Declaration order
+
+    from app.format import heading
+
+    def show(value: Row) -> String:
+        return heading(value.name)
+
+    struct Row:
+        var name: String
+
+Declarations of a source file keep their relative order, even when a function refers to a later type. Order by the selected source site within that file, never by the time of the first reference. A group produced by one definition keeps its internal order, including any necessary aliases or operations on a constant. Imports precede the declarations. A blank line separates routines and types from each other and from their neighbours. Generated support without a source home retains its order of construction. Receiver methods follow their source order within the owner.
+
+The name plan receives the spelling of each directory, type, case, function, field, local and constant before resolving collisions. The normal Mojo forms are snake_case for words representing values and PascalCase for types. This includes snake_case union cases, module constants and origin parameters. The project can retain source spellings instead. Keep native bindings and source names exposed as data unchanged. Mojo has no private modifier. Preserve indivisible spellings even when longer than the line limit.
+
 ## Name choices within a scope
 
     var currentRow: Row = readRow()

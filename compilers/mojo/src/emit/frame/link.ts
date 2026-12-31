@@ -1,3 +1,5 @@
+import type { Origin } from "@core/storage/origin";
+import { sourceOrder } from "../../selection/modules.js";
 import { type DeviceVariant, KernelOutput } from "./kernel.js";
 import { identityModule } from "../../layout/constant.js";
 import type { FrameName } from "../../selection/frames.js";
@@ -77,6 +79,8 @@ export class Link {
     private readonly shared: boolean;
     private imports: List<Import>;
     private items: List<Item>;
+    private starts: Uint32Vector;
+    private start: uint32;
     // External id to its one local adapter, for an archive or a runtime role.
     localAdapters: PairIndex;
     // One frame adapter per task type and transfer mode in this module.
@@ -122,6 +126,8 @@ export class Link {
         this.test = test;
         this.imports = createList<Import>();
         this.items = createList<Item>();
+        this.starts = new Uint32Vector(0xffff_ffff);
+        this.start = 0;
         this.localAdapters = new PairIndex();
         this.admissions = new PairIndex();
         this.decodeBytes = null;
@@ -145,12 +151,19 @@ export class Link {
         this.nothing = this.tree.types.run(new IdList<Type>());
     }
 
+    begin(this: mut<Link>, origin: Origin | null): void {
+        this.start = origin === null ? 0xffff_ffff : this.program.site(origin).start;
+    }
+
     item(this: mut<Link>, item: Item): void {
+        this.starts.append(this.start);
         appendRow(this.items, item);
     }
 
-    private use(this: mut<Link>, module: string, name: string, wanted: string): Id<Binding> {
-        const binding = this.tree.bindings.add(new Binding(wanted));
+    private use(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
+        const local =
+            this.module === null || declaration === null ? null : this.program.importName(this.module, declaration);
+        const binding = this.tree.bindings.add(local === null ? new Binding(name) : definition(local));
         if (module === identityModule) {
             this.tree.usesIdentity = true;
         }
@@ -167,7 +180,7 @@ export class Link {
         if (position < this.runtimeBindings.count()) {
             return this.runtimeBindings.at(position);
         }
-        const binding = this.use(needed.module, needed.name, needed.name);
+        const binding = this.use(needed.module, needed.name, null);
         this.runtimeBindings.append(binding);
         return binding;
     }
@@ -194,12 +207,12 @@ export class Link {
     }
 
     // The own binding of a module for something of this or another module.
-    private own(this: mut<Link>, module: ModuleId, name: string): Id<Binding> {
+    private own(this: mut<Link>, module: ModuleId, name: string, declaration: Origin | TypeId | null): Id<Binding> {
         if (this.module !== null && module.same(this.module)) {
             return this.tree.bindings.add(definition(name));
         }
         const path = this.names.modules.path(module);
-        return this.use(path, name, name);
+        return this.use(path, name, declaration);
     }
 
     deviceRoutine(this: mut<Link>, index: uint32): Id<Binding> {
@@ -233,7 +246,7 @@ export class Link {
             throw new Error("Missing host specialization");
         }
         const name = this.names.host(instance);
-        const binding = this.own(module, name);
+        const binding = this.own(module, name, null);
         this.gpu.hosts.insert(index, 0, binding.position + 1);
         return binding;
     }
@@ -245,7 +258,8 @@ export class Link {
         }
         const module = this.program.instance(id).module;
         const name = this.names.instance(id);
-        const binding = this.own(module, name);
+        const origin = this.program.instance(id).origin;
+        const binding = this.own(module, name, origin);
         this.instances.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -257,7 +271,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row = this.names.closures.at(id);
-        const binding = this.own(row.module, row.name);
+        const binding = this.own(row.module, row.name, null);
         this.closures.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -268,7 +282,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row = this.names.closures.at(id);
-        const binding = this.own(row.module, row.environment);
+        const binding = this.own(row.module, row.environment, null);
         this.environments.replace(id.position, binding.position + 1);
         return binding;
     }
@@ -285,7 +299,7 @@ export class Link {
             return new Id<Binding>(known - 1);
         }
         const row: FrameName = this.names.frames.row(position);
-        const binding = this.own(row.module, row.name);
+        const binding = this.own(row.module, row.name, null);
         this.frames.replace(position, binding.position + 1);
         return binding;
     }
@@ -297,7 +311,8 @@ export class Link {
         }
         const module = this.program.constant(id).module;
         const name = this.names.constant(id);
-        const binding = this.own(module, name);
+        const origin = this.program.constant(id).origin;
+        const binding = this.own(module, name, origin);
         this.constants.replace(id.position, binding.position + 1);
         if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
             this.tree.markText(binding);
@@ -319,6 +334,10 @@ export class Link {
 
     // Something of Mojo's own library, of another one or of a native file.
     library(this: mut<Link>, module: string, name: string): Id<Binding> {
+        return this.namedLibrary(module, name, null);
+    }
+
+    namedLibrary(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
         const full = concat(concat(module, "."), name);
         const position = this.libraryNames.intern(full);
         if (position === null) {
@@ -327,7 +346,7 @@ export class Link {
         if (position < this.libraryBindings.count()) {
             return this.libraryBindings.at(position);
         }
-        const binding = this.use(module, name, name);
+        const binding = this.use(module, name, declaration);
         this.libraryBindings.append(binding);
         return binding;
     }
@@ -378,7 +397,7 @@ export class Link {
         const row = this.names.structs.at(type);
         const module: ModuleId | null = row.module;
         const name: string = row.name;
-        const binding = this.where(module, name);
+        const binding = this.where(module, name, type);
         this.structs.replace(type.position, binding.position + 1);
         if (this.program.types.kind(type).same(kindCallable)) {
             this.descriptors.append(type);
@@ -386,11 +405,11 @@ export class Link {
         return binding;
     }
 
-    private where(this: mut<Link>, module: ModuleId | null, name: string): Id<Binding> {
+    private where(this: mut<Link>, module: ModuleId | null, name: string, type: TypeId): Id<Binding> {
         if (module !== null) {
-            return this.own(module, name);
+            return this.own(module, name, type);
         }
-        return this.shared ? this.tree.bindings.add(definition(name)) : this.use(typesModule, name, name);
+        return this.shared ? this.tree.bindings.add(definition(name)) : this.use(typesModule, name, type);
     }
 
     typeOf1(this: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {
@@ -440,14 +459,15 @@ export class Link {
         return this.tree.addExpression(new TextLiteral(placeText(this.program, origin)));
     }
 
-    // The whole module: imports first, then everything else in the order in which it was added.
+    // Keep each source declaration and the helpers emitted for it together.
     finish(this: mut<Link>): void {
         for (let position: uint32 = 0; position < rowCount(this.imports); position += 1) {
             const row = rowAt(this.imports, position);
             this.tree.items.add(row);
         }
-        for (let position: uint32 = 0; position < rowCount(this.items); position += 1) {
-            const row = rowAt(this.items, position);
+        const order = sourceOrder(this.starts);
+        for (let position: uint32 = 0; position < order.count(); position += 1) {
+            const row = rowAt(this.items, order.at(position));
             this.tree.items.add(row);
         }
     }

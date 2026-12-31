@@ -1,3 +1,4 @@
+import type { Origin } from "@core/storage/origin";
 /** [lld]
  * Owns: Module bindings, native dependency requests and source locations.
  * Excludes: Data flow or call selection.
@@ -63,6 +64,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Give the following items the source offset of the declaration, or the final position for support without a declaration. */
+    begin(this: mut<Link>, origin: Origin | null): void {
+        design();
+    }
+
     item(this: mut<Link>, item: Item): void {
         design();
     }
@@ -119,6 +125,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Resolve the local name against Program.importName in the importing module. Keep one binding per native definition. Runtime helpers have no declaration. */
+    namedLibrary(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
+        design();
+    }
+
     library(this: mut<Link>, module: string, name: string): Id<Binding> {
         design();
     }
@@ -167,6 +178,7 @@ export class Link {
         design();
     }
 
+    /** [lld] Put imports first. Apply the stable source order to all declaration groups without changing reference identities. */
     finish(this: mut<Link>): void {
         design();
     }
