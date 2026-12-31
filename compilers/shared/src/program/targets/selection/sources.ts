@@ -139,18 +139,27 @@ export function installedSlot(code: Verified, points: PointUses, point: Point | 
     return slot !== null && isTemporary(code.body.slot(slot)) && code.body.slot(slot).content.owned() ? slot : null;
 }
 
+export class InstalledChoice {
+    readonly decision: OperationId;
+    readonly slot: SlotId;
+    constructor(decision: OperationId, slot: SlotId) {
+        this.decision = decision;
+        this.slot = slot;
+    }
+}
+
 // Completion of the decision includes the selected arm. Do not treat
 // either arm write as the unique producer, even for a nested choice.
-export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef, slot: SlotId): OperationId | null {
+export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef): InstalledChoice | null {
     const row = rowAt(code.body.structure().expressions, ref.position);
     if (is<Conditional<Child>>(row.kind)) {
-        return joined(code, points, slot, row.kind.test.decision, row.kind.installs);
+        return joined(code, points, row.kind.test.decision, row.kind.installs);
     }
     if (is<ShortCircuit<Child>>(row.kind)) {
-        return joined(code, points, slot, row.kind.left.decision, row.kind.installs);
+        return joined(code, points, row.kind.left.decision, row.kind.installs);
     }
     if (is<Coalesce<Child>>(row.kind)) {
-        return joined(code, points, slot, row.kind.left.decision, row.kind.installs);
+        return joined(code, points, row.kind.left.decision, row.kind.installs);
     }
     return null;
 }
@@ -158,10 +167,9 @@ export function choiceSource(code: Verified, points: PointUses, ref: ExpressionR
 function joined(
     code: Verified,
     points: PointUses,
-    slot: SlotId,
     decision: Point | null,
     installs: ArmInstalls,
-): OperationId | null {
+): InstalledChoice | null {
     if (decision === null || points.count(decision) !== 1) {
         return null;
     }
@@ -171,7 +179,7 @@ function joined(
     }
     const yes = installedSlot(code, points, installs.yes);
     const no = installedSlot(code, points, installs.no);
-    return yes !== null && no !== null && yes.same(slot) && no.same(slot) ? id : null;
+    return yes !== null && no !== null && yes.same(no) ? new InstalledChoice(id, yes) : null;
 }
 
 function copied(code: Verified, points: PointUses, child: ExpressionRef, slot: SlotId): uint32 | null {

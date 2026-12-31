@@ -858,7 +858,7 @@ export class Observations {
             return this.operand(child, null, savedLater);
         }
         const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref), true);
-        if (operand.save === null && !operand.sourceUnchanged) {
+        if (operand.save === null) {
             return null;
         }
         return move(operand);
@@ -976,7 +976,7 @@ export class Observations {
         if (retained) {
             save = this.acquired(take, traversal, save);
         }
-        if (earlier !== null && save === null && stable === null) {
+        if (earlier !== null && save === null) {
             save = this.binding(earlier);
         }
         const saved = this.cleanupSave(ref, save);

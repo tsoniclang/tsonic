@@ -211,7 +211,8 @@ function directStore(code: Verified, points: PointUses, outline: Outline, makers
     }
     const child = row.kind.value.expression;
     const single = makers.source(work.value);
-    const maker = single ?? choiceSource(code, points, child, work.value);
+    const choice = single === null ? choiceSource(code, points, child) : null;
+    const maker = single ?? (choice !== null && choice.slot.same(work.value) ? choice.decision : null);
     if (maker === null || !code.reached(maker)) {
         return false;
     }

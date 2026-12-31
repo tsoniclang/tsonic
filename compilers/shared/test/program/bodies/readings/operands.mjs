@@ -56,15 +56,16 @@ function nestedObservation(api) {
         class Kinds {
             n: int32;
             constructor(n: int32) { this.n = n; }
+            word(): string { return "tail"; }
             shape(index: int32): int32 {
                 if (index === 1) { throw new Error("first shape"); }
                 return this.n;
             }
         }
-        type Work = { kinds: Kinds };
+        type Work = { kinds: Kinds, values: int32[] };
         class Formation {
             data: Work;
-            constructor(n: int32) { this.data = { kinds: new Kinds(n) }; }
+            constructor(n: int32) { this.data = { kinds: new Kinds(n), values: [n] }; }
             work(index: int32): borrow<Work, this> {
                 if (index === 2) { throw new Error("second work"); }
                 return this.data;
@@ -81,6 +82,10 @@ function nestedObservation(api) {
         ["Compare", "boolean", `f.work(i).kinds.shape(i) !== ${right}`],
         ["Scalar", "int32", `earlier(i) + ${right}`],
         ["Call", "int32", `pair(earlier(i), ${right})`],
+        // The list is unchanged. Both a selector call and a bare bounds
+        // check must nevertheless finish before the next receiver.
+        ["Call", "int32", `pair(f.work(i).values[uint32(earlier(i))], ${right})`],
+        ["Call", "int32", `pair(f.data.values[uint32(i)], ${right})`],
     ]) {
         const source =
             header +
@@ -97,11 +102,64 @@ function nestedObservation(api) {
         const base = api.textExpression(body, receiver.expression).kind.value.base;
         assert.ok(base.save, text);
         assert.ok(first.save, text);
+        assert.equal(first.sourceUnchanged, false, text);
         assert.notDeepEqual(first.observe, first.handoff, text);
+        const left = api.textExpression(body, first.expression);
+        if (api.variantExpression(left.kind) === "Projection") {
+            const part = left.kind.value.part;
+            assert.equal(api.variantPart(part), "Element");
+            const { selector, bounds } = part.value;
+            // The selector and failing check belong to the first input.
+            // Its saved observation precedes the second input's receiver
+            // save. Both handoffs still belong to the final pair call.
+            assert.equal(kind, "Call");
+            assert.deepEqual(bounds.node.value, first.expression);
+            assert.ok(left.events[bounds.phase].reachable);
+            assert.deepEqual(first.observe.node.value, first.expression);
+            assert.ok(bounds.phase < first.observe.phase);
+            assert.notDeepEqual(first.save, base.save);
+            const later = api.textExpression(body, base.expression);
+            assert.equal(api.variantExpression(later.kind), "Call");
+            assert.deepEqual(base.observe.node.value, base.expression);
+            assert.ok(later.kind.value.invoke.phase < base.observe.phase);
+            assert.deepEqual(first.handoff, parent.value.handoff);
+            assert.deepEqual(second.handoff, parent.value.handoff);
+            assert.ok(parent.value.handoff.phase < parent.value.invoke.phase);
+            const index = api.textExpression(body, selector.expression);
+            assert.equal(api.variantExpression(index.kind), "Cast");
+            const source = api.textExpression(body, index.kind.value.value.expression);
+            assert.equal(api.variantExpression(source.kind), text.includes("earlier") ? "Call" : "Read");
+        }
         if (kind !== "Call") {
             assert.equal(second.save, null, text);
         }
     }
+    // A coalesced value is installed on either branch. Neither write
+    // alone names the completed expression. Both must supply its save.
+    const joined =
+        header +
+        `
+        function letter(i: int32): string | null {
+            if (i === 0) { throw new Error("letter"); }
+            return i === 1 ? "x" : null;
+        }
+        export function run(f: Formation, i: int32, j: int32): string {
+            return (letter(i) ?? "") + f.work(j).kinds.word();
+        }
+    `;
+    const textBody = api.textBody(selection(api, { library: true, source: joined }, "run"), "run", null);
+    const text = result(api, textBody);
+    assert.equal(api.variantExpression(text), "Interpolate");
+    const [head, tail] = text.value.parts;
+    const choice = api.textExpression(textBody, head.expression).kind;
+    assert.equal(api.variantExpression(choice), "Coalesce");
+    assert.ok(head.save);
+    assert.deepEqual(head.observe.node.value, head.expression);
+    assert.notDeepEqual(head.observe, head.handoff);
+    const receiver = api.textExpression(textBody, tail.expression).kind.value.receiver;
+    const nested = api.textExpression(textBody, receiver.expression).kind.value.base;
+    assert.ok(nested.save);
+    assert.notDeepEqual(nested.save, head.save);
     // When both inner results can stay inline, no new save is needed.
     const source =
         header +

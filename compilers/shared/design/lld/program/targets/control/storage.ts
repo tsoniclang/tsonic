@@ -161,7 +161,9 @@ export function observationEffect(code: Verified, points: PointUses, ref: Expres
 
 /** [lld]
  * Find a temporary of the result type filled at the verified observation.
- * Report absence to the caller. Never synthesize a slot or cross an arm.
+ * A choice can observe before its arms install. Use the common slot from
+ * choiceSource at the result type. Never infer a result from one arm or
+ * synthesize a slot. Report absence when no checked result is available.
  */
 export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
     design();
