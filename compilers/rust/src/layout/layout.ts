@@ -292,16 +292,99 @@ export class Layout {
         return this.ends(type) && this.orderedEnds.at(type.position) === 0;
     }
 
+    // An erased environment or interface may require a Step implementation
+    // for its payload, even when the concrete owner could descend on its own.
+    private erasedOwner(type: TypeId): boolean {
+        const program: borrow<Program> = this.program;
+        const parents = this.selection.facts.contents.owned();
+        for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
+            const owner = new Id<TypeRow>(parents.target(at));
+            const kind = program.types.kind(owner);
+            if (kind.same(kindCallable) || kind.same(kindInterface)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    descendingField(type: TypeId): uint32 | null {
+        const program: borrow<Program> = this.program;
+        const fields = program.fieldsOf(type);
+        const group = this.stepGroup(type);
+        if (fields === null || group === null || this.erasedOwner(type)) {
+            return null;
+        }
+        let selected: uint32 | null = null;
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            if (!field.content.owned()) {
+                return null;
+            }
+            if (this.bitwise(field.type) && !this.ends(field.type)) {
+                continue;
+            }
+            const child = this.stepGroup(field.type);
+            if (child === null || child !== group || selected !== null) {
+                return null;
+            }
+            if (this.erasedOwner(field.type)) {
+                return null;
+            }
+            if (program.types.kind(field.type).same(kindList)) {
+                if (!program.types.argument(field.type, 0).same(type)) {
+                    return null;
+                }
+            } else {
+                const payload = optionalPayload(program, field.type);
+                if (payload === null || !payload.same(type) || !this.boxes.has(type)) {
+                    return null;
+                }
+            }
+            selected = i;
+        }
+        return selected;
+    }
+
+    nativeDescent(type: TypeId): boolean {
+        if (
+            !this.ends(type) ||
+            this.releasing.group(type) === null ||
+            this.releasing.throws(type) ||
+            this.releaseExecutor(type) !== null ||
+            this.selection.facts.contents.finish(type) ||
+            this.carriesLoan(type)
+        ) {
+            return false;
+        }
+        const cleanup = this.program.cleanup(type);
+        if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+            return false;
+        }
+        const position = this.descendingField(type);
+        if (position === null) {
+            return false;
+        }
+        const part = this.selection.fieldExtraction(type, position);
+        return !part.unknown && !part.taken && !part.ended;
+    }
+
     // A variant contains just one payload. A plain struct preserves the
     // reverse source order only if at most one field has an end to run.
     private fieldDrop(program: Program, type: TypeId): boolean {
+        if (this.releasing.group(type) !== null) {
+            const kind = program.types.kind(type);
+            if (kind.same(kindList)) {
+                return this.nativeDescent(program.types.argument(type, 0));
+            }
+            const member = optionalPayload(program, type);
+            return this.nativeDescent(member ?? type);
+        }
         if (this.drops(program, type)) {
             return true;
         }
         if (
             this.releaseExecutor(type) !== null ||
             this.releasing.throws(type) ||
-            this.releasing.group(type) !== null ||
             this.selection.facts.contents.finish(type) ||
             this.carriesLoan(type)
         ) {
@@ -357,13 +440,16 @@ export class Layout {
         }
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
-            if (
-                !field.content.owned() ||
-                !program.implicit(field.type) ||
-                !this.bitwise(field.type) ||
-                this.releasing.has(field.type)
-            ) {
+            if (!field.content.owned() || this.releasing.has(field.type)) {
                 return false;
+            }
+            if (!program.implicit(field.type) || !this.bitwise(field.type)) {
+                const part = this.selection.fieldExtraction(type, i);
+                // Replacement without a release is an assignment. Even a
+                // refilled take, however, moves out of the Rust receiver.
+                if (part.taken || part.unknown) {
+                    return false;
+                }
             }
         }
         return true;
@@ -530,6 +616,11 @@ export class Layout {
                 const context: uint32 = this.caller(type) ? 1 : 0;
                 this.walks.insert(group, context, i);
             }
+        }
+        // A direct descent compares both ends of a recursive edge. All
+        // group identities must be installed before those comparisons.
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
             if (this.releasing.has(type) && (!this.ends(type) || !this.fieldDrop(program, type))) {
                 this.orderedEnds.replace(i, 1);
             }

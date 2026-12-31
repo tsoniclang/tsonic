@@ -20,7 +20,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
-import { descendingField, schedule } from "../releases/step.js";
+import { schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -235,7 +235,7 @@ function releaseMethod(
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.stepGroup(type) !== null;
     const executor = layout.releaseExecutor(type);
-    const descend = recursive ? descendingField(program, layout, type) : null;
+    const descend = recursive ? layout.descendingField(type) : null;
     let body = new IdList<Statement>();
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
@@ -259,7 +259,7 @@ function releaseMethod(
             ),
         );
         if (native) {
-            return new NativeDrop(tree.block(body));
+            return new NativeDrop(tree.block(body), null, false);
         }
     }
     if (descend !== null) {
@@ -269,13 +269,11 @@ function releaseMethod(
         }
         const field = program.field(program.at(fields, descend));
         const children = program.types.kind(field.type).same(kindList);
-        return new Descent(
-            fieldName(program, layout.fields, type, descend),
-            children,
-            tree.block(body),
-            layout.releasing.throws(type),
-            executor,
-        );
+        const name = fieldName(program, layout.fields, type, descend);
+        if (layout.nativeDescent(type)) {
+            return new NativeDrop(tree.block(body), name, children);
+        }
+        return new Descent(name, children, tree.block(body), layout.releasing.throws(type), executor);
     }
     if (!schedule(tree, program, layout, type, body)) {
         return internal("struct field release", site);

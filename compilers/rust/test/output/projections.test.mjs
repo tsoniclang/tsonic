@@ -319,3 +319,22 @@ export function run(x:string):boolean {return check(x);}`);
     assert.doesNotMatch(body, /Clone::clone|\.clone\(\)/);
     checkClient(project, 'assert!(library::run(&Text::from("s")));');
 });
+
+test("two nested choices build the selected owner before lending the complete optional", () => {
+    const { project, body } = example(`
+type Row = {x:string|int32|null};
+function inspect(x:string|int32|null):boolean {return is<string>(x);}
+function decide(a:Row,b:Row,flag:boolean):boolean {
+    return inspect(flag ? a.x ?? b.x : b.x ?? a.x);
+}
+export function run(flag:boolean):boolean {
+    const a:Row={x:null};
+    const b:Row={x:"yes"};
+    return decide(a,b,flag);
+}`);
+    assert.match(body, /fn inspect\(x: &Option</);
+    assert.doesNotMatch(body, /\w+Loan/);
+    assert.match(body, /inspect\(&\w+\)/);
+    assert.doesNotMatch(body, /inspect\(&[^)]*clone/);
+    checkClient(project, "assert!(library::run(true));assert!(library::run(false));");
+});

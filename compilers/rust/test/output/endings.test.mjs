@@ -23,11 +23,14 @@ export function run(count: int32, fail: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pending\.push\(self\.items\.into_iter\(\)\)/);
-    assert.match(types, /items\.next_back\(\)/);
+    assert.match(types, /impl Drop for Link/);
+    assert.match(types, /let mut pending = std::mem::take\(&mut self\.items\)/);
+    assert.match(types, /pending\.pop\(\)/);
+    assert.match(types, /pending\.append\(&mut node\.items\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => file.path === "app/main.rs");
-    assert.match(module.text, /\bRelease::release\(/);
+    const run = module.text.match(/pub fn run\([^]*?\n\}/)[0];
+    assert.doesNotMatch(run, /\bRelease::release\(|Err\(ts0_error\) =>/);
     runClient(
         project,
         `
@@ -350,4 +353,43 @@ export function run(n:int32):void {const holder=new Holder(); check(n);}
     const call = body.match(/pub fn run\([^]*?\n\}/)[0];
     assert.doesNotMatch(call, /Release::release|let _released|Err\(ts0_error\)/);
     assert.match(call, /check\(n\)\s*\}$/);
+});
+
+test("a complete hook may own replaced vector storage but a refilled take still needs a consuming end", () => {
+    const code = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Full {
+    data:int32[];
+    constructor(){this.data=[1];}
+    @drop close(this:mut<this>):void {print("full");}
+}
+class Split {
+    data:int32[];
+    constructor(){this.data=[2];}
+    @drop close(this:mut<this>):void {print("split");}
+}
+function consume(v:owned<int32[]>):void {}
+function check(fail:boolean):void {if(fail)throw new Error("stop");}
+function work(fail:boolean):void {
+    let a=new Full();
+    a.data=[3];
+    let b=new Split();
+    consume(move(b.data));
+    b.data=[4];
+    check(fail);
+}
+export function main():void {
+    work(false);
+    try {work(true);}catch(e){print("caught");}
+}`;
+    const sources = { "main.ts": code, "console.ts": "export declare function print(text:string):void;" };
+    const result = runProgram(sources, []);
+    assert.deepEqual(result, { code: 0, output: "split\nfull\nsplit\nfull\ncaught\n", errors: "" });
+    const { project, diagnostic } = emit(
+        code.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /impl Drop for Full/);
+    assert.doesNotMatch(body, /impl Drop for Split/);
 });

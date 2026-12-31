@@ -45,3 +45,8 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
 export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: Print): boolean {
     design();
 }
+
+/** [lld] Print a borrow only when required. A matching safe load exposes its original reference directly. */
+export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>, reference: boolean): Id<Expression> {
+    design();
+}

@@ -27,7 +27,7 @@ import type { Selection } from "@program/targets/control/select";
 import { kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
-import { borrowPlace, readsUnion, sharedReference } from "./places.js";
+import { borrowPlace, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -36,8 +36,7 @@ import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
-import { ArmSource } from "../values/arm.js";
-import { convertUnion, deliverUnion, storedView } from "../values/union.js";
+import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
 import { arrowPath, externalName, requirementName } from "../../selection/names.js";
@@ -302,23 +301,25 @@ function simpleTransfer(frame: Frame, page: Source, use: Use, name: Id<Binding>,
     );
 }
 
-function wholeArgument(frame: mut<Frame>, page: Source, use: Use, supplied: ExpressionId, type: TypeId): ExpressionId {
-    const saved = use.save;
-    const actual = frame.tree.expressionAt(supplied);
-    const held = saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved));
-    const from = saved !== null && held ? page.body.binding(saved).type : page.body.expression(use.expression).type;
-    if (type.same(from)) {
-        if (frame.tree.isReference(supplied)) {
-            return supplied;
-        }
-        if (is<Load>(actual) && actual.safe) {
-            return actual.pointer;
-        }
-        return sharedReference(frame, supplied);
+export function prepareInput(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    use: Use,
+): void {
+    const target: borrow<SharedTarget> = call.target.target;
+    if (!is<Id<InstanceKey>>(target) || !use.mode.read()) {
+        return;
     }
-    const source = new ArmSource(from, supplied, storedView(page, use), false);
-    const value = convertUnion(frame, page, source, type, false);
-    return sharedReference(frame, value);
+    const saved = use.save;
+    if (saved !== null && page.body.binding(saved).mode.owned()) {
+        return;
+    }
+    const type = page.body.expression(use.expression).type;
+    if (page.layout.wholeInput(target, position, type)) {
+        frame.wholeInputs.insert(use.expression.position, 0, 1);
+    }
 }
 
 export function handoff(

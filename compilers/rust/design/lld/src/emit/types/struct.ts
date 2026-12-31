@@ -4,6 +4,7 @@
  * Print one struct per representative, with its own parameters on fields.
  * Apply the original field declaration at the struct once the closed storage and lifetime are known.
  * Select missing parameter positions in declaration order and pair them with the same field name used by each constructor.
+ * For a native recursive descent attach the concrete child field and its container kind to Drop. Otherwise retain the consuming steps.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

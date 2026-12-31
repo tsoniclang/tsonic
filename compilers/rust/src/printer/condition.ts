@@ -13,6 +13,18 @@ import type { Writer } from "./writer.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean) => void;
 
+export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>, reference: boolean): Id<Expression> {
+    if (!reference) {
+        return value;
+    }
+    const subject = tree.expressionAt(value);
+    if (is<Load>(subject) && subject.safe) {
+        return subject.pointer;
+    }
+    out.text("&");
+    return value;
+}
+
 export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
     const yes = row.yes;
     if (yes === null) {
@@ -47,8 +59,9 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         const payload = tree.checkedPayload(row.test);
         if (payload !== null) {
-            out.text(payload.byReference ? "match &" : "match ");
-            render(out, tree, payload.value, true);
+            out.text("match ");
+            const subject = patternInput(out, tree, payload.value, payload.byReference);
+            render(out, tree, subject, true);
             out.text(" {");
             out.depth += 1;
             out.line();
@@ -114,14 +127,9 @@ export function alternative(tree: Tree, body: Block): Branch | null {
 }
 
 export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): void {
-    const input = tree.expressionAt(row.value);
-    if (row.reference && is<Load>(input) && input.safe) {
-        out.text("match ");
-        render(out, tree, input.pointer, true);
-    } else {
-        out.text(row.reference ? "match &" : "match ");
-        render(out, tree, row.value, true);
-    }
+    out.text("match ");
+    const value = patternInput(out, tree, row.value, row.reference);
+    render(out, tree, value, true);
     out.text(" {");
     const group = out.parts.begin(out.depth, " ");
     for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
@@ -205,8 +213,9 @@ function chainTest(out: mut<Writer>, tree: Tree, chain: ConditionChain, render: 
         if (payload !== null) {
             out.text("let ");
             payloadBinding(out, tree, payload);
-            out.text(payload.byReference ? " = &" : " = ");
-            render(out, tree, payload.value, true);
+            out.text(" = ");
+            const subject = patternInput(out, tree, payload.value, payload.byReference);
+            render(out, tree, subject, true);
         } else {
             const test = tree.expressionAt(term.test);
             const group = !term.taken || (is<Binary>(test) && test.operator.text === "||");

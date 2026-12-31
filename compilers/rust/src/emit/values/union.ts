@@ -34,6 +34,7 @@ import {
     Builtin,
     Cloned,
     type Expression,
+    Load,
     Mapping,
     Matches,
     Method,
@@ -280,6 +281,31 @@ export function storedView(page: Source, use: Use): boolean {
         }
     }
     return use.mode.read();
+}
+
+export function wholeArgument(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    supplied: ExpressionId,
+    type: TypeId,
+): ExpressionId {
+    const saved = use.save;
+    const actual = frame.tree.expressionAt(supplied);
+    const held = saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved));
+    const from = saved !== null && held ? page.body.binding(saved).type : page.body.expression(use.expression).type;
+    if (type.same(from)) {
+        if (frame.tree.isReference(supplied) || (saved !== null && held && page.body.binding(saved).mode.read())) {
+            return supplied;
+        }
+        if (is<Load>(actual) && actual.safe) {
+            return actual.pointer;
+        }
+        return frame.expression(new Address(supplied, false, true));
+    }
+    const source = new ArmSource(from, supplied, storedView(page, use), false);
+    const value = convertUnion(frame, page, source, type, false);
+    return frame.expression(new Address(value, false, true));
 }
 
 export function deliverUnion(

@@ -5,7 +5,7 @@
 
 import { design } from "../../../design.js";
 import type { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -23,9 +23,5 @@ export function schedule(
     type: TypeId,
     out: mut<IdList<Statement>>,
 ): boolean {
-    design();
-}
-
-export function descendingField(program: Program, layout: Layout, type: TypeId): uint32 | null {
     design();
 }

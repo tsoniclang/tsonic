@@ -11,6 +11,7 @@
  * At the call, consume an adjacent single-use alias of a plain local or shared address directly. Require the staging slot of this very argument. Respect the same separation from earlier deferred inputs and keep changes, snapshots, and loans requiring a home.
  * Record concrete or open receiver arguments for qualified calls.
  * Apply the same whole-input convention as the callee. Pass the existing address, borrow the exact enum or form the selected nonescaping temporary. Keep all argument observations and activations at their original positions.
+ * An owned save already determines its representation. Leave the choice owned and take the address at handoff.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 
@@ -92,5 +93,16 @@ export function ownCircle(page: Source, callee: uint32): boolean {
 
 /** [lld] `Box::pin` of a future. */
 export function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Select the formal before observing any choice or read save. Keep a complete union at the read, including a receiver. */
+export function prepareInput(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    use: Use,
+): void {
     design();
 }

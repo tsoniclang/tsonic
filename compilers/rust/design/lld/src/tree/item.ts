@@ -82,7 +82,10 @@ export class Descent implements ImplicitlyCopyable {
 
 export class NativeDrop implements ImplicitlyCopyable {
     readonly actions: Block;
-    constructor(actions: Block) {
+    /** [lld] If present, detach a recursive child before each nested automatic end. */
+    readonly field: string | null;
+    readonly children: boolean;
+    constructor(actions: Block, field: string | null, children: boolean) {
         design();
     }
 }

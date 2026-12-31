@@ -10,6 +10,7 @@
  * Pass an existing shared reference directly when an earlier deferred argument needs no additional save of it.
  * Scope the conditional proof to its two operands. Carry a final read into the base of a field and restore the outer access before any other child.
  * Limit a short-circuit decision to its own alternatives so a proof on the right cannot escape the join.
+ * Pass a whole input requirement to each selected choice edge before observing that edge. Reach its installation after forming the requested address.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

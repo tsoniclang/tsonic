@@ -106,3 +106,14 @@ export function convertUnion(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Use an existing shared address or form the address of the selected owned union. A read save already carries this address. */
+export function wholeArgument(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    supplied: ExpressionId,
+    type: TypeId,
+): ExpressionId {
+    design();
+}

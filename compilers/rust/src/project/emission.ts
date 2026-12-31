@@ -20,7 +20,6 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "@platf
 import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
-import { descendingField } from "../emit/releases/step.js";
 import { emitArrows, emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
@@ -251,7 +250,7 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
         if (fields === null || structs.path(i) !== "") {
             continue;
         }
-        const step = layout.stepGroup(type) !== null && descendingField(program, layout, type) === null;
+        const step = layout.stepGroup(type) !== null && layout.descendingField(type) === null;
         let words = new RustNames();
         if (!step) {
             for (let j: uint32 = 0; j < fields.count; j += 1) {

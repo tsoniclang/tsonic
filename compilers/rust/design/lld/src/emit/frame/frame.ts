@@ -64,6 +64,8 @@ export class Growing implements ImplicitlyCopyable {
 export class Frame {
     decisions: PairIndex;
     closedPatterns: PairIndex;
+    /** [lld] Selected expression positions whose read must retain the complete union for a direct call. */
+    wholeInputs: PairIndex;
     requirements: PairIndex;
     /** [lld] Exact field base that continues a read. Other children cannot inherit it. */
     readBase: ExpressionRef | null;

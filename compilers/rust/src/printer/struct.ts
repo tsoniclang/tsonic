@@ -309,6 +309,35 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.depth += 1;
         out.line();
         sequence(out, tree, release.actions);
+        const child = release.field;
+        if (child !== null) {
+            if (release.children) {
+                out.text("let mut pending = std::mem::take(&mut self.");
+                out.text(child);
+                out.text(");");
+                out.line();
+                out.text("while let Some(mut node) = pending.pop() {");
+                out.depth += 1;
+                out.line();
+                out.text("pending.append(&mut node.");
+                out.text(child);
+                out.text(");");
+            } else {
+                out.text("while let Some(mut node) = self.");
+                out.text(child);
+                out.text(".take() {");
+                out.depth += 1;
+                out.line();
+                out.text("self.");
+                out.text(child);
+                out.text(" = node.");
+                out.text(child);
+                out.text(".take();");
+            }
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
         out.depth -= 1;
         out.line();
         out.text("} }");

@@ -586,3 +586,11 @@ in evaluation order. A borrowed pattern may shadow the local spelling
 only when every use in that arm is a read of its payload. Keep the whole
 option when it is reassigned, consumed, captured or read as a whole.
 Never speculate a right-hand call, projection, index, failure or cleanup.
+
+A whole-enum formal fixes the operand form before observation. Keep this
+requirement through read saves and both alternatives of a conditional
+or a retained optional. Match the address of the optional once and lend
+that same address on presence. Evaluate the fallback only on absence.
+A saved owner still owns the value. Only the call borrows that home.
+A match borrowing an already dereferenced shared input uses its original
+reference, preserving the same place and payload bindings.

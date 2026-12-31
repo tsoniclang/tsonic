@@ -1,4 +1,3 @@
-import { cloneValue } from "../types/generic.js";
 import { sharedInput } from "../values/held.js";
 import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
@@ -52,7 +51,17 @@ import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
-import { taskBody, directInput, heldInput, constantElement, handoff, invoke, ownCircle, pinned } from "./calls.js";
+import {
+    prepareInput,
+    taskBody,
+    directInput,
+    heldInput,
+    constantElement,
+    handoff,
+    invoke,
+    ownCircle,
+    pinned,
+} from "./calls.js";
 import {
     appendRange,
     installField,
@@ -103,7 +112,7 @@ import { constant } from "../values/constant.js";
 import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
 import { fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
-import { lendArms, lentFallback, sameForm, view } from "../values/view.js";
+import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
 import { identity, localField } from "../../layout/class.js";
 import { environmentName } from "../../layout/environment.js";
 import { absence, nullable } from "../../layout/union.js";
@@ -122,7 +131,6 @@ import {
     Launch,
     Load,
     Matches,
-    Method,
     Negated,
     ObjectValue,
     Optional,
@@ -482,54 +490,16 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const id = consumer.expression;
     const source = page.body.expression(node.left.expression).type;
     const inner = optionalPayload(page.program, source);
-    const left = operand(frame, page, node.left);
     const target = page.body.expression(id).type;
     const keep = source.same(target) && !absence(page.program, source) && nullable(page.program, source);
     const lend = !keep && inner !== null && consumer.mode.read() && page.layout.pointer(inner, readPassing);
-    const copy =
-        !keep &&
-        inner !== null &&
-        consumer.mode.owned() &&
-        storedView(page, node.left) &&
-        page.program.implicit(inner) &&
-        page.layout.pointer(inner, readPassing);
+    const whole = keep && frame.wholeInputs.lookup(id.position, 0) !== null;
+    if (whole) {
+        frame.wholeInputs.insert(node.left.expression.position, 0, 1);
+    }
+    const left = operand(frame, page, node.left);
     const acquire = node.acquire;
-    const saved = node.left.save;
-    let test =
-        copy && inner !== null
-            ? frame.expression(new Method(left, page.layout.bitwise(inner) ? "copied" : "cloned"))
-            : left;
-    if (keep && storedView(page, node.left) !== storedView(page, consumer)) {
-        const input = new ArmSource(source, left, storedView(page, node.left), false);
-        test = convertUnion(frame, page, input, target, storedView(page, consumer));
-    } else if (
-        !copy &&
-        !lend &&
-        nullable(page.program, source) &&
-        (consumer.mode.owned() || (!keep && inner !== null)) &&
-        is<Lend>(node.left.access) &&
-        saved === null &&
-        !storedView(page, node.left) &&
-        page.program.implicit(source) &&
-        !page.layout.bitwise(source)
-    ) {
-        test = frame.expression(cloneValue(page, source, left));
-    }
-    if (
-        acquire !== null &&
-        saved !== null &&
-        page.body.binding(saved).storage.conditional &&
-        page.body.binding(saved).mode.owned() &&
-        nullable(page.program, source)
-    ) {
-        const name = frame.name(saved);
-        frame.tree.markWrite(name);
-        test = frame.expression(new Method(left, "take"));
-    }
-    if (lend && !storedView(page, node.left)) {
-        const input = new ArmSource(source, test, false, false);
-        test = convertUnion(frame, page, input, source, true);
-    }
+    let test = coalesceTest(frame, page, consumer, node, left);
     const at = node.left.decision;
     const formed = frame.crossValue(at, test, false);
     test = tested(frame, page, at, formed);
@@ -583,7 +553,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         frame.lendArm(owner);
     }
     const other = arm(frame, page, node.fallback, node.installs.no, id);
-    const fallback = lentFallback(frame, page, consumer, node, other);
+    const fallback = whole ? other : lentFallback(frame, page, consumer, node, other);
     frame.closeChoice();
     let choice = new IfValue(test, null, fallback);
     if (present.count !== 0) {
@@ -879,6 +849,10 @@ function armValue(
     install: Point | null,
     result: ExpressionRef,
 ): ExpressionId {
+    const whole = frame.wholeInputs.lookup(result.position, 0) !== null;
+    if (whole && use.mode.read()) {
+        frame.wholeInputs.insert(use.expression.position, 0, 1);
+    }
     const answer = writeUse(frame, page, use, install);
     let value: ExpressionId;
     if (answer === null) {
@@ -893,7 +867,9 @@ function armValue(
         const converted =
             !source.reachable || page.program.types.kind(source.type).same(kindNever)
                 ? answer
-                : deliverUnion(frame, page, use, answer, target);
+                : whole
+                  ? wholeArm(frame, page, use, answer, target)
+                  : deliverUnion(frame, page, use, answer, target);
         value = afterValue(frame, page, converted, install);
     }
     return value;
@@ -971,6 +947,7 @@ export function prepareCall(
     const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
     const receiver: borrow<Use | null> = call.receiver;
     if (receiver !== null) {
+        prepareInput(frame, page, call, 0, receiver);
         values.append(operand(frame, page, receiver));
     }
     let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
@@ -980,6 +957,7 @@ export function prepareCall(
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
         const use = rowAt(call.inputs, i);
+        prepareInput(frame, page, call, receiver === null ? i : i + 1, use);
         const value = operand(frame, page, use);
         const laterValue =
             through !== null &&

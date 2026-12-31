@@ -268,9 +268,13 @@ This rule grants no wholeEnd permission on a guarded action.
 
 For an infallible class hook, Layout can select Rust Drop when the
 class has no finish duty, recursive group or stored loan, cannot be
-copied itself and all its fields are bitwise copies with no end work.
-Such a hook sees a complete receiver and no field ever has to move
-out of a Drop type. Put the hook in Drop alone. The selected Release
+copied itself and owns only fields without release work. For every
+non-Copy field the selected extraction facts must exclude a take
+anywhere in the program and an unknown boundary. A take still counts
+after refill. Replacement of a field without release work is a Rust
+assignment and leaves no hole. An end that needs a consuming release
+cannot be treated this way. The hook sees a complete receiver and no
+field ever has to move out of a Drop type. Put the hook in Drop alone. The selected Release
 entry consumes the owner by dropping it, including when called from
 a collection or a replacement.
 
@@ -284,6 +288,18 @@ ownership graph. Multiple independently observable fields, a list of
 such values, a recursive group, finish work or a release executor need
 the ordered release path until that representation itself supplies
 the same destruction.
+
+For a recursive storage cycle with one child vector or boxed optional
+of the owner itself and only trivial siblings, put the traversal in
+Drop when no hook, executor, stored loan or finish action participates.
+The child must stay in place until destruction. Respect extraction,
+independent ends and unknown boundaries at its concrete field position.
+Detach the children before dropping a visited node. Pop a vector from
+the back and append the current children, or take the next optional
+link. A nested Drop then sees empty storage, so call depth is bounded.
+The child container and the node can both end on the stack. Retain the
+consuming traversal for receivers with a hook that observes the original
+children, and the group protocol for erased owners.
 
 For each unconditional whole end use the attached whole-owner permission.
 An ordinary binding may end automatically after saving the result when

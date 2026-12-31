@@ -140,7 +140,17 @@ export class Layout {
         design();
     }
 
-    /** [lld] First type in the shared recursive group with this release calling convention, or null outside a group. */
+    /** [lld] Find one child vector or boxed optional of the owner with bitwise siblings. Exclude an erased parent that requires a release step. */
+    descendingField(type: TypeId): uint32 | null {
+        design();
+    }
+
+    /** [lld] A direct recursive child and its parent end through Drop only if the child cannot move separately and no hook, executor or obligation needs the complete owner. */
+    nativeDescent(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Native release queue shared by the recursive group and executor form. */
     stepGroup(type: TypeId): uint32 | null {
         design();
     }
@@ -165,7 +175,7 @@ export class Layout {
         design();
     }
 
-    /** [lld] The receiver itself implements Drop with a complete, nonthrowing hook. */
+    /** [lld] The receiver itself implements Drop with a complete, nonthrowing hook. Require owned fields without release work. For a non-Copy field consult fieldExtraction on the concrete layout and ordinal. Reject any unknown or take, including a take followed by refill. An ended field without release work is replaced in place. */
     drops(program: Program, type: TypeId): boolean {
         design();
     }

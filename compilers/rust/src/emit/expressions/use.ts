@@ -42,7 +42,7 @@ import type { Source } from "../frame/source.js";
 import { ArmSource } from "../values/arm.js";
 import { inPlace, reachPlace } from "../values/held.js";
 import { converts, readStored } from "../values/storage.js";
-import { storedView, convertUnion } from "../values/union.js";
+import { storedView, convertUnion, wholeArgument } from "../values/union.js";
 import { identity } from "../../layout/class.js";
 import { absence, nullable } from "../../layout/union.js";
 import { Extract, Field, Global, Load, Method, ObjectValue, Optional, Part, Payload } from "../../tree/expression.js";
@@ -402,7 +402,9 @@ export function finishUse(
         if (!binding.mode.mutable() && page.program.types.kind(binding.type).same(kindUnion)) {
             const loan = storedView(page, use);
             const read = binding.mode.read();
-            if (!source.type.same(binding.type) || loan !== read) {
+            if (read && frame.wholeInputs.lookup(use.expression.position, 0) !== null) {
+                actual = wholeArgument(frame, page, use, value, binding.type);
+            } else if (!source.type.same(binding.type) || loan !== read) {
                 const input = new ArmSource(source.type, value, loan, false);
                 actual = convertUnion(frame, page, input, binding.type, read);
             }

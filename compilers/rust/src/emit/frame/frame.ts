@@ -104,6 +104,7 @@ class FlagWrite implements ImplicitlyCopyable {
 export class Frame {
     decisions: PairIndex;
     closedPatterns: PairIndex;
+    wholeInputs: PairIndex;
     requirements: PairIndex;
     readBase: ExpressionRef | null;
     initialRead: ExpressionRef | null;
@@ -261,6 +262,7 @@ export class Frame {
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
         this.decisions = new PairIndex();
         this.closedPatterns = new PairIndex();
+        this.wholeInputs = new PairIndex();
         this.requirements = new PairIndex();
         this.readBase = null;
         this.initialRead = null;

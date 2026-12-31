@@ -2,6 +2,7 @@
  * Owns: Structs, traits and their impl blocks.
  * Declare the parameters of an applied struct at the definition.
  * Write a function-result PhantomData marker. Derive no trait that would constrain the domain of a typed index. Use only its real integer field for equality, hashing and debug formatting.
+ * For a native descent take the links or vector out of the original receiver. Visit children in reverse order, emptying each before its automatic end. No node invokes Drop on a populated descendant.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

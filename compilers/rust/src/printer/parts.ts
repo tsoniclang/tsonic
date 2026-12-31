@@ -1,3 +1,4 @@
+import { patternInput } from "./condition.js";
 import type { Block } from "../tree/block.js";
 import type { Run } from "../tree/run.js";
 import type { Branch, CheckedPayload } from "../tree/statement.js";
@@ -471,8 +472,9 @@ export function payloadPair(
     first: CheckedPayload,
     second: CheckedPayload,
 ): void {
-    out.text(first.byReference ? "match &" : "match ");
-    scrutinee(out, tree, first.value);
+    out.text("match ");
+    const subject = patternInput(out, tree, first.value, first.byReference);
+    scrutinee(out, tree, subject);
     out.text(" {");
     out.depth += 1;
     const blocks = out.blocks;
@@ -492,8 +494,9 @@ export function payloadPair(
 export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
     out.text(guard ? "let " : "if let ");
     payloadBinding(out, tree, row);
-    out.text(row.byReference ? " = &" : " = ");
-    scrutinee(out, tree, row.value);
+    out.text(" = ");
+    const subject = patternInput(out, tree, row.value, row.byReference);
+    scrutinee(out, tree, subject);
 }
 
 export function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {

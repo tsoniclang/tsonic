@@ -92,7 +92,11 @@ export class Descent implements ImplicitlyCopyable {
 
 export class NativeDrop implements ImplicitlyCopyable {
     readonly actions: Block;
-    constructor(actions: Block) {
+    readonly field: string | null;
+    readonly children: boolean;
+    constructor(actions: Block, field: string | null, children: boolean) {
+        this.field = field;
+        this.children = children;
         this.actions = actions;
     }
 }
