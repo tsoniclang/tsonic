@@ -183,7 +183,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     completeAt(frame, source, node.enter);
     const plan = intervals(frame, source, node, region);
-    const starts = plan.starts;
+    const starts: borrow<(Enter | StatementRef | null)[]> = plan.starts;
     let blocks: uint32[] = [];
     let limits: uint32[] = [];
     let remaining = starts.len();

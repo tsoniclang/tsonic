@@ -7,7 +7,7 @@ import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal, SourceSite } from "@program/targets/refusal";
-import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise } from "../../tree/statement.js";
+import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise, Try } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct, identifierKey } from "../../tree/item.js";
 import {
@@ -92,8 +92,21 @@ export class Frame {
     returnPlace: uint32 | null;
     storedResult: boolean;
     resultHome: uint32 | null;
+    protectedResult: uint32 | null;
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
+        const pending = this.protectedResult;
+        this.protectedResult = null;
+        if (
+            pending !== null &&
+            is<Declare>(item) &&
+            item.initial === pending &&
+            !item.usingValue &&
+            !item.materialized &&
+            receiveResult(this.routine, pending, item.variable)
+        ) {
+            return;
+        }
         this.requests.runtime.statement(item);
         this.routine.add(move(item), this.line);
     }
@@ -151,6 +164,7 @@ export class Frame {
         this.returnPlace = null;
         this.storedResult = false;
         this.resultHome = null;
+        this.protectedResult = null;
     }
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
@@ -221,6 +235,65 @@ export class Frame {
         }
         return move(routine);
     }
+}
+
+// The protected assignment and its returned expression have the same
+// id. No later read of a similarly named local can match that identity.
+function receiveResult(row: mut<Routine>, value: uint32, home: uint32): boolean {
+    const local = row.variables[home];
+    if (
+        !local.mode.isEmpty() ||
+        local.conditional ||
+        local.captured ||
+        !local.backing.isEmpty() ||
+        local.type.address ||
+        local.type.stackOnly ||
+        local.type.view ||
+        local.type.keyword !== row.expressionTypes[value].keyword
+    ) {
+        return false;
+    }
+    const operand: borrow<Expression> = row.expressions[value];
+    if (
+        !is<Reference>(operand) ||
+        operand.constant ||
+        operand.slot === home ||
+        operand.fields.len() !== 0 ||
+        operand.take ||
+        operand.lend ||
+        operand.descriptor ||
+        operand.arm !== null ||
+        operand.materialize !== null
+    ) {
+        return false;
+    }
+    const slot = operand.slot;
+    const count = row.blocks[row.current].nodes.len();
+    if (count < 2) {
+        return false;
+    }
+    const prior = row.blocks[row.current].nodes[count - 2];
+    const last = row.blocks[row.current].nodes[count - 1];
+    const start: borrow<Statement> = row.statements[prior];
+    const region: borrow<Statement> = row.statements[last];
+    if (
+        !is<Declare>(start) ||
+        start.variable !== slot ||
+        start.initial !== null ||
+        !is<Try>(region) ||
+        region.closing !== null ||
+        row.blocks[region.body].nodes.len() !== 1
+    ) {
+        return false;
+    }
+    const id = row.blocks[region.body].nodes[0];
+    const write: borrow<Statement> = row.statements[id];
+    if (!is<Assign>(write) || write.target !== value || write.operator !== "=") {
+        return false;
+    }
+    row.statements[prior] = new Declare(home, null, false);
+    row.expressions[value] = new Reference(home);
+    return true;
 }
 
 export function mark(source: Source, site: SourceSite): Line {

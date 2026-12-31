@@ -90,8 +90,10 @@ export class Frame {
     returnPlace: uint32 | null;
     storedResult: boolean;
     resultHome: uint32 | null;
+    protectedResult: uint32 | null;
 
     /** [lld] Append to the current block with the selected range. */
+    /** [lld] Consume a private protected result only in an immediately adjacent declaration of the same value representation. Retarget the declaration and the single assignment together. Keep both source sites and every cleanup path. */
     emit(this: mut<Frame>, item: owned<Statement>): void {
         design();
     }

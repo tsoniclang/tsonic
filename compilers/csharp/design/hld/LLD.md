@@ -722,3 +722,19 @@ Leave partial places, arbitrary resources, captures, stored addresses,
 suspension, guards, installs, selector changes, user hooks, failing
 ends and chains with an unprotected successor on their existing paths.
 Do not derive permissions from a method name or from printed code.
+
+### Immediate C# bindings
+
+For a protected value call, let the immediately receiving declaration
+be its uninitialized destination before the try. Keep the call in the
+try and preserve its handler and source site. The declaration has to
+consume the exact private result expression. No intervening operation,
+conversion, capture, conditional home, backing or ref binding qualifies.
+Keep the separate result otherwise.
+
+A call can read a constant or an immutable scalar or borrow in its
+existing place. Omit a compiler-only argument save only when the read
+is immediate, the representation agrees, and the save has no other
+role as a home, selector, address, retained loan or cleanup operand.
+A mutable snapshot, transfer, explicit copy, conversion, capture or
+repeated effect keeps its own evaluation.

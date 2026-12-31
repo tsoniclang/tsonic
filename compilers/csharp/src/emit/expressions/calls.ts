@@ -339,6 +339,9 @@ export function protectedValue(
     let guarded = new Try(body, null, handler, null);
     guarded.closing = closing;
     frame.emit(move(guarded));
+    if (type.keyword !== "void" && reference.isEmpty() && closing === null && !is<Suspension>(operation)) {
+        frame.protectedResult = result;
+    }
     return result;
 }
 

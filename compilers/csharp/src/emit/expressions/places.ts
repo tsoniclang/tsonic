@@ -56,7 +56,7 @@ import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
-import { Declare } from "../../tree/statement.js";
+import { Declare, type Statement } from "../../tree/statement.js";
 import { retainedLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
@@ -87,6 +87,125 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     }
 }
 
+function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
+    const saved = use.save;
+    if (
+        saved === null ||
+        !use.mode.read() ||
+        use.convert !== null ||
+        use.separated !== null ||
+        use.activation !== null ||
+        use.wholeBacking !== null ||
+        rowCount(use.support) !== 0 ||
+        rowCount(use.selectors) !== 0 ||
+        !is<Lend | CopyValue>(use.access)
+    ) {
+        return null;
+    }
+    const expression = source.body.expression(use.expression);
+    if (!is<Read>(expression.kind)) {
+        return null;
+    }
+    const binding = source.body.binding(saved);
+    const storage = binding.storage;
+    if (
+        binding.name !== null ||
+        binding.declaration !== null ||
+        binding.mutable ||
+        binding.type.position !== expression.type.position ||
+        storage.addressRequired ||
+        storage.conditional ||
+        storage.captured ||
+        storage.partial ||
+        storage.suspended ||
+        storage.escapes ||
+        storage.requiresBacking ||
+        storage.sharedCell ||
+        retainedLoan(storage) ||
+        rowCount(storage.support) !== 0 ||
+        source.layout.shapes.selected.facts.hasDuty(binding.type)
+    ) {
+        return null;
+    }
+    const result: borrow<Expression> = frame.routine.expressions[value];
+    if (
+        !is<Reference>(result) ||
+        result.constant ||
+        result.slot !== frame.homes.local(saved) ||
+        result.fields.len() !== 0 ||
+        result.arm !== null ||
+        result.take ||
+        result.lend ||
+        result.descriptor
+    ) {
+        return null;
+    }
+    const slot = result.slot;
+    const local = frame.routine.variables[slot];
+    if (
+        local.type.storage() ||
+        local.type.union ||
+        local.type.view ||
+        local.type.address ||
+        local.type.interior ||
+        local.captured ||
+        local.conditional ||
+        !local.backing.isEmpty() ||
+        local.mode === "ref "
+    ) {
+        return null;
+    }
+    const block = frame.routine.current;
+    const count = frame.routine.blocks[block].nodes.len();
+    if (count === 0) {
+        return null;
+    }
+    const last = frame.routine.blocks[block].nodes[count - 1];
+    const declaration: borrow<Statement> = frame.routine.statements[last];
+    if (
+        !is<Declare>(declaration) ||
+        declaration.variable !== slot ||
+        declaration.initial === null ||
+        declaration.usingValue ||
+        frame.routine.statementNotes.containsKey(last)
+    ) {
+        return null;
+    }
+    const initial: uint32 = declaration.initial;
+    const original: borrow<Expression> = frame.routine.expressions[initial];
+    if (
+        !is<Reference>(original) ||
+        original.fields.len() !== 0 ||
+        original.arm !== null ||
+        original.take ||
+        original.lend ||
+        original.descriptor ||
+        original.materialize !== null ||
+        frame.routine.expressionTypes[initial].keyword !== local.type.keyword
+    ) {
+        return null;
+    }
+    const root = expression.kind.root;
+    if (is<BindingRef>(root)) {
+        const input = source.body.binding(root);
+        if (
+            original.constant ||
+            original.slot !== frame.homes.local(root) ||
+            input.mutable ||
+            input.storage.captured ||
+            input.storage.replacesInput ||
+            input.storage.sharedCell ||
+            (!local.type.scalar && !is<Lend>(use.access))
+        ) {
+            return null;
+        }
+    } else if (!original.constant) {
+        return null;
+    }
+    frame.routine.blocks[block].nodes.pop();
+    return initial;
+}
+
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
         const original =
@@ -94,6 +213,10 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
                 ? tagSource(frame, value)
                 : value;
         return unionRead(frame, source, use, original);
+    }
+    const immediate = directInput(frame, source, use, value);
+    if (immediate !== null) {
+        return immediate;
     }
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan")) {
