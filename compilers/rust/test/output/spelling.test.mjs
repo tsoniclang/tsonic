@@ -446,19 +446,19 @@ test("temporary roles leave authored words and their suffixes visible in a trave
 
 function read(n: int32): int32 { return n; }
 function* numbers(): Sequence<int32> { yield 1; yield 2; }
-function count(value: int32, value_2: int32): int32 {
+function count(value: int32, value_2: int32, sequence: int32): int32 {
     let result = value;
     for (const item of numbers()) result += item + value_2;
-    return read(result) + read(value);
+    return read(result) + read(value) + sequence;
 }
 export function main(): void {
-    if (count(2, 4) !== 15) throw new Error("roles");
+    if (count(2, 4, 1) !== 16) throw new Error("roles");
 }`,
         true,
     );
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /fn count\(value: i32, value_2: i32\)/);
+    assert.match(body, /fn count\(value: i32, value_2: i32, sequence: i32\)/);
     assert.match(body, /let mut result = value;/);
     assert.match(body, /let item = match /);
     assert.match(body, /fn read\(n: i32\) -> i32 \{\s*n\s*\}/);
@@ -625,4 +625,42 @@ test("authored labels survive nested transfer and preserve the counter step", ()
     assert.match(body, /break 'again;/);
     assert.match(body, /break;/);
     runClient(project, "fn main() { assert_eq!(library::skip(6), 2); }");
+});
+
+test("a step block keeps both the local break and the continuation on their own loop", () => {
+    const { project, diagnostic } = emit(`
+        export function rounds(n: int32): int32 {
+            let done: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 2) {
+                if (i === 2) continue;
+                if (i === 6) break;
+                done += i;
+            }
+            return done;
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main() { assert_eq!(library::rounds(10), 4); }");
+});
+
+test("a payload moved out of a local option keeps the owning binding", () => {
+    const { project, diagnostic } = emit(`
+        function list(present: boolean): int32[] | null {
+            if (present) return [7];
+            return null;
+        }
+        function take(present: boolean): int32[] | null {
+            const saved = list(present);
+            if (saved !== null) return move(saved);
+            return null;
+        }
+        export function run(present: boolean): int32 {
+            const result = take(present);
+            if (result === null) return 0;
+            return result[0];
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        "fn main() { assert_eq!(library::run(true).unwrap(), 7); assert_eq!(library::run(false).unwrap(), 0); }",
+    );
 });

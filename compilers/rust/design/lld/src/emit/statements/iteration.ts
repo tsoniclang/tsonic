@@ -25,7 +25,7 @@ export class TraversalInput implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Give a selected producer one named continuation. An immediately adjacent generated save can initialize it directly. Redirect the original home for completion, early exits and close, retaining the owner through every request. */
+/** [lld] Use the shared traversal slot for the optional continuation when its adjacent plain save is consumed here. This keeps its shared name, identity and close path. For separate or guarded storage keep a fresh continuation and redirect the old place. Collection traversal has a separate iterator construction after the request edges are settled. */
 export function producerCursor(
     frame: mut<Frame>,
     loop: Traversal<Use, Suspension, ItemDelivery>,

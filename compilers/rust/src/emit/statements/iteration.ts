@@ -63,12 +63,21 @@ export function producerCursor(
     }
     const saved = loop.source.save;
     const value = frame.tree.expressionAt(source);
-    let first = source;
-    if (saved !== null && is<Variable>(value) && value.name.same(frame.name(saved))) {
-        first = frame.unhold(value.name) ?? source;
+    if (
+        saved !== null &&
+        is<Variable>(value) &&
+        value.name.same(frame.name(saved)) &&
+        !frame.tree.bindings.at(value.name).manual
+    ) {
+        const first = frame.unhold(value.name);
+        if (first !== null) {
+            const initial = frame.expression(new Optional(first));
+            frame.statement(new Hold(value.name, initial));
+            return value.name;
+        }
     }
-    const cursor = frame.tree.bindings.add(new Binding(null, "sequence", false, null));
-    const wrapped = frame.expression(new Optional(first));
+    const cursor = frame.fresh();
+    const wrapped = frame.expression(new Optional(source));
     frame.statement(new Hold(cursor, wrapped));
     if (saved !== null) {
         const owner = frame.name(saved);
@@ -84,7 +93,6 @@ export function request(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     iteration: TraversalInput,
 ): NativeLoop | null {
-    const source = iteration.source;
     const kind: borrow<Protocol<Use>> = loop.protocol;
     const target = frame.name(loop.item);
     const request = eventAt(page.body, loop.request);
@@ -146,6 +154,17 @@ export function request(
     } else {
         written(frame, page, request, signalExhausted, exhausted);
     }
+    return collectionLoop(frame, page, loop, iteration.source);
+}
+
+function collectionLoop(
+    frame: mut<Frame>,
+    page: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): NativeLoop {
+    const kind: borrow<Protocol<Use>> = loop.protocol;
+    const target = frame.name(loop.item);
     const access = loop.deliver.access;
     const index = is<Elements>(kind) ? kind.index : is<Scalars>(kind) ? kind.index : null;
     const scalar = is<Scalars>(kind);
