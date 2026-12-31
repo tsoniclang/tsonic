@@ -100,9 +100,11 @@ export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: 
         }
         return;
     }
-    if (row.result === null) {
+    const result = row.result;
+    if (result === null) {
         return;
     }
+    const output: Slot = ledger.body.rows.slots.at(result);
     const callee = calleeOf(ledger.body, row);
     const count = ledger.evidence.promiseCount(row.target, callee);
     ledger.work += count;
@@ -110,6 +112,15 @@ export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: 
         const promise = ledger.evidence.promise(row.target, callee, position);
         if (!promise.certain) {
             continue;
+        }
+        // The input can pool the dependencies of many elements. The field
+        // invariant of the selected result still holds for every element.
+        if (output.content.owned()) {
+            const root = ledger.storage.slot(result);
+            const cell = ledger.storage.position(root, output.type, promise.result);
+            if (ledger.storage.noSource(cell)) {
+                continue;
+            }
         }
         const value = inputOf(ledger.body, row, promise.input);
         if (!is<Id<Slot>>(value)) {

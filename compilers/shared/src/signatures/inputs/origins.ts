@@ -4,8 +4,14 @@ import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } f
 import { type Primitive, typeNameRole, primitiveNeverType, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
-import { sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
-import { ComputedFunction, Constructor, Routine, Field } from "../../syntax/nodes/declaration.js";
+import { contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
+import {
+    Contract as Aggregate,
+    ComputedFunction,
+    Constructor,
+    Routine,
+    Field,
+} from "../../syntax/nodes/declaration.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../../types/rows/type-rows.js";
 import {
     Provider,
@@ -600,7 +606,11 @@ class Providers {
         const transferable: borrow<PairIndex> = this.transferable;
         const form = this.bindings.syntax().production(signature);
         const result = is<Constructor>(form) ? null : this.callable.result;
-        const checked = is<Arrow | ComputedFunction>(form) || (is<Routine>(form) && form.body !== null);
+        let checked = is<Arrow | ComputedFunction>(form) || (is<Routine>(form) && form.body !== null);
+        if (!checked && owner !== null && is<Routine>(form)) {
+            const parent = this.bindings.syntax().production(this.bindings.definition(owner));
+            checked = is<Aggregate>(parent) && parent.role.same(contractInterface);
+        }
         const supplied = checked && path.shape.subtree();
         const first = origins.count();
         const counts = chosen !== null || this.plainCounts(path);

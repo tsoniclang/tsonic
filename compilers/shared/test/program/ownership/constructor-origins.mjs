@@ -114,6 +114,26 @@ export function checkConstructorOrigins(check, accepted) {
         );
     });
 
+    test("a field with no source requires an independent callback through a constructor and a list", () => {
+        const fixed = `type Read = () => string;
+            class Reader {
+                readonly read: origins<Read, never>;
+                constructor(f: owned<Read>) { this.read = move(f); }
+            }
+            function install(items: mut<Reader[]>, f: owned<Read>): void {
+                items.push(new Reader(move(f)));
+            }
+            function take(items: mut<Reader[]>): origins<Reader, never> { return items.remove(0); }
+            export function run(word: string): string {
+                let items: Reader[] = [];
+                install(items, () => "ready");
+                return take(items).read();
+            }`;
+        source(fixed);
+        source(fixed.replace('() => "ready"', "() => word"), "ORIGIN02");
+        source(fixed.replace("origins<Read, never>", "origins<Read, f>"), "ORIGIN02");
+    });
+
     test("empty origins also apply to a loan in a closed type argument", () => {
         const closed =
             fields +
