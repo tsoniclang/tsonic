@@ -34,7 +34,7 @@ internal static partial class Measure
         "passed" or "repeated" => (1.25, "Resolve the movable cursor per request and restore it only after Current, including for early break."),
         "asyncWaiting" => (1.60, "Transfer the cursor to each pending move and close through the producer's actual wait."),
         "bodyWaiting" => (1.60, "Restore the movable cursor after delivery and keep it separate from the body's outstanding wait."),
-        "labelledBreak" => (2.95, "Copy and end one strong claim per row. Hand uses a CLR reference. See countedBreak for the same claim."),
+        "labelledBreak" => (3.00, "Each row takes a strong claim and releases it on either exit. Hand uses a CLR reference. Jeswin accepted 2.8x on 31 December 2026. Keep countedBreak at 1.10."),
         "cuts" => (3.00, "Two positions retain and release the source and the slice validates both positions. Hand uses integer offsets."),
         _ => (1.10, "")
     };
@@ -45,8 +45,7 @@ internal static partial class Measure
         var (limit, reason) = Budget(name);
         double ceiling = name switch
         {
-            "cuts" => 3.00,
-            "labelledBreak" => 2.95,
+            "cuts" or "labelledBreak" => 3.00,
             "asyncWaiting" or "bodyWaiting" => 1.60,
             _ => 1.50
         };

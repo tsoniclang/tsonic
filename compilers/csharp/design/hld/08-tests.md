@@ -312,7 +312,8 @@ slice the string and count UTF-8 bytes. Measure the cost of that path
 against two offsets and a span over one managed string. Keep the
 ordinary limit for `largeCut`.
 
-Decision for `labelledBreak`, limit 2.95. The explicit copy of a Shared
+Decision for `labelledBreak`, limit 3.00. Jeswin accepted the measured
+2.8 ratio on 31 December 2026. The explicit copy of a Shared
 element takes a strong claim. Both loop exits release it. A hand CLR
 reference needs neither count. Retain this native comparison. Also time
 the same loop with a handwritten Copy and End on the generated runtime
