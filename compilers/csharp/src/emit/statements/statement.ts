@@ -669,8 +669,11 @@ export function writeTraversal(
         const supplied = protocol.index;
         const cursor =
             supplied === null ? frame.temporary(new Type("uint"), indexRole.names(null)) : frame.homes.local(supplied);
+        const outer = frame.type;
+        frame.type = frame.routine.variables[cursor].type;
         const zero = frame.add(new Syntax(["0"], []));
         const index = frame.add(new Reference(cursor));
+        frame.type = outer;
         const count = extentOf(frame, collection);
         const condition = frame.add(new Syntax(["", " < ", ""], [index, count]));
         const advance = frame.add(new Syntax(["", "++"], [index]));

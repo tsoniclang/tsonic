@@ -27,7 +27,7 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
     design();
 }
 
-/** [lld] With the pattern source evaluated once, install its count, skipped elements, fields, staged defaults and rest. Preserve the order of selector evaluation and acquisition. Leave the statement completion to writeDestructure. */
+/** [lld] Give each generated ordinal its own unsigned type. Compare the selected index against the normalized count. With the pattern source evaluated once, install its count, skipped elements, fields, staged defaults and rest. Preserve the order of selector evaluation and acquisition. Leave the statement completion to writeDestructure. */
 export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<Use>, base: uint32): void {
     design();
 }

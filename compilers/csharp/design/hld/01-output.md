@@ -331,6 +331,11 @@ word. Preserve the source spelling of an authored keyword.
 
 Keep the native unsigned selector when its type is already `uint`.
 A signed index still needs conversion for the unsigned comparison.
+Carry the index type separately from the collection and the element.
+Read it from the selected cursor, saved binding or numeric literal.
+Generated rest cursors, ordinal positions and normalized counts are
+unsigned. A retained projection uses the same coordinate and conversion
+as the original element access.
 Never evaluate a destination twice or change overflow checks. Group by
 precedence and retain parentheses that determine the selected operation.
 Separate methods with a blank line. Use the runtime import for unambiguous

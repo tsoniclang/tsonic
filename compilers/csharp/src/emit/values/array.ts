@@ -87,6 +87,10 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
     return frame.add(new Syntax(["", ".Count()"], [collection]));
 }
 
+export function indexCast(frame: Frame, index: uint32): string {
+    return frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
+}
+
 export function elementOf(
     frame: mut<Frame>,
     collection: uint32,
@@ -101,7 +105,7 @@ export function elementOf(
     if (type.listForm === "array") {
         return frame.add(placeStep(["", "[(int)", "]"], [collection, index]));
     }
-    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
+    const cast = indexCast(frame, index);
     if (take && type.block) {
         return frame.add(new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]));
     }

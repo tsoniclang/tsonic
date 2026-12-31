@@ -36,7 +36,7 @@ import {
 } from "@program/targets/control/bodies";
 import { eventAt, nativeAt, emitGroup, decisionAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
-import { extentOf } from "../values/array.js";
+import { indexCast, extentOf } from "../values/array.js";
 import { completeAt, enterCleanup, failAt, completedAt } from "../cleanup/entries.js";
 import { MachineTarget } from "@core/operations/machine";
 import { emitMachine } from "./machine.js";
@@ -661,7 +661,7 @@ function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: 
 
 function guardBound(frame: mut<Frame>, index: uint32, length: uint32, inclusive: boolean, fault: uint32): void {
     const op = inclusive ? " > " : " >= ";
-    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
+    const cast = indexCast(frame, index);
     const condition = frame.add(new Syntax([cast, op, ""], [index, length]));
     frame.emit(new If(condition, fault, null));
 }

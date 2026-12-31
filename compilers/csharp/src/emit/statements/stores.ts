@@ -14,7 +14,8 @@ import type { Point } from "@core/bodies/structure";
 import { writeTarget, writeUse } from "../expressions/expression.js";
 import { requireLocation } from "../expressions/places.js";
 import { type Expression, Reference, Syntax, runtimeCall, FieldAccess, Literal } from "../../tree/expression.js";
-import { extentOf, elementOf } from "../values/array.js";
+import { indexCast, extentOf, elementOf } from "../values/array.js";
+import { Type } from "../../tree/type.js";
 import { collectTail, appendTail } from "./iteration.js";
 import { growList, onlyInstalls } from "../values/growth.js";
 import { deliverValue } from "../values/union.js";
@@ -188,8 +189,14 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
         const selector: borrow<Use | null> = item.selector;
         const target = item.binding;
         const position = field ?? i;
+        const outer = frame.type;
+        if (selector === null) {
+            frame.type = new Type("uint");
+        }
         const index =
             selector === null ? frame.add(new Syntax([`${position}U`], [])) : writeUse(frame, source, selector);
+        frame.type = outer;
+        const cast = indexCast(frame, index);
         if (target !== null) {
             const home = frame.homes.local(target);
             if (item.rest) {
@@ -205,9 +212,7 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
                     const original = source.body.expression(node.source.expression).type;
                     const element = source.program.types.argument(original, 0);
                     const staged = deliverValue(frame, source, element, source.body.binding(target).type, value);
-                    const safe = frame.add(
-                        new Syntax(["(uint)", " < (uint)", " ? ", " : default"], [index, size, staged]),
-                    );
+                    const safe = frame.add(new Syntax([cast, " < ", " ? ", " : default"], [index, size, staged]));
                     frame.emit(new NativeDeclare(home, safe, false));
                 } else {
                     frame.emit(new NativeDeclare(home, value, false));
@@ -216,7 +221,7 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
         } else if (skipped !== null) {
             const home = frame.homes.local(skipped);
             const size = count === null ? extentOf(frame, base) : frame.add(new Reference(frame.homes.local(count)));
-            const present = frame.add(new Syntax(["(uint)", " < (uint)", ""], [index, size]));
+            const present = frame.add(new Syntax([cast, " < ", ""], [index, size]));
             const block = frame.routine.child();
             frame.routine.enter(block);
             const receiver = frame.add(new Reference(home));

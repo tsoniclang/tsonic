@@ -39,7 +39,7 @@ export function close(
     design();
 }
 
-/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Capture the selected storage and position once, before the first suspension. Use the same indexed location for other retained byref items including a borrowed interface receiver. */
+/** [lld] Return the native element or a retained indexed descriptor for a suspended byref. Pass the cursor at its selected width and convert only a signed coordinate. Capture the selected storage and position once, before the first suspension. Use the same indexed location for other retained byref items including a borrowed interface receiver. */
 export function traversalElement(
     frame: mut<Frame>,
     source: Source,
@@ -89,7 +89,7 @@ export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first
     design();
 }
 
-/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. Use a declaration and references to one counter slot in the loop header. */
+/** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. The destructuring writer also calls this directly to collect the remaining elements into the skipped owner when a rest value is discarded. Use a declaration and references to one unsigned counter slot in the loop header. */
 export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }

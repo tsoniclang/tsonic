@@ -25,7 +25,7 @@ import { signalExhausted, type Storage, signalLeft } from "@program/targets/cont
 import { depart } from "./exits.js";
 import { armType } from "../../layout/shape.js";
 import { retainedLoan } from "../../layout/loan.js";
-import { elementOf, extentOf, enumerate } from "../values/array.js";
+import { indexCast, elementOf, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { armOf } from "../values/place.js";
@@ -159,8 +159,9 @@ export function traversalElement(
     // Project it from the indexed owner before the next iteration.
     frame.type.address = !union;
     const part = type.listForm === "array" ? "a[(int)i]" : "a.Element(i)";
+    const cast = indexCast(frame, index);
     const loan = frame.add(
-        runtimeCall("Loan", [".Index(", ", (uint)", `, static (a, i) => ref ${part})`], [collection, index]),
+        runtimeCall("Loan", [".Index(", ", " + cast, `, static (a, i) => ref ${part})`], [collection, index]),
     );
     return union ? frame.add(runtimeCall("UnionLoan", [".From(", ")"], [loan])) : loan;
 }
@@ -289,8 +290,11 @@ export function cursorItem(
 export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     const receiver = frame.add(new Reference(home));
     const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
+    const outer = frame.type;
+    frame.type = frame.routine.variables[cursor].type;
     const start = frame.add(new Syntax([`${first}U`], []));
     const index = frame.add(new Reference(cursor));
+    frame.type = outer;
     const length = extentOf(frame, base);
     const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
     const step = frame.add(new Syntax(["", "++"], [index]));

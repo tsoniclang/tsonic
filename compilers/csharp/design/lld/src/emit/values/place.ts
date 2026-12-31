@@ -5,7 +5,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { SharedField } from "@core/bodies/expressions";
 import type { Component } from "@program/targets/control/events";
 
-/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must follow the concrete cell payload or the ordinary loan Value, including on a retained path. */
+/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. Type a saved index from its own binding or literal before restoring the element type. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must follow the concrete cell payload or the ordinary loan Value, including on a retained path. */
 export function projection(
     frame: mut<Frame>,
     source: Source,

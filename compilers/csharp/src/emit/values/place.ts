@@ -56,6 +56,13 @@ export function projection(
         if (item === null) {
             throw new Error("No operand for a saved index");
         }
+        if (is<Reference>(item)) {
+            frame.type = frame.routine.variables[item.slot].type;
+        } else if (is<Literal>(item)) {
+            frame.type = item.type;
+        } else {
+            throw new Error("Expected an integral saved index");
+        }
         const index = frame.add(move(item));
         frame.type = armType(source.layout.shapes, part.type);
         return elementOf(frame, base, index, false, true);

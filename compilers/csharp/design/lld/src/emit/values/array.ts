@@ -39,3 +39,8 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
 export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     design();
 }
+
+/** [lld] Request an unsigned conversion only for an index whose emitted type is not already uint. Use the same choice for runtime element access, a retained coordinate and its bounds check. */
+export function indexCast(frame: Frame, index: uint32): string {
+    design();
+}
