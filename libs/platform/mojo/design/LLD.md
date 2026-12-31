@@ -1,5 +1,16 @@
 # Mojo platform operations
 
+## Text units
+
+In `src/text.ts`, pair each native text declaration with a private
+ordinary function for mandatory evaluation. Count UTF-8 bytes.
+Walk scalars in the private functions. At runtime check the endpoints
+without scanning the prefix. Follow the [text boundary contract](../../../../docs/language/BOUNDARIES.md#text-operations-during-evaluation)
+for valid ranges, absence and both fault texts.
+
+Use the byte length and continuation bits for boundaries. Raise
+`Failure` before taking a span or constructing an invalid scalar.
+
 ## 1. First users
 
 Only a common operation or a compiler provision can call this package.

@@ -1,5 +1,16 @@
 # JavaScript platform operations
 
+## Text units
+
+In `src/text.ts`, pair each native text declaration with a private
+ordinary function for mandatory evaluation. Count UTF-16 code units.
+Walk scalars in the private functions. At runtime check the endpoints
+without scanning the prefix. Follow the [text boundary contract](../../../../docs/language/BOUNDARIES.md#text-operations-during-evaluation)
+for valid ranges, absence and both fault texts.
+
+Check the endpoints for low surrogates before `slice`. Check the
+scalar before `String.fromCodePoint`. Throw an Error with the specified text.
+
 ## Hash state
 
 The common engine owns the streaming digest state. A Node Hash cannot

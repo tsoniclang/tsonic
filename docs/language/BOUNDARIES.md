@@ -65,6 +65,22 @@ units and observable effects for all allowed inputs. The compiler cannot
 prove that agreement. Neither reference permits the compiler to run native
 code. Reaching an ineligible operation during evaluation still fails.
 
+### Text operations during evaluation
+
+The selected provider of `platform:text` counts UTF-8 bytes on Rust and
+Mojo and UTF-16 code units on C# and JavaScript. Mandatory evaluation
+uses the same unit as the target. `unitLength` counts all units.
+`scalarAt` returns the scalar beginning at the given offset. It returns
+`null` inside a scalar, at the end and beyond the end.
+
+`sliceUnits` takes the half-open range from `first` to `last`. Require
+`first <= last <= unitLength(text)` and both endpoints on scalar
+boundaries. An empty range is valid at any such boundary. Otherwise
+throw `The index is out of range`. `scalarText` takes one Unicode scalar
+from U+0000 through U+10FFFF excluding U+D800 through U+DFFF. Otherwise
+throw `The value is not a Unicode scalar`. Both faults are catchable
+during evaluation and at runtime as specified in [Resources](RESOURCES.md).
+
 ### Other contract rules
 
 **What is not stated.** A fact without a statement has the most careful value:

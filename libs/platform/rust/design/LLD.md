@@ -1,5 +1,16 @@
 # Rust suppliers for platform contracts
 
+## Text units
+
+In `src/text.ts`, pair each native text declaration with a private
+ordinary function for mandatory evaluation. Count UTF-8 bytes.
+Walk scalars in the private functions. At runtime check the endpoints
+without scanning the prefix. Follow the [text boundary contract](../../../../docs/language/BOUNDARIES.md#text-operations-during-evaluation)
+for valid ranges, absence and both fault texts.
+
+Use `Text::range` for slicing and `char::from_u32` for construction.
+Translate `None` to the appropriate `Failure` at the native operation.
+
 ## 1. Admission
 
 Read the selected module and checked signature against its row in
