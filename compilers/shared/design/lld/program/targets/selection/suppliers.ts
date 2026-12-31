@@ -7,6 +7,7 @@
  * Excludes: Launching
  */
 
+import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { design } from "../../../design.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { Taken } from "../../../core/storage/place.js";
@@ -43,6 +44,23 @@ export class Suppliers {
     readonly kernels: KernelLinks;
 
     constructor(program: Program, selection: Facts) {
+        design();
+    }
+
+    /** [lld]
+     * Return only positive proofs. Index host inputs by (body + 1,
+     * position including receiver), fields by (0, Field id). Query the
+     * graph for the incoming formal, before any reassignment. For each
+     * frozen owned callable class field use LoanPlaces.terminalField at
+     * every reached installation. Require at least one installation, no
+     * outside supply of the owner and no missing or unsafe alternative.
+     * Use original closed identities after generic application. A named
+     * function is independent. A closure needs every capture owned and
+     * its complete stored type free of loans. Unresolved containment,
+     * aliasing and mixed supplies retain the previous bounded layout.
+     * Discard the working supplier graph after publication.
+     */
+    independent(program: Program, selection: Facts): PairIndex {
         design();
     }
 
