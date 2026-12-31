@@ -1,3 +1,4 @@
+import { conditional } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -73,7 +74,7 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
+import { absentSubject, ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
@@ -87,6 +88,13 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressionAt(id);
+    if (is<Matches | Negated>(row)) {
+        const subject = absentSubject(tree, is<Negated>(row) ? tree.expressionAt(row.value) : row);
+        if (subject !== null) {
+            postfix(out, tree, subject);
+            return out.text(is<Negated>(row) ? ".is_some()" : ".is_none()");
+        }
+    }
     if (is<Chosen>(row)) {
         return out.text("value");
     }
@@ -105,22 +113,13 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return;
     }
     if (is<TailValue>(row)) {
-        out.text("{");
-        out.depth += 1;
-        out.line();
-        const blocks = out.blocks;
-        blocks.sequence(out, tree, row.before);
-        printExpression(out, tree, row.value, propagate);
-        out.depth -= 1;
-        out.line();
-        out.text("}");
-        return;
+        return tail(out, tree, row, propagate);
     }
     if (is<Fallible>(row)) {
         return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
-        return ifValue(out, tree, row, propagate);
+        return conditional(out, tree, row, propagate, printExpression);
     }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression).instruction(out, tree, row, propagate);
@@ -235,41 +234,6 @@ function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
         out.line();
         out.text("}");
     }
-}
-
-// A call through a chosen function stands on every arm. Its result keeps the failure on every arm or on none.
-function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean): void {
-    const yes = row.yes;
-    if (yes === null) {
-        out.text("match ");
-        expression(out, tree, row.test);
-        out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
-        const present = row.present;
-        if (present !== null) {
-            out.text("{ ");
-            const blocks = out.blocks;
-            blocks.sequence(out, tree, present);
-        }
-        const applied = row.applied;
-        if (applied === null) {
-            out.text("value");
-        } else {
-            printExpression(out, tree, applied, propagate);
-        }
-        if (present !== null) {
-            out.text(" }");
-        }
-        out.text(", None => ");
-    } else {
-        out.text("if ");
-        expression(out, tree, row.test);
-        out.text(" { ");
-        printExpression(out, tree, yes, propagate);
-        out.text(" } else { ");
-    }
-    printExpression(out, tree, row.no, propagate);
-    out.text(" }");
-    return;
 }
 
 function pendingPart(out: mut<Writer>, tree: Tree, row: PendingPart): void {
@@ -1039,4 +1003,16 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     out.text("(");
     assembledPart(out, tree, row);
     out.text(")");
+}
+
+function tail(out: mut<Writer>, tree: Tree, row: TailValue, propagate: boolean): void {
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    const blocks = out.blocks;
+    blocks.sequence(out, tree, row.before);
+    printExpression(out, tree, row.value, propagate);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

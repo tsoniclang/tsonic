@@ -262,8 +262,8 @@ test("nullable scalars use Option and test the discriminant before projection", 
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<i32>/);
-    assert.match(code, /if let None = \w+ \{[\s\S]*\.unwrap\(\)/);
-    assert.doesNotMatch(code, /\.is_none\(\)/);
+    assert.match(code, /if (\w+)\.is_none\(\) \{[\s\S]*\1\.unwrap\(\)/);
+    assert.doesNotMatch(code, /if let None = /);
 });
 
 test("a tagged scalar and text union has named Rust payloads", () => {

@@ -10,7 +10,18 @@ import {
 import { type Departure, type Outcome, Path, Raise } from "@program/targets/control/events";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { Excluded, Fallible, Instruction, TailValue, Truth, Builtin, type Expression } from "../../tree/expression.js";
+import { rustConjunction, rustDisjunction } from "../../tree/operator.js";
+import {
+    Binary,
+    IfValue,
+    Excluded,
+    Fallible,
+    Instruction,
+    TailValue,
+    Truth,
+    Builtin,
+    type Expression,
+} from "../../tree/expression.js";
 import { Growth } from "../../tree/instruction.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { type Point, StatementRef } from "@core/bodies/structure";
@@ -140,6 +151,21 @@ export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, ins
     const result = afterValue(frame, page, literal, install);
     const block = frame.end();
     return block.count === 0 ? result : frame.expression(new TailValue(block, result));
+}
+
+export function shortCircuit(
+    frame: mut<Frame>,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+    decisive: boolean,
+): ExpressionId {
+    const skipped = frame.tree.expressionAt(decisive ? yes : no);
+    if (is<Truth>(skipped) && skipped.value === decisive) {
+        const op = decisive ? rustDisjunction : rustConjunction;
+        return frame.expression(new Binary(test, op, decisive ? no : yes));
+    }
+    return frame.expression(new IfValue(test, yes, no));
 }
 
 export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {

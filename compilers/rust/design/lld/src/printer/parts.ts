@@ -47,6 +47,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     design();
 }
 
+/** [lld] Use a pattern for payload tags. Keep an absence test in the ordinary expression grammar when no binding is introduced. */
 export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
     design();
 }

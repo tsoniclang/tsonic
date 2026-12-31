@@ -664,3 +664,37 @@ test("a payload moved out of a local option keeps the owning binding", () => {
         "fn main() { assert_eq!(library::run(true).unwrap(), 7); assert_eq!(library::run(false).unwrap(), 0); }",
     );
 });
+
+test("conditional work stays on the right of native boolean operators", () => {
+    const { project, diagnostic } = emit(`
+        type Count = { n: int32 };
+        function hit(state: mut<Count>, answer: boolean): boolean {
+            state.n += 1;
+            return answer;
+        }
+        export function score(a: boolean, b: boolean, c: boolean): int32 {
+            let state: Count = { n: 0 };
+            if ((a || hit(state, b)) && hit(state, c)) state.n += 10;
+            return state.n;
+        }
+        export function present(a: int32 | null, b: int32 | null): boolean {
+            return a !== null && b === null;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /\|\|/);
+    assert.match(body, /&&/);
+    assert.doesNotMatch(body, /if if |else \{ false \}/);
+    assert.match(body, /\.is_some\(\) && .*\.is_none\(\)/);
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::score(false, false, true), 1);
+        assert_eq!(library::score(true, false, true), 11);
+        assert_eq!(library::score(false, true, false), 2);
+        assert_eq!(library::score(false, true, true), 12);
+        assert!(library::present(Some(1), None));
+        assert!(!library::present(None, None));
+    }`,
+    );
+});

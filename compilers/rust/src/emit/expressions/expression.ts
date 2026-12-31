@@ -86,7 +86,7 @@ import {
     moduleConstant,
 } from "./places.js";
 import { completeReceiver } from "./receiver.js";
-import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject } from "./results.js";
+import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject, shortCircuit } from "./results.js";
 import { tested } from "./separate.js";
 import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
@@ -424,7 +424,7 @@ export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index
     if (index + 1 < rowCount(item.keys)) {
         const hit = frame.expression(new Truth(true));
         const remaining = writeKeys(frame, page, item, index + 1);
-        test = frame.expression(new IfValue(compare, hit, remaining));
+        test = shortCircuit(frame, compare, hit, remaining, true);
     }
     if (item.decision !== null) {
         test = afterValue(frame, page, test, at);
@@ -480,7 +480,7 @@ function writeShortCircuit(
         ? arm(frame, page, node.right, node.installs.no, id)
         : decisiveArm(frame, page, false, node.installs.no);
     frame.closeChoice();
-    const result = frame.expression(new IfValue(test, yes, no));
+    const result = shortCircuit(frame, test, yes, no, node.decisive);
     return afterValue(frame, page, result, at);
 }
 

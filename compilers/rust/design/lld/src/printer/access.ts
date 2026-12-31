@@ -13,6 +13,11 @@ import type { Id } from "@base/identity/id";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 
+/** [lld] A test of the sole absence tag tests its owner once using the native option predicate. Negation selects the complementary predicate. */
+export function absentSubject(tree: Tree, test: Expression): Id<Expression> | null {
+    design();
+}
+
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 /** [lld] Prints a place below an arm of a union as one match whose pattern ends at that place. The outer printer supplies the

@@ -249,6 +249,18 @@ export function groupedElement(
     out.text(" }");
 }
 
+export function absentSubject(tree: Tree, test: Expression): Id<Expression> | null {
+    if (!is<Matches>(test)) {
+        return null;
+    }
+    const tags = test.tags;
+    if (is<boolean>(tags) || tags.count !== 1) {
+        return null;
+    }
+    const tag = tree.tags.at(tree.tags.item(tags, 0));
+    return tag.path === "" ? test.value : null;
+}
+
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 // A place below an arm of a union is one match whose pattern ends at the place.

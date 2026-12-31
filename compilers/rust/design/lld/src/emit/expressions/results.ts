@@ -39,3 +39,14 @@ export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, ins
 export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {
     design();
 }
+
+/** [lld] A bare decisive truth authorizes the lazy native operator. The right operand retains all of its work in situ. Keep an explicit branch when the skipped side acts. */
+export function shortCircuit(
+    frame: mut<Frame>,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+    decisive: boolean,
+): ExpressionId {
+    design();
+}

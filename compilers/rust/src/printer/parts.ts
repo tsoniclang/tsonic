@@ -395,7 +395,7 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
     const test = tree.expressionAt(id);
     if (is<Matches>(test)) {
         const tags = test.tags;
-        if (is<boolean>(tags) || tags.count !== 1) {
+        if (is<boolean>(tags) || tags.count !== 1 || tree.tags.at(tree.tags.item(tags, 0)).path === "") {
             return false;
         }
         out.text("if let ");
