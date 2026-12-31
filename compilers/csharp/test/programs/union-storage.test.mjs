@@ -69,7 +69,7 @@ export async function main(): Task<void> {
     catch (error) { if (error.message !== "produce") throw move(error); }
     if (log.value.load() !== 22) throw new Error("evaluation or end");
 }`);
-    assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
+    assert.match(code, /UnionLoan\.Snapshot\(row\._value\)/);
     assert.match(code, /Snapshot\(in [^)]+ source\) => source\.Tag switch\s*\{\s*0 => default,/);
     assert.match(
         code,
@@ -378,16 +378,16 @@ internal static class Probe {
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Check() {
         var value = new ${union} { Tag = ${first}U, Data = new ${union}.Payload.Case${first}() };
-        value.Data.alt599.n = 41;
+        value.Data.alt599._n = 41;
         var saved = UnionLoan.Snapshot(value);
         value = new ${union} { Tag = ${second}U, Data = new ${union}.Payload.Case${second}() };
-        if (saved.Tag != ${first}U || saved.As<Alt599>().n != 41 || UnionLoan.Snapshot(value).Tag != ${second}U)
+        if (saved.Tag != ${first}U || saved.As<Alt599>()._n != 41 || UnionLoan.Snapshot(value).Tag != ${second}U)
             throw new System.Exception("lost indirect arm");
     }
 }`;
         },
     );
-    assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
+    assert.match(code, /UnionLoan\.Snapshot\(row\._value\)/);
     assert.match(
         code,
         /(global::Tsonic\.Generated\.UnionTag\.Alt599) => Of\(\1, Loan\.From\(source\.Data, static p => ref p\.alt599\)\)/,
@@ -405,7 +405,7 @@ internal static class Probe {
     assert.deepEqual(new Set(arms), new Set(names));
     assert.match(
         code,
-        /public (Both)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (Wide) first => ref data\.first;\s+internal readonly ref \2 second => ref data\.second;/,
+        /public (Both)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (Wide) _first => ref data\._first;\s+internal readonly ref \2 _second => ref data\._second;/,
     );
 });
 
