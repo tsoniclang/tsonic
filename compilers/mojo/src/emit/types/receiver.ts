@@ -22,9 +22,9 @@ import {
     typeValue,
     load,
     member,
-    method0,
     named,
     reference,
+    shown,
 } from "../frame/expression.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -107,7 +107,7 @@ export function subject(
     concrete: TypeId,
 ): ExpressionId {
     const slot = member(link.tree, input, field(count, number));
-    const view = count === 1 ? slot : method0(link.tree, slot, "value");
+    const view = count === 1 ? slot : shown(link.tree, slot, "value");
     return link.program.types.kind(concrete).same(kindSlice) ? view : load(link.tree, view, true);
 }
 

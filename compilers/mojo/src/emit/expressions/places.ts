@@ -33,7 +33,7 @@ import {
 } from "@core/bodies/expressions";
 import { Callable, type Invocation, type Storage, type Target } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
-import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindArray, kindList, kindString } from "@types/domains/domains";
 import { copiedArm, lentValue } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -56,6 +56,7 @@ import {
     invoke0,
     type ExpressionId,
     take,
+    shown,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { AbsentConstant } from "@core/storage/constant";
@@ -63,7 +64,7 @@ import { relationEqual } from "@types/domains/operators";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { relation } from "../values/number.js";
-import { storageType } from "../frame/bindings.js";
+import { keptType } from "../frame/bindings.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -236,7 +237,7 @@ function standing(tree: Tree, value: ExpressionId): boolean {
         }
         if (is<Invoke>(row)) {
             const callee = tree.expressions.at(row.callee);
-            if (!is<Member>(callee) || (callee.name !== "at" && callee.name !== "value")) {
+            if (!row.byReference || !is<Member>(callee)) {
                 return false;
             }
             at = callee.value;
@@ -331,7 +332,7 @@ export function readCarrier(reading: Reading, use: Use): boolean {
         return !mode.owned() && !mode.mutable();
     }
     if (is<Cast<Use>>(kind)) {
-        return !kind.value.mode.owned() && !kind.value.mode.mutable();
+        return (!kind.value.mode.owned() && !kind.value.mode.mutable()) || lentConstant(reading, use, kind);
     }
     if (is<Conditional<Use>>(kind)) {
         return !kind.yes.mode.owned() && !kind.yes.mode.mutable();
@@ -359,6 +360,19 @@ export function readCarrier(reading: Reading, use: Use): boolean {
         }
     }
     return false;
+}
+
+// A text constant that becomes a union only for a reader. It has a place of its own, so the loan is made directly.
+export function lentConstant(reading: Reading, use: Use, node: Cast<Use>): boolean {
+    const saved = use.save;
+    const given = reading.body.expression(node.value.expression);
+    return (
+        is<Literal>(given.kind) &&
+        reading.program.types.kind(given.type).same(kindString) &&
+        reading.program.types.kind(reading.body.expression(use.expression).type).same(kindUnion) &&
+        (is<Lend>(use.access) || is<SelectOnly>(use.access)) &&
+        (saved === null || !reading.body.binding(saved).mode.owned())
+    );
 }
 
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
@@ -476,14 +490,12 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const form = rowAt(frame.storage, root.position);
     const type = form.type;
     const guarded = form.guarded;
+    const arrow = form.arrow;
     if (type === null || !frame.reserve(root)) {
         return;
     }
-    let container = type;
-    if (!guarded) {
-        const binding = frame.body.binding(root);
-        container = storageType(frame.link, binding, true);
-    }
+    const row = frame.body.binding(root);
+    const container = guarded ? type : keptType(frame.link, row, arrow);
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
@@ -626,11 +638,11 @@ export function presentCompare(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId | null {
-    const shown: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+    const source: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
         node.left.expression,
     ).kind;
     // A label test reads the subject by its name, and the name keeps the type with `null`.
-    const named = node.left.save === null && is<Read>(shown) && is<BindingRef>(shown.root) ? shown.root : null;
+    const named = node.left.save === null && is<Read>(source) && is<BindingRef>(source.root) ? source.root : null;
     const type = named === null ? deliveredType(reading, node.left) : reading.body.binding(named).type;
     const arm = onlyArm(reading.program, type);
     const operand = reading.body.expression(node.right.expression);
@@ -650,7 +662,7 @@ export function presentCompare(
     const once = followed(frame.link.tree, left) ? left : frame.temporary(left, false);
     const none = frame.link.tree.addExpression(absent);
     const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
-    const pointer = method0(frame.link.tree, once, "value");
+    const pointer = shown(frame.link.tree, once, "value");
     const place = load(frame.link.tree, pointer, false);
     const same = binary(frame.link.tree, relation(node.relation), place, right);
     return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);

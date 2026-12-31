@@ -17,9 +17,9 @@ import {
     invoke,
     invoke1,
     member,
-    method0,
     named,
     typeValue,
+    shown,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
@@ -54,7 +54,7 @@ export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
 
 export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
     const optional = member(link.tree, value, itemName(arm));
-    return method0(link.tree, optional, "value");
+    return shown(link.tree, optional, "value");
 }
 
 // A projected place needs a pointer only when the arm does not carry the whole read by itself.

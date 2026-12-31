@@ -44,6 +44,7 @@ import {
     take,
     text,
     typeValue,
+    shown,
 } from "../frame/expression.js";
 import { concreteField, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -176,7 +177,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
     if (read) {
         let child = place;
         if (link.layout.boxes.has(arm)) {
-            child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
+            child = scheduledBox(link, type) ? shown(link.tree, place, "at") : load(link.tree, place, null);
         }
         const value = form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
         if (form.wide && !loanForm(link.program, arm, false).whole) {

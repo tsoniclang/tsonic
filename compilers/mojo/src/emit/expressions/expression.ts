@@ -15,6 +15,7 @@ import {
     backingOwner,
     called,
     readCarrier,
+    lentConstant,
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
@@ -33,6 +34,7 @@ import {
     negated,
     truth,
     invoke as invokeNative,
+    shown,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { Error, type borrow, is, move, type uint32, type mut } from "@platform/core";
@@ -440,11 +442,12 @@ function writeCast(
         const delivery = node.delivery;
         if (delivery !== null) {
             const seen = reading.program.delivery(delivery).seen;
-            const shown = view(frame, delivery, value, node.value.mode.owned());
-            result = typedInput(frame, seen, expression.type, node.value.mode.owned(), shown);
+            const visible = view(frame, delivery, value, node.value.mode.owned());
+            result = typedInput(frame, seen, expression.type, node.value.mode.owned(), visible);
         } else {
             const from = deliveredType(reading, node.value);
-            const owned = leaves || node.value.mode.owned();
+            const constant = use !== null && lentConstant(reading, use, node);
+            const owned = leaves || (node.value.mode.owned() && !constant);
             const loan =
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
             const operand = loan ? readInput(reading, frame, node.value, value) : value;
@@ -684,7 +687,7 @@ function writeCoalesce(
     if (payload !== null && needsPayload && transfer) {
         inner = armOut(frame.link, type, payload, inner);
     } else if (payload !== null && needsPayload) {
-        inner = method0(frame.link.tree, value, "value");
+        inner = shown(frame.link.tree, value, "value");
         const arm = loanForm(reading.program, payload, false);
         if (deliveredRead(reading, node.left) && !arm.whole) {
             inner = load(frame.link.tree, inner, false);
@@ -804,8 +807,8 @@ function writeInterpolate(
         const part = rowAt(node.parts, i);
         const type = reading.body.expression(part.expression).type;
         const value = inspected(reading, frame, part);
-        const shown = showPart(frame, type, value);
-        items.append(way === growsNot ? shown : heldPart(frame, shown));
+        const piece = showPart(frame, type, value);
+        items.append(way === growsNot ? piece : heldPart(frame, piece));
     }
     if (way !== growsNot) {
         const type = reading.body.expression(id).type;

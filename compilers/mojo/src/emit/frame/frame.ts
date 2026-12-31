@@ -12,10 +12,10 @@ import {
     truth,
     type ExpressionId,
     member,
-    method0,
     reference,
     invoke0,
     temporaryName,
+    shown,
 } from "./expression.js";
 import { wildcard, valueType } from "../types/typing.js";
 import { type Expression, Invoke, receiver, Reference, Take } from "../../tree/expression.js";
@@ -409,7 +409,7 @@ export class Frame {
         const row = this.body.binding(id);
         let value = raw;
         if (this.kept(id)) {
-            value = method0(this.link.tree, raw, "at");
+            value = shown(this.link.tree, raw, "at");
             this.link.tree.markKept(value, raw);
         }
         if (this.aliases.at(id.position) !== 0 || this.references.at(id.position) !== 0) {

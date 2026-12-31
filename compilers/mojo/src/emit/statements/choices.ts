@@ -11,7 +11,7 @@ import { absent, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId, load, method0, integer, member } from "../frame/expression.js";
+import { binary, type ExpressionId, load, integer, member, shown } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { constantOperand } from "../values/constant.js";
@@ -117,7 +117,7 @@ function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, la
     if (arm === null || is<AbsentConstant>(reading.program.value(label))) {
         return binary(frame.link.tree, operatorEqual, subject.value, key);
     }
-    let inside = method0(frame.link.tree, subject.value, "value");
+    let inside = shown(frame.link.tree, subject.value, "value");
     if (!loanForm(reading.program, arm, false).whole) {
         inside = load(frame.link.tree, inside, false);
     }

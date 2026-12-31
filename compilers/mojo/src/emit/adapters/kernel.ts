@@ -32,6 +32,7 @@ import {
     text,
     truth,
     typeValue,
+    shown,
 } from "../frame/expression.js";
 import { type Link, placeText } from "../frame/link.js";
 import { writeBody } from "../body.js";
@@ -180,7 +181,7 @@ class Submission {
                 const make = typeValue(link.tree, carrier);
                 const packed = invoke1(link.tree, make, value);
                 this.body.append(link.tree.addStatement(new Variable(binding, carrier, packed)));
-                inputs.append(method0(link.tree, input, "value"));
+                inputs.append(shown(link.tree, input, "value"));
             } else {
                 this.body.append(link.tree.addStatement(new Variable(binding, type, value)));
                 inputs.append(input);

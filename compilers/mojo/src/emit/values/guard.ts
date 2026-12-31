@@ -20,13 +20,14 @@ import { type StatementRef, sameNode, type Point } from "@core/bodies/structure"
 import { Sequence } from "@core/bodies/statements";
 import { FinalRoute, type Frame } from "../frame/frame.js";
 import { Binding } from "../../tree/binding.js";
-import { If, Inferred, Assign } from "../../tree/statement.js";
+import { If, Assign, Variable } from "../../tree/statement.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt } from "../frame/events.js";
 import type { Reading } from "../frame/source.js";
 import { GroupedOutcome, arrive, groupTransfer, loopJump } from "../statements/exits.js";
 import { movedOut, followed } from "../slots/moved.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
 
 export function preserve(
     reading: Reading,
@@ -112,8 +113,9 @@ export function nativeSelector(
         return null;
     }
     const name = frame.link.tree.bindings.add(new Binding(null));
-    const zero = integer(frame.link.tree, 0);
-    frame.statement(new Inferred(name, zero, false));
+    // Every way into the finalizer writes the number of its group before it goes.
+    const type = frame.link.plain(intrinsicInt);
+    frame.statement(new Variable(name, type, null));
     const selector = reference(frame.link.tree, name);
     return new FinalRoute(target, boundary, selector);
 }

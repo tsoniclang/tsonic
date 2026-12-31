@@ -8,7 +8,7 @@ import { armTag, onlyArm } from "../../layout/union.js";
 import { Choice } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { exposed, heldAs, heldChange, heldRead, holding, type Frame } from "../frame/frame.js";
-import { binary, integer, load, member, method0, type ExpressionId } from "../frame/expression.js";
+import { binary, integer, load, member, type ExpressionId, shown } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { followed } from "../slots/moved.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
@@ -32,12 +32,12 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     }
     const source =
         onlyArm(link.program, base.type) !== null
-            ? method0(link.tree, base.value, "value")
+            ? shown(link.tree, base.value, "value")
             : fieldValue(link, base.value, type);
     if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }
-    return link.layout.boxes.has(type) ? method0(link.tree, source, "at") : source;
+    return link.layout.boxes.has(type) ? shown(link.tree, source, "at") : source;
 }
 
 // The members that can be the value here. The checked test of a shape has excluded those without the field.

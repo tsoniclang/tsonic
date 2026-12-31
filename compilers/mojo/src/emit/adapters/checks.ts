@@ -21,12 +21,12 @@ import {
     invoke1,
     invoke3,
     load,
-    method0,
     named,
     reference,
     truth,
     typeValue,
     negated,
+    shown,
 } from "../frame/expression.js";
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -139,7 +139,7 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
     const invalid = negated(frame.link.tree, test);
     const failure = block(frame.link, new Assign(storage, fill));
     frame.statement(new If(invalid, failure, null));
-    return method0(frame.link.tree, storage, "value");
+    return shown(frame.link.tree, storage, "value");
 }
 
 // A failed read supplies a value without forming either address.
