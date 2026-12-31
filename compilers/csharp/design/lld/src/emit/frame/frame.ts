@@ -194,3 +194,14 @@ export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
 export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
     design();
 }
+
+/** [lld]
+ * Preserve a retained address when passing from physical field storage to an
+ * ordinary descriptor. For a stored cell use Loan.Of on the cell once, and
+ * record a Loan expression with the same referent. Leave every other value
+ * alone. Apply before holding a descriptor in an ordinary local. Direct
+ * loads of field payloads and stores into physical cells need no conversion.
+ */
+export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
+    design();
+}
