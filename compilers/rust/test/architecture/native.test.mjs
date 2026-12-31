@@ -11,9 +11,9 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 const approved = [
     [
         "reader/tool.rs",
-        964,
-        "5238aa8028f180e18492ac684b706d1f4870e537cd862d0fe06ca4c164c17f09",
-        "Juno and Ada 2026-12-31, Rust HLD 6 and 7 and reader LLD. Locked package selection, host tools and normal dependency features.",
+        968,
+        "a67f1c692d49145c67ee2c77021cfc8cdbbc4a9d0099c2c958a816fa80f719b6",
+        "Juno and Ada 2026-12-31, Rust HLD 6 and 7 and reader LLD. Select the root library by manifest identity and other packages by active direct edges. Preserve Cargo features and host tools.",
     ],
     [
         "reader/probe.rs",

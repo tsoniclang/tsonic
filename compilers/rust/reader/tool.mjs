@@ -363,14 +363,15 @@ export function variable(name) {
 }
 
 function resolveEdge(graph, folder, alias) {
-    const manifest = realpathSync(join(folder, "Cargo.toml"));
-    const root = graph.packages.find(p => realpathSync(p.manifest_path) === manifest);
-    const node = graph.resolve.nodes.find(n => n.id === root?.id);
-    const matches = node?.deps.filter(d => d.name === alias && d.dep_kinds.some(k => k.kind === null)) ?? [];
-    if (matches.length !== 1) {
-        throw Error("Expected one active direct dependency named " + alias);
+    const root = localPackage(graph, folder);
+    let pkg = root;
+    if (alias !== "crate") {
+        const matches = edges(graph, root).filter(([name]) => name === alias);
+        if (matches.length !== 1) {
+            throw Error("Expected one active direct dependency named " + alias);
+        }
+        pkg = graph.packages.find(p => p.id === matches[0][1]);
     }
-    const pkg = graph.packages.find(p => p.id === matches[0].pkg);
     const lib = pkg.targets.find(t => t.kind.some(k => ["lib", "rlib", "proc-macro"].includes(k)));
     if (!lib) {
         throw Error("No library target for " + alias);
@@ -720,17 +721,15 @@ export function dependency(folder, packageFolder) {
         const project = realpathSync(folder);
         const graph = metadata(project, targetOf(report(project)));
         const expected = realpathSync(join(packageFolder, "Cargo.toml"));
-        const root = graph.packages.find(
-            p => realpathSync(p.manifest_path) === realpathSync(join(folder, "Cargo.toml")),
-        );
-        const node = graph.resolve.nodes.find(n => n.id === root.id);
-        const matches = node.deps.filter(
-            d =>
-                d.dep_kinds.some(k => k.kind === null) &&
-                graph.packages.some(p => p.id === d.pkg && realpathSync(p.manifest_path) === expected),
+        const root = localPackage(graph, project);
+        if (realpathSync(root.manifest_path) === expected) {
+            return ["", "crate"];
+        }
+        const matches = edges(graph, root).filter(([, id]) =>
+            graph.packages.some(p => p.id === id && realpathSync(p.manifest_path) === expected),
         );
         if (matches.length === 1) {
-            return ["", matches[0].name];
+            return ["", matches[0][0]];
         }
         const path = dependencyPath(folder, packageFolder);
         return ["Add a distinct direct dependency using cargo add --path '" + path.replaceAll("'", "'\\''") + "'"];

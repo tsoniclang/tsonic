@@ -59,6 +59,11 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
 export declare function variable(name: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function cargoGraph(folder: string): string[];
+/**
+ * Select the native source owner by canonical manifest path. Return crate
+ * for the inspected package's own library, or the unique normal direct
+ * alias for another package. Both selections use the resolved Cargo graph.
+ */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function dependency(folder: string, packageFolder: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {

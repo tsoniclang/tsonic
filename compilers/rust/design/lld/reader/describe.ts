@@ -15,6 +15,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
     design();
 }
 
+/** Inspect the selected library target, including crate for the source library at the project root. */
 export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     design();
 }

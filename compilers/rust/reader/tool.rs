@@ -264,12 +264,15 @@ fn direct<'a>(graph: &'a Json, root: &Path) -> Checked<Vec<&'a Json>> {
 }
 
 fn selected<'a>(graph: &'a Json, root: &Path, alias: &str) -> Checked<(&'a Json, &'a Json, Vec<&'a str>)> {
-    let deps = direct(graph, root)?;
-    let mut matching = deps.into_iter().filter(|d| d["name"] == alias);
-    let message = || format!("Expected one active direct dependency named {alias}");
-    let edge = matching.next().ok_or_else(message)?;
-    if matching.next().is_some() { return Err(message().into()); }
-    let pkg = package(graph, &edge["pkg"])?;
+    let pkg = if alias == "crate" {
+        local(graph, root)?
+    } else {
+        let mut matching = direct(graph, root)?.into_iter().filter(|d| d["name"] == alias);
+        let message = || format!("Expected one active direct dependency named {alias}");
+        let edge = matching.next().ok_or_else(message)?;
+        if matching.next().is_some() { return Err(message().into()); }
+        package(graph, &edge["pkg"])?
+    };
     let lib = array(&pkg["targets"])?.iter().find(|t| t["kind"].as_array().is_some_and(|kinds|
         kinds.iter().any(|kind| kind == "lib" || kind == "rlib" || kind == "proc-macro")))
         .ok_or_else(|| format!("No library target for {alias}"))?;
@@ -294,6 +297,7 @@ pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
         let installed = Path::new(packageFolder).canonicalize()?;
         let expected = installed.join("Cargo.toml").canonicalize()?;
+        if expected == root.join("Cargo.toml").canonicalize()? { return Ok(vec![text(""), text("crate")]); }
         let mut matches = vec![];
         for dep in direct(&graph, &root)? {
             let p = package(&graph, &dep["pkg"])?;

@@ -137,6 +137,21 @@ test("select a renamed dependency by package path and preserve the selected feat
     assert.ok(rows.includes("available"));
 });
 
+test("a library checked at its own root reads the public Cargo target with its selected dependencies", () => {
+    const folder = fixture(true);
+    const link = join(folder, "self");
+    symlinkSync(folder, link, "dir");
+    assert.deepEqual(dependency(folder, link), ["", "crate"]);
+    assert.match(crate(folder, "crate")[0], /No library target/);
+    writeFileSync(join(folder, "src/lib.rs"), "pub mod own;");
+    writeFileSync(join(folder, "src/own.rs"), "pub fn selected_value() { calc::extra::available(); }");
+    const rows = crate(folder, "crate");
+    assert.equal(rows[0], "");
+    assert.ok(rows.includes("selected_value"));
+    assert.match(crate(folder, "app")[0], /direct dependency/);
+    assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
+});
+
 test("the invoking workspace member supplies Cargo configuration to each signature read", () => {
     const root = temporaryDirectory("reader workspace ");
     const app = join(root, "app");
