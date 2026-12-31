@@ -37,9 +37,9 @@ export function leaving(
  * [lld] Name the binding that owns the returned value while the owners of the body end. A return of an owned value
  * names it as the payload of its Departure. An end that fails then releases the value: the cleanup selected for that
  * failure ends this binding, so the writer adds no catch of its own. Null for a loan, for a transfer to a finalizer
- * (reservePending owns that storage) and for a payload that already has a reserved home.
+ * (reservePending owns that storage). Other departures keep their own local even when a sibling reserves this binding.
  */
-function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | null {
+function resultBinding(event: Event, mode: string): BindingRef | null {
     design();
 }
 
@@ -63,7 +63,7 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
     design();
 }
 
-/** [lld] Declare the owned payload of a pending return with a physical or authored end before entering a native protected region. Share storage across nested protected regions for the same binding. */
+/** [lld] Record each owned return payload with a physical or authored end. The routine prologue declares its storage once across sibling and nested protected regions. Only a return entering the finalizer writes it. */
 export function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
     design();
 }

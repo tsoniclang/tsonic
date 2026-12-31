@@ -612,6 +612,57 @@ export function main(): void {
 }`);
 });
 
+test("sibling protected returns and a direct return own the pending result on their own path", () => {
+    run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { Sequence } from "lang:sequences";
+import { drop } from "lang:classes";
+class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+function mark(log: Arc<Log>, d: int32): void {
+    log.value.n.store(log.value.n.load() * 10 + d);
+}
+class Item {
+    log: Arc<Log>;
+    n: int32;
+    constructor(log: Arc<Log>, n: int32) { this.log = log.clone(); this.n = n; }
+    @drop end(this: mut<Item>): void { mark(this.log, this.n); }
+}
+function* steps(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("close"); }
+}
+function complete(log: Arc<Log>, fail: boolean): void {
+    mark(log, 4);
+    if (fail) throw new Error("complete");
+}
+function choose(log: Arc<Log>, branch: int32, fail: boolean): Item {
+    if (branch === 1) {
+        try { return new Item(log, 1); } finally { complete(log, fail); }
+    } else if (branch === 2) {
+        try { return new Item(log, 2); } finally { complete(log, fail); }
+    }
+    for (const value of steps()) {
+        return new Item(log, value + 2);
+    }
+    throw new Error("missing item");
+}
+function trace(branch: int32, fail: boolean): int32 {
+    const log = new Arc<Log>(new Log());
+    try {
+        const item = choose(log, branch, fail);
+        mark(log, 5);
+    } catch (e) {
+        if (e.message === "complete") mark(log, 6);
+        if (e.message === "close") mark(log, 7);
+    }
+    return log.value.n.load();
+}
+export function main(): void {
+    if (trace(1, false) !== 451 || trace(2, false) !== 452) throw new Error("sibling success");
+    if (trace(1, true) !== 416 || trace(2, true) !== 426) throw new Error("sibling failure");
+    if (trace(3, false) !== 37) throw new Error("direct failure");
+}`);
+});
+
 test("failed sequence close abandons the pending result once after cleanup", () => {
     run(`import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";

@@ -16,7 +16,7 @@ export class Passage implements ImplicitlyCopyable {
     // How the source leaves. Null for an error, and if the body is closed.
     readonly exit: Exit | null;
     readonly failing: boolean;
-    // The body cannot go on, so no handler gets the error. The arrival at a loop ends this.
+    // Close bypasses outer handlers. Local jumps in a finalizer preserve the waiting close.
     readonly closing: boolean;
     // A failed end follows the operation but is not its direct error.
     readonly failedEnd: boolean;

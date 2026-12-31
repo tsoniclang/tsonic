@@ -520,7 +520,10 @@ test("jumps out of finally are refused at the complete statement, including dead
         ["export async function f(): Task<void> { try {} finally { return; } }", "return;"],
         ["export function* f(): Sequence<int32> { try {} finally { return; } }", "return;"],
         ["export async function* f(): AsyncSequence<int32> { try {} finally { return; } }", "return;"],
-        ["export function f<T>(x: T): T { try { return x; } finally { return x; } }", "return x;"],
+        [
+            "export function f<T>(x: T): T { try { throw new Error('x'); } finally { return move(x); } }",
+            "return move(x);",
+        ],
     ]) {
         refusedStatement(source, jump, "FINALLY01", "A return, break or continue cannot leave a finally block.");
     }

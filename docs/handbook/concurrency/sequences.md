@@ -102,9 +102,9 @@ export function* route(): Sequence<string> {
 
 ## Stop early
 
-A `break`, `return` or error that leaves the loop closes its sequence. The generator runs its [`finally` blocks](../errors/finally.md) and releases its local values. A `finally` reached while closing cannot ask the caller to wait for one more item.
+A `break`, `return` or error that leaves the loop closes its sequence. The generator runs its [`finally` blocks](../errors/finally.md) and releases its local values. A generator cannot use `yield` or `yield*` in `finally`, even when the caller reads every item.
 
-```ts {file="report.ts" refused="CLOSE01"}
+```ts {file="report.ts" refused="FINALLY02"}
 import { Sequence } from "lang:sequences";
 
 export function* report(): Sequence<string> {
@@ -118,7 +118,7 @@ export function* report(): Sequence<string> {
 
 ```errors
 yield "End";
-^ CLOSE01 Cleanup reached while closing a sequence cannot suspend again.
+^ FINALLY02 A finally block cannot yield a value.
 ```
 
 Put the last item on the normal path, outside the cleanup. If a generator throws, the loop receives the error when it asks for the next item. The [rules for borrowed values](borrows.md) apply whenever the generator pauses. An item requiring [explicit completion](../errors/finish.md) has to be finished on every iteration. The loop cannot abandon the rest of such a sequence.

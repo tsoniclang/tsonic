@@ -16,8 +16,8 @@ import {
     type ItemDelivery,
 } from "@program/targets/control/events";
 import { enterCleanup, completeAt } from "../cleanup/entries.js";
-import { Reference, Syntax, DefaultValue } from "../../tree/expression.js";
-import { Return, Raise as Throw, Yield, Assign, Declare, If, Continue, Break, Reader } from "../../tree/statement.js";
+import { Reference, Syntax } from "../../tree/expression.js";
+import { Return, Raise as Throw, Yield, Assign, If, Continue, Break, Reader } from "../../tree/statement.js";
 import {
     ReturnValue,
     type ThrowValue,
@@ -81,7 +81,7 @@ export function leaving(
         const groups = source.cleanup.nativeGroups(event);
         const count = rowCount(groups);
         frame.routine.leave();
-        const binding = payload === null || count === 0 ? null : resultBinding(frame, event, mode);
+        const binding = payload === null || count === 0 ? null : resultBinding(event, mode);
         const shared = binding === null ? null : frame.homes.local(binding);
         const local = binding === null ? null : frame.departureLocal(binding);
         let held = payload !== null && count > 1 ? holdResult(frame, local, payload, mode) : payload;
@@ -138,7 +138,7 @@ export function leaving(
 
 // A failing end releases the value that leaves under the binding that the departure names. The binding gets a local
 // of this departure while its cleanup is written, because every return of the body has the same binding.
-function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | null {
+function resultBinding(event: Event, mode: string): BindingRef | null {
     const outcome: borrow<Outcome | null> = event.at(0).left;
     if (!mode.isEmpty() || !is<Path>(outcome) || is<FinalizeAt>(outcome.transfer.arrival)) {
         return null;
@@ -148,7 +148,7 @@ function resultBinding(frame: Frame, event: Event, mode: string): BindingRef | n
     if (payload === null || !is<ReturnResult>(pending.reason) || !pending.mode.owned()) {
         return null;
     }
-    return frame.pendingResults.contains(frame.homes.local(payload)) ? null : payload;
+    return payload;
 }
 
 function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
@@ -250,14 +250,7 @@ export function reservePending(frame: mut<Frame>, source: Source, last: Statemen
         if (!type.storage() && !source.layout.shapes.selected.facts.hasDuty(source.body.binding(payload).type)) {
             continue;
         }
-        if (!frame.pendingResults.insert(local)) {
-            continue;
-        }
-        const outer = frame.type;
-        frame.type = type;
-        const initial = frame.add(new DefaultValue());
-        frame.emit(new Declare(local, initial, false));
-        frame.type = outer;
+        frame.pendingResults.insert(local);
     }
 }
 
