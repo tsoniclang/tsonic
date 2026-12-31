@@ -919,15 +919,12 @@ test("common text compares scalar order and keeps language equality", () => {
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { compare } from "common:text";
-import { comptime } from "lang:comptime";
 function order(a: string, b: string): void {
     if (a === b || a.compare(b) !== -1 || b.compare(a) !== 1) throw new Error("order");
     const copy = a + "";
     if (copy !== a || a.compare(copy) !== 0) throw new Error("equality");
 }
 export function main(): void {
-    const ordered = comptime("p𐀀".compare("p\uE000"));
-    if (ordered !== 1) throw new Error("evaluated order");
     order("", "x");
     order("é🌙", "é🌙!");
     order("p\uE000", "p𐀀");

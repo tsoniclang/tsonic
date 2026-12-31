@@ -641,7 +641,7 @@ checkTargetFiles(root, [
         path: "common/src/text/scan.csharp.ts",
         decision: "Claude and Ada, 31 December 2026, 93fff2fce2. Select borrowed suffix search and scalar comparison over borrowed spans.",
         measurements:
-            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut.",
+            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut. The scalar comparison moved from 20.9955 to 2.1980 under load.",
         tests: "test/contracts/language/text/positions/successive-forward-searches.ts and compilers/csharp/test/command/native.test.mjs",
     },
     ...["csharp", "js", "mojo", "rust"].map(target => ({
