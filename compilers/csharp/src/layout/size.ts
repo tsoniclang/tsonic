@@ -1,3 +1,4 @@
+import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
 import { rowCount } from "@platform/list";
@@ -187,6 +188,7 @@ function joinNullable(
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
+    readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;
@@ -199,6 +201,7 @@ export class ShapeTable {
     constructor(program: Program, selected: Selection) {
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
+        this.definitions = new Definitions(program, selected);
         this.addressed = new Addressed(program, selected);
         this.styleNames = true;
         lastingRows(program, selected, flags);

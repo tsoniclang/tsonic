@@ -184,7 +184,7 @@ export function prepareShapes(
     owners: Map<uint32, string>,
     declarations: Declarations,
     styleNames: boolean,
-): ShapeTable {
+): origins<ShapeTable, program | selected> {
     let table = new ShapeTable(program, selected);
     table.styleNames = styleNames;
     let indices = zeros(program.types.count());

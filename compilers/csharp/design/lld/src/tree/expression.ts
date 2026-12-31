@@ -119,6 +119,8 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    openArguments: uint32[];
+    typeArguments: string;
     /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
     readonly requiresExecutor: boolean;
     /** [lld] Body number selected for the worker at this bounded submission. Null keeps the plain dispatch. */

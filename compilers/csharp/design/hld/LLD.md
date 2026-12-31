@@ -501,3 +501,20 @@ Storage operations belong to the native representation. A selected method
 whose CLR declaration would collide with one has the same explicit
 receiver convention as another erased signature collision. Preserve the
 source name, receiver mode, argument order and statically selected method.
+
+For rule 62 the selected Definitions partition is the only proof that
+different applications can share code. Refine it with native storage and
+passing requirements before resolving C# member names. Check every
+selected body and layout, even when a single declaration prints for the
+group. Use the first representative's native name at every use. Render a
+type parameter only from a declaration and position in the open origin.
+In particular, two parameters instantiated at the same closed type need
+distinct names, and a fixed argument with that type stays fixed. Record
+the selected call site on an invocation so an open caller can supply its
+own type parameters at a nested call. Separate a shape whose open spelling
+cannot represent its C# storage, policy, constraints or member signature.
+
+When emitting an instance member, include the fields and method group
+names of the declaring type in simple-name lookup. A matching member
+hides an imported static method even with a different argument count.
+Use the static method's full owner in that case.

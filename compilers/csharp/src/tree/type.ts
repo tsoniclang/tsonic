@@ -2,6 +2,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    parameter: string;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -77,6 +78,7 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.parameter = "";
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";

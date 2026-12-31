@@ -17,6 +17,7 @@ import { type Struct, distinct, identifierKey } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
+import { specialize } from "./definitions.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -184,6 +185,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
+    specialize(program, selected, table.definitions, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
     planImports(program, symbols, types, selected.facts.names, options.styleNames);
@@ -205,14 +207,12 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.push(new CSharpFile("generated/Report.cs", report));
     }
     bridges(project, symbols, tree);
-    const parts = printModule(symbols, tree, types);
-    writeParts(project, parts);
+    writeParts(project, printModule(symbols, tree, types));
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, new Notices(tree, types));
         publish(project, space, exports, api);
     }
-    // Only the files selected above contribute to Tsonic.Runtime.
     if (used.bounded) {
         project.runtime.push("sharing/Bounded.cs");
     }

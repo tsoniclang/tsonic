@@ -1,3 +1,4 @@
+import { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import { Addressed } from "./address.js";
 import type { Selection } from "@program/targets/control/select";
@@ -19,6 +20,7 @@ function joinNullable(
 
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
+    readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;

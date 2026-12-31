@@ -255,7 +255,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
                   : !value.direct
                     ? `CompilerServices.D${value.method}`
                     : `${symbols.qualified(value.method)}`;
-    const call = `${name}(${args.join(", ")})`;
+    const call = `${name}${value.typeArguments}(${args.join(", ")})`;
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
     }

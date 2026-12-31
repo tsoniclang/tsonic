@@ -72,6 +72,8 @@ export class Routine {
     statementNotes: Map<uint32, Notes>;
     /** [lld] Shared application spelling for competing closed methods. Reserve the injected executor among local bindings. */
     application: string;
+    representative: uint32;
+    parameters: string;
     caller: string;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;

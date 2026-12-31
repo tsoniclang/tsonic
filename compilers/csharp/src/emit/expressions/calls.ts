@@ -80,7 +80,6 @@ export function invoke(
 ): uint32 {
     const entry = source.body.expression(id);
     const destination = entry.type;
-    const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     const signature = call.target.signature;
     // The closed instance can return just the members selected by a proof.
     // Its result must survive the invocation cleanup in its own representation.
@@ -97,7 +96,7 @@ export function invoke(
         frame.resultHome = null;
         frame.type = armType(source.layout.shapes, narrow);
     }
-    const ready = writeInvocation(frame, source, call, values, kernel);
+    const ready = writeInvocation(frame, source, call, values, id);
     frame.resultHome = home;
     if (narrow !== null) {
         return deliverValue(frame, source, narrow, destination, ready);
@@ -105,13 +104,26 @@ export function invoke(
     return ready;
 }
 
+function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): void {
+    const caller = source.body.id;
+    if (is<Id<InstanceKey>>(caller) && rowCount(source.body.definition.actuals) !== 0) {
+        const open = source.layout.shapes.table.definitions.call(caller, id);
+        if (open !== null) {
+            for (let i: uint32 = 0; i < open.actuals.count; i += 1) {
+                code.openArguments.push(source.program.types.argument(open.actuals, i).position);
+            }
+        }
+    }
+}
+
 function writeInvocation(
     frame: mut<Frame>,
     source: Source,
     call: Call<Use, Invocation>,
     values: uint32[],
-    kernel: Forward | Submissions | null,
+    id: ExpressionRef,
 ): uint32 {
+    const kernel: borrow<Forward | Submissions | null> = source.body.expression(id).kernel;
     const invocation: borrow<Invocation> = call.target;
     const target: borrow<Target> = invocation.target;
     const event = eventAt(source.body, call.invoke);
@@ -140,6 +152,7 @@ function writeInvocation(
         }
     } else if (is<Id<InstanceKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.instance(target);
+        openArguments(source, id, code);
     } else if (is<Id<ClosureKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.closure(target);
     } else if (is<DispatchSlot>(target)) {

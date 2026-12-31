@@ -3,6 +3,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
+    parameter: string;
     runner: string;
     item: string;
     itemPolicy: string;

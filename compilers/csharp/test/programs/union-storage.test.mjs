@@ -902,3 +902,19 @@ export function main(): void {
     assert.match(code, /ref readonly \S+ selected = ref \(first \? ref left\.\w+ : ref right\.\w+\);/);
     assert.doesNotMatch(code, /ref readonly \S+ saved = ref owner\./);
 });
+
+test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
+    const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
+function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
+function first<A, B>(a: A, b: B): A { return a; }
+export function main(): void {
+    const n = caller<int32>(5, 1) + caller<boolean>(true, 2);
+    const left = first<int32, int32>(3, 6);
+    const right = first<boolean, int32>(true, 7);
+    if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
+}`);
+    assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
+    assert.match(code, /int Caller<T>\(T x, int n\)/);
+    assert.match(code, /return Leaf<T>\(x, n\)/);
+    assert.match(code, /T1 First<T1, T2>\(T1 a, T2 b\)/);
+});

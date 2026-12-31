@@ -40,7 +40,7 @@ export function prepareShapes(
     owners: Map<uint32, string>,
     declarations: Declarations,
     styleNames: boolean,
-): ShapeTable {
+): origins<ShapeTable, program | selected> {
     design();
 }
 

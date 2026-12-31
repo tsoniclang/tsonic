@@ -71,6 +71,8 @@ export class Routine {
     inputNotes: Map<uint32, Notes>;
     statementNotes: Map<uint32, Notes>;
     application: string;
+    representative: uint32;
+    parameters: string;
     caller: string;
     receiver: uint32 | null;
     returnsReceiver: boolean;
@@ -160,6 +162,8 @@ export class Routine {
         this.executor = "";
         this.authored = "";
         this.application = "";
+        this.representative = method;
+        this.parameters = "";
         this.caller = "executor";
         this.lexical = false;
         this.flow = "";

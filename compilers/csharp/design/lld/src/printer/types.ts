@@ -17,6 +17,7 @@ export class Symbols {
     /** [lld] From the folder of a generated file to the folder of the project. Only `#line` uses it. Empty without sources on disk. */
     sourceRoot: string;
     readonly hidden: Set<string>;
+    instanceNames: Map<string, Set<string>>;
     scope: Set<string>;
     nullable: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
@@ -127,6 +128,7 @@ export class Symbols {
     }
 }
 
+/** [lld] The representative uses an open type parameter only where the selected origin provides it. */
 export function typeName(type: Type): string {
     design();
 }

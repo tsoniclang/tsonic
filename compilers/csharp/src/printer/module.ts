@@ -101,7 +101,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") + row.variables[receiver].type.keyword
-            : `internal ${modifier}${type} ${symbols.method(row.method)}`;
+            : `internal ${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     lines.push(
         `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}${trailing(row.notes, "    ")}`,
@@ -241,7 +241,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {
-        if (row.lexical) {
+        if (row.lexical || row.representative !== row.method) {
             continue;
         }
         const position = positions[row.sourceModule];

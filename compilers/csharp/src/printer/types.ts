@@ -3,7 +3,7 @@ import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
 import { Declare, ForEach, Try } from "../tree/statement.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, available, identifierKey } from "../tree/item.js";
+import { type Struct, distinct, available, identifierKey, reserveStorage } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
@@ -18,6 +18,7 @@ export class Symbols {
     // From the folder of a generated file to the folder of the project. Empty without sources on disk.
     sourceRoot: string;
     readonly hidden: Set<string>;
+    instanceNames: Map<string, Set<string>>;
     scope: Set<string>;
     nullable: Set<uint32>;
     cellFields: Map<string, Set<uint32>>;
@@ -63,6 +64,7 @@ export class Symbols {
         this.locations = false;
         this.sourceRoot = "";
         this.hidden = conflicts(tree, types, this.modules);
+        this.instanceNames = new Map<string, Set<string>>();
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         this.cellFields = new Map<string, Set<uint32>>();
@@ -76,23 +78,11 @@ export class Symbols {
         let extensions = new Set<uint32>();
         let names = new Map<uint32, string>();
         let containers = new Map<uint32, string>();
-        let scopedNames = new Set<string>();
-        let repeated = new Set<string>();
+        const repeated = methodContainers(tree, this.modules, containers);
         for (const row of tree.methods) {
-            if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
-                const owner = this.modules.owners.get(row.sourceModule);
-                if (owner === null) {
-                    throw new Error("Missing C# module");
-                }
-                const full = this.modules.spaces[row.sourceModule] + "." + owner;
-                containers.set(row.method, full);
-                const key = full + "." + row.authored;
-                if (!scopedNames.insert(key)) {
-                    repeated.insert(key);
-                }
+            if (row.representative !== row.method) {
+                continue;
             }
-        }
-        for (const row of tree.methods) {
             const formal = row.receiver;
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
@@ -129,12 +119,17 @@ export class Symbols {
             }
         }
         for (const row of tree.methods) {
-            if (!row.authored.isEmpty() && !names.containsKey(row.method)) {
+            if (row.representative === row.method && !row.authored.isEmpty() && !names.containsKey(row.method)) {
                 const stem = identifierKey(row.authored) + "Func";
                 names.set(row.method, distinct(stem, scopes[row.sourceModule]));
             }
         }
         for (const row of tree.methods) {
+            if (row.representative !== row.method) {
+                const shared = names[row.representative];
+                names.set(row.method, shared);
+                continue;
+            }
             if (!row.authored.isEmpty()) {
                 continue;
             }
@@ -190,10 +185,20 @@ export class Symbols {
             }
             this.products.set(type.id, type.type.keyword);
             let members: string[] = [];
+            let names = new Set<string>();
+            if (type.type.retained) {
+                reserveStorage(names);
+                if (type.type.copyMethod()) {
+                    names.insert("Release");
+                    names.insert("Duplicate");
+                }
+            }
             for (const name of type.names) {
+                names.insert(identifierKey(name));
                 members.push(name);
             }
             this.fields.set(type.type.keyword, move(members));
+            this.instanceNames.set(type.type.keyword, move(names));
         }
     }
 
@@ -358,6 +363,11 @@ export class Symbols {
             }
             for (const type of row.expressionTypes) {
                 importType(files[id], this.modules, type.keyword);
+            }
+            const receiver = row.receiver;
+            if (receiver !== null && !row.explicitReceiver && !row.constructs) {
+                const owner = row.variables[receiver].type.keyword;
+                this.instanceNames[owner].insert(identifierKey(row.authored));
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
@@ -539,6 +549,15 @@ export class Symbols {
         this.cleanupFailure = distinct("failure", taken);
         this.taskFailure = distinct("error", taken);
         this.received = distinct("received", taken);
+        if (receiver !== null && !row.explicitReceiver) {
+            const owner = row.variables[receiver].type.keyword;
+            const members: borrow<Set<string> | null> = this.instanceNames.get(owner);
+            if (members !== null) {
+                for (const name of members) {
+                    taken.insert(name);
+                }
+            }
+        }
         this.scope = move(taken);
     }
 
@@ -556,7 +575,11 @@ export function siteArgument(site: string): string {
 }
 
 export function typeName(type: Type): string {
-    const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    const name = !type.parameter.isEmpty()
+        ? type.parameter
+        : type.indirect
+          ? "global::Tsonic.Runtime.Owner"
+          : type.keyword;
     if (!type.refReturn.isEmpty()) {
         return type.refReturn + name;
     }
@@ -583,6 +606,26 @@ function conflicts(tree: Tree, types: Struct[], modules: SourceFiles): Set<strin
         }
     }
     return move(hidden);
+}
+
+function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<uint32, string>>): Set<string> {
+    let scopedNames = new Set<string>();
+    let repeated = new Set<string>();
+    for (const row of tree.methods) {
+        if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
+            const owner = modules.owners.get(row.sourceModule);
+            if (owner === null) {
+                throw new Error("Missing C# module");
+            }
+            const full = modules.spaces[row.sourceModule] + "." + owner;
+            containers.set(row.method, full);
+            const key = full + "." + row.authored;
+            if (row.representative === row.method && !scopedNames.insert(key)) {
+                repeated.insert(key);
+            }
+        }
+    }
+    return move(repeated);
 }
 
 function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
