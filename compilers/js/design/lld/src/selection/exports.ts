@@ -11,6 +11,10 @@ export class ExportedNames {
         design();
     }
 
+    has(module: ModuleId, name: string): boolean {
+        design();
+    }
+
     take(this: mut<ExportedNames>, module: ModuleId, name: string): boolean {
         design();
     }

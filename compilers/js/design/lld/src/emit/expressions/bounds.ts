@@ -25,7 +25,7 @@ export function checkReads(source: Source, event: Event, input: Use): boolean {
 }
 
 /** [lld] Whether the policy leaves the check out of this build. */
-function omitted(source: Source, check: BoundCheck): boolean {
+export function omitted(source: Source, check: BoundCheck): boolean {
     design();
 }
 

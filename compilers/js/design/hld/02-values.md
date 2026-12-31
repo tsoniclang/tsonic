@@ -48,7 +48,7 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | slice | an object `{ data, start, count }` ([section 6](#slices)) | the array with a start and an end |
 | Block, UnsafeCell, Word | [part 10](10-machine.md) selects slots, addresses and aligned words | arrays, fields and typed storage |
 | function | function. If the closure owns something that has to be released, it has a property `release`. | function |
-| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise own `value` and a shared `methods` table per delivery, with `$mN`, `release` or `step` as required | dispatch table of part 4 |
+| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise own `value` and a shared `methods` table per delivery, with the declared method names and a reserved `release` or `step` entry | dispatch table of part 4 |
 | task | an observed promise with the closing contract in [part 5](05-tasks-and-threads.md) | Promise |
 | sequence | a generator object | the same |
 | async sequence | unprimed async generator, guarded when inputs require it, or native iterable (part 5) | async generator |
@@ -67,6 +67,11 @@ upper pair of uint32 words shifted left by 64 with the unsigned lower
 pair. Interpret the upper pair alone as signed for int128. The existing
 64-bit literal printer can write each part exactly. A literal, a value
 from a container and a result of an operation all denote one bigint.
+
+For a number remainder keep positive zero at any observable boundary. An
+immediate integer sum, difference or bit operation that already coerces its
+result can omit the sign correction. A uint32 AND with a nonnegative signed
+32-bit mask already has the required range.
 
 Reduce with `BigInt.asIntN` or `BigInt.asUintN` at the domain width.
 Check a potentially zero divisor and the uint32 shift count before the
@@ -107,6 +112,20 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 | await | User and compiler | Await of an already resolved promise still takes a microtask. |
 
 ## 3. Classes and records
+
+In a compound text store the first part of the interpolation reads the
+selected old text. If that read is immediate and carries no independent
+work, let it read the destination directly. Capture it before any later
+prefix statements by the ordinary interpolation rule. Use a compound
+assignment for the same local or the same field on an inert base.
+
+For an element whose bounds event has no check and no independent work,
+put its selector in the subscript when the read consumes it directly. A
+location that must be stable across later code still keeps its saved key.
+
+Dense list and fixed array literals consume their elements left to right. An
+unnamed single-use save without an end can be the literal element itself.
+Preserve separate construction for observable installation or acquisition.
 
 Use [private classes](#private-classes) when every selected operation preserves that form. Use an object literal for plain data if `Construct.parts` already gives its field order and each initialization, partial acquisition, fault and completion occurs at the same instant.
 

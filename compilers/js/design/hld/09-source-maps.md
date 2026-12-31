@@ -11,13 +11,15 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 | printer/mapping | the field `mappings`: segments from the text of the output to marks, in the form of the standard | positions in the output: `printer/writer` |
 | project/files | `JavaScriptFile { path, text, sources, mappings }`. Ordered list of source paths for a mapped module, possibly empty. Null for declarations, start.mjs and unmapped language files. | |
 | project/start | `startModule` writes `start.mjs` and enables source maps before the first import | |
-| command/maps | the text of `moduleN.mjs.map`, and the last line of the module that names it | |
+| command/maps | the text of `<package>/<source>.mjs.map`, and the last line of the module that names it | |
 
 ## 2. Marks
 
 Read the supplied `SourceSite.instance`, `source`, `start` and exclusive `end` for each statement, expression, check, delivery and end. Retain the range for faults and diagnostics. A compiler-generated operation keeps its requesting site. An origin never grants a transformation.
 
 Use `siteOf` for program origins outside a body. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
+
+End the preceding mapped range before an authored comment. Count its lines and columns in the generated output, then start the mark of the following statement at the code itself.
 
 Keep the statement and expression mark on each row when built. Enter a child with its mark and restore the parent on exit, also after introducing a temporary or a block. For `return f(g(x),h());` the JS return statement, f, g and h retain their own sites. A check inserted for the second operand cannot reattribute the saved first call. A shared end has the site that shared supplies, which is the declaration of the value that it ends. A selector with no unique source ends the preceding mapped range.
 
@@ -43,11 +45,11 @@ A segment that has the mark of the one before it is left out only within one lin
 
 ## 3. Files of the output
 
-`module3.mjs` ends with `//# sourceMappingURL=module3.mjs.map`. The map is
+`shop/orders/lines.mjs` ends with `//# sourceMappingURL=lines.mjs.map`. The map is
 
     { "version": 3, "sources": ["../../src/main.ts"], "names": [], "mappings": "…" }
 
-- `sources` lists paths relative to the output folder, including paths into node_modules. Keep indices in mark order as above. No embedded source text.
+- `sources` lists paths relative to the containing map directory, including paths into node_modules. Keep indices in mark order as above. No embedded source text.
 - For every mapped module write the map even if no segment has a source. Count encoding, bytes, loading and stack translation as costs. A map adds no check at each call.
 - The manifest does not name the maps. The exchange of the output folder treats them like every other file.
 
@@ -58,7 +60,7 @@ A segment that has the mark of the one before it is left out only within one lin
     #!/usr/bin/env node
     import { setSourceMapsSupport } from "node:module";
     setSourceMapsSupport(true, { nodeModules: true });
-    const { main } = await import("./module0.mjs");
+    const { main } = await import("./project/main.mjs");
     main();
 
 Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. For a [selected start](10-machine.md#application-entry), import its private binding instead and call it once in the same position. With `nodeModules` the modules of an installed library are included.

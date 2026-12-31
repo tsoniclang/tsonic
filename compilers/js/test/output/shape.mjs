@@ -56,7 +56,9 @@ function expectedMark(state, own) {
 }
 
 function expectedRoutine(state, row) {
-    return [row.star, row.parameters.map(state.number_), expectedBlock(state, row.body)];
+    const last = row.body.at(-1);
+    const body = last?.kind === "return" && last.value === null ? row.body.slice(0, -1) : row.body;
+    return [row.star, row.parameters.map(state.number_), expectedBlock(state, body)];
 }
 
 function expectedExpression(state, row) {
@@ -360,7 +362,15 @@ function chain(state, node, scope) {
         open.push(first);
     }
     return open.reduceRight(
-        (left, row) => [spelled(row.operatorToken.kind), left, expression(state, row.right, scope)],
+        (left, row) => {
+            const op = spelled(row.operatorToken.kind);
+            const right = expression(state, row.right, scope);
+            // Compare a compound assignment using the original binding on both sides.
+            if (["+=", "-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=", "&=", "|=", "^=", "??="].includes(op)) {
+                return ["=", left, [op.slice(0, -1), left, right]];
+            }
+            return [op, left, right];
+        },
         expression(state, first, scope),
     );
 }

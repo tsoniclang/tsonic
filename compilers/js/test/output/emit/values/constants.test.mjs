@@ -104,8 +104,26 @@ test("a module imports functions and constants of another one", async () => {
     exercise(output, "assert.deepEqual([api.get(), api.last()], [10, 10]);");
     assert.match(
         output.modules.map(file => text(output, file)).join(""),
-        /import \{ [^}]*\bbase\b[^}]* \} from "\.\/module\d+\.mjs";/,
+        /import \{ [^}]*\bbase\b[^}]* \} from "\.\/first\.mjs";/,
     );
+});
+
+test("only used module names constrain authored locals and imports yield to them", () => {
+    const output = compile(
+        {
+            "source.ts": "export function size(): int32 { return 5; }",
+            "main.ts": `import { size as measure } from "./source.ts";
+            export function items(): int32 { return 7; }
+            export function sum(items: int32, size: int32): int32 { return items + size + measure(); }
+            export function through(): int32 { return items(); }`,
+        },
+        { names: ["items", "sum", "through"] },
+    );
+    const code = text(output, output.manifest.exports[0].module);
+    assert.match(code, /import \{ size as size_2 \} from "\.\/source\.mjs";/);
+    assert.match(code, /function sum\(items, size\)/);
+    assert.match(code, /function through\(\) \{\n    return items\(\);/);
+    exercise(output, "assert.deepEqual([api.sum(2, 3), api.through()], [10, 7]);");
 });
 
 // Calls and loans.

@@ -13,7 +13,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, loopLimit } from "../frame/events.js";
 import { declare, storeSlot } from "../frame/declarations.js";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
@@ -60,13 +60,13 @@ export function takes(frame: Frame, use: Use, what: uint32): boolean {
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     const field = selected.field;
     if (field !== null) {
-        const base = frame.keep(field.base, null);
+        const base = frame.keep(field.base, "base");
         return new Address(base, null, field.known, field.companion);
     }
     const key = selected.key;
     if (key !== null) {
-        const base = frame.keep(selected.value, null);
-        const index = frame.keep(key, null);
+        const base = frame.keep(selected.value, "base");
+        const index = frame.keep(key, "index");
         return new Address(base, index, null, null);
     }
     const place: borrow<Location | null> = use.place;
@@ -151,7 +151,7 @@ export function represented(frame: mut<Frame>, source: Source, from: TypeId, tar
     if (value.key !== null || from.same(target) || source.program.types.kind(from).same(kindNever)) {
         return value;
     }
-    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;
+    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, "value") : value.value;
     return new Stored(widen(frame.link.tree, source, from, target, input), null);
 }
 
@@ -212,7 +212,9 @@ function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean 
     }
     return (
         takes(frame, use, is<Lend | SelectOnly>(use.access) ? takesOriginal : takesValue) &&
-        (!source.layout.releasing.has(home.type) || !source.ends(id))
+        (!source.layout.releasing.has(home.type) ||
+            !source.ends(id) ||
+            frame.limits.at(home.scope.position) === loopLimit)
     );
 }
 

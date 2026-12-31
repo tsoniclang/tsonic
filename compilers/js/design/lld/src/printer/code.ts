@@ -15,6 +15,7 @@ export class Code {
     names: Names;
     out: Writer;
 
+    /** [lld] Reserve authored label spellings before selecting a free loop name for each active generated label. */
     constructor(tree: Tree) {
         design();
     }
@@ -22,14 +23,21 @@ export class Code {
     declare(this: mut<Code>, binding: Id<Binding>): void {
         design();
     }
+    /** [lld] Resolve this entire declaration group before printing any reference. */
+    assign(this: mut<Code>, mark: uint32): void {
+        design();
+    }
+
     name(this: mut<Code>, binding: Id<Binding>): void {
         design();
     }
 
+    /** [lld] Put attached documentation before deprecation. Keep a parameter note inside the parameter list. */
     note(this: mut<Code>, binding: Id<Binding>, line: boolean): void {
         design();
     }
 
+    /** [lld] Use a compound assignment only for an outer arithmetic, shift or bitwise binary with the target binding as its left input. */
     expression(this: mut<Code>, id: Id<Expression>, least: uint32): void {
         design();
     }
@@ -38,6 +46,7 @@ export class Code {
         design();
     }
 
+    /** [lld] Print through the last statement, excluding a terminal bare return of the routine itself. */
     routine(this: mut<Code>, routine: Routine): void {
         design();
     }

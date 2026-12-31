@@ -99,7 +99,7 @@ test("the file that starts the command is the one that a program gets", async ()
     await writeFile(join(at, "main.ts"), "export function main(): void {}\n");
     assert.equal((await command(at, ["build"])).code, 0);
     assert.equal(
-        startText([{ name: "main", module: "module0.mjs", parameters: [], result: "Direct" }], "."),
+        startText([{ name: "main", module: "project/main.mjs", parameters: [], result: "Direct" }], "."),
         await readFile(join(at, "out/js/start.mjs"), "utf8"),
     );
 });
@@ -253,6 +253,40 @@ async function sourceProject(name, source) {
     return at;
 }
 
+test("source comments stay on the emitted declaration and statement", async () => {
+    const at = await sourceProject("notes", [
+        "/** The running count. */",
+        "class Counter {",
+        "    value: int32;",
+        "    /** Start at the given value. */",
+        "    constructor(value: int32) { this.value = value; }",
+        "    current(): int32 { return this.value; }",
+        "}",
+        "/** Increase the counter. */",
+        "function bump(start: int32): int32 {",
+        "    // Keep the initial count.",
+        "    const next = start + 1; // upper */ edge",
+        "    return next; // final value",
+        "}",
+        "export function main(): void {",
+        "    const first = new Counter(41);",
+        '    if (bump(first.current()) !== 42) throw new Error("changed value");',
+        "}",
+    ]);
+    const result = await command(at, ["build"]);
+    assert.equal(result.code, 0, result.errors);
+    const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
+    assert.equal(text.match(/The running count\./g)?.length, 1);
+    assert.match(
+        text,
+        /\/\*\* The running count\. \*\/\n(?:class Counter \{|\/\*\* Start at the given value\. \*\/\nfunction Counter\()/,
+    );
+    assert.match(text, /\/\*\* Increase the counter\. \*\/\nfunction bump\(start\)/);
+    assert.match(text, /\/\/ Keep the initial count\.\n    const next = [^\n]+; \/\* upper \\u002a\/ edge \*\//);
+    assert.match(text, /return next; \/\* final value \*\//);
+    assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
+});
+
 test("deprecated declarations keep their name and parameter position and cannot end a comment", async () => {
     const at = await sourceProject("attributes", [
         'import { attr, deprecated, align, inline } from "lang:attributes";',
@@ -275,7 +309,7 @@ test("deprecated declarations keep their name and parameter position and cannot 
     ]);
     const result = await command(at, ["build"]);
     assert.equal(result.code, 0, result.errors);
-    const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
+    const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
     const escaped = "old \\u002a/ name\\u2028second line";
     for (const [name, message] of [
         ["Box", "old class"],
@@ -286,7 +320,7 @@ test("deprecated declarations keep their name and parameter position and cannot 
         assert.ok(text.includes("/** @name " + name + "\n * @deprecated " + message + " */"), text);
     }
     for (const [declaration, message] of [
-        ["class Box {", "old init"],
+        ["    constructor(x)", "old init"],
         ["    get()", escaped],
         ["function sum(", escaped],
     ]) {
@@ -327,7 +361,7 @@ test("an acknowledged read leaves the next read checked and test mode checks bot
     ]) {
         const result = await command(at, args);
         assert.equal(result.code, 0, result.errors);
-        const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
+        const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
         assert.equal(text.match(/bounds\("Index"/g)?.length, expected);
         assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
     }

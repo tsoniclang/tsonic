@@ -2,6 +2,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Binding as Native } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { design } from "../../../design.js";
+import type { Suggestion } from "@program/targets/selection/suggestions";
 import type { BindingRef } from "@core/bodies/structure";
 import type { borrow, mut } from "@platform/core";
 import type { List } from "@platform/list";
@@ -16,9 +17,14 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
+/** [lld] Keep the author spelling or format the shared alternatives as lower camel case once. The tree retains only native text and preference order. */
+export function fromOrigin(link: mut<Link>, authored: string | null, names: Suggestion): Native {
+    design();
+}
+
 /** [lld] Native expressions indexed by this body's stamped binding references. */
 export class Homes {
-    /** [lld] Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Allocate names, cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
+    /** [lld] Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Keep authored names. For unnamed storage use the selected binding names through fromOrigin. Allocate cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
     constructor(link: mut<Link>, source: Source) {
         design();
     }

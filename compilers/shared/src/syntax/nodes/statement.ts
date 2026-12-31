@@ -23,32 +23,44 @@ export class Branch implements ImplicitlyCopyable {
 }
 
 export class WhileLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly test: Child;
     readonly body: Child;
 
-    constructor(test: Child, body: Child) {
+    constructor(test: Child, body: Child, label: string | null) {
+        this.label = label;
         this.test = test;
         this.body = body;
     }
 }
 
 export class DoLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly body: Child;
     readonly test: Child;
 
-    constructor(body: Child, test: Child) {
+    constructor(body: Child, test: Child, label: string | null) {
+        this.label = label;
         this.body = body;
         this.test = test;
     }
 }
 
 export class ForLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly initializer: Child | null;
     readonly test: Child | null;
     readonly update: Child | null;
     readonly body: Child;
 
-    constructor(initializer: Child | null, test: Child | null, update: Child | null, body: Child) {
+    constructor(
+        initializer: Child | null,
+        test: Child | null,
+        update: Child | null,
+        body: Child,
+        label: string | null,
+    ) {
+        this.label = label;
         this.initializer = initializer;
         this.test = test;
         this.update = update;
@@ -58,13 +70,15 @@ export class ForLoop implements ImplicitlyCopyable {
 
 // `for (const item of source) body`. The item is a parameter with a role of its own.
 export class ForEach implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly item: Child;
     readonly source: Child;
     readonly body: Child;
     // Whether `await` stands after `for`.
     readonly waits: boolean;
 
-    constructor(item: Child, source: Child, body: Child, waits: boolean) {
+    constructor(item: Child, source: Child, body: Child, waits: boolean, label: string | null) {
+        this.label = label;
         this.item = item;
         this.source = source;
         this.body = body;

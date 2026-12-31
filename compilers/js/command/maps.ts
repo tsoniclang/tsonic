@@ -1,4 +1,6 @@
 // A map beside each module, and the line that names it.
+import { basename } from "node:path";
+import { urlPath } from "../src/selection/modules";
 import { quoted } from "@command/output/json";
 import { List, rowAt, rowCount } from "@platform/list";
 import { pathTo } from "./reader";
@@ -8,7 +10,7 @@ export function mapPath(module: string): string {
 }
 
 export function mapComment(module: string): string {
-    return `//# sourceMappingURL=${mapPath(module)}\n`;
+    return `//# sourceMappingURL=${urlPath(mapPath(basename(module)))}\n`;
 }
 
 export function mapText(folder: string, sources: List<string>, mappings: string): string {

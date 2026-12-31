@@ -58,7 +58,7 @@ test("only a callable property of the emitted object participates in promise res
     ]) {
         build(source, { reject: /JS_ASYNC02/ });
     }
-    // The interface dispatch slot is $m0. Promise resolution only sees properties named then.
+    // The method table reserves then. Promise resolution only sees properties named then.
     const view = build(
         `interface View { then(): int32; }
         class Box implements View { then(): int32 { return 7; } }

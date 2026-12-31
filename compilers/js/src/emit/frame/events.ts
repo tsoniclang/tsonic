@@ -130,12 +130,11 @@ export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vecto
         const start = entry.start;
         if (!is<NoWork>(start)) {
             const scope = entry.scope;
-            if (
-                scope === null ||
-                limits === null ||
-                !is<OrderedStart>(start) ||
-                (limits.at(scope.position) !== start.index && limits.at(scope.position) !== loopLimit)
-            ) {
+            if (scope === null || limits === null) {
+                return false;
+            }
+            const limit = limits.at(scope.position);
+            if (limit !== loopLimit && (!is<OrderedStart>(start) || limit !== start.index)) {
                 return false;
             }
         }

@@ -21,7 +21,7 @@ import type { Source } from "../frame/source.js";
 import { Address, Stored } from "../frame/address.js";
 
 export function held(frame: mut<Frame>, value: Stored): Stored {
-    const base = frame.keep(value.value, null);
+    const base = frame.keep(value.value, "base");
     const key = value.key;
     return new Stored(base, key === null ? null : frame.keep(key, "key"));
 }
@@ -75,7 +75,7 @@ export function fieldAddress(
     if (!fieldKeyed(source, type, position)) {
         return new Address(object, null, field.name, null);
     }
-    const base = frame.keep(object, null);
+    const base = frame.keep(object, "object");
     const key = member(frame.link.tree, base, keyField(source, type, position));
     return new Address(base, null, field.name, key);
 }

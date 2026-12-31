@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { compile, exercise, run, text, write } from "../support/project.mjs";
 
 const args = [
-    resolve("node_modules/typescript/bin/tsc"),
+    fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
     "--ignoreConfig",
     "--strict",
     "--noEmit",
@@ -65,25 +66,25 @@ export declare function bits(a: bigint, b: number): boolean;
 export declare function fixed(a: globalThis.Array<number> & { readonly length: 2 }): void;
 export declare function list(a: globalThis.Array<number>): void;
 export declare function bytes(a: { data: globalThis.Uint8Array; count: number }, b: globalThis.Uint8Array & { readonly length: 2 }): void;
-export declare function consume(f: ((arg0: number) => string)): string;
+export declare function consume(f: ((argument: number) => string)): string;
 export declare function choose(a: number | string | null): void;
-export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
+export declare function update<Key extends string | number>(n: globalThis.Record<Key, number>, key: Key): void;
 export declare function later(): globalThis.Promise<number>;
 export declare function values(): globalThis.Omit<globalThis.Generator<number, void, undefined>, "throw">;
 export declare function lines(): globalThis.AsyncIterable<string>;
 export declare function box(): { size: number; };
-export declare function reader(a: import("./handles.js").Reader$code): number;
-export declare function release(a: import("./handles.js").Reader$code): void;
-export declare function lower<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1, $keys: (string | number | null)[]): object;
+export declare function reader(a: import("../handles.js").Reader): number;
+export declare function release(a: import("../handles.js").Reader): void;
+export declare function lower<Key_1 extends string | number, Key_2 extends string | number>(a: globalThis.Record<Key_1, number>, key_1: Key_1, b: globalThis.Record<Key_2, number>, key_2: Key_2, keys: (string | number | null)[]): object;
 export declare function maybe(x: string | null): string | null;
-export declare function returned(): import("./handles.js").Reader$code;
-export declare function shifted<$Key1 extends string | number>(f: (<$Key0 extends string | number>(arg0: globalThis.Record<$Key0, number>, $key0: $Key0) => void), n: globalThis.Record<$Key1, number>, $key1: $Key1): void;
+export declare function returned(): import("../handles.js").Reader;
+export declare function shifted<Key extends string | number>(f: (<Key extends string | number>(argument: globalThis.Record<Key, number>, key: Key) => void), n: globalThis.Record<Key, number>, key: Key): void;
 export declare function record(a: { name: string; size: number; }): void;
 export declare function slice(a: { data: globalThis.Array<number>; start: number; count: number }): void;
-export declare function bag(): import("./handles.js").Bag$code;
-export declare function file(): import("./handles.js").File$code;
-export declare function useBag(a: import("./handles.js").Bag$code): void;
-export declare function force<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1): void;
+export declare function bag(): import("../handles.js").Bag;
+export declare function file(): import("../handles.js").File;
+export declare function useBag(a: import("../handles.js").Bag): void;
+export declare function force<Key_1 extends string | number, Key_2 extends string | number>(a: globalThis.Record<Key_1, number>, key_1: Key_1, b: globalThis.Record<Key_2, number>, key_2: Key_2): void;
 `;
 
 const client = module => `import * as api from "example";
@@ -177,10 +178,7 @@ export declare class ${name} implements Copy { constructor(); }`,
     );
     const entry = manifest.exports[0];
     const types = text(output, entry.types);
-    assert.equal(
-        types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"),
-        expected,
-    );
+    assert.equal(types, expected);
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), '{"type":"module","private":true}');
     exercise(
         output,
@@ -223,16 +221,16 @@ test("each root keeps its own aliases, including records used only in declaratio
         },
         { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display"] } } } } },
     );
-    assert.match(text(result, "module0.d.ts"), /export type Unused = \{ note: string; \};/);
+    assert.match(text(result, "project/a.d.ts"), /export type Unused = \{ note: string; \};/);
     // P24 publishes the first selected alias for the signature. The
     // second root retains its own spelling for imports by the client.
-    assert.match(text(result, "module1.d.ts"), /export type Cost = /);
-    assert.match(text(result, "module1.d.ts"), /display\(x: import\("\.\/module0\.js"\)\.Units\): number;/);
+    assert.match(text(result, "project/b.d.ts"), /export type Cost = /);
+    assert.match(text(result, "project/b.d.ts"), /display\(x: import\("\.\/a\.js"\)\.Units\): number;/);
     write(
         result.cwd,
         "both.mts",
-        `import { show, raise, type Units, type Unused } from "./out/module0.mjs";
-        import { display, type Cost } from "./out/module1.mjs";
+        `import { show, raise, type Units, type Unused } from "./out/project/a.mjs";
+        import { display, type Cost } from "./out/project/b.mjs";
         const amount: Cost = { value: 3 };
         const units: Units = amount;
         const note = (a: Unused): string => a.note;
@@ -312,7 +310,7 @@ test("an earlier export preserves a class brand and the same strict client", () 
         );
         const entry = output.manifest.exports.find(row => row.name === "box");
         const definitions = text(output, entry.types);
-        const brand = /\bBox\$[a-f0-9]{8}\b/.exec(definitions)?.[0];
+        const brand = /\bBox\b/.exec(definitions)?.[0];
         assert.ok(brand, definitions);
         if (!add) {
             name = brand;

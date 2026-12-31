@@ -51,6 +51,11 @@ export class ClosureSite {
     }
 }
 
+/** [lld] Read only the selected site's source comments and attach the requested edge to the native tree. */
+export function annotate(tree: mut<Tree>, program: Program, site: SourceSite, place: uint32, position: uint32): void {
+    design();
+}
+
 export class Link {
     tree: Tree;
     readonly links: borrow<Links, links>;

@@ -5,6 +5,7 @@ export function mapPath(module: string): string {
     design();
 }
 
+/** [lld] Name the adjacent map by its URL-escaped leaf. Resolve its sources from its own directory. */
 export function mapComment(module: string): string {
     design();
 }

@@ -22,7 +22,7 @@ import { FaultSite, type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { coordinate } from "../values/place.js";
 
-function omitted(source: Source, check: BoundCheck): boolean {
+export function omitted(source: Source, check: BoundCheck): boolean {
     return is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !source.layout.test);
 }
 

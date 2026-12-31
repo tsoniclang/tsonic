@@ -250,6 +250,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
                 body === null ? extra.empty(ids.statement(id).owner, origin) : body,
                 ids.point(value.onContinue),
                 ids.point(value.onBreak),
+                value.label,
             ),
             selected(ids, value.step),
         );
@@ -431,7 +432,12 @@ function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Tra
             ids.binding(value.item),
             ids.point(value.deliver),
             ids.point(value.exhausted),
-            new LoopControl(ids.statement(value.body), ids.point(value.onContinue), ids.point(value.onBreak)),
+            new LoopControl(
+                ids.statement(value.body),
+                ids.point(value.onContinue),
+                ids.point(value.onBreak),
+                value.label,
+            ),
         ),
         optional(ids, value.close),
     );

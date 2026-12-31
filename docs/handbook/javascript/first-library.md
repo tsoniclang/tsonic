@@ -76,9 +76,9 @@ Both paths are relative to the output folder. A direct import of the `.mjs` modu
 uses the adjacent `.d.mts` file, which forwards to the `.d.ts` declarations.
 
 For an npm package, set the `types` condition before `import` in your own `package.json`.
-For example, if the manifest lists `module0.mjs` and `module0.d.ts`, use
-`"exports": { ".": { "types": "./out/js/module0.d.ts", "import": "./out/js/module0.mjs" } }`.
-For tools that read the top-level `types` field, add `"types": "./out/js/module0.d.ts"`.
+The output keeps the package and source path. If the manifest lists `project/src/postage.mjs` and `project/src/postage.d.ts`, use
+`"exports": { ".": { "types": "./out/js/project/src/postage.d.ts", "import": "./out/js/project/src/postage.mjs" } }`.
+For tools that read the top-level `types` field, add `"types": "./out/js/project/src/postage.d.ts"`.
 Use `"type": "module"` and include the whole output folder when packing the library.
 For several public modules, give each its own export path and pair of conditions.
 The build leaves your package file unchanged.

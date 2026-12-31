@@ -33,10 +33,14 @@ export class Writer {
         this.mapping.segment(new Spot(this.row, this.column), number, mark);
     }
 
-    line(this: mut<Writer>): void {
+    breakLine(this: mut<Writer>): void {
         appendText(this.pieces, "\n");
         this.row += 1;
         this.column = 0;
+    }
+
+    line(this: mut<Writer>): void {
+        this.breakLine();
         for (let level: uint32 = 0; level < this.depth; level += 1) {
             this.text("    ");
         }

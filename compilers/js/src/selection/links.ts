@@ -1,4 +1,4 @@
-import type { ClassLayout } from "@core/storage/layout";
+import type { Facts } from "@program/targets/selection/facts";
 import type { SelectedKernels } from "@program/targets/control/select";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -18,9 +18,11 @@ import {
     type owned,
     type uint32,
 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
+import { concat } from "../platform/format.js";
 import { callable, ExportedNames } from "./exports.js";
 import type { FunctionLinks } from "./library.js";
+import type { Layout } from "../layout/layout.js";
 import type { OutputModules } from "./modules.js";
 
 // What an import statement needs.
@@ -88,8 +90,8 @@ export class Links {
 
     constructor(
         program: Program,
-        publications: List<Entry>,
         request: JavaScriptRequest,
+        layout: Layout,
         modules: owned<OutputModules>,
         functions: owned<FunctionLinks>,
     ) {
@@ -105,24 +107,45 @@ export class Links {
         for (let file: uint32 = 0; file < files; file += 1) {
             appendRow(this.exported, createList<ExportLink>());
         }
+        // Count only definitions in the same native scope. Methods have their own prototypes.
+        const facts: borrow<Facts> = request.selection.facts;
+        let seen = new ExportedNames();
+        let repeated = new ExportedNames();
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const row = program.instance(instanceAt(position));
             let local = row.name;
-            if (request.selection.facts.index.body(position)) {
+            if (facts.index.body(position) && !layout.classes.method(position)) {
                 const body = request.selection.body(position, new Host());
                 if (is<ConstructorBody>(body.form)) {
-                    const owner: borrow<ClassLayout | null> = program.classLayout(body.signature.result.type);
-                    if (owner !== null) {
-                        local = owner.name;
-                    }
+                    local = facts.names.plainType(body.signature.result.type);
+                }
+                if (!seen.take(row.module, local)) {
+                    repeated.take(row.module, local);
                 }
             }
             appendRow(this.instances, new Home(row.module, null, false, local));
+        }
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            const home = rowAt(this.instances, position);
+            if (
+                !facts.index.body(position) ||
+                layout.classes.method(position) ||
+                !repeated.has(home.module, home.local)
+            ) {
+                continue;
+            }
+            const body = request.selection.body(position, new Host());
+            const local = is<ConstructorBody>(body.form)
+                ? facts.names.type(body.signature.result.type)
+                : facts.names.instance(instanceAt(position));
+            const module = home.module;
+            replaceRow(this.instances, position, new Home(module, null, false, local));
         }
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const constant = program.constant(constantAt(position));
             appendRow(this.constants, new Home(constant.module, null, false, constant.name));
         }
+        const publications: borrow<List<Entry>> = facts.entries;
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) {
             this.publish(rowAt(publications, position));
         }
@@ -205,12 +228,11 @@ export class Links {
         if (!callable(wanted) && this.names.take(module, wanted)) {
             return wanted;
         }
-        const stem = concat(wanted, "_");
-        let number: uint32 = 1;
-        let name = concat(stem, decimal(number));
+        let number: uint32 = 2;
+        let name = numberedName(wanted, number);
         while (!this.names.take(module, name)) {
             number += 1;
-            name = concat(stem, decimal(number));
+            name = numberedName(wanted, number);
         }
         return name;
     }
@@ -260,7 +282,10 @@ export class Links {
         if (name === null) {
             throw new Error("A reference to another module that was not found before");
         }
-        return new ImportLink(concat("./", this.modules.path(home.module)), name);
+        return new ImportLink(
+            this.modules.at(this.modules.position(from)).relative(this.modules.path(home.module)),
+            name,
+        );
     }
 
     // What an output module exports: the names for the caller, then those for other modules.

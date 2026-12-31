@@ -157,7 +157,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         }
     }
     const modules = new OutputModules(program, request.selection);
-    const links = new Links(program, request.selection.facts.entries, request, move(modules), move(functions));
+    const links = new Links(program, request, layout, move(modules), move(functions));
     const exports = exportRows(program, layout, links, request.selection);
     if (is<Refusal>(exports)) {
         return refused(exports);

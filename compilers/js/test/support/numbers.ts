@@ -59,7 +59,8 @@ export function links(request: JavaScriptRequest): Links {
         new Shapes(request.program),
         new SuppliedLinks(),
     );
-    return new Links(request.program, request.selection.facts.entries, request, move(modules), move(functions));
+    const layout = new Layout(request.program, request.selection, false, false);
+    return new Links(request.program, request.selection.facts.entries, request, layout, move(modules), move(functions));
 }
 
 export function createModule(request: JavaScriptRequest, linked: Links): origins<Link, linked> {
@@ -148,7 +149,7 @@ function operator(name: string): NumericOperator {
 }
 
 function publish(link: mut<Link>, name: string, body: Routine): void {
-    const binding = link.tree.bindings.add(new Binding(name));
+    const binding = link.tree.bindings.add(new Binding(name, null));
     link.item(new FunctionItem(binding, plainRoutine, body));
     link.item(new Export(binding, name));
 }
@@ -169,8 +170,8 @@ function publishNumber(
     operation: string,
     mode: string,
 ): void {
-    const left = frame.link.tree.bindings.add(new Binding("a"));
-    const right = frame.link.tree.bindings.add(new Binding("b"));
+    const left = frame.link.tree.bindings.add(new Binding("a", 1));
+    const right = frame.link.tree.bindings.add(new Binding("b", 1));
     let inputs = new IdList<Binding>();
     inputs.append(left);
     inputs.append(right);

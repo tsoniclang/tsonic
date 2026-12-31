@@ -196,10 +196,75 @@ test("counted, labelled and protected loops retain the original step and test", 
     assert.equal(loops(select("zero"))[0].after, false);
     assert.equal(loops(select("tested"))[0].test.name, "call");
     assert.ok(loops(select("steps"))[0].step);
-    assert.equal(loops(select("labelled")).filter(Boolean).length, 1);
+    const labelled = select("labelled");
+    assert.equal(loops(labelled).filter(Boolean).length, 1);
+    assert.deepEqual(
+        labelled.named("loop").map(loop => loop.value.label),
+        ["outer", null],
+    );
     const replaced = select("replaced");
     assert.equal(loops(replaced)[0].after, true);
     assert.ok(replaced.named("protected")[0].value.finalizer);
+});
+
+test("labels follow their loops while break and continue keep the selected cleanup destination", () => {
+    const body = compile(`
+        export function run(outer: int32, values: int32[]): int32 {
+            let sum = 0;
+            outer: for (let i = 0; i < outer; i += 1) {
+                entries: for (const value of values) {
+                    try {
+                        if (value === i) continue outer;
+                        if (value < 0) break outer;
+                        if (value > outer) break entries;
+                    } finally { sum += 1; }
+                }
+            }
+            unused: do { sum += 1; } while (sum < outer);
+            return sum;
+        }`)();
+    const outerLoop = body.named("loop").find(loop => loop.value.label === "outer");
+    const [entries] = body.named("traversal");
+    assert.ok(outerLoop);
+    assert.equal(entries.value.label, "entries");
+    const unused = body.named("loop").find(loop => loop.value.testAfterBody);
+    assert.equal(unused.value.label, "unused");
+    const jumps = kind => body.statements.filter(row => api.variantStatement(row.row.kind) === kind);
+    assert.deepEqual(
+        jumps("ContinueLoop").map(row => row.value.loop.position),
+        [outerLoop.position],
+    );
+    assert.deepEqual(
+        jumps("BreakLoop")
+            .map(row => row.value.loop.position)
+            .sort((a, b) => a - b),
+        [outerLoop.position, entries.position].sort((a, b) => a - b),
+    );
+    assert.equal(body.named("protected").filter(row => row.value.finalizer).length, 1);
+});
+
+test("an asynchronous traversal keeps its written label at the request", () => {
+    const body = compile(
+        `
+        async function* items(): AsyncSequence<int32> { yield 1; }
+        export async function run(): Task<int32> {
+            let sum: int32 = 0;
+            pending: for await (const n of items()) {
+                if (n === 0) break pending;
+                sum += n;
+            }
+            return sum;
+        }`,
+        (client, project) => {
+            addExecutor(client, project);
+            addFrame(client, project);
+        },
+    )();
+    const [loop] = body.named("traversal");
+    assert.equal(loop.value.label, "pending");
+    assert.ok(loop.value.waiting);
+    const stop = body.statements.find(row => api.variantStatement(row.row.kind) === "BreakLoop");
+    assert.equal(stop.value.loop.position, loop.position);
 });
 
 test("the temporary in a loop condition retains its cleanup on both outcomes", () => {
@@ -831,6 +896,7 @@ test("a traversal retains the acquired sequence while both offers transfer only 
     `)();
     const offers = body.statements.filter(row => api.variantStatement(row.row.kind) === "Offer");
     const loop = body.statements.find(row => api.variantStatement(row.row.kind) === "Traversal").value;
+    assert.equal(loop.label, null, "yield* has no written label");
     assert.ok(loop.source.save);
     assert.equal(api.bindingAt(body.sample, loop.source.save).name, null);
     assert.equal(offers.length, 2);
