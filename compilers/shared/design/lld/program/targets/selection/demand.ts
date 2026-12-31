@@ -112,7 +112,9 @@ export class SelectedKernels {
     }
 
     /** [lld]
-     * Reserve the layouts for the callable captures of a newly selected device.
+     * Reserve layouts in the order of fixed values in the selected device.
+     * Include formal inputs, locals, captures and the result of each reached
+     * closure build. Intern by fixed function, including its exact bindings.
      * Expand their nested fields in capture order without adding executable demand.
      * The caller asks for the layout of every newly included field type.
      */

@@ -133,9 +133,11 @@ import type { Observations } from "./observations.js";
  * and the other uses of the same name. Only that input receives this
  * substitution, including for a module constant or an unchanged local.
  *
- * On a device resolve each function capture from this instance's binding
- * environment at the original capture position. Publish its DeviceSupplier
- * on that Binding before any use. Preserve the environment for a function
+ * On a device read the fixed supplier selected for each slot, including
+ * locals, inputs and captures. Publish DeviceSupplier on its Binding before
+ * any use. At a reached FunctionValue construction publish the environment
+ * number for that device instance and expression. Leave deviceLayout null
+ * on hosts and at other occurrences. Preserve the environment for a function
  * passed but never called. Its invocation is null. An actual call requires
  * the matching device number. No writer follows slots or infers demand.
  *

@@ -286,6 +286,35 @@ test("an uncalled capture keeps the layout of its own nested function", () => {
     assert.equal(api.kernels(project), "launch layout empty ");
 });
 
+test("a device construction, local and helper input share a layout without a kernel capture", () => {
+    const project = deviceProject(`function apply(f: (x: uint32) => uint32, i: uint32): uint32 { return f(i); }
+        export function run(): void {
+            each(i => {
+                const n: uint32 = i + 1;
+                const add = (x: uint32): uint32 => x + n;
+                apply(add, i);
+            });
+        }`);
+    assert.equal(api.deviceLayouts(project), "1 1 0 1");
+});
+
+test("a capturing device function passed inline keeps a layout without an invocation", () => {
+    const project = deviceProject(`function ignore(f: (x: uint32) => uint32): void {}
+        export function run(): void {
+            each(i => { const n: uint32 = i + 1; ignore(x => x + n); });
+        }`);
+    assert.equal(api.deviceLayouts(project), "1 1 0 0");
+});
+
+test("a captured function forwarded to a device helper keeps its original layout", () => {
+    const project = deviceProject(`function apply(f: (x: uint32) => uint32, i: uint32): uint32 { return f(i); }
+        export function run(k: uint32): void {
+            const add = (x: uint32): uint32 => x + k;
+            each(i => { apply(add, i); });
+        }`);
+    assert.equal(api.deviceLayouts(project), "0 1 1 0");
+});
+
 test("device has and fail expose the checked text at each input", () => {
     for (const [prefix, body] of [
         ["", 'if (supports("wide")) fail("empty");'],

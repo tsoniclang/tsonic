@@ -4,9 +4,10 @@ import type { Body } from "../../../core/bodies/body.js";
 import { DeviceSupplier, type SelectedKernels } from "./demand.js";
 import { Call as Invocation, FunctionValue, type ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
-import { ExpressionRef } from "../../../core/bodies/structure.js";
+import { ExpressionRef, samePoint } from "../../../core/bodies/structure.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
+import { ClosureBuild } from "../../../core/operations/build.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -21,14 +22,16 @@ class Links {
     forwards: PairIndex;
     calls: PairIndex;
     launches: PairIndex;
-    captures: PairIndex;
+    bindings: PairIndex;
+    layouts: PairIndex;
     suppliers: List<DeviceSupplier>;
 
     constructor() {
         this.forwards = new PairIndex();
         this.calls = new PairIndex();
         this.launches = new PairIndex();
-        this.captures = new PairIndex();
+        this.bindings = new PairIndex();
+        this.layouts = new PairIndex();
         this.suppliers = createList<DeviceSupplier>();
     }
 
@@ -131,7 +134,8 @@ class Links {
         }
         for (let i: uint32 = 0; i < selected.devices.count(); i += 1) {
             const instance = rowAt(program.kernels.devices, selected.devices.at(i).position);
-            const body: borrow<Body> = facts.bodies.code(program, instance.body).body;
+            const code = facts.bodies.code(program, instance.body);
+            const body: borrow<Body> = code.body;
             let direct = new PairIndex();
             for (let j: uint32 = 0; j < instance.calls.count(); j += 1) {
                 if (instance.calls.rightAt(j) !== 0) {
@@ -149,28 +153,60 @@ class Links {
                     return new SelectionIssue(null, "Conflicting device destinations", site, null);
                 }
             }
+            const tree = body.structure();
+            const site = siteOf(program, rowAt(tree.statements, tree.root.position).site.origin);
             for (let j: uint32 = 0; j < body.captures.count; j += 1) {
                 const slot = body.at(body.captures, j);
-                if (!program.types.kind(body.slot(slot).type).same(kindCallable)) {
-                    continue;
-                }
-                const fixed = program.kernels.fixed(instance.bindings, slot);
-                const value = instance.values.lookup(slot.position, 0);
-                if (fixed !== null && value !== null && value === fixed) {
-                    const fn = rowAt(program.kernels.functions, fixed);
-                    const context = environments.lookup(fn.body, fn.bindings);
-                    const number = context === null ? null : destinations.lookup(context, method(instance));
-                    const called = direct.lookup(fixed, 0);
-                    const layout = selected.layoutNumber(fixed);
-                    if (layout !== null && (called === null || (number !== null && called === number))) {
-                        this.captures.insert(i, slot.position, rowCount(this.suppliers));
-                        appendRow(this.suppliers, new DeviceSupplier(layout, number));
-                        continue;
+                if (program.types.kind(body.slot(slot).type).same(kindCallable)) {
+                    const fixed = program.kernels.fixed(instance.bindings, slot);
+                    const value = instance.values.lookup(slot.position, 0);
+                    if (fixed === null || value === null || value !== fixed) {
+                        return new SelectionIssue(null, "Unresolved device capture", site, null);
                     }
                 }
-                const tree = body.structure();
-                const site = siteOf(program, rowAt(tree.statements, tree.root.position).site.origin);
-                return new SelectionIssue(null, "Unresolved device capture", site, null);
+            }
+            for (let j: uint32 = 0; j < instance.values.count(); j += 1) {
+                const fixed = instance.values.valueAt(j);
+                const fn = rowAt(program.kernels.functions, fixed);
+                const context = environments.lookup(fn.body, fn.bindings);
+                const number = context === null ? null : destinations.lookup(context, method(instance));
+                const called = direct.lookup(fixed, 0);
+                const layout = selected.layoutNumber(fixed);
+                if (layout === null || (called !== null && (number === null || called !== number))) {
+                    return new SelectionIssue(null, "Unresolved device function binding", site, null);
+                }
+                this.bindings.insert(i, instance.values.leftAt(j), rowCount(this.suppliers));
+                appendRow(this.suppliers, new DeviceSupplier(layout, number));
+            }
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const row = body.row(id);
+                const build = row.operation;
+                if (!is<ClosureBuild>(build)) {
+                    continue;
+                }
+                const fixed = instance.functions.lookup(id.position, 0);
+                const point = tree.link(id).point;
+                const node = point.node;
+                const value = instance.values.lookup(build.result.position, 0);
+                if (is<ExpressionRef>(node) && fixed !== null && value !== null && value === fixed) {
+                    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenQuotation | OpenScalar> = rowAt(
+                        tree.expressions,
+                        node.position,
+                    ).kind;
+                    const layout = selected.layoutNumber(fixed);
+                    if (is<FunctionValue<Child>>(kind) && samePoint(kind.complete, point) && layout !== null) {
+                        const previous = this.layouts.insert(i, node.position, layout);
+                        if (previous === null || previous === layout) {
+                            continue;
+                        }
+                    }
+                }
+                return new SelectionIssue(
+                    null,
+                    "Unresolved device function construction",
+                    siteOf(program, row.origin),
+                    null,
+                );
             }
         }
         return null;
@@ -206,8 +242,12 @@ export class KernelLinks {
         return call === null ? null : this.links.launches.lookup(call, input);
     }
 
-    capture(device: uint32, slot: SlotId): DeviceSupplier | null {
-        const position = this.links.captures.lookup(device, slot.position);
+    layout(device: uint32, expression: uint32): uint32 | null {
+        return this.links.layouts.lookup(device, expression);
+    }
+
+    supplier(device: uint32, slot: SlotId): DeviceSupplier | null {
+        const position = this.links.bindings.lookup(device, slot.position);
         return position === null ? null : rowAt(this.links.suppliers, position);
     }
 }

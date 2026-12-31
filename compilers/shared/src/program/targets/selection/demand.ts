@@ -180,12 +180,9 @@ export class SelectedKernels {
 
     includeEnvironments(this: mut<SelectedKernels>, context: Context, index: uint32): void {
         const instance = rowAt(context.program.kernels.devices, index);
-        const root: borrow<Body> = context.bodies.code(context.program, instance.body).body;
-        for (let i: uint32 = 0; i < root.captures.count; i += 1) {
-            const fixed = context.program.kernels.fixed(instance.bindings, root.at(root.captures, i));
-            if (fixed !== null) {
-                this.reserve(fixed);
-            }
+        // This includes closure results that reach a helper without passing through a capture.
+        for (let i: uint32 = 0; i < instance.values.count(); i += 1) {
+            this.reserve(instance.values.valueAt(i));
         }
         for (let i = rowCount(this.environments); i < this.layouts.count(); i += 1) {
             const fn = rowAt(context.program.kernels.functions, this.layouts.leftAt(i));

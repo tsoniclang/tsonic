@@ -439,9 +439,13 @@ export class Expression {
      */
     readonly kernel: Forward | Submissions | null;
 
+    /** [lld] Environment number of this reached device closure build. Null on hosts and all other occurrences. */
+    readonly deviceLayout: uint32 | null;
+
     constructor(
         source: owned<ExpressionSite>,
         kernel: owned<Forward | Submissions | null>,
+        deviceLayout: uint32 | null,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
@@ -664,7 +668,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly name: string | null;
     /** [lld] Supply `Binding.scope` at construction. */
     readonly scope: ScopeRef;
-    /** [lld] Supply the fixed capture's Binding.supplier before any call is visited. */
+    /** [lld] Supply the fixed device binding before any call is visited. */
     readonly supplier: DeviceSupplier | null;
     constructor(
         site: SourceSite,
@@ -696,10 +700,10 @@ export class Binding {
     /** [lld] Lifetime, backing and suspension requirements. */
     readonly storage: Storage;
     /** [lld]
-     * The fixed supplier of a function-valued device capture. Read the binding
-     * at Signature.captures[i] and follow supplier.layout in the selected
-     * environments before emitting any call. A null invocation still has a
-     * layout. Only a binding without a fixed capture has no supplier.
+     * The fixed supplier of a device input, local or capture. Read its
+     * layout in the selected environments before emitting any call.
+     * A null invocation still has a layout. Null supplier for a host
+     * binding or a slot without a fixed value.
      */
     readonly supplier: DeviceSupplier | null;
 

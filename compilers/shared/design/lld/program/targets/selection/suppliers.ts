@@ -52,8 +52,13 @@ export class Suppliers {
      * position including receiver), fields by (0, Field id). Query the
      * graph for the incoming formal, before any reassignment. For each
      * frozen owned callable class field use LoanFlow.terminalField at
-     * every reached installation. Require at least one installation, no
-     * outside supply of the owner and no missing or unsafe alternative.
+     * every reached installation. Exclude any Outside.supplies route to
+     * the owner and any missing or unsafe alternative. Track Begin in
+     * selected bodies including initializers and generated bodies. An
+     * ordinary closed class without a reached Begin, aggregate constant
+     * or outside source cannot introduce a loan. Otherwise require
+     * positive evidence at the stores. Withhold the proof for aggregate
+     * constants, foreign layouts and unresolved construction paths.
      * Use original closed identities after generic application. A named
      * function is independent. A closure needs every capture owned and
      * its complete stored type free of loans. Unresolved containment,

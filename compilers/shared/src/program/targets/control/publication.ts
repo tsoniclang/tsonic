@@ -1000,7 +1000,8 @@ export function publishBody(
         }
         const source = new ExpressionSite(site, row.type, view.place(key), exits.entered(key));
         const choice = kernel(view, suppliers.kernels, key, kind);
-        appendRow(expressions, new Expression(move(source), move(choice), move(kind), exits.events(key)));
+        const layout = is<Device>(view.domain) ? suppliers.kernels.layout(view.selectedNumber, i) : null;
+        appendRow(expressions, new Expression(move(source), move(choice), layout, move(kind), exits.events(key)));
     }
     const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);
     const allOperations = view.code.body.operationCount();
