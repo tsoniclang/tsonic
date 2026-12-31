@@ -148,6 +148,8 @@ export class Frame {
     captured: Uint32Vector;
     // By binding: one if its name is a native reference and not a pointer.
     references: Uint32Vector;
+    /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
+    views: Uint32Vector;
     outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -328,6 +330,7 @@ export class Frame {
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
         this.references = zeros(rowCount(body.bindings));
+        this.views = zeros(rowCount(body.bindings));
         this.captured = zeros(rowCount(body.bindings));
         this.outer = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();

@@ -170,7 +170,8 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
     }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
-        const received = storage.mode.owned() ? typedInput(frame, node.type, storage.type, true, observed) : observed;
+        const widens = storage.mode.owned() && !lentConstant(reading, frame, use, saved);
+        const received = widens ? typedInput(frame, node.type, storage.type, true, observed) : observed;
         result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);
@@ -352,7 +353,7 @@ function writeProjection(
         return exposed(frame.link, value, held);
     }
     if (is<SharedField>(part)) {
-        const carrier = new UnionBase(type, base, deliveredRead(reading, node.base));
+        const carrier = new UnionBase(type, base, deliveredRead(reading, frame, node.base));
         const change = use !== null && !carrier.read && (use.mode.mutable() || is<SelectOnly>(use.access));
         return sharedPlace(frame, carrier, part, change);
     }
@@ -362,7 +363,7 @@ function writeProjection(
             return frame.link.tree.addExpression(absent);
         }
         if (use !== null && !is<MoveValue>(use.access)) {
-            const carrier = new UnionBase(type, base, deliveredRead(reading, node.base));
+            const carrier = new UnionBase(type, base, deliveredRead(reading, frame, node.base));
             return armPlace(frame.link, carrier, part.type);
         }
         const selected = is<SelectOnly>(node.base.access) || is<Lend>(node.base.access);
@@ -402,7 +403,8 @@ function writeTypeTest(
     const value = required(reading, frame, node.value);
     const saved = node.value.save;
     const subject = saved === null ? value : frame.local(saved);
-    const result = test(reading, frame, node, subject, deliveredRead(reading, node.value));
+    const read = deliveredRead(reading, frame, node.value);
+    const result = test(reading, frame, node, subject, read);
     const point = node.value.handoff;
     const event = eventAt(reading.body, point);
     const completed: borrow<Outcome | null> = outcomesAt(event, frame.contextAt(event)).completed;
@@ -426,7 +428,7 @@ function writeCast(
     const given = required(reading, frame, node.value);
     const moves = use !== null && is<MoveValue>(use.access) && selects(node.value);
     // What a loan shows stays with its owner. The value then gets a copy of the selected arm.
-    const shows = moves && deliveredRead(reading, node.value);
+    const shows = moves && deliveredRead(reading, frame, node.value);
     const leaves = moves && !shows;
     const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);
@@ -446,8 +448,7 @@ function writeCast(
             result = typedInput(frame, seen, expression.type, node.value.mode.owned(), visible);
         } else {
             const from = deliveredType(reading, node.value);
-            const constant = use !== null && lentConstant(reading, use, node);
-            const owned = leaves || (node.value.mode.owned() && !constant);
+            const owned = leaves || node.value.mode.owned();
             const loan =
                 !owned && !node.value.mode.mutable() && reading.program.types.kind(expression.type).same(kindUnion);
             const operand = loan ? readInput(reading, frame, node.value, value) : value;
@@ -674,7 +675,8 @@ function writeCoalesce(
     const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
     const needsPayload = payload !== null && !target.same(type);
-    const transfer = ownedLeft && !deliveredRead(reading, node.left) && (!hasFallback || node.fallback.mode.owned());
+    const transfer =
+        ownedLeft && !deliveredRead(reading, frame, node.left) && (!hasFallback || node.fallback.mode.owned());
     let inner = value;
     if (transfer) {
         if (kept && source !== null) {
@@ -689,7 +691,7 @@ function writeCoalesce(
     } else if (payload !== null && needsPayload) {
         inner = shown(frame.link.tree, value, "value");
         const arm = loanForm(reading.program, payload, false);
-        if (deliveredRead(reading, node.left) && !arm.whole) {
+        if (deliveredRead(reading, frame, node.left) && !arm.whole) {
             inner = load(frame.link.tree, inner, false);
         }
         if (hasFallback && node.fallback.mode.owned() && !plainType(reading.program, payload)) {

@@ -33,7 +33,7 @@ import {
 } from "@core/bodies/expressions";
 import { Callable, type Invocation, type Storage, type Target } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
-import { kindAbsence, kindUnion, kindArray, kindList, kindString } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { copiedArm, lentValue } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -332,7 +332,7 @@ export function readCarrier(reading: Reading, use: Use): boolean {
         return !mode.owned() && !mode.mutable();
     }
     if (is<Cast<Use>>(kind)) {
-        return (!kind.value.mode.owned() && !kind.value.mode.mutable()) || lentConstant(reading, use, kind);
+        return !kind.value.mode.owned() && !kind.value.mode.mutable();
     }
     if (is<Conditional<Use>>(kind)) {
         return !kind.yes.mode.owned() && !kind.yes.mode.mutable();
@@ -360,19 +360,6 @@ export function readCarrier(reading: Reading, use: Use): boolean {
         }
     }
     return false;
-}
-
-// A text constant that becomes a union only for a reader. It has a place of its own, so the loan is made directly.
-export function lentConstant(reading: Reading, use: Use, node: Cast<Use>): boolean {
-    const saved = use.save;
-    const given = reading.body.expression(node.value.expression);
-    return (
-        is<Literal>(given.kind) &&
-        reading.program.types.kind(given.type).same(kindString) &&
-        reading.program.types.kind(reading.body.expression(use.expression).type).same(kindUnion) &&
-        (is<Lend>(use.access) || is<SelectOnly>(use.access)) &&
-        (saved === null || !reading.body.binding(saved).mode.owned())
-    );
 }
 
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
@@ -445,6 +432,18 @@ function fixedOperand(reading: Reading, frame: Frame, use: Use, id: BindingRef):
     );
 }
 
+// The loan of the union shows the constant itself. An owned union would copy it.
+export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
+    const given = reading.body.expression(use.expression).type;
+    const type = reading.body.binding(id).type;
+    return (
+        reading.program.types.kind(type).same(kindUnion) &&
+        !type.same(given) &&
+        !loanForm(reading.program, given, false).whole &&
+        fixedOperand(reading, frame, use, id)
+    );
+}
+
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -455,6 +454,13 @@ export function savedOperand(
     if (stableScalar(reading, frame, use, id, value)) {
         frame.bind(id, value);
         return value;
+    }
+    if (lentConstant(reading, frame, use, id)) {
+        const given = reading.body.expression(use.expression).type;
+        const loan = typedInput(frame, given, reading.body.binding(id).type, false, value);
+        frame.bind(id, loan);
+        frame.views.replace(id.position, 1);
+        return loan;
     }
     if (fixedOperand(reading, frame, use, id)) {
         frame.bind(id, value);
@@ -585,11 +591,11 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
     return savedType(reading, use) ?? reading.body.expression(use.expression).type;
 }
 
-export function deliveredRead(reading: Reading, use: Use): boolean {
+export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     const saved = use.save;
     if (saved !== null) {
         const mode = reading.body.binding(saved).mode;
-        return !mode.owned() && !mode.mutable();
+        return (!mode.owned() && !mode.mutable()) || frame.views.at(saved.position) !== 0;
     }
     const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
     const owner = original ? backingOwner(reading, use) : null;
@@ -601,7 +607,7 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
 
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const source = deliveredType(reading, use);
-    if (!reading.program.types.kind(source).same(kindUnion) || deliveredRead(reading, use)) {
+    if (!reading.program.types.kind(source).same(kindUnion) || deliveredRead(reading, frame, use)) {
         return value;
     }
     const form = loanForm(reading.program, source, false);
@@ -653,7 +659,7 @@ export function presentCompare(
         arm === null ||
         (!fixed && onlyArm(reading.program, operand.type) !== null) ||
         reading.program.types.kind(operand.type).same(kindAbsence) ||
-        !deliveredRead(reading, node.left) ||
+        !deliveredRead(reading, frame, node.left) ||
         loanForm(reading.program, arm, false).whole
     ) {
         return null;
