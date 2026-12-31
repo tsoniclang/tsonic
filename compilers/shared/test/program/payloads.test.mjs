@@ -73,6 +73,52 @@ test("a pending call needs an owner while another task runs", () => {
     );
 });
 
+function diagnosticsOf(text) {
+    const result = api.checkSource(
+        build(api, projectOf({ library: true, source: text, ambient: { app: ["lang:all"] } })),
+    );
+    return [...result.diagnostics].map(row => row.code);
+}
+
+test("a return, break or continue cannot leave a finally block", () => {
+    for (const source of [
+        "export function run(): int32 { try { return 1; } finally { return 2; } }",
+        "export function run(n: int32): void { while (n > 0) { try {} finally { break; } } }",
+        "export function run(n: int32): void { let i = n; while (i > 0) { i -= 1; try {} finally { continue; } } }",
+        "export function run(): void { try {} finally { if (false) return; } }",
+        "export function run(n: int32): void { try {} finally { while (n > 0) { try {} finally { break; } } } }",
+        "export function run(n: int32): void { outer: while (n > 0) { try {} finally { break outer; } } }",
+    ]) {
+        assert.deepEqual(diagnosticsOf(source), ["FINALLY01"], source);
+    }
+    const accepted = `
+        export function local(n: int32): int32 {
+            let total = 0;
+            try { if (n < 0) return -1; }
+            finally {
+                const add = (value: int32): int32 => { if (value > 4) return value; return value + 1; };
+                total = add(total);
+                outer: while (total < n) {
+                    for (let i = 0; i < 3; i += 1) {
+                        if (i === 1) continue;
+                        if (i === 2) break outer;
+                        total += 1;
+                    }
+                    break;
+                }
+            }
+            return total;
+        }
+        export function* stream(): Sequence<int32> {
+            try { yield 1; throw new Error("x"); } catch { yield 2; } finally {}
+        }
+        export function fails(): int32 {
+            try { return 1; } finally { throw new Error("end"); }
+        }
+    `;
+    assert.deepEqual(diagnosticsOf(accepted), []);
+});
+
 test("a finalizer that throws displaces the saved return", () => {
     const prefix = "export function run(): int32 { try { return 1; } finally { ";
     assert.equal(read(prefix + "const n: int32 = 2; } }", api.deliveryTrace), "return ");

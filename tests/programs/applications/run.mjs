@@ -33,6 +33,10 @@ export const applicationRules = new Map([
         [
             "loans/origins/remaining-places:guard-with-a-private-permit",
             "loans/origins/remaining-places:extract-from-guarded-class",
+            "loans/origins/remaining-places:interior-closed-number",
+            "loans/origins/remaining-places:interior-remove-stored",
+            "loans/origins/remaining-places:interior-class-exclusive",
+            "loans/origins/remaining-places:class-direct-assign-long",
         ],
     ],
     ["primes", ["modules/projects/entries:private-helper-before-main"]],

@@ -31,7 +31,8 @@ export function appendRow<Value>(list: mut<List<Value>>, item: owned<Value>): vo
 export function exchangeRow<Value>(list: mut<List<Value>>, position: uint32, item: owned<Value>): origins<Value, list> {
     const last = list.rows.len();
     if (position >= last) {
-        const _unused: Value[] = [move(item)];
+        let unused: Value[] = [move(item)];
+        unused.clear();
         throw new Error("Invalid list position");
     }
     list.rows.push(move(item));
@@ -41,7 +42,8 @@ export function exchangeRow<Value>(list: mut<List<Value>>, position: uint32, ite
 
 // The old row is released with a list of its own: an element of a list needs nobody who finishes it, and a `Value` alone could.
 export function replaceRow<Value>(list: mut<List<Value>>, position: uint32, item: owned<Value>): void {
-    const _old: Value[] = [exchangeRow(list, position, move(item))];
+    let old: Value[] = [exchangeRow(list, position, move(item))];
+    old.clear();
 }
 
 export function swapRows<Value>(list: mut<List<Value>>, first: uint32, second: uint32): void {

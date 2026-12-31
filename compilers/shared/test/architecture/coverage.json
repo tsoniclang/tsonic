@@ -660,6 +660,7 @@
         "compilers/shared/test/cases/generated/combinations.mjs",
         "compilers/shared/test/cases/generated/conditions.mjs",
         "compilers/shared/test/cases/generated/constants.mjs",
+        "compilers/shared/test/cases/generated/finalizers.mjs",
         "compilers/shared/test/cases/generated/forms/bodies.mjs",
         "compilers/shared/test/cases/generated/forms/programs.mjs",
         "compilers/shared/test/cases/generated/forms/values.mjs",

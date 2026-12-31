@@ -10,6 +10,10 @@ import { LoanNodes } from "./nodes.js";
 import { scanLoans } from "./scan.js";
 import type { LoanEdge, LoanTable } from "./table.js";
 import type { Program } from "../rows/program.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import type { PlaceId } from "../../core/storage/place.js";
+export { type LentField } from "./place.js";
+import { type LentField, LoanPlaces } from "./place.js";
 
 export class LoanScope {
     readonly bodies: borrow<BodyList, bodies>;
@@ -47,6 +51,12 @@ export class LoanFlow {
         this.backward = move(backward);
         this.table = move(table);
         this.nodes = move(nodes);
+    }
+
+    // Keep the walk over projections inside the module that owns loan places.
+    terminalField(program: Program, body: uint32, rows: BodyRows, place: PlaceId): LentField | null {
+        const places = new LoanPlaces(program, this.nodes, rows, body);
+        return places.terminalField(place);
     }
 
     // Something puts another value in the place of everything that the loan of the node refers to.
