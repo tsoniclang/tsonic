@@ -14,7 +14,7 @@ import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Region, RegionId, Regions } from "../../flow/regions.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
 import type { Ledger } from "./access.js";
@@ -392,20 +392,67 @@ class Query {
     }
 }
 
-// A read can already have separated this installation. A different
-// installation of the same slot must supply its own boundary.
-function supplied(holder: Holder, cuts: Arena<FieldCut>, prior: Before, field: uint32): boolean {
+// A read confined to one arm does not supply the common end. The
+// boundary must be on every incoming path of this installation.
+function supplied(
+    holder: Holder,
+    cuts: Arena<FieldCut>,
+    end: EndPoint,
+    field: uint32,
+    reports: mut<Reports>,
+    site: Span,
+): boolean {
     for (let i: uint32 = 0; i < cuts.count(); i += 1) {
         const cut = cuts.at(new Id<FieldCut>(i));
-        if (
-            cut.root.same(holder.root) &&
-            cut.field.position === field &&
-            prior.operations.lookup(cut.boundary.position, 0) !== null
-        ) {
-            return true;
+        if (cut.field.position === field) {
+            const path = new Before(holder, end, cut.boundary, reports, site);
+            if (path.dominates() || reports.stopped()) {
+                return true;
+            }
         }
     }
     return false;
+}
+
+// A safe common cut already lists every read it dominates. Publish it
+// instead of extracting the field again along a narrower continuation.
+// All proposals here belong to this holder. A new installation stops Before.
+function publish(
+    ledger: Ledger,
+    holder: Holder,
+    proposals: mut<Arena<FieldCut>>,
+    cuts: mut<Arena<FieldCut>>,
+    reports: mut<Reports>,
+): void {
+    let nested = zeros(proposals.count());
+    for (let i: uint32 = 0; i < proposals.count(); i += 1) {
+        const cut = proposals.at(new Id<FieldCut>(i));
+        for (let j: uint32 = 0; j < proposals.count(); j += 1) {
+            const other = proposals.at(new Id<FieldCut>(j));
+            if (i === j || cut.field.position !== other.field.position) {
+                continue;
+            }
+            const site = ledger.evidence.place(ledger.body.row(cut.boundary).origin);
+            const path = new Before(holder, cut.boundary, other.boundary, reports, site);
+            if (reports.stopped()) {
+                return;
+            }
+            if (path.dominates()) {
+                nested.replace(i, 1);
+                break;
+            }
+        }
+    }
+    let kept = createList<FieldCut>();
+    while (proposals.count() !== 0) {
+        const cut = proposals.pop();
+        if (nested.at(proposals.count()) === 0) {
+            appendRow(kept, move(cut));
+        }
+    }
+    while (rowCount(kept) !== 0) {
+        cuts.add(popRow(kept));
+    }
 }
 
 function releaseFields(ledger: Ledger, holder: Holder, cuts: mut<Arena<FieldCut>>, reports: mut<Reports>): void {
@@ -448,7 +495,7 @@ function releaseFields(ledger: Ledger, holder: Holder, cuts: mut<Arena<FieldCut>
             if (
                 !field.content.owned() ||
                 ledger.evidence.duty(field.type).same(dutyNothing) ||
-                supplied(holder, cuts, prior, j)
+                supplied(holder, cuts, end, j, reports, site)
             ) {
                 continue;
             }
@@ -519,10 +566,12 @@ export function separateFields(ledger: Ledger, journal: mut<Journal>, reports: m
             continue;
         }
         const holder = new Holder(ledger, root);
-        if (!solve(ledger, holder, cuts, journal, reports)) {
+        let proposals = new Arena<FieldCut>();
+        if (!solve(ledger, holder, proposals, journal, reports)) {
             return null;
         }
-        releaseFields(ledger, holder, cuts, reports);
+        releaseFields(ledger, holder, proposals, reports);
+        publish(ledger, holder, proposals, cuts, reports);
         if (reports.stopped()) {
             return null;
         }

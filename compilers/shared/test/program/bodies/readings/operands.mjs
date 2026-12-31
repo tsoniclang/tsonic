@@ -277,6 +277,10 @@ export function separatedEnds(api) {
                     this.data = [4, 5];
                     this.other = [6];
                 }
+                follow(this: mut<Holder>, flag: boolean): boolean {
+                    if (this.slot < 0) throw new Error("before branch");
+                    return flag;
+                }
                 bump(this: mut<Holder>): void { this.slot += 1; }
             }
             function consume(h: owned<Holder>): void {}
@@ -305,6 +309,22 @@ export function separatedEnds(api) {
             events[0].separations.map(p => p.path[0].value.index),
             [2, 3],
             code,
+        );
+    }
+    for (const branch of ["skip", "!skip", "holder.follow(skip)"]) {
+        const joined = rows(`
+            let seen: int32 = 0;
+            if (${branch}) {
+                value += 1;
+                seen = holder.data[0];
+            }
+            return seen;
+        `);
+        assert.equal(joined.length, 1, branch);
+        assert.equal(joined[0].releaseFrom, 1);
+        assert.deepEqual(
+            joined[0].separations.map(p => p.path[0].value.index),
+            [2, 3],
         );
     }
     const replaced = rows(`
