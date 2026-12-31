@@ -447,10 +447,7 @@ export function pick(k: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(
-        body,
-        /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if crate::\w+::later\(k\)\? \{\s*value = 42i32;/,
-    );
+    assert.match(body, /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if later\(k\)\? \{\s*value = 42i32;/);
     runClient(
         project,
         `

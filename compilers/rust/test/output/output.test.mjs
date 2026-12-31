@@ -120,8 +120,8 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /fn release\(mut self\)/);
-    assert.match(code, /Err\(ts0_error\) => \{\s*tsonic_runtime::Release::release\([^;]*\);\s*return Err\(ts0_error\)/);
-    assert.match(code, /tsonic_runtime::Release::release\([^;]*\);\s*return Ok/);
+    assert.match(code, /Err\(ts0_error\) => \{\s*Release::release\([^;]*\);\s*return Err\(ts0_error\)/);
+    assert.match(code, /Release::release\([^;]*\);\s*return Ok/);
 });
 
 test("a single complete leaf hook runs by Drop on both returns", () => {
@@ -207,7 +207,7 @@ test("a finalizer runs once before returning or propagating an error", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/tsonic_runtime::list::add\(/g)?.length, 1);
+    assert.equal(code.match(/\badd\(/g)?.length, 1);
     checkClient(
         project,
         `let mut log = Vec::new();
@@ -320,8 +320,8 @@ test("one split supplies two slice variables", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/slice::split\(/g)?.length, 1);
-    assert.match(code, /let \(first, last\) = tsonic_runtime::slice::split\(&pages, at, /);
+    assert.equal(code.match(/\bsplit\(/g)?.length, 1);
+    assert.match(code, /let \(first, last\) = split\(&pages, at, /);
 });
 
 test("a found position is kept and slices the text", () => {
@@ -442,7 +442,7 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::started(", "tsonic_driver::detach(", ".wait()"].map(s => code.indexOf(s));
+    const calls = ["started(", "detach(", ".wait()"].map(s => code.indexOf(s));
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
@@ -490,7 +490,7 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         const { project, diagnostic } = emit(source, false, testBuild);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\bcheck\(/g)?.length, testBuild ? 2 : 1);
         assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
         assert.equal(text.match(/ as usize\]/g)?.length, 2);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);

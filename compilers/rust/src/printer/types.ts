@@ -261,7 +261,9 @@ function environmentBound(out: mut<Writer>, form: ArrowForm): void {
     const executor = form.executor;
     if (form.recursive) {
         const queue = queueName(form.group);
-        out.text(executor === null ? "E: tsonic_runtime::Step<" : "E: for<'ctx> tsonic_runtime::Step<");
+        out.text(executor === null ? "E: " : "E: for<'ctx> ");
+        out.path("tsonic_runtime::Step");
+        out.text("<");
         out.text(queue);
         if (executor !== null) {
             out.text(concat(", &'ctx ", executor));
@@ -270,9 +272,9 @@ function environmentBound(out: mut<Writer>, form: ArrowForm): void {
         return;
     }
     out.text("E: ");
-    out.path("tsonic_runtime::TryRelease");
+    out.path(executor === null ? "tsonic_runtime::TryRelease" : "tsonic_runtime::TryReleaseWith");
     if (executor !== null) {
-        out.text(concat("With<", concat(executor, ">")));
+        out.text(concat("<", concat(executor, ">")));
     }
 }
 
@@ -393,8 +395,12 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
 function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     const form = item.entry.form;
     out.text(concat(" if let Self::", item.name));
-    out.text(form.recursive ? "(e) = value { return tsonic_runtime::Step::step(" : "(e) = self { return ");
-    if (!form.recursive) {
+    if (form.recursive) {
+        out.text("(e) = value { return ");
+        out.path("tsonic_runtime::Step::step");
+        out.text("(");
+    } else {
+        out.text("(e) = self { return ");
         endCall(out, true, form.executor !== null);
     }
     out.text(item.local ? "e" : "*e");
@@ -724,7 +730,13 @@ export function jobCall(out: mut<Writer>, row: JobValue): void {
         const call = row.form.pointer ? "job()" : "job.call()";
         out.text(row.form.plain ? concat("{ ", concat(call, "; Ok(()) }")) : call);
     }
-    out.text(row.form.pointer ? ", |_| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
+    if (row.form.pointer) {
+        out.text(", |_| Ok(()))");
+    } else {
+        out.text(", ");
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text(")");
+    }
 }
 
 export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
@@ -733,7 +745,13 @@ export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured |
     out.path(row.path);
     out.text(capture === null ? "()" : "(environment)");
     closeCall(out, row.effect, null);
-    out.text(capture === null ? ", |()| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
+    if (capture === null) {
+        out.text(", |()| Ok(()))");
+    } else {
+        out.text(", ");
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text(")");
+    }
 }
 
 function adapterInputs(out: mut<Writer>, row: FunctionValue): void {
@@ -852,8 +870,12 @@ function releaseArgument(out: mut<Writer>, release: uint32, executor: string | n
     } else if (release === 2) {
         out.text(", ");
         out.path("tsonic_runtime::TryRelease::try_release");
+    } else if (release === 1) {
+        out.text(", |value| { ");
+        out.path("tsonic_runtime::Release::release");
+        out.text("(value); Ok(()) }");
     } else {
-        out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+        out.text(", |_| Ok(())");
     }
 }
 

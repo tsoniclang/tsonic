@@ -131,7 +131,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
     if (structure === null) {
         out.text("[");
     } else {
-        out.text(structure);
+        out.path(structure);
         out.text(" { ");
     }
     for (let i: uint32 = 0; i < row.named.count; i += 1) {

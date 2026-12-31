@@ -48,7 +48,7 @@ const row: int32[] = [4, 6, 8];
 export function pair(i: uint32, j: uint32): int32 { return row[i] + row[j]; }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.equal(text.match(/static VALUE_\d+: std::sync::LazyLock/g)?.length, 1);
+    assert.equal(text.match(/static VALUE_\d+: LazyLock/g)?.length, 1);
     assert.equal(text.match(/vec!\[/g)?.length, 1);
     assert.match(text, /\(\*VALUE_\d+\)/);
 });
@@ -84,10 +84,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
-    assert.match(
-        text,
-        /Some\(crate::tsonic_types::Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => crate::tsonic_types::Union_/,
-    );
+    assert.match(text, /Some\(Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => Union_/);
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -113,7 +110,7 @@ export function read(): string { return identity("alive"); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /static VALUE_\d+: Text =/);
-    assert.match(text, /self::VALUE_\d+\b/);
+    assert.match(text, /identity\(&VALUE_\d+\)/);
 });
 
 test("a library async entry without a suspension needs no ambient loop", () => {
@@ -164,7 +161,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
     assert.equal(diagnostic, null);
     assert.match(
         project.files.find(file => file.path === "app/main.rs").text,
-        /ts0_stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/,
+        /ts0_stride: .*size_of::<\(Empty<i32>,\)>/,
     );
 });
 
@@ -330,7 +327,7 @@ export function main(): Task<void> { return work(); }`,
     );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
-    assert.match(text, /start::plain\(\|\| \{ ts0_95_::start\(\) \}\)/);
+    assert.match(text, /\bplain\(\|\| \{ ts0_95_::start\(\) \}\)/);
     const [, language] = text.match(/#\[path = "([^"]+)"\] mod language;/);
     assert.match(project.files.find(file => file.path === language).text, /crate::main::main\(\)/);
 });
@@ -449,8 +446,8 @@ export function answer(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.ok(text.includes('tsonic_runtime::literal_failure!(tsonic_runtime::Text::literal("stop")'));
-    assert.match(text, /Result<core::convert::Infallible, tsonic_runtime::Failure>/);
+    assert.ok(text.includes('literal_failure!(Text::literal("stop")'));
+    assert.match(text, /Result<Infallible, Failure>/);
     runClient(project, "fn main() { assert_eq!(library::answer(), 42); }");
 });
 
@@ -577,7 +574,7 @@ export async function run(): Task<int32> {
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(text, /task::ready/);
-    assert.equal(text.match(/task::started\(crate::main::one\(\)/g)?.length, 2, text);
+    assert.equal(text.match(/\bstarted\(one\(\)/g)?.length, 2, text);
     runClient(
         project,
         `
@@ -663,7 +660,7 @@ export function run(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /fn invoke\(k: &\s*crate::tsonic_types::Function_\d+<'_>\)/);
+    assert.match(text, /fn invoke\(k: &\s*Function_\d+<'_>\)/);
 });
 
 test("an owned input may be refilled with a different source lifetime", () => {

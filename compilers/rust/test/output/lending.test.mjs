@@ -54,7 +54,7 @@ export function run(a: A, x: A | B): boolean {
 }`);
     // Only the last argument is adjacent to the call. The first remains
     // an independently evaluated input.
-    assert.match(text, /::equal\(a, [^\n]*payload/);
+    assert.match(text, /\bequal\(a, [^\n]*payload/);
     assert.doesNotMatch(text, /Clone::clone[^\n]*payload/);
 });
 
@@ -115,10 +115,10 @@ test("fixed projections and slices use the original indexed place and check each
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
         if (type === "Slice<int32>") {
-            assert.deepEqual(text.match(/slice::check|\[1u32 as usize\]/g), [
-                "slice::check",
+            assert.deepEqual(text.match(/\bcheck(?=\()|\[1u32 as usize\]/g), [
+                "check",
                 "[1u32 as usize]",
-                "slice::check",
+                "check",
                 "[1u32 as usize]",
             ]);
             assert.doesNotMatch(text, /\.get(_mut)?\(/);
@@ -202,8 +202,8 @@ export function run(i: uint32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    const check = text.indexOf("slice::check(");
-    const call = text.indexOf("::rhs(", check);
+    const check = text.indexOf("check(");
+    const call = text.indexOf("rhs(", check);
     const store = text.indexOf(" as usize] = ", call);
     assert.ok(check >= 0 && check < call && call < store, text);
 });
@@ -382,10 +382,7 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         const text = project.files.find(file => file.path === "app/main.rs").text;
         assert.equal(/Clone::clone/.test(text), kept, text);
         if (kept) {
-            assert.match(
-                text,
-                /let (\w+) = core::clone::Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*crate::main::measure\(\2\)\s*\}/,
-            );
+            assert.match(text, /let (\w+) = Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*measure\(\2\)\s*\}/);
         } else {
             assert.match(text, /\bmeasure\(Some\(&x\)\)/);
         }
@@ -410,7 +407,7 @@ export function twice(s: string): string { let result = s; ${update}; return res
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         if (update === "result += result") {
-            const snapshot = text.match(/let (\w+) = core::clone::Clone::clone\(&result\);/);
+            const snapshot = text.match(/let (\w+) = Clone::clone\(&result\);/);
             assert.ok(snapshot, text);
             assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
         } else {
@@ -432,7 +429,7 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    const loaded = [...text.matchAll(/(\w+) = crate::main::load\((\d+)i32\)/g)];
+    const loaded = [...text.matchAll(/(\w+) = load\((\d+)i32\)/g)];
     assert.deepEqual(
         loaded.map(match => match[2]),
         ["1", "2", "3"],
@@ -614,7 +611,7 @@ test("a borrowed replacement saves the destination and input until Install", () 
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path === "app/main.rs").text;
     // The new value is complete before the old one leaves the place, and the old one is released once.
-    assert.match(body, /(\w+) = [^;]+;\s*\{ let _released = std::mem::replace\(&mut \*r, \1\); \};/);
+    assert.match(body, /(\w+) = [^;]+;\s*\{ let _released = replace\(&mut \*r, \1\); \};/);
 });
 
 test("a field behind a loan keeps the store when its old value needs no end", () => {

@@ -440,7 +440,12 @@ export class MachinePrinter {
                 ioConstructor(out);
             } else {
                 const value = tree.expressionAt(tree.expressions.item(row.inputs, 0));
-                out.text(is<TextValue>(value) ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new");
+                if (is<TextValue>(value)) {
+                    out.path("tsonic_runtime::literal_failure");
+                    out.text("!");
+                } else {
+                    out.path("tsonic_runtime::Failure::new");
+                }
             }
             return this.argumentsTo(out, tree, row, true);
         }

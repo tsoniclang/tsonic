@@ -659,7 +659,13 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
 function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
     const prefix = out.inPrefix;
     const ready = out.inReady;
-    out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : ready ? "break 'ready " : "return ");
+    if (prefix) {
+        out.text("break 'prefix ");
+        out.path("core::ops::ControlFlow::Break");
+        out.text("(");
+    } else {
+        out.text(ready ? "break 'ready " : "return ");
+    }
     out.path("tsonic_runtime::task::Delivery");
     out.text("::");
     if (row.closed) {

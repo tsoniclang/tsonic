@@ -552,7 +552,12 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     }
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
-    out.text(form.mixed ? "job(false)?;" : "tsonic_runtime::TryRelease::try_release(job)?;");
+    if (form.mixed) {
+        out.text("job(false)?;");
+    } else {
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text("(job)?;");
+    }
     out.text(" Err(error) } } }");
 }
 
@@ -673,13 +678,13 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
             } else if (action === "scalar") {
                 out.text("*payload");
             } else {
-                out.text(action);
+                out.path(action);
                 out.text("::Object(&**payload)");
             }
             out.text("; ");
         }
         if (mapping.source.path === "" && mapping.target.path !== "") {
-            out.text(mapping.target.path);
+            out.path(mapping.target.path);
         } else {
             pattern(out, mapping.target, true);
         }
@@ -695,7 +700,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 }
 // The environment moves exactly once, into the invocation or into its checked end.
 function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
-    out.text(row.alias);
+    out.path(row.alias);
     out.text("::Independent({ ");
     if (capture !== null) {
         out.text("let environment = ");
@@ -746,7 +751,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.path(row.path);
         return out.text(capture === null ? "()" : "(&environment) }");
     }
-    out.text(row.alias);
+    out.path(row.alias);
     if (capture === null) {
         out.text("::Plain(");
         functionItem(out, row);
@@ -975,7 +980,9 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
         out.path("std::process::abort");
         out.text("())");
     }
-    out.text('); core::fmt::Write::write_fmt(&mut ts0_text, format_args!("');
+    out.text("); ");
+    out.path("core::fmt::Write::write_fmt");
+    out.text('(&mut ts0_text, format_args!("');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         out.text("{}");
     }

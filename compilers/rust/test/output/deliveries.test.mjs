@@ -160,7 +160,7 @@ export function main(): void {
     if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
 }`);
     assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
-    assert.match(code, /let f = [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\);/);
+    assert.match(code, /let f = [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\);/);
     assert.match(code, /\bf\.call\(\)/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /function::Code|\.environment\(\)|\*mut Captures|spacecapture/);
@@ -172,7 +172,7 @@ test("an owned read capture uses a typed receiver after leaving its maker", () =
 function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
 function apply(f: owned<() => int32>): int32 { return f(); }
 export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
-    assert.match(code, /\n    [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\)\n\}/);
+    assert.match(code, /\n    [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\)\n\}/);
     assert.match(code, /environment: & [\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
@@ -186,7 +186,7 @@ export function main(): void {
     let next = move((): int32 => { n += 1; return n; });
     if (next() !== 1 || next() !== 2) throw new Error("counter");
 }`);
-    assert.match(code, /let mut next = [\w:]+::Captures\d+ \{ field0: n \};/);
+    assert.match(code, /let mut next = Captures\d+ \{ field0: n \};/);
     assert.match(code, /environment: &mut [\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     run(project);

@@ -184,6 +184,16 @@ export class Parts {
     }
 
     path(this: mut<Parts>, path: string): void {
+        const parameters = findUnits(path, "::<", 0);
+        if (parameters !== null) {
+            const owner = sliceUnits(path, 0, parameters);
+            const argumentsText = sliceUnits(path, parameters, unitLength(path));
+            if (owner !== null && argumentsText !== null) {
+                this.path(owner);
+                this.text(argumentsText);
+                return;
+            }
+        }
         if (findUnits(path, "<", 0) !== null || findUnits(path, " ", 0) !== null || findUnits(path, "(", 0) !== null) {
             this.text(path);
             return;

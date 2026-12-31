@@ -280,7 +280,7 @@ export function main(): void {
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
     assert.match(body, /let part_\d+: i32;\s*let part_\d+: i32;/);
-    assert.match(body, /let mut ([a-zA-Z_]\w*): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
+    assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });

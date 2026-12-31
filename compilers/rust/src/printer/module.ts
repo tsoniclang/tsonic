@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import type { Binding } from "../tree/binding.js";
 import { Parts } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "./files.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -504,9 +506,10 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     const header = out.finish();
     out.parts = new Parts();
     for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
-        const bindingRow = tree.bindings.row(i);
-        const local = bindingRow.local;
-        out.parts.shadow(local !== null && local.authored ? local.word : bindingRow.spelling);
+        const id = new Id<Binding>(i);
+        if (!tree.inlined(id) && !tree.unusedPart(id)) {
+            out.parts.shadow(binding(tree, id));
+        }
     }
     queues(out, tree);
     const calls = tree.driver;
@@ -770,21 +773,24 @@ function waitingEntry(out: mut<Writer>, tree: Tree, item: Export, release: uint3
     out.text("(end) => ");
     out.path("tsonic_runtime::task::Delivery::Closed");
     out.text("(end) } }, ");
-    out.text(release === 3 ? "tsonic_runtime::OwnedWith::release) }" : "tsonic_runtime::Owned::release) }");
+    out.path(release === 3 ? "tsonic_runtime::OwnedWith::release" : "tsonic_runtime::Owned::release");
+    out.text(") }");
 }
 
 function ownedResult(out: mut<Writer>, release: uint32, executor: string): void {
     if (release === 3) {
-        out.text(concat("tsonic_runtime::OwnedWith::new(result, ", concat(executor, ")")));
+        out.path("tsonic_runtime::OwnedWith::new");
+        out.text(concat("(result, ", concat(executor, ")")));
     } else if (release === 2) {
         out.path("tsonic_runtime::Owned::new");
         out.text("(result, ");
         out.path("tsonic_runtime::TryRelease::try_release");
         out.text(")");
     } else if (release === 1) {
-        out.text(
-            "tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); ::core::result::Result::Ok(()) })",
-        );
+        out.path("tsonic_runtime::Owned::new");
+        out.text("(result, |value| { ");
+        out.path("tsonic_runtime::Release::release");
+        out.text("(value); ::core::result::Result::Ok(()) })");
     } else {
         out.text("result");
     }
@@ -875,7 +881,13 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
         out.text("<");
     }
     printType(out, tree, row.type);
-    out.text(row.lazy ? "> = std::sync::LazyLock::new(|| " : " = ");
+    if (row.lazy) {
+        out.text("> = ");
+        out.path("std::sync::LazyLock::new");
+        out.text("(|| ");
+    } else {
+        out.text(" = ");
+    }
     expression(out, tree, row.value);
     out.text(row.lazy ? ");" : ";");
 }
