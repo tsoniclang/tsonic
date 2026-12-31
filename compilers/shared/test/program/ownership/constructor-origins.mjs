@@ -137,12 +137,12 @@ export function checkConstructorOrigins(check, accepted) {
     test("a pooled loan of another field is not a loan of a guaranteed independent field", () => {
         const text = `type Read = () => string;
             class Pair {
-                readonly fixed: origins<Read, never>;
-                readonly other: origins<Read, other>;
+                fixed: origins<Read, never>;
+                other: origins<Read, other>;
                 constructor(other: owned<Read>) { this.fixed = () => "fixed"; this.other = move(other); }
             }
             export function take(items: mut<Pair[]>): origins<Read, never> {
-                const item = items.remove(0);
+                let item = items.remove(0);
                 return move(item.fixed);
             }`;
         source(text);
