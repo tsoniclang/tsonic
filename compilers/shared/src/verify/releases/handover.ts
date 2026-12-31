@@ -230,7 +230,7 @@ export class Handover {
         const root = ledger.rootOf(region);
         const slot: Slot = ledger.body.rows.slots.at(root);
         const role = slot.role;
-        let input: uint32 = 0;
+        let input: uint32;
         if (is<InputSlot>(role)) {
             input = role.position;
         } else if (is<CaptureSlot>(role)) {

@@ -221,7 +221,7 @@ export class Walk implements ImplicitlyCopyable {
         const item = action.item;
         const bound = action.bound;
         const local = rows.locals.at(item);
-        let value: Taken | null = null;
+        let value: Taken | null;
         if (bound === null) {
             value = this.step(frame, local.type);
         } else if (is<CursorCalls>(bound)) {

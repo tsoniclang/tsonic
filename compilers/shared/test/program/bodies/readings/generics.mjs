@@ -133,9 +133,9 @@ export function writtenDefinitions(api) {
     // An identical body from a different declaration can never join this group.
     assert.notEqual(base[leaves[0] + 1], base[unrelated[0] + 1]);
     assert.equal(split[unrelated[0] + 1], split[unrelated[1] + 1]);
-    // Unsupported control flow remains concrete even with identical writer keys.
-    assert.notEqual(base[branches[0] + 1], base[branches[1] + 1]);
-    assert.notEqual(split[branches[0] + 1], split[branches[1] + 1]);
+    // The branch compares fixed operands and has identical exits.
+    assert.equal(base[branches[0] + 1], base[branches[1] + 1]);
+    assert.equal(split[branches[0] + 1], split[branches[1] + 1]);
     const [a, b] = owners.map(t => base[0] + 1 + t);
     assert.equal(base[a], base[b]);
     const separated = api.writtenDefinitions(assembly, selected, owners[0], null);
@@ -146,6 +146,7 @@ export function writtenDefinitions(api) {
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
     listDefinitions(api);
     literalDefinitions(api);
+    checkedOperations(api);
 }
 
 // The list constructor has an installation and an implicit return. Its caller
@@ -214,5 +215,57 @@ function literalDefinitions(api) {
         assert.equal(pair.length, 2, name);
         const [a, b] = pair.map(body => groups[body.number + 1]);
         assert.equal(a === b, name !== "size", name);
+    }
+}
+
+// The failure path releases only the temporary list storage. The element
+// itself has no release duty. Keep checked arithmetic and both throw edges.
+function checkedOperations(api) {
+    const source = `
+        function pop<T>(rows: mut<T[]>): T {
+            const count = rows.len();
+            if (count === 0) throw new Error("empty");
+            return rows.remove(count - 1);
+        }
+        function exchange<T>(rows: mut<T[]>, index: uint32, item: owned<T>): origins<T, rows> {
+            const count = rows.len();
+            if (index >= count) {
+                let unused: T[] = [move(item)];
+                unused.clear();
+                throw new Error("index");
+            }
+            rows.push(move(item));
+            rows.swap(index, count);
+            return rows.remove(count);
+        }
+        function sum<T>(rows: T[], limit: uint32): uint32 {
+            let total: uint32 = 0;
+            for (let i: uint32 = 0; i < rows.len(); i += 1) {
+                if (i >= limit) break;
+                if (i === 1) continue;
+                total += i === 0 || i === 3 ? 2 : i;
+            }
+            return total;
+        }
+        export function run(a: mut<int32[]>, b: mut<boolean[]>): boolean {
+            const same = sum<int32>(a, 3) === sum<boolean>(b, 4);
+            const x = exchange<int32>(a, 0, 42);
+            const y = exchange<boolean>(b, 0, true);
+            return same && pop<int32>(a) === x && pop<boolean>(b) === y;
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    for (const name of ["pop", "exchange", "sum"]) {
+        const pair = rows.filter(b => b.definition.name === name);
+        assert.equal(pair.length, 2, name);
+        const [a, b] = pair.map(row => row.number);
+        assert.equal(groups[a + 1], groups[b + 1], name);
+        const split = api.writtenDefinitions(assembly, selected, null, b);
+        assert.notEqual(split[a + 1], split[b + 1], name);
     }
 }

@@ -1029,7 +1029,11 @@ export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
             }
             const one: borrow<Work> = l.work;
             const two: borrow<Work> = r.work;
-            if (!is<Install>(one) || !is<Install>(two) || one.entry.position !== two.entry.position) {
+            if (is<ReleaseStorage>(one)) {
+                if (!is<ReleaseStorage>(two) || one.binding.position !== two.binding.position) {
+                    return false;
+                }
+            } else if (!is<Install>(one) || !is<Install>(two) || one.entry.position !== two.entry.position) {
                 return false;
             }
         }

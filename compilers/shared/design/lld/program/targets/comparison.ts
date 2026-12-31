@@ -3,6 +3,16 @@
  * body. The source stamp supplies corresponding syntax and ordering. Require the same
  * selected storage, argument delivery, control outcomes and static dispatch under the
  * current partition. Reject missing correspondence, unsupported rows and hidden cleanup.
+ * Cover each selected kind by narrowing to a typed last case. A new variant must require
+ * a decision before this comparison compiles. Compare projection paths, construction
+ * parts, order of effects, arms and installations, narrowing witnesses, fixed numeric
+ * domains and checked operations. Preserve the selected action and memory orders.
+ * List operations take their element from the corresponding receiver. A resize with
+ * an implicit clone needs a call correspondence. Keep it concrete without one.
+ *
+ * A type test, cast or comparison must not turn a closed specialization into a generic
+ * capability. Keep runtime witnesses, delivery adapters, indirect or captured calls and
+ * resumption frames concrete when their original obligations cannot be reconstructed.
  * A changed operand save or a different exit is enough to retain a concrete copy.
  */
 import { design } from "../../design.js";

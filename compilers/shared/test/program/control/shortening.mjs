@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { compileEntries, readBody } from "../bodies.mjs";
 import assert from "node:assert/strict";
 import { readFileOfCases } from "../../cases/read.mjs";
-import { selection } from "../bodies/readings.mjs";
+import { checked, selection } from "../bodies/readings.mjs";
 import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
 
 async function example(api, name) {
@@ -230,6 +230,65 @@ export function selectionTests(client) {
         );
         const items = inspect("export function run(lines: int32[4], i: uint32): int32 {return lines[i];}");
         assert.deepEqual([...api.candidateNames(items.named("projection")[0].row)], ["+", "line", "+", "item"]);
+    });
+
+    test("qualifiers come from the selected owner, role, arm and destination", () => {
+        const api = client();
+        const inspect = source => {
+            const assembly = checked(api, { library: true, source });
+            const body = readBody(api, api.sample(assembly, "run"));
+            for (const { row } of body.named("projection")) {
+                assert.deepEqual([...api.projectedNames(assembly, body.sample, row)], [...api.candidateNames(row)]);
+            }
+            return body;
+        };
+        const items = inspect("export function run(lines:int32[4], i:uint32):int32 {return lines[i];}");
+        assert.equal(items.named("projection").length, 1);
+        const field = inspect("export function run(invoice: {amount:int32}):int32 {return invoice.amount;}");
+        assert.deepEqual(
+            [...api.candidateNames(field.named("projection")[0].row)],
+            ["+", "amount", "+", "invoice", "amount"],
+        );
+        const read = field.named("read")[0].row;
+        assert.deepEqual(
+            [...api.associatedNames(read)],
+            [
+                "savedInvoice",
+                "capturedInvoice",
+                "previousInvoice",
+                "nextInvoice",
+                "invoiceIndex",
+                "branch",
+                "invoiceValue",
+                "invoiceResult",
+                "invoiceArgument",
+                "invoiceReceiver",
+                "invoiceCapture",
+                "invoiceEnvironment",
+                "invoiceCallback",
+                "invoiceGroup",
+                "invoiceSequence",
+                "invoiceCondition",
+                "invoiceField",
+                "invoiceError",
+                "invoiceLive",
+            ],
+        );
+        const arms = inspect(
+            "class Meant {n: int32; constructor(){this.n=1;}} export function run(choice: Meant | boolean):int32 {if(is<Meant>(choice)) return choice.n; return 0;}",
+        );
+        assert.ok(arms.named("projection").some(({ row }) => row.suggestion === "meant"));
+        const optional = inspect(
+            "export function run(invoice: int32 | null):int32 {return invoice === null ? 0 : invoice;}",
+        );
+        assert.ok(optional.named("projection").some(({ row }) => row.suggestion === "invoice"));
+        const branch = inspect(
+            "function readSize():int32{return 1;} export function run(valid:boolean):int32 {const total = valid ? readSize() : 0; return total;}",
+        );
+        assert.deepEqual(
+            [...api.candidateNames(branch.named("call")[0].row)],
+            ["=", "total", "+", "size", "+", "read", "size", "result"],
+        );
     });
 
     test("a uint32 mask discharges only a proved fixed-array bound and keeps selector effects", () => {
