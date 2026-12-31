@@ -63,7 +63,7 @@ export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, 
     design();
 }
 
-/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. */
+/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. Both a native reference and a freshly borrowed text take the text extension path. Formatting is reserved for non-text operands. */
 export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
     design();
 }

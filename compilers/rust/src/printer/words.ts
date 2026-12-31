@@ -148,19 +148,28 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
         }
         return out.text("])");
     }
-    // A tuple fixes evaluation order before either sizing or formatting.
-    out.text("{ let ts0_parts = (");
+    // Evaluate argument expressions before introducing any formatter names.
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    out.text("let parts = (");
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
         const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
         render(out, tree, part.value);
-        out.text(",");
     }
-    out.text("); let mut ts0_text = String::with_capacity(0usize");
+    out.text(row.parts.count === 1 ? ",);" : ");");
+    out.line();
+    out.text("let capacity = 0usize");
+    out.depth += 1;
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+        out.line();
         out.text(".checked_add(");
         if (part.bound === 0) {
-            out.text("ts0_parts.");
+            out.text("parts.");
             out.text(decimal(i));
             out.text(".as_str().len()");
         } else {
@@ -170,18 +179,26 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
         out.path("std::process::abort");
         out.text("())");
     }
-    out.text("); ");
+    out.text(";");
+    out.depth -= 1;
+    out.line();
+    out.text("let mut output = String::with_capacity(capacity);");
+    out.line();
     out.path("core::fmt::Write::write_fmt");
-    out.text('(&mut ts0_text, format_args!("');
+    out.text('(&mut output, format_args!("');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
         out.text("{}");
     }
     out.text('"');
     for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text(", ts0_parts.");
+        out.text(", parts.");
         out.text(decimal(i));
     }
-    out.text(")).unwrap(); ");
+    out.text(")).unwrap();");
+    out.line();
     out.path("tsonic_runtime::Text::from");
-    out.text("(ts0_text) }");
+    out.text("(output)");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

@@ -105,11 +105,15 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return;
     }
     if (is<TailValue>(row)) {
-        out.text("{ ");
+        out.text("{");
+        out.depth += 1;
+        out.line();
         const blocks = out.blocks;
         blocks.sequence(out, tree, row.before);
         printExpression(out, tree, row.value, propagate);
-        out.text(" }");
+        out.depth -= 1;
+        out.line();
+        out.text("}");
         return;
     }
     if (is<Fallible>(row)) {

@@ -238,7 +238,7 @@ export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expressio
     let calls = new IdList<Expression>();
     for (let i: uint32 = 0; i < parts.count(); i += 1) {
         const part = parts.at(i);
-        const text = is<Address | TextValue>(frame.tree.expressionAt(part));
+        const text = frame.tree.isReference(part) || is<Address | TextValue>(frame.tree.expressionAt(part));
         let inputs = new IdList<Expression>();
         inputs.append(part);
         calls.append(

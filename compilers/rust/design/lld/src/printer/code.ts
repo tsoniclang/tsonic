@@ -17,7 +17,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
 /** [lld] Emit every Element as a safe Rust index with its saved selector converted to usize.
- * The language check was selected before printing. Never synthesize an unchecked access. */
+ * Indent the contents of a tail block at its actual expression depth. The language check was selected before printing. Never synthesize an unchecked access. */
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     design();
 }

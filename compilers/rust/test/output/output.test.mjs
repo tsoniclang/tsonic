@@ -244,7 +244,7 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /let pair = \[part, part_2\];/);
+    assert.match(code, /let pair = \[value, 4i32\];/);
     assert.match(code, /\[i32; 1024\]/);
     assert.match(code, /\[0i32; 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
@@ -523,7 +523,7 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /\bText::extend\(&mut \*s, &other\);/);
+    assert.match(code, /\bText::extend\(&mut \*s, other\);/);
     checkClient(
         project,
         `let mut s = Text::from("aλ");
@@ -632,7 +632,7 @@ test("local and field appends reuse the prefix across completion edges", () => {
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Text::extend\(&mut output, &piece\);/);
-    assert.match(code, /Text::extend\(&mut self\.output, &piece\);/);
+    assert.match(code, /Text::extend\(&mut output, piece\);/);
+    assert.match(code, /Text::extend\(&mut self\.output, piece\);/);
     assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
 });
