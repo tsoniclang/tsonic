@@ -1,11 +1,14 @@
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
+import type { Use } from "./events.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import type { SelectedKernels } from "../selection/demand.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
-import { Call as InvocationNode, Literal } from "../../../core/bodies/expressions.js";
+import { Call as InvocationNode, Literal, Read } from "../../../core/bodies/expressions.js";
 import { type Child } from "../../../core/bodies/links.js";
-import { ExpressionRef, Invoke, sameNode } from "../../../core/bodies/structure.js";
+import { ExpressionRef, Invoke, type Occurrence, sameNode } from "../../../core/bodies/structure.js";
 import {
     Call,
     EvaluationTarget,
@@ -18,8 +21,8 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleAcknowledged } from "../../../core/storage/origin.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
-import { type borrow, Error, is, move, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { PassingMode, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import type { StorageUses } from "../selection/storage.js";
@@ -285,4 +288,77 @@ export function invocation(
         effects.scopedWorker = view.selected.index.job(view.number, id);
     }
     return new Invocation(move(effects), move(target), view.domain, contract, device(view, id));
+}
+
+// A writer can emit a nested save before returning an inline expression.
+// In f().a() + g().b(), saving g() must not move it ahead of a().
+// Inspect only later subtrees. A save induced by ordering already has
+// a natural save in the same subtree, so the ordinary use is sufficient.
+export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: Use): boolean {
+    if (use.save !== null) {
+        return true;
+    }
+    const tree = view.code.body.structure();
+    const root = new ExpressionRef(tree.owner, use.expression.position);
+    const state = known.at(root.position);
+    if (state !== 0) {
+        return state === 2;
+    }
+    if (is<Read | Literal>(rowAt(tree.expressions, root.position).kind)) {
+        return false;
+    }
+    let pending = createList<ExpressionRef>();
+    appendRow(pending, root);
+    while (rowCount(pending) !== 0) {
+        const at = popRow(pending);
+        if (known.at(at.position) === 1) {
+            continue;
+        }
+        if (
+            known.at(at.position) === 2 ||
+            (at.position !== root.position && view.use(view.points.edge(at)).save !== null)
+        ) {
+            // The walk stops at its first save. Only ancestors on the
+            // current path can have an unfinished negative answer.
+            let current: Occurrence = at;
+            while (is<ExpressionRef>(current)) {
+                known.replace(current.position, 2);
+                if (current.position === root.position) {
+                    break;
+                }
+                current = view.points.parent(current);
+            }
+            return true;
+        }
+        known.replace(at.position, 1);
+        const row = rowAt(tree.expressions, at.position);
+        if (is<Read | Literal>(row.kind)) {
+            continue;
+        }
+        const inputs = expressionInputs(row);
+        for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+            appendRow(pending, rowAt(inputs, i).expression);
+        }
+    }
+    return false;
+}
+
+// Work backwards only to decide which earlier evaluations precede a
+// saved observation. Hand the original order to every target.
+export function strictOperands(view: Observations, known: mut<Uint32Vector>, children: List<Child>): List<Use> | null {
+    let pending = createList<Use>();
+    let saved = false;
+    for (let i = rowCount(children); i !== 0; i -= 1) {
+        const item = view.ordered(rowAt(children, i - 1), saved);
+        if (item === null) {
+            return null;
+        }
+        saved = saved || (i > 1 && savesWithin(view, known, item));
+        appendRow(pending, move(item));
+    }
+    let result = createList<Use>();
+    while (rowCount(pending) !== 0) {
+        appendRow(result, popRow(pending));
+    }
+    return move(result);
 }

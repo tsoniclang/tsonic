@@ -1,10 +1,15 @@
 /** [lld]
  * Expose the chosen bounded entry only at its original external call.
- * Owns: Resolve one verified call into its selected invocation and callback suppliers.
+ * Owns: Strict operand order and resolution of a verified call into its selected invocation and callback suppliers.
  * Excludes: Selecting the reachable bodies or a target calling convention.
  */
 
 import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { mut } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Use } from "./events.js";
 import type { Literal } from "../../../core/bodies/expressions.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { StorageUses } from "../selection/storage.js";
@@ -67,5 +72,25 @@ export function invocation(
     suppliers: Suppliers,
     storage: StorageUses,
 ): Invocation | SelectionIssue | null {
+    design();
+}
+
+/** [lld]
+ * A subsequent strict operand may materialize a value before its outer
+ * result. Include every nested observation saved by the ordinary use
+ * decision. A further save required solely by ordering already has such
+ * a witness. Cache answers by occurrence in this body, starting with a
+ * zero vector. Keep the operands inside conditional arms.
+ */
+export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: Use): boolean {
+    design();
+}
+
+/** [lld]
+ * Visit strict inputs from last to first, giving Observations.ordered
+ * the saves within all later inputs. Preserve source order in the result.
+ * Return null when an earlier effect requires unavailable storage.
+ */
+export function strictOperands(view: Observations, known: mut<Uint32Vector>, children: List<Child>): List<Use> | null {
     design();
 }
