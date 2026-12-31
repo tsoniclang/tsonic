@@ -166,6 +166,21 @@ function installedLibraries(command, folder) {
             assert.match(result.errors, /functions\.ts/);
         }
     });
+    test("the command accepts the shared style setting and checks its type", async () => {
+        const at = join(folder, "name-style");
+        for (const styleNames of [undefined, false, true, "false"]) {
+            await write(at, {
+                "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: { x: { styleNames } } }),
+                "src/main.ts": "export function main(): void {}",
+            });
+            const result = await command(at, ["check"]);
+            const invalid = typeof styleNames === "string";
+            assert.equal(result.code, invalid ? 1 : 0, result.errors);
+            if (invalid) {
+                assert.match(result.errors, /true or false/);
+            }
+        }
+    });
     test("explicit native sources use the active importer, canonical file and owning package", async () => {
         const at = join(folder, "native-imports");
         const config = (x = {}) => JSON.stringify({ main: "src/main.ts", targets: { x } });
