@@ -110,8 +110,8 @@ completed child, never at the beginning of its containing expression.
 
 Only `immediate` authorizes the specified direct producer pair. Preserve
 `requiresInlineResume` even inside nested waits. A CLR awaiter consumes
-an already completed result synchronously. Wait.IsCompleted reads the
-child readiness. For a pending child the owner gate preserves the
+an already completed result synchronously. Waiting for such a child
+requires no gate or registration. For a pending child the owner gate preserves the
 `cancellable` opportunity to close. Use the normal awaiter for both
 paths. Keep the original error site.
 There is no propagation of ready calls across bodies.

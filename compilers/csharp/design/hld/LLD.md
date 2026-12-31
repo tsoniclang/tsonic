@@ -301,8 +301,12 @@ read the single unopened close block from `Routine.unopened`.
 The surrounding function creates the runtime Execution and attaches the
 returned CLR task. The local function shares that Execution as caller.
 An explicit activation instead passes itself. A Job hands the child to
-Wait exactly once. The CLR awaiter consumes a ready child immediately
-and installs the owner gate only when the child is pending. A native producer request already has its awaitable. No CLR task
+Wait exactly once. The value awaiter samples child readiness once at
+construction. A ready child needs no gate. A pending child keeps one
+gate across copies of the awaiter to register, resume or close this
+wait. IsCompleted tests for absence of that gate. GetResult propagates
+a close before reading the child, otherwise reads its result or fault
+directly. A native producer request already has its awaitable. No CLR task
 scheduler owns language cancellation. A span enumerator cannot survive
 a yield or wait. For such a traversal use the supplied stable collection
 with a native index and form the short-lived element access per iteration.
