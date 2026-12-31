@@ -118,14 +118,22 @@ A constant test in device code writes only the chosen arm, because the other one
 
 ## Functions on the device
 
-For a function-valued device capture read `body.binding(body.signature.captures[i]).supplier`.
-Its invocation is the exact nested Device number. Null selects ordinary
-data. A fixed function has a recursive struct of captures or a single
+For a function-valued device capture, parameter or local, read the selected
+`Binding.supplier.layout`. It identifies the concrete entry in
+`SelectedKernels.environments`. A null supplier denotes ordinary data.
+The receiver, argument and local use that fixed layout, without a host
+callable wrapper, reference cell or host release. Invocation continues to
+use the selected device routine. Never infer a supplier from the callable
+type or from the number of captures.
+
+For a function constructed inside device code use the selected
+`Expression.deviceLayout`. Evaluate the written captures in order once,
+including any nested fixed environments, and construct the corresponding
+value directly. A fixed function has a recursive struct of captures or a single
 false bit when empty. A launch visits these fields in
 the same order as the shared list of capture leaves. It takes the
 corresponding value from each actual host environment, including two
-occurrences of the same function with different data. A closure built on
-the device constructs the same value directly. A call takes the fields
+occurrences of the same function with different data. A call takes the fields
 of its callee once and passes them to the selected routine. Only the
 host uses a pointer to find a closure environment.
 

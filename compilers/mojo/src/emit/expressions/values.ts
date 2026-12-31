@@ -45,12 +45,13 @@ import {
 } from "./places.js";
 import { selects } from "./use.js";
 import { eventAt } from "../frame/events.js";
-import { reference, truth } from "../frame/expression.js";
+import { invoke, reference, truth, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { exposed, heldAs } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { checkedOperation } from "../statements/exits.js";
+import { fixedLayout } from "../types/fixed.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
 import { armOut, copiedArm } from "../values/arm.js";
@@ -270,10 +271,16 @@ export function functionValue(
     }
     if (is<Id<ClosureKey>>(target) && frame.link.inDevice()) {
         // On the device a function is its environment. The call that takes it adds the function.
-        if (values.count() !== 0) {
-            throw new Error("A function with captures inside a device body");
+        if (values.count() === 0) {
+            return truth(frame.link.tree, false);
         }
-        return truth(frame.link.tree, false);
+        const layout = expr.deviceLayout;
+        if (layout === null) {
+            throw new Error("Missing selected device function layout");
+        }
+        const type = fixedLayout(frame.link, layout);
+        const make = typeValue(frame.link.tree, type);
+        return invoke(frame.link.tree, make, values);
     }
     if (is<Id<ClosureKey>>(target)) {
         const number = frame.link.names.callables.closure(target);

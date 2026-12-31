@@ -20,6 +20,7 @@ import type { Storage, Binding, SelectedBody } from "@program/targets/control/bo
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
 import { is, move, type borrow, type mut, type uint32, Error } from "@platform/core";
 import { Loose } from "../../selection/splits.js";
+import { fixedLayout } from "../types/fixed.js";
 import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
@@ -74,6 +75,12 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
     for (let position: uint32 = 0; position < rowCount(body.bindings); position += 1) {
         const id = new BindingRef(body.owner, position);
         const row = binding(body, id);
+        const supplier = row.supplier;
+        if (supplier !== null) {
+            const layout = fixedLayout(link, supplier.layout);
+            appendRow(result, new Home(layout, null, false, false, null));
+            continue;
+        }
         const rights: borrow<Storage> = row.storage;
         const field: uint32 | null = suspended && frameField(body, position) ? position : null;
         if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
