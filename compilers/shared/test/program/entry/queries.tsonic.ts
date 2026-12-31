@@ -10,13 +10,14 @@ import {
     type Use,
 } from "../../../src/program/targets/control/events.js";
 import { Handler, Install, Action as CleanupAction, StepRef } from "../../../src/program/targets/control/cleanup.js";
+import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "../../../src/base/text/name-style.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { terminalForm } from "../../../src/core/bodies/function.js";
 import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../../src/core/storage/layout.js";
-import { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import { ExternalKey, InstanceKey, ModuleConstantKey } from "../../../src/core/storage/key.js";
 import { type Frame, type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
@@ -631,6 +632,37 @@ export function aliasLayout(program: Program): List<boolean> {
     return move(result);
 }
 
+export function importNames(program: Program): List<string> {
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        const from = entry.root;
+        const type = program.instance(entry.instance).signature.result;
+        appendRow(result, entry.name);
+        appendRow(result, "type");
+        appendRow(result, program.importName(from, type) ?? "-");
+        for (let j: uint32 = 0; j < program.instances(); j += 1) {
+            const instance = program.instance(new Id<InstanceKey>(j));
+            const local = program.importName(from, instance.origin);
+            if (local !== null) {
+                appendRow(result, entry.name);
+                appendRow(result, instance.name);
+                appendRow(result, local);
+            }
+        }
+        for (let j: uint32 = 0; j < program.constants(); j += 1) {
+            const constant = program.constant(new Id<ModuleConstantKey>(j));
+            const local = program.importName(from, constant.origin);
+            if (local !== null) {
+                appendRow(result, entry.name);
+                appendRow(result, constant.name);
+                appendRow(result, local);
+            }
+        }
+    }
+    return move(result);
+}
+
 export function outputNames(program: Program): List<string> {
     let entries = createList<Entry>();
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
@@ -929,4 +961,13 @@ export function packagePaths(): List<string> {
         appendRow(result, packages.at(i));
     }
     return move(result);
+}
+
+export function nameStyles(text: string): List<string> {
+    let styles = createList<string>();
+    appendRow(styles, pascalCase(text));
+    appendRow(styles, camelCase(text));
+    appendRow(styles, snakeCase(text));
+    appendRow(styles, upperSnakeCase(text));
+    return move(styles);
 }

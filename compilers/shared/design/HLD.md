@@ -406,6 +406,8 @@ findings, names, types and selected calls to clients of each compiler package.
 
 The [writer contract](hld/writers.md) defines selection, delivery, executor demands,
 machine instructions and the representation obligations of all four targets.
+The [generated code rules](hld/output.md) give the source and target forms,
+including how each writer records departures.
 
 `Program` owns modules, declarations, types, constants, closed bodies and external requirements. It supplies the closed call contract of each interface slot, including slots without a local implementation. See the [internal tables](lld/program/rows/program.ts). A writer receives a read-only selection with [typed bodies and proven uses](hld/bodies.md#2-interface). It can retain a necessary native binding. Verification tables, their walkers and the indexes into them stay in shared.
 

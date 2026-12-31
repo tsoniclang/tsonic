@@ -269,6 +269,11 @@ Repeated entries in one module keep their individual export choices.
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
 
+The command reads the optional boolean `styleNames` from the selected target's
+settings into `Plan.styleNames` before `configure`. It defaults to true even when
+a caller constructs a plan directly. False keeps the spelling of authored names
+subject to target legality and name conflicts. Writers do not read the setting again.
+
 The command sets the read-only `Plan.build` once from the request before
 `configure`. It is true for `build` and false for `check`. Every `Question.build`
 carries this same value into `describe`. The target reads the plan in `emit`

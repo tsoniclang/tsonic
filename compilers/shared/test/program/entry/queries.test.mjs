@@ -14,6 +14,23 @@ before(async () => {
     });
 });
 
+test("the four name styles share word boundaries and keep leading underscores", () => {
+    for (const [source, ...expected] of [
+        ["HTTPServer", "HttpServer", "httpServer", "http_server", "HTTP_SERVER"],
+        ["userID", "UserId", "userId", "user_id", "USER_ID"],
+        ["utf8Text", "Utf8Text", "utf8Text", "utf8_text", "UTF8_TEXT"],
+        ["BTreeMap", "BTreeMap", "bTreeMap", "btree_map", "BTREE_MAP"],
+        ["B_TreeMap", "BTreeMap", "bTreeMap", "b_tree_map", "B_TREE_MAP"],
+        ["__the--URL.index_2", "__TheUrlIndex2", "__theUrlIndex2", "__the_url_index_2", "__THE_URL_INDEX_2"],
+        ["__a__b_", "__AB", "__aB", "__a_b", "__A_B"],
+        ["π_𐐀_name", "π𐐀Name", "π𐐀Name", "π_𐐀_name", "π_𐐀_NAME"],
+        ["_", "_", "_", "_", "_"],
+        ["", "", "", "", ""],
+    ]) {
+        assert.deepEqual([...api.nameStyles(source)], expected, source);
+    }
+});
+
 function compile(
     files,
     roots = ["entry.ts"],
@@ -869,6 +886,130 @@ test("logical paths, declarations and argument names survive selection", () => {
     assert.deepEqual(actual.slice(10, 15), ["app/box", "box", "Box", "Box_int32", "app/box"]);
     assert.ok(actual.includes("wrap_int32"));
     assert.equal(actual.at(-1), "count_2");
+});
+
+function importNames(program) {
+    const rows = api.importNames(program);
+    const results = [];
+    for (let i = 0; i < rows.length; i += 3) {
+        results.push(rows[i] + ":" + rows[i + 1] + ":" + rows[i + 2]);
+    }
+    return results;
+}
+
+test("named imports keep the consuming file's spelling through re-exports and overloads", () => {
+    const files = {
+        "origin.ts": [
+            "export function size(x: int32): int32 {return x;}",
+            "export function size(x: boolean): int32 {return x ? 1 : 0;}",
+            "export const amount: int32 = 3;",
+        ].join("\n"),
+        "mid.ts": 'export { size as extent, amount } from "./origin.ts";',
+        "a.ts": 'import { extent as measure, amount as base } from "./mid.ts"; export function a(): int32 {return measure(base) + measure(true);}',
+        "b.ts": 'import { extent } from "./mid.ts"; export function b(): int32 {return extent(false);}',
+    };
+    assert.deepEqual(
+        importNames(compile(files, ["b.ts", "a.ts"]).program).sort(),
+        [
+            "a:type:-",
+            "a:size:measure",
+            "a:size:measure",
+            "a:amount:base",
+            "b:type:-",
+            "b:size:extent",
+            "b:size:extent",
+        ].sort(),
+    );
+});
+
+test("an explicit import rename wins over an unrenamed import and then the first rename wins", () => {
+    const files = {
+        "source.ts": "export function size(): int32 {return 2;}",
+        "entry.ts":
+            'import {size, size as measure, size as another} from "./source.ts"; export function run(): int32 {return size() + measure() + another();}',
+    };
+    assert.deepEqual(importNames(compile(files).program), ["run:type:-", "run:size:measure"]);
+});
+
+test("type imports name a class application or its closed alias only in the consuming file", () => {
+    const files = {
+        "source.ts":
+            "export class Box<T> {constructor(){}} export type NumberBox = Box<int32>; export function make(): NumberBox {return new Box<int32>();}",
+        "a.ts": 'import type {Box as Package} from "./source.ts"; import {make} from "./source.ts"; export function one(): Package<int32> {return make();}',
+        "b.ts": 'import type {NumberBox as LocalBox} from "./source.ts"; import {make} from "./source.ts"; export function two(): LocalBox {return make();}',
+        "c.ts": 'import * as source from "./source.ts"; export function three(): source.NumberBox {return source.make();}',
+    };
+    assert.deepEqual(
+        importNames(compile(files, ["a.ts", "b.ts", "c.ts"]).program).sort(),
+        ["one:type:Package", "one:make:make", "two:type:LocalBox", "two:make:make", "three:type:-"].sort(),
+    );
+});
+
+function closedClassNames(files, roots = ["entry.ts"]) {
+    const program = compile({ "id.ts": "export class Id<T> { constructor() {} }", ...files }, roots).program;
+    const rows = api.outputNames(program);
+    const output = {};
+    for (let i = 0; i < rows.length && rows[i].startsWith("app/"); i += 5) {
+        output[rows[i + 1]] = [rows[i + 2], rows[i + 3], rows[i + 4]];
+    }
+    return output;
+}
+
+test("a closed class alias names both the alias and an expanded application", () => {
+    const names = closedClassNames({
+        "entry.ts": [
+            'import { Id } from "./id.ts";',
+            "class Slot { constructor() {} }",
+            "type SlotId = Id<Slot>;",
+            "export function spelled(): SlotId { return new Id<Slot>(); }",
+            "export function direct(): Id<Slot> { return new Id<Slot>(); }",
+        ].join("\n"),
+    });
+    assert.deepEqual(names.spelled, ["SlotId", "SlotId", "app/entry"]);
+    assert.deepEqual(names.direct, names.spelled);
+});
+
+test("closed class aliases use declaration order within the same module", () => {
+    const names = closedClassNames({
+        "entry.ts":
+            'import {Id} from "./id.ts"; type Zed = Id<int32>; type Alpha = Zed; export function read(): Alpha {return new Id<int32>();}',
+    });
+    assert.deepEqual(names.read, ["Zed", "Zed", "app/entry"]);
+});
+
+test("a selected closed class alias takes precedence over an earlier local name", () => {
+    const names = closedClassNames({
+        "entry.ts":
+            'import {Id} from "./id.ts"; type Hidden = Id<int32>; export type LocalId = Hidden; export function read(): Hidden {return new Id<int32>();}',
+    });
+    assert.deepEqual(names.read, ["LocalId", "LocalId", "app/entry"]);
+});
+
+test("the same alias in two modules names distinct closed classes at their own homes", () => {
+    const names = closedClassNames(
+        {
+            "a.ts": 'import {Id} from "./id.ts"; type ScopeId = Id<int32>; export function one(): ScopeId {return new Id<int32>();}',
+            "b.ts": 'import {Id} from "./id.ts"; type ScopeId = Id<boolean>; export function two(): ScopeId {return new Id<boolean>();}',
+        },
+        ["b.ts", "a.ts"],
+    );
+    assert.deepEqual(names.one, ["ScopeId", "ScopeId", "app/a"]);
+    assert.deepEqual(names.two, ["ScopeId", "ScopeId", "app/b"]);
+});
+
+test("one closed application has the same alias in either root order", () => {
+    const files = {
+        "a.ts": 'import {Id} from "./id.ts"; type FirstId = Id<int32>; export function one(): FirstId {return new Id<int32>();}',
+        "b.ts": 'import {Id} from "./id.ts"; type OtherId = Id<int32>; export function two(): OtherId {return new Id<int32>();}',
+    };
+    for (const roots of [
+        ["b.ts", "a.ts"],
+        ["a.ts", "b.ts"],
+    ]) {
+        const names = closedClassNames(files, roots);
+        assert.deepEqual(names.one, ["FirstId", "FirstId", "app/a"]);
+        assert.deepEqual(names.two, names.one);
+    }
 });
 
 test("public type codes and selected aliases are independent of the other entries", () => {
