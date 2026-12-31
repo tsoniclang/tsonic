@@ -1,4 +1,5 @@
 /** [lld]
+ * Publish closed structural alias declarations from program modules while headers are available. Keep them separate from library exports. Do not select any new body or layout for a name.
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission

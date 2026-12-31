@@ -120,11 +120,13 @@ export class InterfaceLayout implements ImplicitlyCopyable {
 }
 
 export class Requirement implements ImplicitlyCopyable {
+    /** [lld] Authored member name for a call through this interface slot. */
+    readonly name: string;
     readonly external: string | null;
 
     readonly signature: CallSignature;
 
-    constructor(external: string | null, signature: CallSignature) {
+    constructor(name: string, external: string | null, signature: CallSignature) {
         design();
     }
 }

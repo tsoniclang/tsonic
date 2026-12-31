@@ -223,6 +223,20 @@ test("a module belongs to the file with all its functions, and a sample to the f
             ["m3.mjs", "verify"],
         ],
     );
+    const equalLeaves = [
+        { id: 1, callFrame: { url: "file:///x/verify/a.mjs", functionName: "walk" } },
+        { id: 2, callFrame: { url: "file:///x/lower/a.mjs", functionName: "walk" } },
+    ];
+    assert.deepEqual(
+        divided(
+            { nodes: equalLeaves, samples: [1, 2], timeDeltas: [1000, 2000] },
+            new Map([
+                ["file:///x/verify/a.mjs", "verify"],
+                ["file:///x/lower/a.mjs", "lower"],
+            ]),
+        ),
+        { verify: 1, lower: 2 },
+    );
     const node = (id, functionName, url, children) => ({ id, callFrame: { functionName, url }, children });
     const nodes = [
         node(1, "(root)", "", [2, 4, 5]),
