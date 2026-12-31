@@ -174,7 +174,14 @@ Both command packages include common for SHA-256. The seed uses the
 JavaScript host of the reader. When staging the native package, bind each
 tool declaration by an ordinary named import from `./tool.rs` and a
 `binds` attribute. Keep the same signature, parameter contracts and
-effects in both packages. The native host depends on the standard library,
+effects in both packages. Expose each list of text at the public Rust
+boundary as `Vec<Text>`. Private implementation aliases stay inside the
+host. Exercise both command forms with a damaged copy of a registry
+archive and an intact lock. Compare self-hosted outputs with installed
+libraries and a locked project. The native process must find all required
+Rust tools and must succeed without Node on its search path.
+
+The native host depends on the standard library,
 the runtime, libc and serde_json. Cargo supplies manifest data. No extra
 TOML parser, hash implementation or temporary directory package is needed.
 The reader and writer use their ordinary native linking rules.

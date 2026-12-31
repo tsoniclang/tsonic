@@ -229,10 +229,18 @@ test("native inspection selects renamed workspace dependencies, their features, 
     write(
         "app/Cargo.toml",
         manifest("app") +
-            '[dependencies]\nrenamed={package="dep",path="../dep",default-features=false,features=["right"]}\ndecoration={path="../derive"}\n',
+            '[features]\ndefault=["part"]\npart=[]\n[dependencies]\nrenamed={package="dep",path="../dep",default-features=false,features=["right"]}\ndecoration={path="../derive"}\n',
     );
     write("app/src/main.rs", "invalid application");
-    write("app/src/native.rs", "#[decoration::keep] pub fn through_macro() { renamed::selected() }");
+    write(
+        "app/src/native.rs",
+        `
+        pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
+        pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+        #[cfg(feature = "part")]
+        #[decoration::keep] pub fn through_macro() { renamed::selected() }
+    `,
+    );
     const app = join(root, "app");
     execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: app });
     begin();

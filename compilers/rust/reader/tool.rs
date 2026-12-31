@@ -224,7 +224,7 @@ fn unchanged(root: &Path, graph: &Graph) -> Checked<()> {
     if *graph.inputs == graph_inputs(root, &graph.answer)? { Ok(()) } else { Err(CHANGED.into()) }
 }
 
-pub fn cargoGraph(folder: &str) -> Rows {
+pub fn cargoGraph(folder: &str) -> Vec<Text> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
@@ -305,7 +305,7 @@ pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
     read().unwrap_or_else(problem)
 }
 
-pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Rows {
+pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Vec<Text> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
@@ -775,7 +775,7 @@ fn in_folder(found: &Inspection, action: fn(&Inspection, &Path) -> Checked<Rows>
     action(found, work.path())
 }
 
-pub fn request(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Rows {
+pub fn request(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
     answer(folder, alias, producer, modules, |found| {
         let mut rows = vec![text(""), text(found.question.to_string())];
         rows.extend(found.place.iter().chain([&found.identity]).chain(&found.krate).map(text));
@@ -787,11 +787,11 @@ pub fn request(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -
     })
 }
 
-pub fn inputs(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Rows {
+pub fn inputs(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
     answer(folder, alias, producer, modules, |found| in_folder(found, Inspection::inputs))
 }
 
-pub fn documentation(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Rows {
+pub fn documentation(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
     answer(folder, alias, producer, modules, |found| in_folder(found, Inspection::document))
 }
 
