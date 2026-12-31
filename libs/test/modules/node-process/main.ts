@@ -60,6 +60,14 @@ import {
 } from "node:process";
 
 export function main(): void {
+    let words = argv();
+    if (words.len() < 2 || words[0] !== execPath() || words[1].isEmpty()) {
+        throw new Error("missing process or entry path");
+    }
+    words[0] = "";
+    if (argv()[0] !== execPath()) {
+        throw new Error("argv shared its result");
+    }
     if ((arch() !== "x64" && arch() !== "arm64") || pid() <= 0 || cwd().isEmpty()) {
         throw new Error("process");
     }
