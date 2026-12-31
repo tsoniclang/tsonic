@@ -35,9 +35,9 @@ export function main(): void {
 }`);
     // The step for a sole callable names its target and makes no choice.
     for (const [, step] of code.matchAll(/internal static int D\d+\([^)]*\)\s*\{([^]*?)\n    \}/g)) {
-        assert.match(step, /^\s*return M0\.\w+\([^;]*\);\s*$/);
+        assert.match(step, /^\s*return (?:global::Tsonic\.Generated\.)?@?\w+\.\w+\([^;]*\);\s*$/);
     }
-    assert.match(code, /M0\.answer\(/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.answer\(/);
 });
 
 test("R17 mixed callable alternatives preserve evaluation and dispatch", () => {
@@ -182,7 +182,7 @@ export function main(): void {
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const types = moduleSource(cwd);
     assert.match(types, /Size = 5, Pack = 1\)[^}]*FieldOffset\(1\)\]\s+internal uint length;/);
     assert.match(types, /Size = 6, Pack = 2\)[^}]*FieldOffset\(2\)\]\s+internal uint count;/);
     assert.match(types, /Size = 8, Pack = 4\)[^}]*FieldOffset\(4\)\]\s+internal byte tag;/);

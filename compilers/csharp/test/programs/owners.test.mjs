@@ -383,7 +383,7 @@ export function main(): void {
     assert.match(code, /IEnumerator<int> Items\d+\(/);
     assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
-    assert.match(code, /v\d+\.End\(\);/);
+    assert.match(code, /@?\w+\.End\(\);/);
 });
 
 test("an async sequence produces each owned task only on request", () => {
@@ -814,7 +814,7 @@ export function main(): void {
     for (let i: int32 = 0; i < 100000; i += 1) head = new Chain(move(head), i);
 }
 `);
-    assert.match(moduleSource(cwd), /Work<M0\.S\d+>\.Push\(ref pending, ref [^;]+\.child\.Value\);/);
+    assert.match(moduleSource(cwd), /Work<CompilerServices\.S\d+>\.Push\(ref pending, ref [^;]+\.child\.Value\);/);
 });
 
 test("a forwarded slice enters an activation before the first wait", () => {

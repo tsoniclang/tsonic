@@ -2,9 +2,9 @@ import { initializer } from "./numbers.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal, FieldAccess } from "../tree/expression.js";
+import { Reference, Literal, FieldAccess, Binary, Child, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { operand, childCode } from "./code.js";
+import { operand, childCode, directCode } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -37,69 +37,22 @@ export function extent(symbols: Symbols, slot: uint32): string {
 }
 
 export function statement(symbols: Symbols, row: Routine, value: Statement): string {
-    if (is<Declare>(value)) {
-        const variable = row.variables[value.variable];
-        const type = symbols.spelling(typeName(variable.type));
-        const name = symbols.slots[value.variable];
-        const initial = value.initial;
-        if (variable.conditional) {
-            const cell = variable.backing;
-            if (initial === null) {
-                return cell.isEmpty()
-                    ? `${type} ${name} = default!;`
-                    : `${symbols.support("Loan")}<${type}> ${cell} = default;`;
-            }
-            const supplied = childCode(symbols, row, initial);
-            return cell.isEmpty()
-                ? `${name} = ${supplied};`
-                : `${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${supplied}));`;
-        }
-        if (!variable.backing.isEmpty()) {
-            const source = initial === null ? "default" : childCode(symbols, row, initial);
-            if (!variable.mode.isEmpty()) {
-                return `var ${variable.backing} = ${source};`;
-            }
-            return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}));`;
-        }
-        const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
-        const prefix = value.usingValue ? "using " : variable.scoped ? "scoped " + byref : byref;
-        if (initial === null) {
-            return `${prefix}${type} ${name};`;
-        }
-        const item: borrow<Expression> = row.expressions[initial];
-        const source =
-            byref.isEmpty() && is<Literal>(item) ? initializer(item, symbols, type) : childCode(symbols, row, initial);
-        const bind = byref.isEmpty() ? "" : "ref ";
-        return `${prefix}${type} ${name} = ${bind}${source};`;
-    }
-    if (is<Evaluate>(value)) {
-        const text = childCode(symbols, row, value.value);
-        const node: borrow<Expression> = row.expressions[value.value];
-        return (is<Reference | Literal>(node) ? "_ = " : "") + text + ";";
-    }
-    if (is<Assign>(value)) {
-        const left = childCode(symbols, row, value.target);
-        const right = childCode(symbols, row, value.value);
-        const target: borrow<Expression> = row.expressions[value.target];
-        const type = row.expressionTypes[value.target];
-        if (type.cell && type.address && is<FieldAccess>(target)) {
-            return `${left} = (global::Tsonic.Runtime.Cell<${type.keyword}>)(${right}).Source;`;
-        }
-        return `${left} ${value.operator} ${right};`;
+    if (is<Declare | Evaluate | Assign>(value)) {
+        return component(symbols, row, value) + ";";
     }
     if (is<If>(value)) {
-        return `if (${childCode(symbols, row, value.condition)})`;
+        return `if (${directCode(symbols, row, value.condition)})`;
     }
     if (is<While>(value)) {
-        return value.after ? "do" : `while (${childCode(symbols, row, value.condition)})`;
+        return value.after ? "do" : `while (${directCode(symbols, row, value.condition)})`;
     }
     if (is<For>(value)) {
         const initial = value.initial;
         const condition = value.condition;
         const advance = value.advance;
-        const first = initial === null ? "" : childCode(symbols, row, initial);
-        const test = condition === null ? "" : childCode(symbols, row, condition);
-        const step = advance === null ? "" : childCode(symbols, row, advance);
+        const first = initial === null ? "" : component(symbols, row, row.statements[initial]);
+        const test = condition === null ? "" : directCode(symbols, row, condition);
+        const step = advance === null ? "" : component(symbols, row, row.statements[advance]);
         return `for (${first}; ${test}; ${step})`;
     }
     if (is<ForEach>(value)) {
@@ -118,7 +71,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         if (index === null) {
             return is<ReadyTask | AsyncTask>(row.execution) ? "return default;" : "return;";
         }
-        return (value.byRef ? "return ref " : "return ") + childCode(symbols, row, index) + ";";
+        return (value.byRef ? "return ref " : "return ") + directCode(symbols, row, index) + ";";
     }
     if (is<Raise>(value)) {
         const failure = value.failure;
@@ -200,4 +153,126 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         call += place + ".End(" + symbols.executor.policy(value.element) + ");";
     }
     return collect(symbols, call, value.collect);
+}
+
+function component(symbols: Symbols, row: Routine, value: Statement): string {
+    if (is<Declare>(value)) {
+        const variable = row.variables[value.variable];
+        const type = symbols.spelling(typeName(variable.type));
+        const name = symbols.slots[value.variable];
+        const initial = value.initial;
+        if (variable.conditional) {
+            const cell = variable.backing;
+            if (initial === null) {
+                return cell.isEmpty()
+                    ? `${type} ${name} = default!`
+                    : `${symbols.support("Loan")}<${type}> ${cell} = default`;
+            }
+            const supplied = directCode(symbols, row, initial);
+            return cell.isEmpty()
+                ? `${name} = ${supplied}`
+                : `${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${supplied}))`;
+        }
+        if (!variable.backing.isEmpty()) {
+            const source = initial === null ? "default" : directCode(symbols, row, initial);
+            if (!variable.mode.isEmpty()) {
+                return `var ${variable.backing} = ${source}`;
+            }
+            return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}))`;
+        }
+        const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
+        const prefix = value.usingValue ? "using " : variable.scoped ? "scoped " + byref : byref;
+        if (initial === null) {
+            return `${prefix}${type} ${name}`;
+        }
+        const item: borrow<Expression> = row.expressions[initial];
+        const source =
+            byref.isEmpty() && is<Literal>(item) ? initializer(item, symbols, type) : directCode(symbols, row, initial);
+        const bind = byref.isEmpty() ? "" : "ref ";
+        return `${prefix}${type} ${name} = ${bind}${source}`;
+    }
+    if (is<Evaluate>(value)) {
+        const text = childCode(symbols, row, value.value);
+        const node: borrow<Expression> = row.expressions[value.value];
+        return (is<Reference | Literal>(node) ? "_ = " : "") + text;
+    }
+    if (is<Assign>(value)) {
+        const left = childCode(symbols, row, value.target);
+        const right = directCode(symbols, row, value.value);
+        const target: borrow<Expression> = row.expressions[value.target];
+        const type = row.expressionTypes[value.target];
+        if (type.cell && type.address && is<FieldAccess>(target)) {
+            return `${left} = (global::Tsonic.Runtime.Cell<${type.keyword}>)(${right}).Source`;
+        }
+        if (value.operator === "=" && is<Reference>(target) && simple(target)) {
+            const change = update(symbols, row, target.slot, left, value.value);
+            if (!change.isEmpty()) {
+                return change;
+            }
+        }
+        return `${left} ${value.operator} ${right}`;
+    }
+    throw new Error("Invalid C# statement component");
+}
+
+function simple(value: Reference): boolean {
+    return (
+        !value.constant &&
+        value.fields.len() === 0 &&
+        !value.take &&
+        !value.address &&
+        !value.retain &&
+        !value.lend &&
+        !value.descriptor &&
+        value.arm === null &&
+        value.materialize === null
+    );
+}
+
+function update(symbols: Symbols, row: Routine, slot: uint32, name: string, index: uint32): string {
+    const binary: borrow<Expression> = row.expressions[index];
+    if (!is<Binary>(binary) || binary.modular || binary.text || binary.pointerIdentity || slot >= row.variables.len()) {
+        return "";
+    }
+    const cast = binary.cast;
+    const lhs: borrow<Operand> = binary.left;
+    const rhs: borrow<Operand> = binary.right;
+    if (cast === null || !is<Child>(lhs) || !is<Child>(rhs)) {
+        return "";
+    }
+    const local = row.variables[slot];
+    const kind = local.type.keyword;
+    const integer = kind === "int" || kind === "uint" || kind === "long" || kind === "ulong";
+    if (
+        (!integer && kind !== "double" && kind !== "float") ||
+        cast.keyword !== kind ||
+        !local.backing.isEmpty() ||
+        local.type.address ||
+        local.captured ||
+        !local.mode.isEmpty()
+    ) {
+        return "";
+    }
+    const source: borrow<Expression> = row.expressions[lhs.index];
+    const sign = binary.operator;
+    if (
+        !is<Reference>(source) ||
+        !simple(source) ||
+        source.slot !== slot ||
+        (sign !== "+" && sign !== "-" && sign !== "*" && sign !== "&" && sign !== "|" && sign !== "^")
+    ) {
+        return "";
+    }
+    const other: borrow<Expression> = row.expressions[rhs.index];
+    if (
+        integer &&
+        (sign === "+" || sign === "-") &&
+        is<Literal>(other) &&
+        other.type.keyword === kind &&
+        other.bits.word2 === 0 &&
+        other.bits.word3 === 1
+    ) {
+        return name + sign + sign;
+    }
+    return name + " " + sign + "= " + directCode(symbols, row, rhs.index);
 }

@@ -28,7 +28,7 @@ public static class Clock { public static Task tick() => new TaskCompletionSourc
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
-    const code = readdirSync(folder)
+    const code = readdirSync(folder, { recursive: true })
         .filter(name => name.endsWith(".cs"))
         .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
         .join("\n");
@@ -154,7 +154,7 @@ export function main(): void {
     const value = forward("7");
     if (value === null || value !== "row7") throw new Error("forward");
 }`);
-    assert.match(code, /forward\(in [^)]*\bn\)\s*\{[^}]*return M0\.name\(\w+\);/);
+    assert.match(code, /forward\(in [^)]*\bn\)\s*\{[^}]*return (?:global::Tsonic\.Generated\.)?@?\w+\.name\(\w+\);/);
 });
 
 test("a union with only move-only payloads has no unreachable materialization tail", () => {
@@ -207,14 +207,14 @@ export function main(): void {
     );
     const shared = [
         ...code.matchAll(
-            /struct R(\d+)(?:\([^)]*\))? : Items<Pair>[^]*?public static void End\((?:[^\n()]* __executor, )?ref Pair v0\)\s*\{([^]*?)\n        \}/g,
+            /struct R(\d+)(?:\([^)]*\))? : Items<Pair>[^]*?public static void End\((?:[^\n()]* executor, )?ref Pair value\)\s*\{([^]*?)\n        \}/g,
         ),
     ];
     assert.equal(shared.length, 1);
     const [, number, body] = shared[0];
-    assert.match(body, /v0\.b\.End\(\)[^]*v0\.a\.End\(\)/);
+    assert.match(body, /value\.b\.End\(\)[^]*value\.a\.End\(\)/);
     assert.match(body, /throw releaseError/);
-    const calls = new RegExp("M0\\.R" + number + "\\.End\\((?:__executor, )?ref ", "g");
+    const calls = new RegExp("CompilerServices\\.R" + number + "\\.End\\((?:executor, )?ref ", "g");
     assert.ok(code.match(calls).length >= 2);
 });
 
@@ -234,9 +234,9 @@ function read(x: owned<Label>): string { return x.first.text + x.second.text; }
 export function main(): void {
     if (read(new Label("x")) !== "axbx") { throw new Error("value"); }
 }`);
-    const methods = [...code.matchAll(/public static void End\(ref Label v0\)\s*\{([^]*?)\n        \}/g)];
+    const methods = [...code.matchAll(/public static void End\(ref Label value\)\s*\{([^]*?)\n        \}/g)];
     assert.equal(methods.length, 1);
-    assert.match(methods[0][1], /v0\.second\.end\(\);\s*v0\.first\.end\(\);/);
+    assert.match(methods[0][1], /value\.second\.end\(\);\s*value\.first\.end\(\);/);
     assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
@@ -265,8 +265,8 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
-    const tables = readdirSync(folder)
-        .filter(name => /^Sites(?:_\d+)?\.cs$/.test(name))
+    const tables = readdirSync(folder, { recursive: true })
+        .filter(name => name === "FaultSites.cs")
         .map(name => readFileSync(join(folder, name), "utf8"))
         .join("\n");
     const rows = [...tables.matchAll(/(\d+)U => new\(\d+U, (\d+)U, "([^"]+)", (\d+)U, \d+U\)/g)];
@@ -299,13 +299,13 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
-    const code = readdirSync(folder)
+    const code = readdirSync(folder, { recursive: true })
         .filter(name => name.endsWith(".cs"))
         .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
         .join("\n");
     const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
     assert.ok(read);
-    const sites = [...read.matchAll(/Fault\.At\(global::Tsonic\.Runtime\.M0\.SiteBase \+ (\d+)U, /g)];
+    const sites = [...read.matchAll(/Fault\.At\(global::Tsonic\.Runtime\.FaultSites\.SiteBase \+ (\d+)U, /g)];
     assert.equal(sites.length, 2);
     const entries = [...code.matchAll(/(\d+)U => new\((\d+)U, (\d+)U, "[^"]*src\/main\.ts", 3U, (\d+)U\)/g)];
     const [first, second] = sites.map(site => entries.find(entry => entry[1] === site[1]));
@@ -321,7 +321,7 @@ namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
     static Fault.Site Read(uint i, uint j) {
-        try { M0.read(i, j); }
+        try { main_2.read(i, j); }
         catch (Fault f) when (f.Message == "The index is out of range" && f.Origin != null) {
             return f.Origin.Value;
         }
@@ -363,7 +363,7 @@ export function main(): void {
     const bodies = [...code.matchAll(/internal static int at\([^)]*\)\s*\{([\s\S]*?)\n    \}/g)];
     const at = bodies.find(match => match[1].includes("Fault.At("))[1];
     assert.doesNotMatch(at, /ErrorValue|try \{|finally \{/);
-    assert.match(code, /try \{ return M0\.at\(xs, i\); \}\s*finally/);
+    assert.match(code, /try \{ return (?:global::Tsonic\.Generated\.)?@?\w+\.at\(xs, i\); \}\s*finally/);
     assert.match(code, /catch \(Fault (\w+)\)\s*\{\s*var e = (?:global::Tsonic\.Runtime\.)?ErrorValue\.Hold\(\1\);/);
 });
 
@@ -479,9 +479,12 @@ export function main(): void {
     assert.ok(attempt);
     assert.match(
         attempt,
-        /(v\d+) = \w+\.clone\(\);[^]*?M0\.mayFail\(\w+\);[^]*?catch \(Fault\) \{ \1\.release\(\); throw; \}[^]*?M0\.saveFirst\(\1, v\d+\);/,
+        /(@?\w+) = \w+\.clone\(\);[^]*?(?:global::Tsonic\.Generated\.)?@?\w+\.mayFail\(\w+\);[^]*?catch \(Fault\) \{ \1\.release\(\); throw; \}[^]*?(?:global::Tsonic\.Generated\.)?@?\w+\.saveFirst\(\1, @?\w+\);/,
     );
-    assert.match(attempt, /else\s*\{[^]*?(v\d+) = M0\.mayFail\(\w+\);\s*M0\.saveLast\(\1, \w+\.clone\(\)\);/);
+    assert.match(
+        attempt,
+        /else\s*\{[^]*?(@?\w+) = (?:global::Tsonic\.Generated\.)?@?\w+\.mayFail\(\w+\);\s*(?:global::Tsonic\.Generated\.)?@?\w+\.saveLast\(\1, \w+\.clone\(\)\);/,
+    );
 });
 
 test("a local, a result and a tagged arm take a single copy directly", () => {
@@ -708,17 +711,17 @@ async function nested():Task<int32> { const n = await seed(); return n+1; }
 export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }`);
     // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
     assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
-    assert.match(code, /M0\.seed\(\);/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.seed\(\);/);
     assert.match(code, /\.Wait\(ref flow\)/);
     assert.match(code, /\.Start\(Run\(\), flow\)/);
     assert.doesNotMatch(code, /new Execution</);
     // A body that waits gets the executor of its caller, which closes it.
-    assert.match(code, /M0\.nested\(__executor\);/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.nested\(executor\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
     for (const name of ["seed", "nested", "main"]) {
         const body = code.match(new RegExp("internal static Job<[^\\n]*> " + name + "\\([^]*?\\n    \\}"))?.[0];
         assert.ok(body, name);
-        assert.doesNotMatch(body, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
+        assert.doesNotMatch(body, /Job<[^;\n]*> @?\w+ = default!|\b@?\w+\.End\(\);/);
     }
 });
 
@@ -735,7 +738,7 @@ export function main():void {
     assert.match(code, /int doWork\(int @event, int taskID\)/);
     assert.match(code, /\btotalScore =/);
     assert.match(code, /\bv3 =/);
-    assert.match(code, /M0\.doWork\(3, 5\)/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.doWork\(3, 5\)/);
 });
 
 test("R5 R6 switch on the saved input and keep the leading loop guard", () => {
@@ -820,7 +823,7 @@ export function main():void {
     if (!is<Action>(a) || a.total() !== 16 || !is<Payload>(b) || b.value !== 7) throw new Error("scope");
 }`);
     assert.match(code, /internal partial struct Action\s/);
-    assert.match(code, /M0\.C\d+\.Storage/);
+    assert.match(code, /CompilerServices\.C\d+\.Storage/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
     assert.match(code, /a\.Tag is \d+U/);
     assert.match(code, /a\.Data\.a\d+\.total\(\)/);

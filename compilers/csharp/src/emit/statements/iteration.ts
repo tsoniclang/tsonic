@@ -301,7 +301,9 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
     frame.emit(new Evaluate(append));
     frame.routine.leave();
-    frame.emit(new For(start, test, step, block));
+    const begin = frame.routine.record(new Evaluate(start), frame.line);
+    const next = frame.routine.record(new Evaluate(step), frame.line);
+    frame.emit(new For(begin, test, next, block));
 }
 
 export function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {

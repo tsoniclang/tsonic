@@ -9,7 +9,7 @@ import { names } from "./sources.mjs";
 function declarations(project) {
     const result = new Map();
     for (const { path, text } of project.files) {
-        if (!/^generated\/(?:M\d+|Module\d+|Types\d+)(?:_\d+)?\.cs$/.test(path)) {
+        if (!/^generated\/.+\/[^/]+\.cs$/.test(path)) {
             continue;
         }
         const lines = text.split(/(?<=\n)/);
@@ -22,7 +22,7 @@ function declarations(project) {
             const type = /\b(?:struct|class) @?(\w+)\b/.exec(head);
             const method = /\b(\w+)\([^()]*\)$/.exec(head);
             const name = (type ?? method)?.[1];
-            if (!name || name === "M0") {
+            if (!name || head.startsWith("internal static class ")) {
                 continue;
             }
             let end = i + 2;

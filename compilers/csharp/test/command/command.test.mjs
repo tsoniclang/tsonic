@@ -45,7 +45,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     }
     application(cwd);
     invoke(cwd, "check", 0);
-    const file = join(cwd, "out/csharp/generated/M0.cs");
+    const file = join(cwd, "out/csharp/manifest.json");
     assert.equal(existsSync(file), false);
     assert.match(invoke(cwd, "build", 0), /dotnet build -c Release/);
     assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.Program.csproj")), false);
@@ -158,7 +158,7 @@ export function main(): void {
     for (const message of ["old alias", "old field", "use the new input"]) {
         assert.ok(output.split("\n").some(line => line.includes("// deprecated ") && line.includes(message)));
     }
-    assert.doesNotMatch(readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"), /ObsoleteAttribute/);
+    assert.doesNotMatch(moduleSource(cwd), /ObsoleteAttribute/);
 });
 
 test("a reached local native function needs its source and shares one adapter", () => {
@@ -387,21 +387,24 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
         'import { attr, cname } from "lang:attributes";\nattr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }',
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(moduleSource(cwd, { entry: "twice_i32", method: "twice" }), /UnmanagedCallersOnly/);
+    assert.doesNotMatch(
+        moduleSource(cwd, { entry: "twice_i32", owner: "main", method: "twice" }),
+        /UnmanagedCallersOnly/,
+    );
     const symbol = join(cwd, "out/csharp/generated/NativeSymbols.cs");
     const module = readFileSync(symbol, "utf8");
     assert.match(module, /UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module, /CallConvCdecl/);
-    assert.match(module, /public static int Symbol\d+\(int (v\d+)\) => M0\.twice\(\1\);/);
+    assert.match(module, /public static int Symbol\d+\(int (n)\) => main\.twice\(\1\);/);
     writeFileSync(
         file,
         'import { attr, cname } from "lang:attributes";\nattr(cname("invert")); export function twice(n: boolean): boolean { return !n; }',
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(moduleSource(cwd, { entry: "invert", method: "twice" }), /UnmanagedCallersOnly/);
+    assert.doesNotMatch(moduleSource(cwd, { entry: "invert", owner: "main", method: "twice" }), /UnmanagedCallersOnly/);
     assert.match(
         readFileSync(symbol, "utf8"),
-        /public static byte Symbol\d+\(byte (v\d+)\) => M0\.twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
+        /public static byte Symbol\d+\(byte (n)\) => main\.twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
     );
     writeFileSync(
         file,
@@ -569,7 +572,7 @@ export function main(): void {
 }`,
     );
     invoke(cwd, "build", 0);
-    const text = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const text = moduleSource(cwd);
     assert.match(
         text,
         /private sealed class Storage\s*\{[^}]*\[global::@System\.@NonSerializedAttribute\(\)\] internal int n256;/,
@@ -590,7 +593,7 @@ class Small { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void { const small = new Small(7); if (small.n !== 7) throw new Error("alignment"); }`,
     );
     invoke(cwd, "build", 0);
-    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const types = moduleSource(cwd);
     assert.match(types, /private ulong alignment;/);
     writeFileSync(
         file,
@@ -745,7 +748,7 @@ class Probe {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
-test("source modules keep stable partial files and accurate call locations", () => {
+test("source modules keep stable paths and accurate call locations", () => {
     const cwd = temporaryDirectory("csharp modules ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -761,13 +764,19 @@ test("source modules keep stable partial files and accurate call locations", () 
     function build() {
         invoke(cwd, "build", 0);
         const paths = JSON.parse(readFileSync(join(output, "manifest.json"))).files;
-        return paths.filter(p => /^generated\/M_.*\.cs$/.test(p)).map(p => [p, readFileSync(join(output, p), "utf8")]);
+        return paths
+            .filter(p => /^generated\/.+\/(?:main|worker)\.cs$/.test(p))
+            .map(p => [p, readFileSync(join(output, p), "utf8")]);
     }
     const before = build();
     assert.equal(before.length, 2);
     const main = before.find(([, code]) => code.includes("main.ts"));
     const worker = before.find(([, code]) => code.includes("worker.ts"));
-    assert.match(main[1], /internal static partial class M0/);
+    assert.match(main[0], /\/main\.cs$/);
+    assert.match(worker[0], /\/worker\.cs$/);
+    assert.match(main[1], /internal static class main_2\b/);
+    assert.match(worker[1], /internal static class worker\b/);
+    assert.match(main[1], /worker\.first\(\);/);
     assert.match(worker[1], /#line 2 .*worker\.ts"/);
     assert.equal(worker[1].match(/worker\.ts/g).length, 1);
     let logical = 0;
@@ -777,7 +786,7 @@ test("source modules keep stable partial files and accurate call locations", () 
         if (marker) {
             logical = Number(marker[1]);
         } else {
-            if (/^\s*(?:M0\.)?second\(\);/.test(line)) {
+            if (/^\s*(?:worker\.)?second\(\);/.test(line)) {
                 calls.push(logical);
             }
             logical++;

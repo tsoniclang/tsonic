@@ -97,6 +97,11 @@ export class Routine {
     current: uint32;
 
     /** [lld] Record the incoming statement's C# departure before moving it. Inspect only its direct child block facts. */
+    /** [lld] Register one native statement and its position. A header component is referenced from the loop rather than the surrounding block. */
+    record(this: mut<Routine>, item: owned<Statement>, site: Line): uint32 {
+        design();
+    }
+
     add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         design();
     }

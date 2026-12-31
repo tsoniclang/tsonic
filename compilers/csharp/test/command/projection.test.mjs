@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application, sdkTargets } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 
 function command(cwd, action, expected = 0) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
@@ -684,7 +684,7 @@ export declare function pause():void;`,
     );
     writeFileSync(join(cwd, "src/Events.cs"), locations.provider);
     run(cwd, locations.client);
-    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    const code = moduleSource(cwd);
     assert.doesNotMatch(code, /\b(?:unsafe|fixed|Unsafe|GCHandle|NativeMemory|AsPointer)\b/);
 });
 

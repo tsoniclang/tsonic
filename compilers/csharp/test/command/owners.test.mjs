@@ -117,7 +117,7 @@ function project(name, contract, explicit = false) {
 test("a native struct owner stays inline, is lent by reference and ends once on each exit", () => {
     const { cwd, status, report } = project("struct owner ", " : global::Tsonic.Native.Owner");
     assert.equal(status, 0, report);
-    const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const text = moduleSource(cwd);
     assert.match(text, /ForeignValue<global::@?probe\.@?Grant>/);
     assert.doesNotMatch(text, /Runtime\.Foreign\b|\(global::System\.IDisposable\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
@@ -209,7 +209,7 @@ export function main(): void {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [entry, "build"], { cwd, encoding: "utf8", timeout: 60000 });
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    const text = moduleSource(cwd) + readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const text = moduleSource(cwd);
     assert.match(text, /ForeignValue<global::@?System\.@?Threading\.@?AsyncFlowControl>/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
         cwd,
@@ -230,7 +230,7 @@ function storedField(source) {
         timeout: 90000,
     });
     return {
-        fields: readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"),
+        fields: moduleSource(cwd),
         code: moduleSource(cwd),
     };
 }
@@ -435,9 +435,9 @@ export function main(): void {
 }`);
     assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2, fields);
     assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
-    const release = /void End\(ref MutexGuard\w* v0\)\s*\{([^}]*)\}/.exec(code)?.[1];
+    const release = /void End\(ref MutexGuard\w* value\)\s*\{([^}]*)\}/.exec(code)?.[1];
     assert.ok(release, code);
-    assert.equal(release.match(/v0\.grant\.End\(\);/g)?.length, 1, release);
-    assert.doesNotMatch(release, /v0\.End\(\);/);
-    assert.match(release, /v0 = default;/);
+    assert.equal(release.match(/value\.grant\.End\(\);/g)?.length, 1, release);
+    assert.doesNotMatch(release, /value\.End\(\);/);
+    assert.match(release, /value = default;/);
 });

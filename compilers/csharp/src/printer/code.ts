@@ -245,6 +245,14 @@ export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site
     return machineCall(symbols.executor, value, args, site, kept);
 }
 
+export function directCode(symbols: Symbols, row: Routine, index: uint32): string {
+    const item: borrow<Expression> = row.expressions[index];
+    if (is<Binary>(item)) {
+        return binaryExpression(symbols, row, item, false, true);
+    }
+    return childCode(symbols, row, index);
+}
+
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, index);
     return expression(symbols, row, row.expressions[index], site);
@@ -362,7 +370,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return "!" + operand(symbols, row, value.value);
     }
     if (is<Binary>(value)) {
-        return binaryExpression(symbols, row, value, false);
+        return binaryExpression(symbols, row, value, false, false);
     }
     if (is<Invoke>(value)) {
         return invocation(symbols, row, value);
@@ -474,7 +482,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
     if (wrapped && is<Child>(value)) {
         const part: borrow<Expression> = row.expressions[value.index];
         if (is<Binary>(part) && part.modular) {
-            return binaryExpression(symbols, row, part, true);
+            return binaryExpression(symbols, row, part, true, false);
         }
         if (is<Cast>(part) && part.modular) {
             const site = row.expressionSites.len() === 0 ? "" : symbols.site(row.method, value.index);
@@ -518,7 +526,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
-function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
+function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     const cast = value.cast;
     const inside = value.modular;
     const first = arithmeticOperand(symbols, row, value.left, inside);
@@ -556,12 +564,13 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         return `${prefix}${first}.Same(${operand(symbols, row, value.right)})`;
     }
     const second = arithmeticOperand(symbols, row, value.right, inside);
-    const inner = `(${first} ${value.operator} ${second})`;
+    const operation = `${first} ${value.operator} ${second}`;
+    const inner = "(" + operation + ")";
     if (cast !== null && cast.small()) {
         return rounded(symbols, cast, `(double)(${first}) ${value.operator} (double)(${second})`);
     }
     if (cast === null) {
-        return inner;
+        return grouped ? operation : inner;
     }
     if (
         cast.keyword === "float" ||
@@ -571,7 +580,7 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         cast.keyword === "long" ||
         cast.keyword === "ulong"
     ) {
-        return wrapped || !value.modular ? inner : "unchecked" + inner;
+        return wrapped || !value.modular ? (grouped ? operation : inner) : "unchecked" + inner;
     }
     const converted = `((${cast.keyword})${inner})`;
     return wrapped || !value.modular ? converted : "unchecked" + converted;

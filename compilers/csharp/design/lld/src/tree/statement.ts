@@ -59,6 +59,7 @@ export class While {
     }
 }
 
+/** [lld] Initial and advance are native statement indices for a declaration, assignment or evaluated header component. Condition is an expression. No component may duplicate an evaluation. */
 export class For {
     readonly initial: uint32 | null;
     readonly condition: uint32 | null;

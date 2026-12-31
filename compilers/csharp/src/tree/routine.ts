@@ -95,8 +95,14 @@ export class Routine {
     blocks: Block[];
     current: uint32;
 
-    add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
+    record(this: mut<Routine>, item: owned<Statement>, site: Line): uint32 {
         const index = this.statements.len();
+        this.statements.push(move(item));
+        this.sites.push(site);
+        return index;
+    }
+
+    add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         if (is<Yield>(item)) {
             this.yields = true;
         }
@@ -112,8 +118,7 @@ export class Routine {
                 (handled && this.blocks[item.body].departs);
         }
         this.blocks[this.current].departs = departs;
-        this.statements.push(move(item));
-        this.sites.push(site);
+        const index = this.record(move(item), site);
         this.blocks[this.current].nodes.push(index);
     }
 

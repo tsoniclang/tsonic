@@ -46,7 +46,15 @@ export function moduleSource(cwd, expectedSymbol) {
     return markedSource(cwd, expectedSymbol).replace(/^#line .*\n/gm, "");
 }
 
-// Source methods and common helpers are partial declarations of M0.
+// Include module-local types and the target helpers referenced by methods.
+export function moduleFile(path) {
+    return (
+        /^generated\/(?:[^/]+\/)+[^/]+\.cs$/.test(path) ||
+        path === "generated/CompilerServices.cs" ||
+        path === "generated/Layouts.cs"
+    );
+}
+
 export function markedSource(cwd, expectedSymbol) {
     const out = join(cwd, "out/csharp");
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
@@ -55,7 +63,7 @@ export function markedSource(cwd, expectedSymbol) {
             inspectOutput(file, readFileSync(join(out, file), "utf8"), expectedSymbol);
         }
     }
-    const modules = files.filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path));
+    const modules = files.filter(moduleFile);
     if (modules.length === 0) {
         throw new Error("Missing module source");
     }

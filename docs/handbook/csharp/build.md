@@ -97,12 +97,13 @@ npx tsonic build
 into `tsonic.json`.
 `build` writes `out/csharp/manifest.json`, C# source under `generated`
 and the runtime source needed by the program under `runtime`.
-The manifest’s `start` points to `generated/Start.cs`. A small program
-can fit in `generated/M0.cs` alongside the shared helpers. In a larger
-program each source module has its own part of the same C# class.
-Large modules can span several files. Compile all the generated files
-together. Use the manifest to find them if you manage the file list
-yourself.
+The manifest’s `start` points to `generated/Start.cs`. Each source module
+has a C# file under `generated/<package>/` with its source folders and
+name. For example, `src/orders/lines.ts` produces `src/orders/lines.cs`
+under the package folder. It contains the module’s types and a static
+class named after the file for its functions. C# keywords use `@` and
+conflicting names get a suffix. Compile all the generated files together,
+including the support files listed in the manifest.
 The command prints the SDK build command and stops.
 
 Some operations need code that the SDK compiles apart from your project,

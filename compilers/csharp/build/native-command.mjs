@@ -17,7 +17,7 @@ async function generated(folder) {
         const path = join(file.parentPath, file.name);
         tree.set(path.slice(out.length + 1), await readFile(path));
     }
-    assert.ok(tree.has("manifest.json") && tree.has("generated/M0.cs"));
+    assert.ok(tree.has("manifest.json") && [...tree.keys()].some(name => /^generated\/.+\/[^/]+\.cs$/.test(name)));
     return tree;
 }
 

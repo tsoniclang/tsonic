@@ -720,8 +720,8 @@ export function main(): void {
     const code = moduleSource(cwd);
     const accessor = /internal static ref Item (N\d+)\([^\n]+\)\s*\{\s*return ref a0\.@value\(\);/.exec(code);
     assert.ok(accessor, "native field accessor returns its actual place");
-    assert.ok(code.includes(`Loan.From(input.Value, M0.${accessor[1]})`));
-    assert.ok(code.includes(`M0.${accessor[1]}(input.Value)`));
+    assert.ok(code.includes(`Loan.From(input.Value, CompilerServices.${accessor[1]})`));
+    assert.ok(code.includes(`CompilerServices.${accessor[1]}(input.Value)`));
     assert.doesNotMatch(code, /Loan\.From\([^\n]+=> ref [^\n]+\.@header\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
@@ -814,7 +814,7 @@ public static class point {
         const report = invoke(cwd, action, 1);
         assert.match(report, /point\.ts:6:5 CSHARP_LINK.*Point\.x/);
         assert.match(report, reason);
-        assert.equal(existsSync(join(cwd, "out/csharp/generated/M0.cs")), false);
+        assert.equal(existsSync(join(cwd, "out/csharp/manifest.json")), false);
     }
     supply("public Number x = a;");
     invoke(cwd, "build", 0);

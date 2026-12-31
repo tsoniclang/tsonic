@@ -109,9 +109,9 @@ test("a pending return crosses a native finalizer without a jump label", async (
     assert.deepEqual(differences, []);
     const output = await tool.emit(project, [{ call: "f" }], program);
     assert.equal(output.failed, undefined);
-    const file = output.files.find(item => item.path === "generated/M0.cs");
-    assert.ok(file);
-    checkNativeFinalizer(file.text);
+    const files = output.files.filter(item => item.path.startsWith("generated/"));
+    assert.ok(files.length);
+    checkNativeFinalizer(files.map(file => file.text).join("\n"));
 });
 
 test("the published C# entries answer every shared call", async context => {
@@ -361,7 +361,7 @@ test("a transient returned place takes the store directly", async () => {
     assert.doesNotMatch(text, /Unsafe\.NullRef/);
     assert.match(text, /static ref int at\(ref P \w+\)/);
     assert.match(text, /return ref \w+\.v;/);
-    assert.match(text, /ref int \w+ = ref M0\.at\(ref \w+\);/);
+    assert.match(text, /ref int \w+ = ref (?:global::Tsonic\.Generated\.)?@?\w+\.at\(ref \w+\);/);
     assert.doesNotMatch(text, /\b(?:Cell|Loan)</);
 });
 
@@ -374,9 +374,9 @@ test("clients sharing a runtime resolve the same local fault number in their own
             runtime: ["Fault.cs", "text/Text.cs", "text/Boundary.cs"],
             files: [
                 {
-                    path: "generated/M0.cs",
+                    path: "generated/example/main.cs",
                     text: `namespace Tsonic.Generated;
-internal static class M0 {
+internal static class main {
     private static class C0 { }
     internal const uint SiteBase = 0U;
     internal const uint SiteCount = 1U;
@@ -389,7 +389,7 @@ internal static class M0 {
                     path: "generated/Exports.cs",
                     text: `using Encoded_Program = global::Tsonic.Generated;
 namespace Tsonic.Exports.Example {
-public static class Probe { public static int Run() => Encoded_Program.M0.Fail(); }
+public static class Probe { public static int Run() => Encoded_Program.main.Fail(); }
 }`,
                 },
             ],

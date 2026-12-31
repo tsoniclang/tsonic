@@ -76,7 +76,7 @@ export declare class Stamp implements Copy {}`,
     const supplier = body => writeFileSync(join(cwd, "src/stamp.cs"), `public static class stamp { ${body} }`);
     supplier("public readonly struct Stamp(long bits) { public long Read() => bits; }");
     invoke(cwd, "build", 0);
-    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const types = moduleSource(cwd);
     assert.match(types, /global::@stamp\.@Stamp/);
     for (const fields of [
         "public struct Stamp { public string Name; }",
@@ -876,7 +876,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
     // A loop with an early exit closes its cursor only while it is open.
-    assert.equal(code.match(/\bv\d+\.End\(\);/g)?.length, 3);
+    assert.equal(code.match(/\b@?\w+\.End\(\);/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);

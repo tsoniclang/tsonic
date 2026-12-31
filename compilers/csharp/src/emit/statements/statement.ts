@@ -45,6 +45,8 @@ import {
     If,
     Try,
     LocalFunction,
+    type Statement as NativeStatement,
+    Assign as NativeAssign,
     Declare as NativeDeclare,
     Evaluate as NativeEvaluate,
     Case,
@@ -490,6 +492,8 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
+    const parent = frame.routine.current;
+    const before = frame.routine.blocks[parent].nodes.len();
     if (initial !== null) {
         writeStatement(frame, source, initial);
     }
@@ -537,7 +541,30 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     frame.loops.pop();
     frame.loopBlocks.pop();
     const actual = expanded ? frame.add(new Syntax(["true"], [])) : condition;
-    frame.emit(new While(actual, body, node.testAfterBody));
+    const at = frame.routine.blocks[body].advanceAt;
+    let header = false;
+    if (
+        initial !== null &&
+        step !== null &&
+        at !== null &&
+        !expanded &&
+        !node.testAfterBody &&
+        frame.routine.blocks[body].advance.isEmpty() &&
+        frame.routine.blocks[parent].nodes.len() === before + 1 &&
+        frame.routine.blocks[body].nodes.len() === at + 1
+    ) {
+        const first = frame.routine.blocks[parent].nodes[before];
+        const last = frame.routine.blocks[body].nodes[at];
+        if (counted(frame, first, last)) {
+            frame.routine.blocks[parent].nodes.pop();
+            frame.routine.blocks[body].nodes.pop();
+            frame.emit(new For(first, actual, last, body));
+            header = true;
+        }
+    }
+    if (!header) {
+        frame.emit(new While(actual, body, node.testAfterBody));
+    }
     completeAt(frame, source, node.onBreak);
 }
 
@@ -622,7 +649,9 @@ export function writeTraversal(
         writeStatement(frame, source, node.body);
         completeAt(frame, source, node.onContinue);
         frame.routine.leave();
-        frame.emit(new For(zero, condition, advance, body));
+        const begin = frame.routine.record(new NativeEvaluate(zero), frame.line);
+        const next = frame.routine.record(new NativeEvaluate(advance), frame.line);
+        frame.emit(new For(begin, condition, next, body));
     } else if (is<Cursor<Use>>(protocol)) {
         writeCursor(frame, source, node, collection, body);
     } else {
@@ -968,4 +997,32 @@ export function protectedRegion(frame: mut<Frame>, source: Source, node: Protect
         guard.reader = move(reader);
     }
     frame.emit(move(guard));
+}
+
+// Only an initializer declared by the loop moves into the header.
+// An assignment to an outer variable must leave its scope unchanged.
+function counted(frame: Frame, first: uint32, last: uint32): boolean {
+    const declaration: borrow<NativeStatement> = frame.routine.statements[first];
+    const update: borrow<NativeStatement> = frame.routine.statements[last];
+    if (
+        !is<NativeDeclare>(declaration) ||
+        !is<NativeAssign>(update) ||
+        declaration.usingValue ||
+        declaration.initial === null
+    ) {
+        return false;
+    }
+    const local = frame.routine.variables[declaration.variable];
+    const target: borrow<Expression> = frame.routine.expressions[update.target];
+    return (
+        local.type.scalar &&
+        !local.conditional &&
+        !local.captured &&
+        local.mode.isEmpty() &&
+        local.backing.isEmpty() &&
+        is<Reference>(target) &&
+        target.slot === declaration.variable &&
+        !target.constant &&
+        target.fields.len() === 0
+    );
 }

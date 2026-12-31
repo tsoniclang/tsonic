@@ -131,8 +131,9 @@ export function inspectManaged(file, source) {
 // Only the separate C entry file can contain the approved attribute.
 // Match its entire three-line bridge including the ABI and forwarding call.
 const scalar = "(?:s?byte|u?short|u?int|u?long|float|double)";
-const input = scalar + " v\\d+";
-const argument = "(?:in )?v\\d+(?: != 0)?";
+const identifier = "@?[\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}\\p{Mn}\\p{Mc}\\p{Cf}]*";
+const input = scalar + " " + identifier;
+const argument = "(?:in )?" + identifier + "(?: != 0)?";
 const stub = new RegExp(
     [
         /^    \[global::System\.Runtime\.InteropServices\.UnmanagedCallersOnly\(EntryPoint = "([_a-zA-Z][_a-zA-Z0-9]*)",\r?\n/
@@ -140,13 +141,17 @@ const stub = new RegExp(
         /        CallConvs = new\[\] \{ typeof\(global::System\.Runtime\.CompilerServices\.CallConvCdecl\) \}\)\]\r?\n/
             .source,
         "    public static (void|" + scalar + ") Symbol\\d+\\(((?:" + input + "(?:, " + input + ")*)?)\\)",
-        " => M0\\.(@?[_a-zA-Z][_a-zA-Z0-9]*)\\(((?:" +
+        " => (" +
+            identifier +
+            ")\\.(" +
+            identifier +
+            ")\\(((?:" +
             argument +
             "(?:, " +
             argument +
             ")*)?)\\)( \\? \\(byte\\)1 : \\(byte\\)0)?;$",
     ].join(""),
-    "gm",
+    "gmu",
 );
 
 // Require the fixture to name the selected entry and its exact managed destination.
@@ -156,11 +161,12 @@ function checkedSymbol(file, source, expected) {
     if (!expected || matches.length !== 1) {
         throw new Error(file + " forbidden C entry");
     }
-    const [text, entry, result, inputs, target, values, convert] = matches[0];
+    const [text, entry, result, inputs, owner, target, values, convert] = matches[0];
     const params = inputs ? inputs.split(", ") : [];
     const args = values ? values.split(", ") : [];
     if (
         entry !== expected.entry ||
+        owner !== expected.owner ||
         target !== expected.method ||
         args.length !== params.length ||
         (convert && result !== "byte")
@@ -192,7 +198,7 @@ function checkedImports(source) {
     }
     if (
         lines[0] !== "namespace Tsonic.Generated;" ||
-        lines[1] !== "internal static partial class M0" ||
+        lines[1] !== "internal static partial class CompilerServices" ||
         lines[2] !== "{" ||
         lines.at(-2) !== "}" ||
         lines.at(-1) !== "" ||

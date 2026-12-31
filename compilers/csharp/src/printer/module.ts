@@ -276,6 +276,9 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], 
         method(symbols, lines, row, tree);
         const receiver = row.receiver;
         if (receiver === null || row.explicitReceiver) {
+            if (parts[position].lines.len() !== 0) {
+                parts[position].lines.push("");
+            }
             append(parts, position, lines);
         } else {
             const owner = row.variables[receiver].type.keyword;

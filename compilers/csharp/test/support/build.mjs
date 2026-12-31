@@ -2,7 +2,7 @@ import { inspectOutput } from "../architecture/managed.mjs";
 import { direct } from "./direct.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { application } from "./project.mjs";
 
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? resolve("runtime");
@@ -25,7 +25,7 @@ function scoped(text, space, local = space, sites = false) {
         if (kind === "Generated") {
             return prefix + local;
         }
-        if ((sites && prefix === "namespace ") || rest.startsWith(".M0.SiteBase")) {
+        if ((sites && prefix === "namespace ") || rest.startsWith(".FaultSites.SiteBase")) {
             return prefix + local;
         }
         return prefix + space;
@@ -46,14 +46,18 @@ function stage(cwd, row, group) {
         if (file.path === "generated/Messages.cs") {
             continue;
         }
-        if (!/^generated\/\w+\.cs$/.test(file.path)) {
+        if (
+            !file.path.startsWith("generated/") ||
+            !file.path.endsWith(".cs") ||
+            file.path.split("/").some(part => !part || part === "." || part === ".." || /[\\:\0]/.test(part))
+        ) {
             throw Error(file.path);
         }
-        const sites = /^generated\/Sites(?:_\d+)?\.cs$/.test(file.path);
+        const sites = file.path === "generated/FaultSites.cs";
         let source = scoped(file.text, space, local, sites);
         source = source.replace(/^    internal const uint SiteBase = ([^;]+);$/m, (_, base) => {
             const prior = group.tables.at(-1);
-            group.tables.push("global::" + local + ".M0");
+            group.tables.push("global::" + local + ".FaultSites");
             const value = prior ? prior + ".SiteBase + " + prior + ".SiteCount" : base;
             return "    internal const uint SiteBase = " + value + ";";
         });
@@ -64,7 +68,9 @@ function stage(cwd, row, group) {
                     token.startsWith('"') ? token : "global::" + published + ".",
                 );
         }
-        writeFileSync(join(folder, file.path.slice(10)), source);
+        const destination = join(folder, file.path.slice("generated/".length));
+        mkdirSync(dirname(destination), { recursive: true });
+        writeFileSync(destination, source);
     }
     if (out.files.some(file => file.text.includes("@CaseProvider."))) {
         writeFileSync(join(folder, "CaseProvider.cs"), scoped(provider, space, local));
@@ -98,7 +104,7 @@ function runtimeFiles(cwd, out, space) {
         }
         const source = readFileSync(join(runtime, path), "utf8");
         const code = scoped(source, space);
-        const lookup = path === "Fault.cs" ? "using M0 = global::" + space + ".BatchSites;\n" : "";
+        const lookup = path === "Fault.cs" ? "using FaultSites = global::" + space + ".BatchSites;\n" : "";
         writeFileSync(join(folder, path.replaceAll("/", "_")), lookup + code);
     }
     const messages = out.files.find(f => f.path === "generated/Messages.cs");

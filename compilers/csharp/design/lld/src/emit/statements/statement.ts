@@ -81,6 +81,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 }
 
 /** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. Place the implicit Leave in the negative test branch. When it has work expand the test, including a trailing do test. A source break already has a separate departure. For a test that can exit, follow left at Loop.exhausted when present. Keep this path separate from onBreak and from the explicit step. Finish a reached test decision on its ordinary exit before the loop break arrival. */
+/** [lld] Select the native counted header only for a single declaration and simple advance with an unexpanded precondition and no continuation label. Leave compound or protected work in its selected block. */
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }

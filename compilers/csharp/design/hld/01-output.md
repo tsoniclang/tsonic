@@ -267,6 +267,15 @@ a changed value, a durable reference, cleanup or a suspension. A typed local
 needs no cast around a literal already implicitly convertible there. Preserve
 overload resolution and the selected arithmetic width in other contexts.
 
+Print a direct counted loop with a C# for header when initialization,
+condition and advance each fit the header and no cleanup, suspension or
+transfer must intervene. Keep compound updates on ordinary scalar locals.
+Never evaluate a destination twice or change overflow checks. Group by
+precedence and retain parentheses that determine the selected operation.
+Separate methods with a blank line. Use the runtime import for unambiguous
+names and keep accurate source lines at calls and failing operations.
+Preserve declaration comments supplied by the shared program.
+
 For a dense constant backed by a CLR array, pass one typed array initializer
 to `ListBlock.Adopt`. Keep the checked element order. No chained calls,
 intermediate block or second copy. Inline and sparse constants keep their

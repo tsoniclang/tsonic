@@ -27,7 +27,7 @@ test("only the checked lease may access a borrowed descriptor", () => {
     }
     for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
         const call = "handle." + name + "();";
-        assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
+        assert.throws(() => inspectManaged("main.cs", call), /forbidden/);
         assert.throws(() => shrink(inventory, { [file]: [...calls, call] }), /unapproved/);
         assert.throws(() => shrink(inventory, { "other.cs": calls }), /unapproved/);
     }
@@ -54,35 +54,36 @@ test("ordinary output rejects raw C# and library access even when the compiler a
         "Unsafe /*...*/ .AsRef(x)",
     ];
     for (const input of reject) {
-        assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
+        assert.throws(() => inspectManaged("main.cs", input), /forbidden/, input);
     }
-    inspectManaged("M0.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
-    inspectManaged("M0.cs", "var value = new Fixed(1, 2);");
-    inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; M0.@fixed(ref n);');
-    inspectManaged("M0.cs", "ref int n = ref a[0]; n = checked(n+1);");
+    inspectManaged("main.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
+    inspectManaged("main.cs", "var value = new Fixed(1, 2);");
+    inspectManaged("main.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; main.@fixed(ref n);');
+    inspectManaged("main.cs", "ref int n = ref a[0]; n = checked(n+1);");
 });
 
 test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () => {
     const stub = [
         '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
         "        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]",
-        "    public static int Symbol3(int v0) => M0.twice(v0);",
+        "    public static int Symbol3(int n) => main.twice(n);",
     ].join("\n");
     const file = "generated/NativeSymbols.cs";
-    const expected = { entry: "twice_i32", method: "twice" };
+    const expected = { entry: "twice_i32", owner: "main", method: "twice" };
     inspectOutput(file, stub, expected);
     assert.throws(() => inspectOutput(file, stub), /forbidden/);
-    assert.throws(() => inspectOutput("generated/M0.cs", stub), /forbidden/);
+    assert.throws(() => inspectOutput("generated/main.cs", stub), /forbidden/);
     for (const code of [
         stub.replace("Cdecl", "Stdcall"),
-        stub.replace("int v0", "nint v0"),
-        stub.replace("M0.twice", "M0.other"),
-        stub.replace("M0.twice", "F3"),
+        stub.replace("int n", "nint n"),
+        stub.replace("main.twice", "main.other"),
+        stub.replace("main.twice", "other.twice"),
+        stub.replace("main.twice", "F3"),
         stub.replace("twice_i32", "twice_i64"),
-        stub.replace("v0);", "v1);"),
+        stub.replace("n);", "other);"),
         stub + "\n" + stub,
         stub + "\nunsafe { }",
-        stub.replace("v0);", "Unsafe.Read(v0));"),
+        stub.replace("n);", "Unsafe.Read(n));"),
     ]) {
         assert.throws(() => inspectOutput(file, code, expected), /forbidden/);
     }
@@ -123,7 +124,7 @@ test("only the selected package image may declare an exact foreign call", () => 
     const library = "libts_" + "b".repeat(64) + ".so";
     const source = [
         "namespace Tsonic.Generated;",
-        "internal static partial class M0",
+        "internal static partial class CompilerServices",
         "{",
         "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]",
         `    [global::System.Runtime.InteropServices.DllImport("${library}", EntryPoint = "read_bytes", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,
@@ -134,7 +135,7 @@ test("only the selected package image may declare an exact foreign call", () => 
     const file = "generated/ForeignCalls.cs";
     inspectOutput(file, source);
     inspectOutput(file, source.replace(".so", ".dylib"));
-    assert.throws(() => inspectOutput("generated/M0.cs", source), /forbidden/);
+    assert.throws(() => inspectOutput("generated/main.cs", source), /forbidden/);
     for (const [from, to] of [
         [library, "libc"],
         ["Winapi", "Cdecl"],

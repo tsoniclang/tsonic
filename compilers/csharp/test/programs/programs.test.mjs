@@ -56,7 +56,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int left;\s+internal int right;/);
+    assert.match(moduleSource(cwd), /internal int left;\s+internal int right;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -183,7 +183,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal uint Tag;[^]*internal int a\d+;/);
+    assert.match(moduleSource(cwd), /internal uint Tag;[^]*internal int a\d+;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,

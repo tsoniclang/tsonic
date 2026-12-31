@@ -8,9 +8,9 @@ export function run(files, source, replacements = {}) {
     const all = new Set(files);
     if (all.has("Fault.cs")) {
         writeFileSync(
-            join(cwd, "Sites.cs"),
+            join(cwd, "FaultSites.cs"),
             `namespace Tsonic.Runtime;
-internal static partial class M0 {
+internal static class FaultSites {
     internal static Fault.Site CheckSite(uint id) => id == 7 ? new(1, id, "source.ts", 11, 14)
         : throw new global::System.InvalidOperationException();
 }`,

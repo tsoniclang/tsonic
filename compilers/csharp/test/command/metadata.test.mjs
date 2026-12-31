@@ -65,7 +65,7 @@ export function main(): void {
     if (x.n !== 8) throw new Error("property store");
 }`;
     build(cwd, source(property, "x.n = 8;"));
-    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const types = moduleSource(cwd);
     assert.match(types, /NotifyParentPropertyAttribute\(true\)\] internal int n \{ get; set; \}/);
     execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
@@ -287,7 +287,7 @@ class Probe {
     });
 });
 
-test("public Text, M0 and Projection0 keep their names across the CLR boundary", () => {
+test("public Text, CompilerServices and Projection0 keep their names across the CLR boundary", () => {
     const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["wrap", "unwrap", "pack"] } } } });
     build(
         cwd,
@@ -297,13 +297,13 @@ test("public Text, M0 and Projection0 keep their names across the CLR boundary",
 }
 export function wrap(s: owned<string>): Text { return new Text(move(s)); }
 export function unwrap(x: Text): string { return x.value.clone(); }
-class M0 { text: Text; constructor(t: owned<Text>) { this.text = move(t); } }
-class Projection0 { value: M0; constructor(m: owned<M0>) { this.value = move(m); } }
-export function pack(s: owned<string>): Projection0 { return new Projection0(new M0(wrap(move(s)))); }`,
+class CompilerServices { text: Text; constructor(t: owned<Text>) { this.text = move(t); } }
+class Projection0 { value: CompilerServices; constructor(m: owned<CompilerServices>) { this.value = move(m); } }
+export function pack(s: owned<string>): Projection0 { return new Projection0(new CompilerServices(wrap(move(s)))); }`,
     );
     const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const space = exports[0].type.slice(0, exports[0].type.lastIndexOf("."));
-    for (const name of ["Text", "M0", "Projection0"]) {
+    for (const name of ["Text", "CompilerServices", "Projection0"]) {
         const type = types.find(t => t.name === name);
         assert.equal(type.type, space + "." + name);
         assert.equal(type.collided, false);
@@ -316,7 +316,7 @@ class Probe {
     static void Main() {
         Text text = Api.wrap("one");
         Projection0 outer = Api.pack("two");
-        M0 inner = outer.value;
+        CompilerServices inner = outer.value;
         if (Api.unwrap(text) != "one" || inner.text.value != "two") throw new System.Exception();
     }
 }`,

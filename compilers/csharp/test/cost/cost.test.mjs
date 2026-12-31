@@ -13,9 +13,16 @@ const read = path => readFileSync(path, "utf8");
 // Each zero-argument probe occupies one source line. Bind by the ordinary source map.
 // A change in mapping must fail here rather than silently measuring a different routine.
 function driver(code, rows) {
+    const owner = code
+        .slice(0, code.search(/internal static [^\n()]+ probe\w+\(/))
+        .match(/internal static class (@?\w+)/g)
+        ?.at(-1)
+        ?.split(" ")
+        .at(-1);
+    assert.ok(owner);
     const methods = [
         ...code.matchAll(
-            /internal static [^\n()]+ (probe\w+)\((?:[\w@.:]+ (__executor))?\)\s*\{([\s\S]*?)#line default/g,
+            /internal static [^\n()]+ (probe\w+)\((?:[\w@.:]+ (executor))?\)\s*\{([\s\S]*?)#line default/g,
         ),
     ];
     let needsExecutor = false;
@@ -27,7 +34,7 @@ function driver(code, rows) {
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
         const caller = matches[0][2] ?? "";
         needsExecutor ||= caller !== "";
-        let generated = `M0.${matches[0][1]}(${caller})`;
+        let generated = `${owner}.${matches[0][1]}(${caller})`;
         if (row.waits) {
             generated = row.sequence ? `Complete(${generated})` : generated + ".Wait(caller).GetResult()";
         }
@@ -44,7 +51,7 @@ function driver(code, rows) {
     const probes = calls.join("\n");
     const run = needsExecutor
         ? `        using var owner = new global::Tsonic.Platform.Executor();
-        owner.enter(__executor => {
+        owner.enter(executor => {
 ${probes}
         });`
         : probes;
@@ -53,7 +60,7 @@ ${probes}
 ${run}`
         : run;
     return `using Tsonic.Generated;
-${rows.some(row => row.waits) ? "using Tsonic.Runtime;\n" : ""}using M0 = global::Tsonic.Generated.M0;
+${rows.some(row => row.waits) ? "using Tsonic.Runtime;\n" : ""}
 namespace Cost;
 internal static partial class Measure
 {
@@ -145,10 +152,10 @@ internal static class SliceCost
 {
     public static int Main()
     {
-        for (int i = 0; i < 1000; i++) if (M0.sliceCost(i) != i + 2) return 1;
+        for (int i = 0; i < 1000; i++) if (main_2.sliceCost(i) != i + 2) return 1;
         long before = GC.GetAllocatedBytesForCurrentThread();
         int sum = 0;
-        for (int i = 0; i < 10000; i++) sum += M0.sliceCost(i);
+        for (int i = 0; i < 10000; i++) sum += main_2.sliceCost(i);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         if (sum != 50015000 || bytes != 0) throw new Exception($"sum {sum}, allocated {bytes} bytes");
         return 0;

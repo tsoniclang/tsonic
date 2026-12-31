@@ -34,6 +34,11 @@ export function tagged(type: Type, armIndex: uint32, value: string): string {
 }
 
 /** [lld] Print an operand from the native routine with its own fault site. */
+/** [lld] In an already grouped position omit the outermost binary parentheses. Retain selected casts, overflow context and child grouping. */
+export function directCode(symbols: Symbols, row: Routine, index: uint32): string {
+    design();
+}
+
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
 }
@@ -54,7 +59,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
 }
 
 /** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. Text allows equality and inequality only. Use Text.Equal for both and reject any other text relation as an invariant violation. */
-function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
+function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     design();
 }
 

@@ -112,7 +112,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
     assert.match(code, /!Text\.Equal\(/);
-    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    const types = moduleSource(cwd);
     assert.match(types, /AggressiveInlining\)\]\s+internal static T\d+ From\(int\? value\)/);
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextScalar\(ref \w+, out var c\)/);
@@ -181,7 +181,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
-    assert.match(code, /\.AppendOwned\(0U, v\d+\)/);
+    assert.match(code, /\.AppendOwned\(0U, @?\w+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
@@ -624,7 +624,7 @@ export async function main(): Task<void> {
         assert.match(body, new RegExp(`var ${field}_\\d+ = Loan\\.Of\\(new Cell<`));
     }
     assert.match(bodies[0], /int next = /);
-    assert.match(bodies[1], /Job<int, PlainItems<int>> pending = M0\.tick\(\);/);
+    assert.match(bodies[1], /Job<int, PlainItems<int>> pending = (?:global::Tsonic\.Generated\.)?@?\w+\.tick\(\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
@@ -679,7 +679,7 @@ export async function main(): Task<void> {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     // The box is the object of the class. C# code by hand allocates the same one for a class behind an interface.
-    assert.equal(code.match(/Binding\.Box<Box, M0\.S\d+>/g)?.length, 5);
+    assert.equal(code.match(/Binding\.Box<Box, CompilerServices\.S\d+>/g)?.length, 5);
     assert.doesNotMatch(code, /\bFrame\?/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

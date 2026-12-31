@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../../support/temporary.mjs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { engine } from "../../support/adapter.mjs";
 import { application } from "../../support/project.mjs";
 
 const api = await engine();
-const provider = input => `using System;
+const provider = (input, owner) => `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Tsonic.Generated;
@@ -46,7 +46,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
             scenario = choice;
             var ticket = Foreign.Create(new TicketSource(false));
             using var executor = new System.Threading.CancellationTokenSource();
-            var job = M0.run(executor, ${input});
+            var job = ${owner}.run(executor, ${input});
             try
             {
                 if (choice == "close") { Log("close"); job.End(); }
@@ -79,12 +79,15 @@ function execute(assembly, input) {
     const cwd = temporaryDirectory("csharp-ticket-");
     application(cwd);
     for (const { path, text } of project.files) {
-        writeFileSync(join(cwd, basename(path)), text);
+        mkdirSync(dirname(join(cwd, path)), { recursive: true });
+        writeFileSync(join(cwd, path), text);
     }
     for (const path of project.runtime) {
         copyFileSync(join("runtime", path), join(cwd, basename(path)));
     }
-    writeFileSync(join(cwd, "TicketSource.cs"), provider(input));
+    const unit = project.files.find(file => /internal static [^\n]+ run\(/.test(file.text));
+    const owner = unit.text.match(/internal static class (@?\w+)/)[1];
+    writeFileSync(join(cwd, "TicketSource.cs"), provider(input, owner));
     const run = args => execFileSync("dotnet", args, { cwd, encoding: "utf8", timeout: 60000 });
     run(["build", "Example.csproj", "--nologo", "-m:1", "--disable-build-servers", "-clp:ErrorsOnly"]);
     return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
