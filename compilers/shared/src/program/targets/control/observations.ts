@@ -944,7 +944,7 @@ export class Observations {
                         ? this.producedHome(ref, wholeSlot(this.code.body, backing))
                         : null;
                 const storage = this.saved(ref, use, home);
-                stable = is<StableInput>(storage) && is<CopyValue>(action) ? storage : null;
+                stable = is<StableInput>(storage) && is<CopyValue | MoveValue>(action) ? storage : null;
                 save = is<StableInput>(storage) ? null : storage;
                 if (is<Lend>(action)) {
                     activation = this.activation(child, use);

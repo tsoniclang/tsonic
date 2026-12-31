@@ -51,7 +51,7 @@ function stableSources(api) {
             );
             assert.deepEqual(
                 reads.map(input => input.sourceUnchanged),
-                [true, true, false],
+                [true, true, true],
             );
         } else if (name === "replaced") {
             // The old p needs a save. The scalar read from fresh(p) is already after that replacement.
@@ -65,14 +65,53 @@ function stableSources(api) {
             assert.equal(stable.length, 0, name);
         }
         for (const input of stable) {
-            assert.equal(api.variantAccess(input.access), "CopyValue", name);
+            assert.ok(["CopyValue", "MoveValue"].includes(api.variantAccess(input.access)), name);
             assert.equal(input.save, null, name);
+        }
+    }
+}
+
+function lastRead(api) {
+    const header = `
+        type A = { a: int32, s: string };
+        function twice<T extends Copy>(x: T, y: T): int32 { return 7; }
+        function consume(x: owned<A>, y: A): int32 { return x.a + y.a; }
+    `;
+    const local = 'const a: A = { a: 1, s: "x" };';
+    for (const [text, expected] of [
+        [`${local} return twice(a, a);`, [true, true]],
+        [`let i: int32 = 0; while (i < 2) { ${local} i += twice(a, a); } return i;`, [true, true]],
+        [`let i: int32 = 0; try { ${local} return twice(a, a); } finally { i += 1; }`, [true, true]],
+        [`${local} return consume(a, a);`, [false, true]],
+    ]) {
+        const source = header + `export function run(): int32 { ${text} }`;
+        const result = selection(api, { library: true, source }, "run");
+        const body = api.textBody(result, "run", null);
+        const call = body.rows.expressions.find(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 2,
+        );
+        const args = call.kind.value.inputs;
+        assert.deepEqual(
+            args.map(arg => arg.sourceUnchanged),
+            expected,
+            text,
+        );
+        assert.deepEqual(
+            args.map(arg => api.variantAccess(arg.access)),
+            ["CopyValue", "MoveValue"],
+            text,
+        );
+        for (const input of args) {
+            if (input.sourceUnchanged) {
+                assert.equal(input.save, null, text);
+            }
         }
     }
 }
 
 export function readInputs(api) {
     stableSources(api);
+    lastRead(api);
     const choose = code => selection(api, { library: true, source: tag + code }, "run");
     const body = (selected, name = "run") => api.textBody(selected, name, null);
     const compare = choose("export function run(x: Tag): boolean { return x.matches(value); }");
