@@ -1,3 +1,4 @@
+import type { Symbols } from "./types.js";
 import { Type } from "../tree/type.js";
 import { returned, converted } from "./native.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
@@ -59,7 +60,7 @@ function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     lines.push("        }");
 }
 
-export function callbacks(groups: mut<string[][]>, tree: Tree, workers: mut<Set<uint32>>): void {
+export function callbacks(symbols: Symbols, groups: mut<string[][]>, tree: Tree, workers: mut<Set<uint32>>): void {
     let ids = new Set<uint32>();
     let jobs = new Set<uint32>();
     let entries = new Map<uint32, string>();
@@ -176,7 +177,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, ca
         signature.push(`${input.mode}${input.type.keyword} a${i}`);
         const id = input.callback;
         if (id === null) {
-            values.push(converted(input, `a${i}`));
+            values.push(converted(symbols, input, `a${i}`));
         } else {
             const prefix = input.retained ? "" : "using ";
             const value = input.retained ? `a${i}.Take()` : `a${i}`;

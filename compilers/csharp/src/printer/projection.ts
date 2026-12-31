@@ -15,10 +15,12 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
     api.push(`public struct ${name}${contract} {`);
     api.push("    internal uint Tag;");
     let types: string[] = [];
+    let fields: string[] = [];
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const field = shape.fields[i].native;
         const tag = shape.tags[i];
         types.push(field);
+        fields.push(`a${tag}`);
         api.push(`    internal ${field} a${tag};`);
         if (!shape.unionPattern) {
             api.push(
@@ -31,12 +33,12 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
         }
     }
     if (shape.unionPattern) {
-        unionMembers(api, name, shape.tags, types, false);
+        unionMembers(api, name, shape.tags, fields, types, false);
     }
     api.push("}");
 }
 
-function importVariant(lines: mut<string[]>, shape: Projection): void {
+function importVariant(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const type = slot.type.keyword;
     const pattern = shape.unionPattern;
@@ -51,7 +53,7 @@ function importVariant(lines: mut<string[]>, shape: Projection): void {
         const input = pattern ? "item" : `source.a${tag}`;
         const value = returned(field, input);
         const match = pattern ? field.native + " item" : `${tag}U`;
-        lines.push(`        ${match} => ${tagged(slot.type, tag, value)},`);
+        lines.push(`        ${match} => ${tagged(symbols.arm(tag), slot.type, tag, value)},`);
     }
     if (!shape.absent && pattern) {
         lines.push("        null => throw new global::System.ArgumentException(nameof(source)),");
@@ -59,9 +61,9 @@ function importVariant(lines: mut<string[]>, shape: Projection): void {
     lines.push(pattern ? "    };" : "        _ => throw new global::System.ArgumentException(nameof(source)) };");
 }
 
-function variant(lines: mut<string[]>, shape: Projection): void {
+function variant(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
     if (!shape.slot.exportOnly) {
-        importVariant(lines, shape);
+        importVariant(symbols, lines, shape);
     }
     const type = shape.slot.type.keyword;
     const result = shape.slot.native;
@@ -71,7 +73,7 @@ function variant(lines: mut<string[]>, shape: Projection): void {
     }
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const tag = shape.tags[i];
-        const value = converted(shape.fields[i], `source.Data.a${tag}`);
+        const value = converted(symbols, shape.fields[i], `source.Data.${symbols.arm(tag)}`);
         const wrapped = shape.unionPattern ? `new ${result}(${value})` : `${result}.From${tag}(${value})`;
         lines.push(`        ${tag}U => ${wrapped},`);
     }
@@ -128,13 +130,13 @@ function copy(symbols: Symbols, lines: mut<string[]>, shape: Projection): void {
             `        var value = global::System.GC.AllocateUninitializedArray<${child.native}>(Capacity.Length(source.Count()));`,
         );
         lines.push(
-            `        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, slot.type.inlineStorage.isEmpty() ? "source.Element(i)" : "source.Data[(int)i]")};`,
+            `        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(symbols, child, slot.type.inlineStorage.isEmpty() ? "source.Element(i)" : "source.Data[(int)i]")};`,
         );
     } else {
         lines.push(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
             const source = `source.${symbols.field(type, i)}` + (shape.fields[i].mode === "loan" ? ".Value" : "");
-            lines.push(`        value.@${shape.names[i]} = ${converted(shape.fields[i], source)};`);
+            lines.push(`        value.@${shape.names[i]} = ${converted(symbols, shape.fields[i], source)};`);
         }
     }
     lines.push("        return value;");
@@ -169,9 +171,9 @@ export function projections(
             }
             lines.push(`internal static class ${slot.conversion} {`);
             if (!slot.type.item.isEmpty()) {
-                sequence(lines, shape);
+                sequence(symbols, lines, shape);
             } else if (slot.type.union) {
-                variant(lines, shape);
+                variant(symbols, lines, shape);
             } else {
                 copy(symbols, lines, shape);
             }

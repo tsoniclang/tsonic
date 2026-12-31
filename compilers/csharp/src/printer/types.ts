@@ -17,6 +17,7 @@ export class Symbols {
     scope: Set<string>;
     nullable: Set<uint32>;
     readonly cellFields: Map<string, Set<uint32>>;
+    readonly payloads: Map<uint32, string>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
@@ -50,6 +51,8 @@ export class Symbols {
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         let cellFields = new Map<string, Set<uint32>>();
+        let payloads = new Map<uint32, string>();
+        payloads.set(0, "");
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
         for (const type of types) {
@@ -63,6 +66,9 @@ export class Symbols {
                 cellFields.set(type.type.keyword, move(backed));
             }
             products.set(type.id, type.type.keyword);
+            for (let i: uint32 = 0; i < type.tags.len(); i += 1) {
+                payloads.set(type.tags[i], type.names[i]);
+            }
             let members: string[] = [];
             for (const name of type.names) {
                 members.push(name);
@@ -71,6 +77,7 @@ export class Symbols {
         }
         this.cellFields = move(cellFields);
         this.products = move(products);
+        this.payloads = move(payloads);
         this.fields = move(fields);
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
@@ -173,6 +180,10 @@ export class Symbols {
                 this.defaults.push(name + " = default!");
             }
         }
+    }
+
+    arm(tag: uint32): string {
+        return this.payloads[tag];
     }
 
     support(name: string): string {
@@ -384,6 +395,9 @@ export function typeName(type: Type): string {
 function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
+        if (type.tags.len() !== 0) {
+            continue;
+        }
         for (const name of type.names) {
             hidden.insert(identifierKey(name));
         }

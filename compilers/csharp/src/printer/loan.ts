@@ -29,7 +29,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         } else if (name === "common") {
             let arm =
                 type === null
-                    ? `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.a${n})`
+                    ? `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.${symbols.arm(n)})`
                     : `${place}.Value.Place<${typeName(type)}>()`;
             if (part.payload !== null) {
                 arm += `.Value.Place<${symbols.product(part.payload ?? 0)}>()`;
@@ -50,7 +50,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
                 : `global::Tsonic.Runtime.Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.Element(n))`;
         } else if (name === "Data" && i + 1 < value.fields.len() && value.fields[i + 1].name === "a") {
             i += 1;
-            place = `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;
+            place = `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.${symbols.arm(value.fields[i].position ?? 0)})`;
         } else if (name === "Data") {
             place = `global::Tsonic.Runtime.Loan.From(${place}.Value, static p => ref p.Data)`;
         } else if (name === "f") {

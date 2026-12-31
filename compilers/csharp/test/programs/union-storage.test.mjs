@@ -108,7 +108,7 @@ export async function main(): Task<void> {
 }`);
     assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
     assert.match(code, /Snapshot\(in [^)]+ source\) => source\.Tag switch\s*\{\s*0 => default,/);
-    assert.match(code, /(\d+)U => Of\(\1U, Loan\.Snapshot\(source\.Data\.a\1\)\)/);
+    assert.match(code, /(\d+)U => Of\(\1U, Loan\.Snapshot\(source\.Data\.ticket\)\)/);
     assert.doesNotMatch(code, /UnionLoan\.From\(global::Tsonic\.Runtime\.Loan\.Snapshot\(/);
 });
 
@@ -401,7 +401,7 @@ export function main(): void {
         generated => {
             // A source loan would prevent replacement. Exercise the generated snapshot directly.
             const union = generated.match(
-                /internal partial struct (T\d+)[^{}]*\{\s*internal uint Tag;\s*internal Payload Data;\s*internal abstract class Payload/,
+                /internal partial struct (All)[^{}]*\{\s*internal uint Tag;\s*internal Payload Data;\s*internal abstract class Payload/,
             )[1];
             const first = generated.match(/class Case(\d+) : Payload \{ internal Alt599 Item;/)[1];
             const second = generated.match(/class Case(\d+) : Payload \{ internal Alt0 Item;/)[1];
@@ -411,7 +411,7 @@ internal static class Probe {
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Check() {
         var value = new ${union} { Tag = ${first}U, Data = new ${union}.Payload.Case${first}() };
-        value.Data.a${first}.n = 41;
+        value.Data.alt599.n = 41;
         var saved = UnionLoan.Snapshot(value);
         value = new ${union} { Tag = ${second}U, Data = new ${union}.Payload.Case${second}() };
         if (saved.Tag != ${first}U || saved.As<Alt599>().n != 41 || UnionLoan.Snapshot(value).Tag != ${second}U)
@@ -421,22 +421,21 @@ internal static class Probe {
         },
     );
     assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
-    assert.match(code, /(\d+)U => Of\(\1U, Loan\.From\(source\.Data, static p => ref p\.a\1\)\)/);
+    assert.match(code, /(\d+)U => Of\(\1U, Loan\.From\(source\.Data, static p => ref p\.alt599\)\)/);
     const payload = code.match(
         /internal abstract class Payload\s*\{\s*internal sealed class Case\d+ : Payload \{ internal Alt\d+ Item;[^]*?\n    \}/,
     )?.[0];
     assert.ok(payload);
     const arms = [
         ...payload.matchAll(
-            /internal sealed class Case(\d+) : Payload \{ internal (Alt\d+) Item; \}\s+internal ref \2 a\1 => ref \(\(Case\1\)this\).Item;/g,
+            /internal sealed class Case(\d+) : Payload \{ internal (Alt(\d+)) Item; \}\s+internal ref \2 alt\3 => ref \(\(Case\1\)this\).Item;/g,
         ),
     ].map(match => match[2]);
     assert.equal(arms.length, 600);
     assert.deepEqual(new Set(arms), new Set(names));
-    // An application exports no names, so the records carry the names of their shapes.
     assert.match(
         code,
-        /public (T\d+)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (T\d+) first => ref data\.first;\s+internal readonly ref \2 second => ref data\.second;/,
+        /public (Both)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (Wide) first => ref data\.first;\s+internal readonly ref \2 second => ref data\.second;/,
     );
 });
 
@@ -503,7 +502,7 @@ export function main(): void {
     // The stored text is immutable, so one read of the field is the whole copy.
     assert.match(code, /local = row\.name;/);
     assert.match(code, /return row\.name;/);
-    assert.match(code, /\.Payload \{ a\d+ = row\.name \}/);
+    assert.match(code, /\.Payload \{ @string = row\.name \}/);
 });
 
 test("adjacent moves and clones preserve the hook order at the call and at scope exit", () => {
@@ -668,7 +667,7 @@ export function main():void {
 }
 `);
     assert.match(code, /ReadOnlySpan</);
-    assert.match(code, /(T\d+)\[\] \w+ = new \1\[2\];/);
+    assert.match(code, /(Row)\[\] \w+ = new \1\[2\];/);
 });
 
 test("value-only growth and removal preserve order and the displaced values", () => {
@@ -826,7 +825,7 @@ export function main():void {
     assert.match(code, /CompilerServices\.C\d+\.Storage/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
     assert.match(code, /a\.Tag is \d+U/);
-    assert.match(code, /a\.Data\.a\d+\.total\(\)/);
+    assert.match(code, /a\.Data\.action\.total\(\)/);
     assert.doesNotMatch(code, /sealed class Storage/);
 });
 
@@ -845,4 +844,32 @@ export function main(): void {
     assert.match(code, /describe\(Slice<Text> inputs\)/);
     assert.match(code, /describe\(growing\.Part\(\)\)/);
     assert.match(code, /describe\(new Slice<(?:global::Tsonic\.Runtime\.)?Text>\(@fixed, \(uint\)@fixed\.Length\)\)/);
+});
+
+test("anonymous carriers reserve declared siblings and bounded names survive widening", () => {
+    const long = "字".repeat(110);
+    const classes = ["Position", "OptionalPosition", "A", "B", "C", "D", "E", long].map(
+        name => `class ${name} { n: int32; constructor(n: int32) { this.n = n; } }`,
+    );
+    const code = run(`${classes.join("\n")}
+function choose(flag: boolean): Position | null { return flag ? new Position(7) : null; }
+function widen(item: owned<A | B | C>): A | B | C | D { return move(item); }
+function other(item: owned<A | B | C>): A | B | C | E { return move(item); }
+function lengthy(): ${long} | null { return new ${long}(11); }
+export function main(): void {
+    const authored = new OptionalPosition(3);
+    const result = choose(true);
+    if (result === null || result.n + authored.n !== 10) throw new Error("position");
+    const first = widen(new B(5));
+    const second = other(new C(9));
+    if (!is<B>(first) || first.n !== 5 || !is<C>(second) || second.n !== 9) throw new Error("widen");
+    const value = lengthy();
+    if (value === null || value.n !== 11) throw new Error("wide");
+}`);
+    assert.match(code, /struct OptionalPosition\b/);
+    assert.match(code, /struct OptionalPosition_2\b/);
+    assert.match(code, /\.Data\.position\b/);
+    assert.match(code, /struct AOrBOrCOrMore\b/);
+    assert.match(code, /struct AOrBOrCOrMore_2\b/);
+    assert.match(code, /struct Optional字{88}(?!字)/u);
 });

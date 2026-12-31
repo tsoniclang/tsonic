@@ -41,7 +41,7 @@ class Arguments {
         this.waits = false;
     }
 
-    add(this: mut<Arguments>, slot: Transport, waits: boolean, parameter: string): void {
+    add(this: mut<Arguments>, symbols: Symbols, slot: Transport, waits: boolean, parameter: string): void {
         const i = this.inputs.len();
         const mutable = slot.mode === "ref ";
         const passed = slot.mode === "in " && slot.type.interior ? "ref " : slot.mode;
@@ -77,7 +77,7 @@ class Arguments {
             this.args.push(`t${i}.Part()`);
             this.ends.push(`            t${i}.End();`);
             if (slot.mode === "writeSlice") {
-                this.writes.push(`            ${converted(slot, `t${i}`)}.CopyTo(a${i}, 0);`);
+                this.writes.push(`            ${converted(symbols, slot, `t${i}`)}.CopyTo(a${i}, 0);`);
             }
             return;
         }
@@ -121,7 +121,7 @@ class Arguments {
             this.ends.push(`            ${name}.End();`);
         }
         if (mutable) {
-            this.writes.push(`            a${i} = ${converted(slot, name)};`);
+            this.writes.push(`            a${i} = ${converted(symbols, slot, name)};`);
         }
         if (slot.type.union && slot.mode === "in ") {
             this.args.push(`global::Tsonic.Runtime.UnionLoan.Snapshot(${name})`);
@@ -169,7 +169,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     }
     const offset = plan.publicInputs.len();
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
-        plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
+        plan.add(symbols, row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
         const marker = output.notices.parameters.get(`${row.id}/${i}`);
         if (marker !== null) {
             plan.publicInputs[offset + i] = marker + plan.publicInputs[offset + i];
@@ -205,7 +205,9 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
             `            global::System.Action<global::Tsonic.Runtime.Root, bool> admit = ${symbols.admission()};`,
         );
     }
-    const exported = transfer ? `${row.result.native}.Encoded_Receive(result)` : converted(row.result, "result");
+    const exported = transfer
+        ? `${row.result.native}.Encoded_Receive(result)`
+        : converted(symbols, row.result, "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;

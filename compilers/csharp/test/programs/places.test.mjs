@@ -113,7 +113,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /!Text\.Equal\(/);
     const types = moduleSource(cwd);
-    assert.match(types, /AggressiveInlining\)\]\s+internal static T\d+ From\(int\? value\)/);
+    assert.match(types, /AggressiveInlining\)\]\s+internal static OptionalInt32 From\(int\? value\)/);
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextScalar\(ref \w+, out var c\)/);
     assert.match(code, /foreach \(var x in rows\)/);

@@ -94,7 +94,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         }
         const armIndex = value.armIndex;
         if (armIndex !== null) {
-            return tagged(value.type, armIndex, operand(symbols, row, value.items[0]));
+            return tagged(symbols.arm(armIndex), value.type, armIndex, operand(symbols, row, value.items[0]));
         }
         let items: string[] = [];
         for (let i: uint32 = 0; i < value.items.len(); i += 1) {
@@ -148,7 +148,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
         const index = member.index;
         const armIndex = member.position;
         if (member.name === "common" && armIndex !== null && index !== null) {
-            const arm = type === null ? `${name}.Data.a${armIndex}` : `${name}.As<${typeName(type)}>()`;
+            const arm = type === null ? `${name}.Data.${symbols.arm(armIndex)}` : `${name}.As<${typeName(type)}>()`;
             const objectId = member.payload;
             const payload = objectId === null ? arm : `${arm}.Data<${symbols.product(objectId)}>()`;
             const field = `${payload}.${symbols.member(member.product, index)}`;
@@ -157,6 +157,10 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
         }
         if (index !== null) {
             name += indexAccess(symbols, member, index, native && name === base);
+            continue;
+        }
+        if (member.name === "a" && armIndex !== null) {
+            name += "." + symbols.arm(armIndex);
             continue;
         }
         if (member.name === "f" && member.position !== null) {
@@ -424,26 +428,40 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
     return `${symbols.support("SmallFloat")}.${name}(${input})`;
 }
 
-export function tagged(type: Type, armIndex: uint32, value: string): string {
+export function tagged(fieldName: string, type: Type, armIndex: uint32, value: string): string {
     if (armIndex === 0) {
         return `default(${type.keyword})`;
     }
-    const field = type.separate ? `.Case${armIndex} { Item` : ` { a${armIndex}`;
+    const field = type.separate ? `.Case${armIndex} { Item` : ` { ${fieldName}`;
     return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload${field} = ${value} } }`;
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {
-    return convert(operand(symbols, row, data.source), data.destination, data.tags, false, symbols.patternLocal);
+    return convert(
+        symbols,
+        operand(symbols, row, data.source),
+        data.destination,
+        data.tags,
+        false,
+        symbols.patternLocal,
+    );
 }
 
-function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean, local: string): string {
+function convert(
+    symbols: Symbols,
+    source: string,
+    type: Type | null,
+    tags: uint32[],
+    nullable: boolean,
+    local: string,
+): string {
     let arms: string[] = [];
     if (nullable && type !== null) {
         arms.push(`null => default(${type.keyword})`);
     }
     for (const armIndex of tags) {
-        const item = armIndex === 0 ? "(byte)0" : `${local}.Data.a${armIndex}`;
-        const value = type === null ? item : tagged(type, armIndex, item);
+        const item = armIndex === 0 ? "(byte)0" : `${local}.Data.${symbols.arm(armIndex)}`;
+        const value = type === null ? item : tagged(symbols.arm(armIndex), type, armIndex, item);
         arms.push(`{ Tag: ${armIndex}U } ${local} => ${value}`);
     }
     arms.push("_ => throw new global::System.Diagnostics.UnreachableException()");
@@ -837,8 +855,8 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
         const arm = !value.type.union
             ? item
             : value.tags.len() === 0
-              ? tagged(value.type, value.armIndex, item)
-              : convert(item, value.type, value.tags, false, symbols.patternLocal);
+              ? tagged(symbols.arm(value.armIndex), value.type, value.armIndex, item)
+              : convert(symbols, item, value.type, value.tags, false, symbols.patternLocal);
         return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
@@ -847,8 +865,8 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     const present = !value.type.union
         ? item
         : value.tags.len() === 0
-          ? tagged(value.type, value.armIndex, item)
-          : convert(item, value.type, value.tags, false, symbols.patternLocal);
+          ? tagged(symbols.arm(value.armIndex), value.type, value.armIndex, item)
+          : convert(symbols, item, value.type, value.tags, false, symbols.patternLocal);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }
 

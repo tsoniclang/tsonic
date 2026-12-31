@@ -5,7 +5,7 @@ import { printForeign } from "./foreign.js";
 import { printRuntime } from "./runtime/operations.js";
 import { typeName } from "./types.js";
 
-export function converted(input: Transport, name: string): string {
+export function converted(symbols: Symbols, input: Transport, name: string): string {
     if (input.conversion === "Transfer") {
         return name + ".Take()";
     }
@@ -22,7 +22,7 @@ export function converted(input: Transport, name: string): string {
         if (input.armIndex === 0) {
             return `${name}.Export()`;
         }
-        return `(${name}.Tag == 0 ? null : ${name}.Data.a${input.armIndex}.Export())`;
+        return `(${name}.Tag == 0 ? null : ${name}.Data.${symbols.arm(input.armIndex)}.Export())`;
     }
     if (input.conversion === "TextInput") {
         return `new global::Tsonic.Runtime.Text.Input(${name})`;
@@ -82,7 +82,7 @@ export function converted(input: Transport, name: string): string {
     const arm =
         input.type.keyword === "global::Tsonic.Runtime.UnionLoan"
             ? `${name}.${read}<${keyword}>()`
-            : `${name}.Data.a${input.armIndex}`;
+            : `${name}.Data.${symbols.arm(input.armIndex)}`;
     if (input.scalar.block) {
         return `(${name}.Tag == 0 ? null : global::Tsonic.Runtime.${input.conversion}.Export(${arm}))`;
     }
@@ -193,7 +193,7 @@ function transfer(input: Transport): boolean {
 function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {
     const product = input.product;
     if (product === null) {
-        return converted(input, name);
+        return converted(symbols, input, name);
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
@@ -348,7 +348,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         if (input.armIndex === 0) {
             before.push(`a${i}.Detach();`);
         } else {
-            before.push(`if (a${i}.Tag != 0) a${i}.Data.a${input.armIndex}.Detach();`);
+            before.push(`if (a${i}.Tag != 0) a${i}.Data.${symbols.arm(input.armIndex)}.Detach();`);
         }
     }
 }

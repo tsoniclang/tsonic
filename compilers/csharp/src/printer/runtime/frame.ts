@@ -12,7 +12,7 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
         symbols.executor.methods.contains(root.body),
         "poll, end, independent",
     );
-    const present = tagged(root.answer, root.present, "value.Value");
+    const present = tagged(symbols.arm(root.present), root.answer, root.present, "value.Value");
     const poll = `new global::System.Func<${root.answer.keyword}>(Poll)`;
     const end = "new global::System.Action(root.End)";
     const stop = symbols.field(root.rights.name, root.rights.stop);

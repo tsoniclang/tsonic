@@ -342,7 +342,7 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     }
     let groups: string[][] = [];
     let workers = new Set<uint32>();
-    callbacks(groups, tree, workers);
+    callbacks(symbols, groups, tree, workers);
     for (const group of groups) {
         append(parts, shared, group);
     }

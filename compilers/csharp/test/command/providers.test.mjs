@@ -759,11 +759,11 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
-    const payload = method.match(/left\.Tag is ([1-9]\d*)U/)[1];
+    assert.match(method, /left\.Tag is [1-9]\d*U/);
     assert.match(method, /ref readonly \w+ left = ref this\.subject;/);
     assert.match(method, /ref readonly \w+ right = ref other\.subject;/);
     for (const name of ["left", "right"]) {
-        assert.equal(method.split(name + ".Data.a" + payload).length - 1, 1, method);
+        assert.equal(method.split(name + ".Data.a.").length - 1, 1, method);
     }
     assert.doesNotMatch(method, /\.(?:Copy|clone)\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {

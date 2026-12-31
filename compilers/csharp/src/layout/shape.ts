@@ -1,3 +1,4 @@
+import { carrierName, payloadNames } from "./union.js";
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
@@ -192,6 +193,21 @@ export function prepareShapes(
     reserveStorage(used);
     reserveRuntime(used);
     let products: TypeId[] = [];
+    let carriers: TypeId[] = [];
+    let aliases = new Map<uint32, TypeId>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (
+            !program.types.open(type) &&
+            program.types.kind(type).same(kindUnion) &&
+            selected.facts.names.home(type) !== null
+        ) {
+            const group = program.types.withoutAbsence(type);
+            if (group.same(type) || !aliases.containsKey(group.position)) {
+                aliases.set(group.position, type);
+            }
+        }
+    }
     let stems = new Set<string>();
     let repeated = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -205,18 +221,30 @@ export function prepareShapes(
         if (!program.types.withoutAbsence(type).same(type)) {
             continue;
         }
-        const stem = className(selected.facts.names.plainType(type));
+        if (program.types.kind(type).same(kindUnion) && !aliases.containsKey(type.position)) {
+            carriers.push(type);
+            continue;
+        }
+        const stem = className(selected.facts.names.plainType(aliases.get(type.position) ?? type));
         if (!stems.insert(stem)) {
             repeated.insert(stem);
         }
         products.push(type);
     }
     for (const type of products) {
-        const plain = selected.facts.names.plainType(type);
-        const name = repeated.contains(className(plain)) ? selected.facts.names.type(type) : plain;
+        const chosen = aliases.get(type.position) ?? type;
+        const plain = selected.facts.names.plainType(chosen);
+        const name = repeated.contains(className(plain)) ? selected.facts.names.type(chosen) : plain;
         aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
+    for (const type of carriers) {
+        const name = carrierName(program, selected.facts.names, type);
+        aggregates.push(calculate(shapes, type, productName(name, used)));
+        indices.replace(type.position, aggregates.len());
+        products.push(type);
+    }
+    table.payloads = payloadNames(program, selected.facts.names, products);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
         if (plain.position !== i) {

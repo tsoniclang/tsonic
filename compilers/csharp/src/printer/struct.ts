@@ -123,9 +123,9 @@ function variant(lines: mut<string[]>, item: Struct): void {
         const field = typeName(item.fields[i]);
         if (item.type.separate) {
             lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
-            lines.push(`        internal ref ${field} a${tag} => ref ((Case${tag})this).Item;`);
+            lines.push(`        internal ref ${field} ${item.names[i]} => ref ((Case${tag})this).Item;`);
         } else {
-            lines.push(`        internal ${field} a${tag};`);
+            lines.push(`        internal ${field} ${item.names[i]};`);
         }
     }
     lines.push("    }");
@@ -137,7 +137,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
         for (const field of item.fields) {
             types.push(typeName(field));
         }
-        unionMembers(lines, item.type.keyword, item.tags, types, true);
+        unionMembers(lines, item.type.keyword, item.tags, item.names, types, true);
     }
     materialize(lines, item, true);
     if (item.fields.len() === 1) {
@@ -148,7 +148,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
-        lines.push(`        ? ${tagged(item.type, armIndex, "present")} : default;`);
+        lines.push(`        ? ${tagged(item.names[0], item.type, armIndex, "present")} : default;`);
     }
 }
 
@@ -164,7 +164,7 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const armIndex = item.tags[i];
         if (item.fields[i].storage()) {
-            lines.push(`            case ${armIndex}U: Data.a${armIndex}.End(); break;`);
+            lines.push(`            case ${armIndex}U: Data.${item.names[i]}.End(); break;`);
         }
     }
     lines.push("        }");
@@ -281,11 +281,11 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
             ? part.scalar
                 ? `loan.Read<${typeName(part)}>()`
                 : `loan.As<${typeName(part)}>()`
-            : `Data.a${arm}`;
+            : `Data.${item.names[i]}`;
         const copy = part.storage() ? ".Copy()" : "";
         const store = item.type.separate
             ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
-            : `result.Data.a${arm} = ${source}${copy}`;
+            : `result.Data.${item.names[i]} = ${source}${copy}`;
         lines.push(`            case ${arm}U: ${store}; break;`);
     }
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
@@ -324,12 +324,13 @@ function lend(lines: mut<string[]>, item: Struct, snapshot: boolean): void {
     lines.push(`    internal static UnionLoan ${signature} switch`);
     lines.push("    {");
     lines.push("        0 => default,");
-    for (const tag of item.tags) {
+    for (let i: uint32 = 0; i < item.tags.len(); i += 1) {
+        const tag = item.tags[i];
         const place = !snapshot
-            ? `Loan.Field(source, static p => ref p.Value.Data.a${tag})`
+            ? `Loan.Field(source, static p => ref p.Value.Data.${item.names[i]})`
             : item.type.separate
-              ? `Loan.From(source.Data, static p => ref p.a${tag})`
-              : `Loan.Snapshot(source.Data.a${tag})`;
+              ? `Loan.From(source.Data, static p => ref p.${item.names[i]})`
+              : `Loan.Snapshot(source.Data.${item.names[i]})`;
         lines.push(`        ${tag}U => Of(${tag}U, ${place}),`);
     }
     lines.push("        _ => throw new global::System.InvalidOperationException()");
@@ -340,16 +341,17 @@ export function unionMembers(
     lines: mut<string[]>,
     name: string,
     tags: uint32[],
+    names: string[],
     fields: string[],
     nested: boolean,
 ): void {
-    const prefix = nested ? "Data." : "";
+    const prefix = nested ? "Data." : "this.";
     let cases: string[] = [];
     for (let i: uint32 = 0; i < tags.len(); i += 1) {
         const tag = tags[i];
         const type = fields[i];
-        const slot = `${prefix}a${tag}`;
-        const set = nested ? `Data = new Payload { a${tag} = value }` : `${slot} = value`;
+        const slot = `${prefix}${names[i]}`;
+        const set = nested ? `Data = new Payload { ${names[i]} = value }` : `${slot} = value`;
         const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
         lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}U; ${set}; }`);
         lines.push(

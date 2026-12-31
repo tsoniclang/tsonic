@@ -84,7 +84,7 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         return frame.add(placeStep(["", `.${method}<${spelling}>()`], [receiver]));
     }
     const tag = armTag(source.program, arm);
-    return frame.add(placeStep(["", `.Data.a${tag}`], [receiver]));
+    return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
 }
 
 export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {

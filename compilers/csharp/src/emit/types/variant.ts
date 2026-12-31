@@ -19,6 +19,7 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
             continue;
         }
         result.tags.push(armIndex);
+        result.names.push(layout.shapes.table.payloads[armIndex]);
         let field = armType(layout.shapes, arm);
         if (
             field.storage() ||

@@ -193,6 +193,7 @@ export class ShapeTable {
     readonly platformEnd: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
+    payloads: Map<uint32, string>;
 
     constructor(program: Program, selected: Selection) {
         let platform = zeros(program.types.count());
@@ -238,6 +239,7 @@ export class ShapeTable {
         this.sizes = move(sizes);
         this.indices = zeros(0);
         this.aggregates = [];
+        this.payloads = new Map<uint32, string>();
     }
 }
 

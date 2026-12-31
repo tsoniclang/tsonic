@@ -853,8 +853,9 @@ import { one } from "./file";
 import { required } from "./reader";
 import { record } from "./record";
 function addOne(file: int32): int32 { return file + one(); }
+function plain(): int32 { return one(); }
 export function main(): void {
-    if (one() + required() !== 3 || addOne(record()) !== 4) throw new Error("keyword");
+    if (plain() + required() !== 3 || addOne(record()) !== 4) throw new Error("keyword");
     const result = total(4);
     if (extra(result.amount) !== 14) throw new Error("wrong sum");
     if (calculate(4, 3, 2) !== 10 || calculate(4, -3, 2) !== 9) throw new Error("grouping");
