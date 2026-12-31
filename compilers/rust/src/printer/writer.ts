@@ -1,10 +1,19 @@
 import { createList, type List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { appendText, createText, finishText, type TextPieces } from "@platform/unicode";
-import { type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
+import type { Block } from "../tree/block.js";
+import type { Tree } from "../tree/tree.js";
+
+// The blocks inside an expression. The printer of the statements implements it, so the expressions do not import it.
+export interface BlockPrinter {
+    block(out: mut<Writer>, tree: Tree, body: Block): void;
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void;
+}
 
 // Text only grows. Nothing is read back or indented a second time.
 export class Writer {
+    readonly blocks: borrow<BlockPrinter, blocks>;
     private pieces: TextPieces;
     private suffix: TextPieces | null;
     private usesExecutor: boolean;
@@ -19,7 +28,8 @@ export class Writer {
     inReady: boolean;
     forwarding: uint32 | null;
 
-    constructor() {
+    constructor(blocks: BlockPrinter) {
+        this.blocks = blocks;
         this.pieces = createText();
         this.suffix = null;
         this.usesExecutor = false;

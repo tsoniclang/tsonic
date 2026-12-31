@@ -16,7 +16,7 @@ import {
 } from "@program/targets/control/cleanup";
 import { End as EndCall, CloseResult } from "../../tree/statement.js";
 import { location } from "../expressions/places.js";
-import { directFinish } from "../statements/exits.js";
+import { directFinish } from "../cleanup/route.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Outcome } from "@program/targets/control/events";
@@ -25,7 +25,9 @@ import { is, type uint32 } from "@platform/core";
 import { Path } from "@program/targets/control/events";
 import { Offer } from "../../tree/statement.js";
 import { contextIndex, eventAt, deliveryAt } from "../frame/events.js";
-import { depart, lastEnd, splitSignal } from "../statements/exits.js";
+import { splitSignal } from "../cleanup/entries.js";
+import { depart } from "../cleanup/entries.js";
+import { lastEnd } from "../cleanup/route.js";
 
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";

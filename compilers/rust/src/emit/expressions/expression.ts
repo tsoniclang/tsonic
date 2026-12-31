@@ -1,21 +1,113 @@
-import type { Arm } from "@core/bodies/statements";
-import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
-import { tested } from "./separate.js";
+import { bound } from "../values/text.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import {
-    ConstructorBody,
-    Host,
-    type Invocation,
-    Task,
-    nativeSignal,
-    signalCompleted,
-} from "@program/targets/control/bodies";
-import { absence, nullable } from "../../layout/union.js";
+    AppendRange,
+    ArmValue,
+    Call,
+    Cast,
+    Coalesce,
+    Compare,
+    Conditional,
+    Construct,
+    Initializer as FieldInput,
+    Fill,
+    FunctionValue,
+    Interpolate,
+    Literal,
+    Field as Member,
+    Negate,
+    Prefix,
+    Projection,
+    Read,
+    Scalar,
+    SharedField,
+    ShortCircuit,
+    Start,
+    ThroughLoan,
+    TypeTest,
+    Wait,
+} from "@core/bodies/expressions";
+import type { ExpressionKind, Element as SharedElement } from "@core/bodies/expressions";
+import type { Arm } from "@core/bodies/statements";
+import { BindingRef, Point, sameNode, samePoint } from "@core/bodies/structure";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { ClosureKey } from "@core/storage/key";
+import { Error, is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { ConstructorBody, Host, Task, nativeSignal, signalCompleted } from "@program/targets/control/bodies";
+import type { Invocation } from "@program/targets/control/bodies";
+import { CopyValue, Immediate, Impossible, Lend, Path, Deferred, MoveValue } from "@program/targets/control/events";
+import type { Outcome, Suspension, Use } from "@program/targets/control/events";
+import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
-import { readPassing } from "@types/rows/type-rows";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
-import { continues, proceed } from "../statements/exits.js";
+import { kindArray, kindList, kindNever, kindVoid, numeric, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
+import { readPassing } from "@types/rows/type-rows";
+import { invocationEffect, plain } from "../adapters/plain.js";
+import { proceed } from "../cleanup/entries.js";
+import { continues } from "../cleanup/route.js";
+import { taskBody, heldInput, constantElement, handoff, invoke, ownCircle, pinned } from "./calls.js";
+import {
+    appendRange,
+    installField,
+    heldItem,
+    savedOwner,
+    installGroup,
+    arrives,
+    openList,
+    buildsAll,
+} from "./construction.js";
+import {
+    growsAt,
+    growsNot,
+    rangeCall,
+    spreadList,
+    growFrom,
+    growList,
+    growText,
+    growsText,
+    textPart,
+    shownPart,
+} from "./growth.js";
+import {
+    bindValue,
+    indexedPlace,
+    ownerValue,
+    projectionPlace,
+    readAddress,
+    receiverField,
+    save,
+    moduleConstant,
+} from "./places.js";
+import { completeReceiver } from "./receiver.js";
+import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject } from "./results.js";
+import { tested } from "./separate.js";
+import { finishUse } from "./use.js";
+import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import { placeText } from "../frame/link.js";
+import { callerLoan } from "../frame/source.js";
+import type { Source } from "../frame/source.js";
+import { jobAt } from "../operations/job.js";
+import { bound as checkBound } from "../operations/list.js";
+import { awaitValue } from "../suspension/resume.js";
+import { captureSlot } from "../types/environment.js";
+import { Forms } from "../types/typing.js";
+import { ArmSource, common, selectArm } from "../values/arm.js";
+import { zeroArray } from "../values/array.js";
+import { constant } from "../values/constant.js";
+import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
+import { fieldPlace } from "../values/storage.js";
+import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
+import { lendArms, lentFallback, sameForm, view } from "../values/view.js";
+import { identity, localField } from "../../layout/class.js";
+import { environmentName } from "../../layout/environment.js";
+import { absence, nullable } from "../../layout/union.js";
+import { concat } from "../../platform/format.js";
+import { arrowPath, closureName } from "../../selection/names.js";
 import {
     Absurd,
     Address,
@@ -24,7 +116,6 @@ import {
     Captured,
     Cloned,
     Excluded,
-    type Expression,
     IfValue,
     Initializer,
     Launch,
@@ -43,112 +134,9 @@ import {
     VariantPath,
     Vector,
 } from "../../tree/expression.js";
-import { type Source, callerLoan } from "../frame/source.js";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { kindArray, kindList, kindNever, kindUnion, kindVoid, numeric, kindString } from "@types/domains/domains";
-import {
-    AppendRange,
-    ArmValue,
-    Call,
-    Cast,
-    Coalesce,
-    Compare,
-    Conditional,
-    Construct,
-    type ExpressionKind,
-    Initializer as FieldInput,
-    Fill,
-    FunctionValue,
-    Interpolate,
-    Literal,
-    Field as Member,
-    Negate,
-    Prefix,
-    Projection,
-    Read,
-    Scalar,
-    type Element as SharedElement,
-    SharedField,
-    ShortCircuit,
-    Start,
-    ThroughLoan,
-    TypeTest,
-    Wait,
-} from "@core/bodies/expressions";
-import type { Facts } from "@program/targets/selection/facts";
-import {
-    CopyValue,
-    Immediate,
-    Impossible,
-    Lend,
-    type Outcome,
-    Path,
-    type Suspension,
-    type Use,
-} from "@program/targets/control/events";
+import type { Expression } from "../../tree/expression.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
-import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
-import { lendArms, lentFallback, sameForm, view } from "../values/view.js";
-import { zeroArray } from "../values/array.js";
-import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import { rowAt, rowCount } from "@platform/list";
-import { inPlace, reachPlace } from "../values/held.js";
-import type { ClosureKey } from "@core/storage/key";
-import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import { Arity, ArrowForm } from "../../tree/type.js";
-import { identity, localField } from "../../layout/class.js";
-import { environmentName } from "../../layout/environment.js";
-import { arrowPath, closureName } from "../../selection/names.js";
-import { concat } from "../../platform/format.js";
-import { captureSlot } from "../types/environment.js";
-import { Forms } from "../types/typing.js";
-import { invocationEffect, plain } from "../adapters/plain.js";
-import { placeText } from "../frame/link.js";
-import { ArmSource, common, selectArm } from "../values/arm.js";
-import { constant } from "../values/constant.js";
-import { bound } from "../values/text.js";
-import { bound as checkBound } from "../operations/list.js";
-import { awaitValue } from "../suspension/resume.js";
-import { rawCall, taskBody } from "./calls.js";
-import {
-    appendRange,
-    completeReceiver,
-    installField,
-    heldItem,
-    savedOwner,
-    installGroup,
-    arrives,
-    openList,
-    buildsAll,
-} from "./construction.js";
-import {
-    bindValue,
-    borrowPlace,
-    indexedPlace,
-    observe,
-    ownerValue,
-    projectionPlace,
-    readAddress,
-    receiverField,
-    save,
-    moduleConstant,
-} from "./places.js";
-import type { ExpressionId, Frame } from "../frame/frame.js";
-import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject } from "./results.js";
-import { fieldPlace } from "../values/storage.js";
-import {
-    growsAt,
-    growsNot,
-    rangeCall,
-    spreadList,
-    growFrom,
-    growList,
-    growText,
-    growsText,
-    textPart,
-    shownPart,
-} from "./growth.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const value = writeUse(frame, page, use, null);
@@ -157,115 +145,10 @@ export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId
     }
     return value;
 }
+
 export function writeUse(frame: mut<Frame>, page: Source, use: Use, owner: Point | null): ExpressionId | null {
     const child = writeExpression(frame, page, use);
     return finishUse(frame, page, use, child, owner);
-}
-
-function finishUse(
-    frame: mut<Frame>,
-    page: Source,
-    use: Use,
-    child: ExpressionId | null,
-    owner: Point | null,
-): ExpressionId | null {
-    const source = page.body.expression(use.expression);
-    if (
-        child === null ||
-        !source.reachable ||
-        !eventAt(page.body, use.observe).reachable ||
-        page.program.types.kind(source.type).same(kindNever)
-    ) {
-        return child;
-    }
-    const value = observe(frame, page, use, child);
-    reachPlace(frame, page, use, value);
-    const temporary = use.save;
-    const conversion = use.convert;
-    const separate =
-        (owner === null || !samePoint(owner, use.handoff)) &&
-        !samePoint(use.observe, use.handoff) &&
-        (conversion === null || !samePoint(conversion, use.handoff));
-    // A deferred loan selects its place here. Its saved selectors have
-    // already run. Acquiring the address waits until the call handoff.
-    if (
-        temporary !== null &&
-        is<Lend>(use.access) &&
-        !is<Immediate>(use.activation) &&
-        (projectionPlace(page, use) !== null || is<Read | Projection<Use>>(source.kind))
-    ) {
-        const home = frame.name(temporary);
-        frame.tree.substitute(home, value);
-        if (conversion !== null) {
-            proceed(frame, page, conversion);
-        }
-        if (separate) {
-            proceed(frame, page, use.handoff);
-        }
-        return value;
-    }
-    let actual = value;
-    if (temporary !== null) {
-        const binding = page.body.binding(temporary);
-        if (!binding.mode.mutable() && page.program.types.kind(binding.type).same(kindUnion)) {
-            const loan = storedView(page, use);
-            const read = binding.mode.read();
-            if (!source.type.same(binding.type) || loan !== read) {
-                const input = new ArmSource(source.type, value, loan, false);
-                actual = convertUnion(frame, page, input, binding.type, read);
-            }
-        } else if (absence(page.program, source.type) && is<Call<Use, Invocation>>(source.kind)) {
-            // A null-valued call returns Option<Infallible>. Keep its effects at
-            // observation and let the consumer supply the native type of None.
-            frame.statement(new Evaluate(value));
-            actual = frame.expression(new Optional(null));
-        }
-    }
-    let delivered = actual;
-    const lentArm = temporary !== null && frame.lentArm(temporary);
-    const lends = lentArm || (is<Lend>(use.access) && is<Immediate>(use.activation));
-    if (temporary !== null) {
-        const saved = page.body.binding(temporary);
-        const saveOwner =
-            lends &&
-            saved.mode.owned() &&
-            saved.storage.conditional &&
-            (page.layout.pointer(saved.type, use.mode) ||
-                (use.mode.read() && page.program.types.kind(saved.type).same(kindUnion)));
-        if (saveOwner) {
-            frame.saveOwner(page, temporary, actual);
-            delivered = ownerValue(frame, temporary, false, use.mode.mutable());
-        } else if (inPlace(frame, page, use, temporary, actual)) {
-            const name = frame.name(temporary);
-            frame.tree.substitute(name, actual);
-        } else {
-            delivered = save(frame, page, temporary, actual);
-        }
-    }
-    if (conversion !== null) {
-        if (temporary === null) {
-            delivered = afterValue(frame, page, delivered, conversion);
-        } else {
-            proceed(frame, page, conversion);
-        }
-    }
-    if (temporary !== null && lends) {
-        const home = page.body.binding(temporary);
-        if (home.mode.owned() && page.layout.pointer(home.type, use.mode)) {
-            if (use.mode.mutable()) {
-                const name = frame.name(temporary);
-                frame.tree.markWrite(name);
-            }
-            delivered = borrowPlace(frame, page, use, delivered, true);
-        }
-    }
-    if (separate) {
-        if (temporary === null) {
-            return afterValue(frame, page, delivered, use.handoff);
-        }
-        proceed(frame, page, use.handoff);
-    }
-    return delivered;
 }
 
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
@@ -1045,4 +928,85 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
     }
     const literal = new Vector(frame.tree.expressions.run(prefix), false);
     return frame.expression(literal);
+}
+
+export function prepareCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId {
+    const callee: borrow<Use | null> = call.callee;
+    const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
+    const receiver: borrow<Use | null> = call.receiver;
+    if (receiver !== null) {
+        values.append(operand(frame, page, receiver));
+    }
+    let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
+    let through: uint32 | null = null;
+    if (receiver !== null && is<Deferred>(receiver.activation)) {
+        through = receiver.activation.child.position;
+    }
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        const use = rowAt(call.inputs, i);
+        const value = operand(frame, page, use);
+        const laterValue =
+            through !== null &&
+            (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
+        if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
+            const name = frame.fresh();
+            const input = heldInput(frame, page, use, value);
+            frame.statement(new Hold(name, input));
+            const observed = frame.tree.read(name);
+            values.append(jobAt(frame, page, call, i, observed));
+        } else {
+            values.append(jobAt(frame, page, call, i, value));
+        }
+        if (is<MoveValue>(use.access) && use.save !== null) {
+            holdsOwner = true;
+        }
+        if (through !== null && through === use.expression.position) {
+            through = null;
+        }
+        if (is<Deferred>(use.activation)) {
+            through = use.activation.child.position;
+        }
+    }
+    return dest;
+}
+
+export function rawCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    future: boolean,
+): ExpressionId | null {
+    let values = new IdList<Expression>();
+    const target = prepareCall(frame, page, call, values);
+    const bounds = call.bounds;
+    if (bounds !== null) {
+        const event = eventAt(page.body, bounds);
+        checkBound(frame, page, event, values.at(0));
+        proceed(frame, page, bounds);
+    }
+    handoff(frame, page, call, values);
+    const value = invoke(frame, page, call, target, values);
+    if (value === null) {
+        return null;
+    }
+    const producer = taskBody(frame, page, call);
+    if (future) {
+        return producer !== null && ownCircle(page, producer) ? pinned(frame, value) : value;
+    }
+    let result: ExpressionId = value;
+    if (producer !== null) {
+        const selected = page.layout.selection.body(producer, call.target.domain);
+        const payload = page.program.types.argument(selected.signature.result.type, 0);
+        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null, false));
+    }
+    if (call.target.retainsTask) {
+        frame.tree.usage.invoke("crate::tsonic_driver::retain");
+        return frame.expression(new Launch(result, 0, "retain", null, producer === null && call.target.fails));
+    }
+    return result;
 }

@@ -1,47 +1,27 @@
-import { eventAt, handled, outcomesAt } from "../frame/events.js";
-import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
-import { proceed, splitSignal } from "./exits.js";
-import type { ItemDelivery, Location, Suspension, Use } from "@program/targets/control/events";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { Optional, Part, Variable, type Grown } from "../../tree/expression.js";
-import { Prepared, entryBlock, onlyInstalls } from "../cleanup/entries.js";
-import { rowCount } from "@platform/list";
-import { type InstallValue } from "@program/targets/control/cleanup";
-import type { Source } from "../frame/source.js";
-import {
-    Branch,
-    Choose,
-    Loop,
-    Protected,
-    type StatementKind,
-    Traversal,
-    type Store as WrittenStore,
-    type Update as WrittenUpdate,
-} from "@core/bodies/statements";
+import { Branch, Choose, Loop, Protected, Traversal } from "@core/bodies/statements";
+import type { StatementKind, Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
 import { BindingRef } from "@core/bodies/structure";
-import { location, markPlace } from "../expressions/places.js";
+import { is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowCount } from "@platform/list";
+import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
+import type { ItemDelivery, Location, Suspension, Use } from "@program/targets/control/events";
+import { proceed, entryBlock } from "../cleanup/entries.js";
+import { Prepared, onlyInstalls } from "../cleanup/input.js";
+import { markPlace, sameHome } from "../expressions/places.js";
 import { separate } from "../expressions/separate.js";
-import { Forms } from "../types/typing.js";
-import { constant } from "../values/constant.js";
-import { Evaluate, Hold, Store } from "../../tree/statement.js";
+import { eventAt, handled, outcomesAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { splitSignal } from "../cleanup/entries.js";
 import { writeStored } from "../values/storage.js";
+import { Optional, Part } from "../../tree/expression.js";
+import type { Grown } from "../../tree/expression.js";
+import { Evaluate, Hold, Store } from "../../tree/statement.js";
 
 // Whether parts of the statement run on some paths only.
 export function divides(node: StatementKind<Use, Suspension, ItemDelivery>): boolean {
     return is<Branch<Use> | Choose<Use> | Loop<Use> | Traversal<Use, Suspension, ItemDelivery> | Protected>(node);
-}
-
-// A bare same-home transfer has no native store. Its installation
-// event is still consumed, including when it belongs to a general plan.
-function sameHome(frame: Frame, place: ExpressionId, value: ExpressionId): boolean {
-    const left = frame.tree.expressionAt(place);
-    const right = frame.tree.expressionAt(value);
-    if (!is<Variable>(left) || !is<Variable>(right) || left.name.position !== right.name.position) {
-        return false;
-    }
-    const binding = frame.tree.bindings.at(left.name);
-    return !binding.manual && binding.capture === null && !right.take && !right.write;
 }
 
 export function replace(
@@ -149,31 +129,4 @@ export function extendPlace(
     input.installed = true;
     entryBlock(frame, page, entry, input);
     handled(frame, page, event, signalReplacement, writtenSignal);
-}
-
-export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
-    if (prepared !== null && prepared.installed) {
-        proceed(frame, page, work.at);
-        return;
-    }
-    const destination = prepared === null ? location(frame, page, work.destination) : prepared.place;
-    const source = work.source;
-    const value =
-        prepared !== null
-            ? prepared.value
-            : source === null
-              ? null
-              : is<BindingRef>(source)
-                ? frame.local(source)
-                : constant(frame.tree, new Forms(page.program, page.layout), source);
-    if (value === null) {
-        throw new Error("Missing Rust installation source");
-    }
-    if (!sameHome(frame, destination, value)) {
-        let store = new Store(destination, value);
-        const written = prepared === null ? null : prepared.written;
-        store.authored = written === null ? null : frame.name(written);
-        frame.statement(store);
-    }
-    proceed(frame, page, work.at);
 }

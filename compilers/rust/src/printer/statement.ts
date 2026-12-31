@@ -79,7 +79,19 @@ import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, payloadVariant, bindingAttributes, origin, keyPattern, unreadName } from "./names.js";
-import type { Writer } from "./writer.js";
+import type { BlockPrinter, Writer } from "./writer.js";
+// The blocks that an expression contains.
+export class Statements implements BlockPrinter {
+    constructor() {}
+
+    block(out: mut<Writer>, tree: Tree, body: Block): void {
+        block(out, tree, body);
+    }
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+        sequence(out, tree, rows);
+    }
+}
+
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     routineBlock(out, tree, body, false);
 }

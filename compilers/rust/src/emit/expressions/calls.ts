@@ -1,73 +1,53 @@
-import { type Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Literal, Read } from "@core/bodies/expressions";
+import type { Call, ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import { MachineTarget } from "@core/operations/machine";
+import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
+import type { CallSignature } from "@core/storage/signature";
+import { Error, is } from "@platform/core";
+import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
+import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
+import { CopyValue, Deferred, Immediate, Lend, Simultaneous, SavedIndex } from "@program/targets/control/events";
+import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
+import type { Selection } from "@program/targets/control/select";
+import { kindUnion } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { proceed } from "../cleanup/entries.js";
 import { borrowPlace, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
-import { bound } from "../operations/list.js";
-import type { Selection } from "@program/targets/control/select";
-import { proceed } from "../statements/exits.js";
-import {
-    type Activation,
-    CopyValue,
-    Deferred,
-    Immediate,
-    Lend,
-    MoveValue,
-    Simultaneous,
-    type Suspension,
-    type Use,
-    type Location,
-    SavedIndex,
-} from "@program/targets/control/events";
-import { BindingRef } from "@core/bodies/structure";
-import type { CallSignature } from "@core/storage/signature";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { deliverUnion, storedView } from "../values/union.js";
+import { eventAt } from "../frame/events.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Error, type borrow, is, type mut, type uint32, type ImplicitlyCopyable } from "@platform/core";
-import {
-    Callable,
-    DispatchSlot,
-    type Invocation,
-    type Target as SharedTarget,
-    Task,
-} from "@program/targets/control/bodies";
-import { jobAt } from "../operations/job.js";
-import { Id } from "@base/identity/id";
-import { rowAt, rowCount } from "@platform/list";
-import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
-import { MachineTarget } from "@core/operations/machine";
+import { machineCall } from "../operations/machine.js";
+import { Forms } from "../types/typing.js";
+import { stable } from "../values/constant.js";
+import { deliverUnion, storedView } from "../values/union.js";
+import { callerArgument } from "../../layout/driver.js";
+import { concat } from "../../platform/format.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
     Dispatch,
-    type Expression,
     Indirect,
     Invoke,
-    Launch,
-    Truth,
     Variable,
     Chosen,
     IfValue,
     Optional,
     TailValue,
 } from "../../tree/expression.js";
-import { arrowPath, externalName } from "../../selection/names.js";
-import { concat } from "../../platform/format.js";
-import { callerArgument } from "../../layout/driver.js";
-import { eventAt } from "../frame/events.js";
-import { machineCall } from "../operations/machine.js";
-import { Hold } from "../../tree/statement.js";
-import { operand } from "./expression.js";
-import type { ExpressionId, Frame } from "../frame/frame.js";
-import { IdList } from "@base/identity/list";
-import { Forms } from "../types/typing.js";
-import { stable } from "../values/constant.js";
-import { kindUnion } from "@types/domains/domains";
-import { ArrowForm } from "../../tree/type.js";
+import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
+import { ArrowForm } from "../../tree/type.js";
 
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
-function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
@@ -79,7 +59,7 @@ function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionI
 
 // A changing loan of an element at a constant position. Selecting it has no effect, so the call itself can form it
 // together with the loan of another element.
-function constantElement(page: Source, use: Use): boolean {
+export function constantElement(page: Source, use: Use): boolean {
     const place: borrow<Location | null> = use.place;
     if (place === null || !is<Lend>(use.access) || !use.mode.mutable()) {
         return false;
@@ -107,51 +87,6 @@ function jointGrant(page: Source, use: Use): uint32 | null {
         return null;
     }
     return is<Deferred>(activation) ? activation.child.position : use.expression.position;
-}
-
-export function prepareCall(
-    frame: mut<Frame>,
-    page: Source,
-    call: Call<Use, Invocation>,
-    values: mut<IdList<Expression>>,
-): ExpressionId {
-    const callee: borrow<Use | null> = call.callee;
-    const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
-    const receiver: borrow<Use | null> = call.receiver;
-    if (receiver !== null) {
-        values.append(operand(frame, page, receiver));
-    }
-    let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
-    let through: uint32 | null = null;
-    if (receiver !== null && is<Deferred>(receiver.activation)) {
-        through = receiver.activation.child.position;
-    }
-    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        const use = rowAt(call.inputs, i);
-        const value = operand(frame, page, use);
-        const laterValue =
-            through !== null &&
-            (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
-        if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
-            const name = frame.fresh();
-            const input = heldInput(frame, page, use, value);
-            frame.statement(new Hold(name, input));
-            const observed = frame.tree.read(name);
-            values.append(jobAt(frame, page, call, i, observed));
-        } else {
-            values.append(jobAt(frame, page, call, i, value));
-        }
-        if (is<MoveValue>(use.access) && use.save !== null) {
-            holdsOwner = true;
-        }
-        if (through !== null && through === use.expression.position) {
-            through = null;
-        }
-        if (is<Deferred>(use.activation)) {
-            through = use.activation.child.position;
-        }
-    }
-    return dest;
 }
 
 // A result can lend out of this argument and outlive the statement. A literal then needs a lasting home.
@@ -426,7 +361,7 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
 }
 
 // The frame of the callee would contain the frame of this body again.
-function ownCircle(page: Source, callee: uint32): boolean {
+export function ownCircle(page: Source, callee: uint32): boolean {
     const own = page.body.id;
     const selection: borrow<Selection> = page.layout.selection;
     let circle: uint32 | null = null;
@@ -439,45 +374,9 @@ function ownCircle(page: Source, callee: uint32): boolean {
     return circle !== null && other !== null && circle === other;
 }
 
-function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+export function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(value);
     const run = frame.tree.expressions.run(inputs);
     return frame.expression(new Builtin("std::boxed::Box::pin", run, false));
-}
-
-export function rawCall(
-    frame: mut<Frame>,
-    page: Source,
-    call: Call<Use, Invocation>,
-    future: boolean,
-): ExpressionId | null {
-    let values = new IdList<Expression>();
-    const target = prepareCall(frame, page, call, values);
-    const bounds = call.bounds;
-    if (bounds !== null) {
-        const event = eventAt(page.body, bounds);
-        bound(frame, page, event, values.at(0));
-        proceed(frame, page, bounds);
-    }
-    handoff(frame, page, call, values);
-    const value = invoke(frame, page, call, target, values);
-    if (value === null) {
-        return null;
-    }
-    const producer = taskBody(frame, page, call);
-    if (future) {
-        return producer !== null && ownCircle(page, producer) ? pinned(frame, value) : value;
-    }
-    let result: ExpressionId = value;
-    if (producer !== null) {
-        const selected = page.layout.selection.body(producer, call.target.domain);
-        const payload = page.program.types.argument(selected.signature.result.type, 0);
-        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null, false));
-    }
-    if (call.target.retainsTask) {
-        frame.tree.usage.invoke("crate::tsonic_driver::retain");
-        return frame.expression(new Launch(result, 0, "retain", null, producer === null && call.target.fails));
-    }
-    return result;
 }

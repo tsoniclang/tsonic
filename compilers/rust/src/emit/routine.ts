@@ -1,46 +1,30 @@
-import { Lending } from "../layout/origins.js";
-import { type Effects, Routine, type RoutineName } from "../tree/routine.js";
-import type { Source } from "./frame/source.js";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import {
-    AsyncSequence,
-    type Domain,
-    Executor,
-    type SelectedBody,
-    SequenceBody,
-    type Signature,
-    Task,
-} from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import { is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
+import { AsyncSequence, Executor, SequenceBody, Task } from "@program/targets/control/bodies";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
+import { Refusal } from "@program/targets/refusal";
 import type { ResultBinding } from "@types/rows/origins";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { Frame } from "./frame/frame.js";
+import { callerLoan } from "./frame/source.js";
+import type { Source } from "./frame/source.js";
+import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import type { Layout } from "../layout/layout.js";
+import { Lending } from "../layout/origins.js";
 import { concat } from "../platform/format.js";
-import { closureName } from "../selection/names.js";
 import { internal } from "../selection/diagnostic.js";
-import { Parameter, Type } from "../tree/type.js";
-import { writeBody } from "./body.js";
-import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
-import type { Link } from "./frame/link.js";
-import type { Frame } from "./frame/frame.js";
-import { Refusal } from "@program/targets/refusal";
+import { closureName } from "../selection/names.js";
 import type { Block } from "../tree/block.js";
-import { callerLoan } from "./frame/source.js";
-
-export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
-    const item = writeBody(link, number, domain);
-    if (is<Refusal>(item)) {
-        return item;
-    }
-    link.tree.items.add(item);
-    return null;
-}
+import { Routine } from "../tree/routine.js";
+import type { Effects, RoutineName } from "../tree/routine.js";
+import { Parameter, Type } from "../tree/type.js";
 
 export function needsFrame(body: SelectedBody): boolean {
     return is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);

@@ -1,32 +1,28 @@
-import { Cloned } from "../tree/expression.js";
-import { Hold, Storage } from "../tree/statement.js";
-import { Parameter } from "../tree/type.js";
-import type { borrow } from "@platform/core";
-import type { Signature } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
-import { is, move } from "@platform/core";
-import { rowCount, rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { type InstanceKey } from "@core/storage/key";
+import type { InstanceKey } from "@core/storage/key";
+import { is, move } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowCount, rowAt } from "@platform/list";
 import { attrCname, attrInline } from "@program/rows/attributes";
 import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
-import { Effects, Convention } from "../tree/routine.js";
-import { Binding } from "../tree/binding.js";
-import { declareReceiver } from "./expressions/construction.js";
-import { Source, callerLoan, selectedBody } from "./frame/source.js";
+import type { Signature, Domain } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import { marks, compatible } from "./attributes.js";
+import { projectCleanup, enterRegion } from "./cleanup/input.js";
+import { declareReceiver } from "./expressions/receiver.js";
 import { homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
-import { marks, compatible } from "./attributes.js";
-import { writeStatement } from "./statements/statement.js";
-import { projectCleanup, enterRegion } from "./cleanup/entries.js";
-import { closeUnopened } from "./suspension/close.js";
-import { sealRoutine, needsFrame } from "./routine.js";
-
-import type { mut, uint32 } from "@platform/core";
-import type { Domain } from "@program/targets/control/bodies";
-import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
+import { Source, callerLoan, selectedBody } from "./frame/source.js";
+import { sealRoutine, needsFrame } from "./routine.js";
+import { writeStatement } from "./statements/statement.js";
+import { closeUnopened } from "./suspension/close.js";
+import { Binding } from "../tree/binding.js";
+import { Cloned } from "../tree/expression.js";
+import { Effects, Convention, Routine } from "../tree/routine.js";
+import { Hold, Storage } from "../tree/statement.js";
+import { Parameter } from "../tree/type.js";
 
 export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
     const body = selectedBody(link.layout.selection, number, domain);
@@ -109,4 +105,13 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         inline,
     );
     return sealRoutine(frame, page, block, effects);
+}
+
+export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
+    const item = writeBody(link, number, domain);
+    if (is<Refusal>(item)) {
+        return item;
+    }
+    link.tree.items.add(item);
+    return null;
 }
