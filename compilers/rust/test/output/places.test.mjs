@@ -663,8 +663,8 @@ test("the fields of a conditional holder retain one release after the last use o
         }
         class Holder {
             source: mut<int32, source>;
-            left: Part;
-            right: Part;
+            left: origins<Part, left>;
+            right: origins<Part, right>;
             constructor(source: mut<int32>, left: owned<Part>, right: owned<Part>) {
                 this.source = source;
                 this.left = move(left);

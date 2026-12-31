@@ -123,10 +123,13 @@ function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: 
             continue;
         }
         const name = frame.separated.find(root.position, i - 1);
-        const value =
-            name === null
-                ? fieldPlace(frame.tree, forms, frame.local(root), type, i - 1)
-                : ownerValue(frame, name, true, false);
+        let value: ExpressionId;
+        if (name === null) {
+            const holder = frame.local(root);
+            value = fieldPlace(frame.tree, forms, holder, type, i - 1);
+        } else {
+            value = ownerValue(frame, name, true, false);
+        }
         endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, value);
     }
 }

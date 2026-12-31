@@ -390,7 +390,8 @@ export class Frame {
     }
     // A name for the field, which every later use in this block starts at.
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
-        const name = this.tree.bindings.add(new Binding(null, "field", this.optionalSlot(root), null));
+        const optional = this.optionalSlot(root);
+        const name = this.tree.bindings.add(new Binding(null, "field", optional, null));
         this.separated.add(root.position, field, name);
         return name;
     }

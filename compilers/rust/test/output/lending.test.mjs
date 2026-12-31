@@ -801,8 +801,9 @@ export function run(): string {
 
 test("coalescing keeps an optional owner and the selected fallback alive through the call", () => {
     const { project, diagnostic } = emit(`
-class Row {
-    n: int32;
+import { Copy } from "lang:capabilities";
+class Row implements Copy {
+    readonly n: int32;
     constructor(n: int32) { this.n = n; }
 }
 class Pair {
