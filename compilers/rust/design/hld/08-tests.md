@@ -81,6 +81,7 @@ allowances. Compare the staged runtime to the exact source set, including its ro
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
 | `architecture/approved.tsv` | isolated sites tied to the approvals in this part and part 10 | blanket authorizations |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
+| `output/projections.test.mjs` | checked indexed field reads and writes, lazy payload selection, complementary variants and guards retaining their original evaluation | |
 | `output/places.test.mjs` | ordered integer, boolean, text and tag patterns, duplicate keys, changed places, effectful suffix and long switches, atomic scalar widths, strong comparison on success, failure and argument error, ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |

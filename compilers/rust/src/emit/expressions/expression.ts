@@ -1,5 +1,5 @@
 import { sharedInput } from "../values/held.js";
-import { projectedArm } from "../statements/patterns.js";
+import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
 import { Id } from "@base/identity/id";
@@ -92,7 +92,7 @@ import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { callerLoan, type Source } from "../frame/source.js";
-import { bound as checkBound, element, ElementOperands } from "../operations/list.js";
+import { bound as checkBound, element, ElementOperands, readBase } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
@@ -261,7 +261,10 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
 }
 
 function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
+    const outer = frame.readBase;
+    frame.readBase = readBase(frame, node, use);
     const value = operand(frame, page, node.base);
+    frame.readBase = outer;
     const type = page.body.expression(node.base.expression).type;
     const part: borrow<Member | SharedField | ArmValue | SharedElement<Use> | ThroughLoan> = node.part;
     const forms = new Forms(page.program, page.layout);
@@ -440,11 +443,13 @@ function writeConditional(
         return afterValue(frame, page, value, at);
     }
     frame.openChoice();
+    enterDecision(frame, at, test);
     lendArms(frame, node);
     const yes = arm(frame, page, node.yes, node.installs.yes, id);
     const no = arm(frame, page, node.no, node.installs.no, id);
     const type = page.body.expression(id).type;
     const result = sameForm(frame, page, node, type, new IfValue(test, yes, no));
+    frame.closedPatterns.insert(test.position, 0, 1);
     frame.closeChoice();
     return afterValue(frame, page, result, at);
 }

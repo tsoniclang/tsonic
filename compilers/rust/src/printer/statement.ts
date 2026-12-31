@@ -25,6 +25,7 @@ import {
     evaluate,
     presentPattern,
     payloadPattern,
+    payloadPair,
     testedPattern,
     setFlag,
     grow,
@@ -894,6 +895,10 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     }
     const payload = tree.checkedPayload(row.test);
     if (payload !== null) {
+        const second = tree.otherPayload(row.test);
+        if (second !== null) {
+            return payloadPair(out, tree, row, payload, second);
+        }
         const chosen = payload.taken ? row.yes : row.no;
         const other = payload.taken ? row.no : row.yes;
         const guard = row.guard && chosen.count === 0;

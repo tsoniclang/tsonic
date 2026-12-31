@@ -1,3 +1,4 @@
+import type { ExpressionRef } from "@core/bodies/structure";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@program/targets/control/bodies";
 import type { Projection, Field, SharedField, ArmValue, ThroughLoan } from "@core/bodies/expressions";
@@ -21,6 +22,7 @@ import type { Split } from "@core/bodies/statements";
 import {
     BoundCheck,
     CopyValue,
+    SelectOnly,
     Lend,
     Immediate,
     type Event,
@@ -182,8 +184,7 @@ export function element(
     const fixed = page.program.types.kind(type).same(kindArray);
     const event = eventAt(page.body, part.bounds);
     const check: borrow<Fault | BoundCheck | null> = event.check;
-    const direct =
-        is<CopyValue>(use.access) || (is<Lend>(use.access) && is<Immediate>(use.activation) && use.mode.read());
+    const direct = immediateRead(frame, use);
     const base = operands.base;
     if (
         direct &&
@@ -215,4 +216,29 @@ export function element(
     const fold = direct && (check === null || (is<BoundCheck>(check) && is<Proven>(check.policy)));
     const index = fold ? selector(frame, page, part.selector, operands.index) : operands.index;
     return indexedPlace(frame, base, index, fixed);
+}
+
+function immediateRead(frame: Frame, use: Use): boolean {
+    if (is<CopyValue>(use.access)) {
+        return true;
+    }
+    if (!use.mode.read()) {
+        return false;
+    }
+    if (is<Lend>(use.access)) {
+        return is<Immediate>(use.activation);
+    }
+    const base = frame.readBase;
+    return (
+        base !== null &&
+        base.position === use.expression.position &&
+        is<SelectOnly>(use.access) &&
+        use.save === null &&
+        use.convert === null &&
+        use.separated === null
+    );
+}
+
+export function readBase(frame: Frame, node: Projection<Use>, use: Use): ExpressionRef | null {
+    return is<Field>(node.part) && immediateRead(frame, use) ? node.base.expression : null;
 }

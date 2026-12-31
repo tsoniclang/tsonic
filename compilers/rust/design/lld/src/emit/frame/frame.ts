@@ -60,6 +60,8 @@ export class Frame {
     decisions: PairIndex;
     closedPatterns: PairIndex;
     requirements: PairIndex;
+    /** [lld] Exact field base that continues a read. Other children cannot inherit it. */
+    readBase: ExpressionRef | null;
     initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;

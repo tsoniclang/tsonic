@@ -1,3 +1,4 @@
+import type { ExpressionRef } from "@core/bodies/structure";
 /** [lld]
  * Owns: Safe slice, bounds and split operations.
  * For one immediate checked read, route the result of the inline safe slice lookup at the selected event. Preserve the length limit for all elements including zero-sized values.
@@ -42,4 +43,9 @@ export class ElementOperands {
     constructor(base: ExpressionId, index: ExpressionId) {
         design();
     }
+}
+
+/** [lld] Return the exact base of a field chain terminating in a copy or immediate reading loan. Stop at any other projection or selection requiring storage. */
+export function readBase(frame: Frame, node: Projection<Use>, use: Use): ExpressionRef | null {
+    design();
 }

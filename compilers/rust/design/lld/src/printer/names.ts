@@ -11,6 +11,7 @@ import { type Expression, type Global, VariantPath } from "../tree/expression.js
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
 import type { RoutineName } from "../tree/routine.js";
+import type { CheckedPayload } from "../tree/statement.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -44,6 +45,11 @@ export function openVariant(out: mut<Writer>, tag: VariantPath): void {
 
 /** [lld] Close the tag and its optional constructor around one payload. */
 export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
+    design();
+}
+
+/** [lld] Bind the selected name inside an optional and its native alternative as applicable. */
+export function payloadBinding(out: mut<Writer>, tree: Tree, row: CheckedPayload): void {
     design();
 }
 

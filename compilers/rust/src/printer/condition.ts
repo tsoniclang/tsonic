@@ -1,5 +1,5 @@
 import { type Remap, Load } from "../tree/expression.js";
-import { pattern, openVariant, closeVariant } from "./names.js";
+import { pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
 import { Branch, Group } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
@@ -35,6 +35,31 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         out.text(", None => ");
     } else {
+        const payload = tree.checkedPayload(row.test);
+        if (payload !== null) {
+            out.text(payload.byReference ? "match &" : "match ");
+            render(out, tree, payload.value, true);
+            out.text(" {");
+            out.depth += 1;
+            out.line();
+            payloadBinding(out, tree, payload);
+            out.text(" => ");
+            render(out, tree, payload.taken ? yes : row.no, propagate);
+            out.text(",");
+            out.line();
+            const other = tree.otherPayload(row.test);
+            if (other === null) {
+                out.text("_");
+            } else {
+                payloadBinding(out, tree, other);
+            }
+            out.text(" => ");
+            render(out, tree, payload.taken ? row.no : yes, propagate);
+            out.text(",");
+            out.depth -= 1;
+            out.line();
+            return out.text("}");
+        }
         out.text("if ");
         render(out, tree, row.test, true);
         out.text(" { ");

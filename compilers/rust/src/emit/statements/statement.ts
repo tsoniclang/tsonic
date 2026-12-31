@@ -467,7 +467,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
         present === null &&
         ((no.count === 0 && guardExit(frame, page, node.yes)) ||
             (yes.count === 0 && node.no !== null && guardExit(frame, page, node.no)));
-    if (!branch.guard) {
+    if (!branch.guard || frame.tree.checkedPayload(test) !== null) {
         frame.closedPatterns.insert(test.position, 0, 1);
     }
     frame.statement(branch);

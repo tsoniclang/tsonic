@@ -86,6 +86,10 @@ export class Tree {
         const key = this.payloadIndex.lookup(test.position, 0);
         return key === null ? null : this.payloads.row(key);
     }
+    otherPayload(test: Id<Expression>): CheckedPayload | null {
+        const key = this.payloadIndex.lookup(test.position, 1);
+        return key === null ? null : this.payloads.row(key);
+    }
     notes: PairIndex;
     noteLines: Rows<Run<string>>;
     private labels: TextIndex;

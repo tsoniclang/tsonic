@@ -130,6 +130,7 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One selected payload in a statement or expression. Its name is in scope only on the certified outcome. */
 export class CheckedPayload implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly tag: VariantPath | null;

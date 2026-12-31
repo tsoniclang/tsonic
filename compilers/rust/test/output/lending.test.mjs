@@ -52,10 +52,10 @@ export function run(a: A, x: A | B): boolean {
     if (is<A>(x)) return equal(a, x);
     return false;
 }`);
-    // Only the last argument is adjacent to the call. The first remains
-    // an independently evaluated input.
-    assert.match(text, /\bequal\(a, [^\n]*payload/);
-    assert.doesNotMatch(text, /Clone::clone[^\n]*payload/);
+    // The tested payload is distinct from the first argument, even when
+    // the Rust name suggested by the alternative is already in use.
+    assert.match(text, /if let AOrBLoan::A\((a_\d+)\) = x \{\s*return equal\(a, \1\);/);
+    assert.doesNotMatch(text, /Clone::clone/);
 });
 
 test("lend a nested record field to a scalar reader", () => {

@@ -7,6 +7,8 @@ import type { TypeId } from "@types/rows/type-rows";
  * Use a narrowing only at its own selected decision and outcome, and only at an identical native place. Bind once, preserving the original loan form.
  * The loan in a successful pattern is a safe Rust reference. Dereference it for a value and reuse it directly for a read.
  * A compound guard may combine only pure tests of one native subject. An immediate selected move from an unshared local uses an owned pattern. A read binds by reference.
+ * Use the selected variant word for its binding and the ordinary naming policy for a collision.
+ * Require one proof per outcome and distinct exhaustive tags with compatible loans before recording a second pattern.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";

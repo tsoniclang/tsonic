@@ -1,3 +1,4 @@
+import type { CheckedPayload } from "../tree/statement.js";
 import { appendRow } from "@platform/list";
 import { Authored } from "./files.js";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -87,6 +88,21 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
         return globalName(out, literal);
     }
     throw new Error("Expected a literal pattern");
+}
+
+export function payloadBinding(out: mut<Writer>, tree: Tree, row: CheckedPayload): void {
+    const tag = row.tag;
+    if (tag === null) {
+        out.text("Some(");
+    } else {
+        openVariant(out, tag);
+    }
+    out.text(binding(tree, row.name));
+    if (tag === null) {
+        out.text(")");
+    } else {
+        closeVariant(out, tag);
+    }
 }
 
 export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {

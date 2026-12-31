@@ -5,6 +5,8 @@ import type { Branch } from "../tree/statement.js";
  * Owns: Native conditions and choices resulting in an expression.
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
  * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.
+ * A proven conditional uses one match with a binding on the selected alternative and a fallback for the other expression.
+ * Print both established variants for a paired conditional. Keep the wildcard for a single established outcome.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  */
 import { design } from "../../design.js";

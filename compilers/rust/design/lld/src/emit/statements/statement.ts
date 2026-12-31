@@ -4,6 +4,7 @@
  * Enter the selected decision before either arm. Keep the pattern in the continuation only when the opposite arm exits.
  * Direct returns, throws and loop exits need no source sequence wrapper to end a guard.
  * For a nonempty step record the need for a separate body scope independently of the step label.
+ * A guard with its own arm binding cannot introduce a second binding on the path after the guard.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 

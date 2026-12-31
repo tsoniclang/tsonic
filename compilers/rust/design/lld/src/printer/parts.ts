@@ -1,10 +1,12 @@
 import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
-import type { CheckedPayload } from "../tree/statement.js";
+import type { Branch, CheckedPayload } from "../tree/statement.js";
 /** [lld]
  * Discard the supplied value at its installation if no separate field will hold it. Keep all evaluation effects.
  * Owns: Binding patterns for records and sequences.
  * Render the pattern and scrutinee of a selected payload without repeating the original test.
+ * Share the spelling of checked patterns with conditions in expressions.
+ * Print both blocks with their respective selected bindings using one scrutinee.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -61,6 +63,16 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
 }
 
 /** [lld] Print the binding and its single subject either as a guard or a conditional. */
+export function payloadPair(
+    out: mut<Writer>,
+    tree: Tree,
+    row: Branch,
+    first: CheckedPayload,
+    second: CheckedPayload,
+): void {
+    design();
+}
+
 export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
     design();
 }

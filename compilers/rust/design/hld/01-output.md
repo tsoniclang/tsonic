@@ -277,6 +277,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         lending.test.mjs      explicit copies and read loans
         owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
+        projections.test.mjs  checked element access and payload bindings across both outcomes
         entry.test.mjs        ordered calls and a single borrowed result per projection
         offsets.test.mjs      scalar boundaries through ordinary text library calls
         generators.test.mjs   producer delivery, claim and close
@@ -529,6 +530,14 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Two selected alternatives
+
+Rules 31, 36 and 40. A statement or expression may bind both outcomes of one stable test. Each binding requires its own selected projection proof. Use two explicit arms only for distinct tags covering the closed two-member union, with one borrowing convention. Read the subject once. An optional outer case, a move or a conversion that changes storage keeps its own handling. Close the bindings at the end of their decision. Only an unbound guard can introduce a name on its continuing path.
+
+### Payloads selected by an expression
+
+Rules 31, 36, 40 and 45. Register a conditional expression's decision for exactly its two alternatives. The same selected narrowing and unchanged native place required by a statement test allow a match in an expression. The matching arm names the payload for all its reads. The fallback preserves the other outcome and the selected evaluation of each arm. A condition with any other evaluation or a missing proof retains its own test. Derive a pattern name from the alternative, subject to the routine's name reservations.
+
 ### Loop scopes and argument saves
 
 Rules 34, 35 and 41. Use the loop's braces for its statements. Before the step keep a separate body scope for a continue target, a native drop, or a name or backing whose extent cannot be shortened. An owned bitwise value without a backing obligation has no native drop. A statement that contains its own nested block does not extend that block's locals to the step. The condition preparation, body and step keep their order and notes.
@@ -537,7 +546,7 @@ Rules 41, 43 and 45. An unchanged, already shared native reference can itself ca
 
 ### Element reads
 
-Rules 51, 52 and 57. At an immediate read with a measured bound, give the native slice and selected unsigned index once to inline `slice::at`. Check representability of the length before the safe lookup, including for zero-sized items. Return the element reference or a zero-sized bounds error. Convert the error into the usual failure at the selected event, implicitly through `?` or explicitly before a local failure route. No language boundary receives the native marker. A proven index remains a native subscript. A split, deferred activation or write still needs its selected check and later location. A source effect that computed a saved index must stay before any later operand.
+Rules 51, 52 and 57. At an immediate read with a measured bound, give the native slice and selected unsigned index once to inline `slice::at`. Check representability of the length before the safe lookup, including for zero-sized items. Return the element reference or a zero-sized bounds error. Convert the error into the usual failure at the selected event, implicitly through `?` or explicitly before a local failure route. No language boundary receives the native marker. If fields of the element are read, pass the selected final access down the chain of field bases only. A deferred loan, move, store, conversion, save of an intermediate place or unrelated child does not carry this permission. A proven index remains a native subscript. A split, deferred activation or write still needs its selected check and later location. A source effect that computed a saved index must stay before any later operand.
 
 ### Compound tag guards
 

@@ -1,3 +1,4 @@
+import { valueWord } from "../../selection/names.js";
 import { referenceHome } from "../frame/bindings.js";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { MoveValue, type Use } from "@program/targets/control/events";
@@ -214,9 +215,11 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         return null;
     }
     const moving = is<MoveValue>(use.access);
-    const selected = frame.tree.checkedPayload(test);
+    const first = frame.tree.checkedPayload(test);
+    const opposite = first !== null && first.taken !== proof.taken;
+    const selected = opposite ? frame.tree.otherPayload(test) : first;
     if (selected !== null) {
-        if (moving || !frame.tree.reference(selected.name) || selected.taken !== proof.taken) {
+        if (moving || !frame.tree.reference(selected.name)) {
             return null;
         }
         const read = frame.tree.read(selected.name);
@@ -246,11 +249,31 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
                   armPath(frame.tree, forms, owner.type, arm, owner.loan),
                   nullable(page.program, owner.type),
               );
-    const name = moving ? frame.fresh() : referenceHome(frame.tree, "payload");
     const address = !moving && (!owner.loan || !page.layout.pointer(arm, readPassing));
+    if (first !== null) {
+        const previous = first.tag;
+        if (
+            moving ||
+            !frame.tree.reference(first.name) ||
+            address !== first.byReference ||
+            page.program.types.memberCount(owner.type) !== 2 ||
+            previous === null ||
+            previous.optional ||
+            tag === null ||
+            tag.optional ||
+            tag.path === previous.path
+        ) {
+            return null;
+        }
+    }
+    const hint =
+        single === null
+            ? valueWord(page.layout.structs.unions.variant(page.program, owner.type, arm), page.layout.styleNames)
+            : "payload";
+    const name = moving ? frame.fresh() : referenceHome(frame.tree, hint);
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);
-    frame.tree.payloadIndex.insert(pos, 0, key.position);
+    frame.tree.payloadIndex.insert(pos, opposite ? 1 : 0, key.position);
     const read = frame.tree.read(name);
     return moving ? read : frame.tree.loanPlace(read);
 }

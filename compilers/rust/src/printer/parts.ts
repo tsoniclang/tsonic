@@ -1,5 +1,5 @@
 import type { Run } from "../tree/run.js";
-import type { CheckedPayload } from "../tree/statement.js";
+import type { Branch, CheckedPayload } from "../tree/statement.js";
 import {
     type Assign,
     type Attempt,
@@ -40,7 +40,7 @@ import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import { assembledPart } from "./access.js";
 import { expression } from "./code.js";
-import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName } from "./names.js";
+import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName, payloadBinding } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -430,21 +430,34 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
     out.text(")");
 }
 
+export function payloadPair(
+    out: mut<Writer>,
+    tree: Tree,
+    row: Branch,
+    first: CheckedPayload,
+    second: CheckedPayload,
+): void {
+    out.text(first.byReference ? "match &" : "match ");
+    scrutinee(out, tree, first.value);
+    out.text(" {");
+    out.depth += 1;
+    const blocks = out.blocks;
+    out.line();
+    payloadBinding(out, tree, first);
+    out.text(" => ");
+    blocks.block(out, tree, first.taken ? row.yes : row.no);
+    out.line();
+    payloadBinding(out, tree, second);
+    out.text(" => ");
+    blocks.block(out, tree, second.taken ? row.yes : row.no);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
     out.text(guard ? "let " : "if let ");
-    const tag = row.tag;
-    if (tag === null || tag.optional) {
-        out.text("Some(");
-    }
-    if (tag !== null) {
-        out.path(tag.path);
-        out.text("(");
-    }
-    out.text(binding(tree, row.name));
-    out.text(")");
-    if (tag !== null && tag.optional) {
-        out.text(")");
-    }
+    payloadBinding(out, tree, row);
     out.text(row.byReference ? " = &" : " = ");
     scrutinee(out, tree, row.value);
 }
