@@ -158,7 +158,8 @@ export function main(): void {
 }
 `);
     const source = project.files.map(file => file.text).join("\n");
-    assert.match(source, /\.Adopt\(new uint\[\]/);
+    const elements = Array.from({ length: 256 }, (_, i) => `${i}U`).join(", ");
+    assert.ok(source.includes(`.Adopt([${elements}])`));
     assert.doesNotMatch(source, /\.Initial\(/);
     succeeds(project);
 });
