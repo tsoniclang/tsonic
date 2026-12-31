@@ -1,6 +1,6 @@
 import { bind } from "../projection/applications.js";
 import { SelectedCall, StaticCalculation, StaticValue, type TypeRow } from "../../types/rows/type-rows.js";
-import { Request } from "../../types/rows/environments.js";
+import { CalculationSite, Request } from "../../types/rows/environments.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Source } from "../applications/translation.js";
@@ -313,12 +313,12 @@ function missing(
         }
         if (use.requireTrue) {
             if (!headers.types().satisfied(term)) {
-                const path = context
-                    .scope()
-                    .checkPath(headers, use, key.declaration(), key.owner, application.site, reports);
+                const scope = context.scope();
+                const target = scope.application(key.declaration(), key.owner, application.site);
+                const path = scope.checkPath(headers, use, target, reports);
                 return path === null
                     ? null
-                    : new Request(term, use.environment, use.node, application.site, true, path);
+                    : new Request(term, use.environment, new CalculationSite(use.node, application.site), true, path);
             }
             continue;
         }
@@ -333,15 +333,21 @@ function missing(
                 inputs.append(headers.types().argument(op.actuals, j));
             }
             const scope = headers.editTypes().environment(op.target, inputs, op.self);
-            return new Request(term, scope, use.node, application.site, false, null);
+            return Request.value(term, scope, use.node, application.site);
         }
         if (is<SelectedCall>(op) && op.self !== null && bindings.associated(op.target) !== null) {
             const receiver = headers.receiver(op.self, reports, application.site);
             if (receiver === null) {
                 return null;
             }
-            return new Request(term, receiver, use.node, application.site, use.requireTrue, null);
+            return new Request(term, receiver, new CalculationSite(use.node, application.site), use.requireTrue, null);
         }
-        return new Request(term, use.environment, use.node, application.site, use.requireTrue, null);
+        return new Request(
+            term,
+            use.environment,
+            new CalculationSite(use.node, application.site),
+            use.requireTrue,
+            null,
+        );
     }
 }

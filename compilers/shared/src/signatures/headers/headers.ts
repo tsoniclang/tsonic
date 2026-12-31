@@ -51,7 +51,8 @@ import { kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { ThreadBounds, type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
-import { checkClass, checkContents, ruleOf } from "../inputs/categories.js";
+import { checkClass, ruleOf } from "../inputs/categories.js";
+import { checkContents } from "../inputs/class-contents.js";
 import { ExternalHead } from "../inputs/bounded.js";
 import { contractOf } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
@@ -65,7 +66,7 @@ import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { suspensionOf } from "../../syntax/nodes/production.js";
-import { type Node, type NodeId } from "../../syntax/nodes/node.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { RulesId } from "../../source/external.js";
@@ -96,9 +97,7 @@ import { CallableOrigins } from "../inputs/origins.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
-import { Assumption, Scope, type ScopeId } from "../../types/formation/bounds.js";
-import { ConditionalType } from "../../syntax/nodes/type-syntax.js";
-import { Premises, SignatureFormation } from "../types/annotations.js";
+import { SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -218,7 +217,7 @@ export class HeaderTasks {
             const definition = bindings.definition(id);
             const alias = syntax.production(definition);
             if (is<TypeAlias>(alias)) {
-                if (!this.arms(bindings, id, alias.target.of(definition), reports)) {
+                if (!this.signatures.arms(bindings, this.table, id, alias.target.of(definition), reports)) {
                     return false;
                 }
                 continue;
@@ -274,61 +273,6 @@ export class HeaderTasks {
 
     // The true arm starts after its pattern. Restore the parent before
     // entering the false result, which may itself begin another equation.
-    private arms(
-        this: mut<HeaderTasks>,
-        bindings: Bindings,
-        owner: DeclarationId,
-        target: NodeId,
-        reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        let boundaries: PairIndex | null = null;
-        let current: ScopeId | null = null;
-        for (let i = target.position; i < syntax.subtreeEnd(target); i += 1) {
-            const node = new Id<Node>(i);
-            if (boundaries !== null) {
-                const entry = boundaries.lookup(i, 0);
-                if (entry !== null) {
-                    current = entry === 0 ? null : new Id<Scope>(entry - 1);
-                }
-                if (current !== null) {
-                    this.signatures.arm(node, current);
-                }
-            }
-            const data = syntax.production(node);
-            if (!is<ConditionalType>(data)) {
-                continue;
-            }
-            const application = this.signatures.annotations.get(node);
-            if (application === null) {
-                continue;
-            }
-            if (boundaries === null) {
-                boundaries = new PairIndex();
-            }
-            const head = this.table.applicationHead(application);
-            const index = boundaries.lookup(i, 1) ?? 0;
-            const row = this.table.equations.at(head, index);
-            if (row === null) {
-                continue;
-            }
-            const parent = current ?? this.signatures.scope(bindings, owner);
-            let branch = new Premises(new Scope(owner, parent), true);
-            const fact = new Assumption(row.predicate, data.condition.of(node));
-            if (!branch.add(this.table, row.subject, fact, syntax, reports)) {
-                return false;
-            }
-            const local = branch.finish(this.table);
-            if (local !== null) {
-                const no = data.no.of(node);
-                boundaries.insert(data.yes.of(node).position, 0, local.position + 1);
-                boundaries.insert(no.position, 0, current === null ? 0 : current.position + 1);
-                boundaries.insert(no.position, 1, index + 1);
-            }
-        }
-        return true;
-    }
-
     private computed(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const position = this.given.lookup(id.position, 0);
         if (position === null) {

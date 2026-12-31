@@ -312,6 +312,13 @@ export const typeInfo = read("type", (v, id) => {
         kind: t.form,
         head: v.handle("type", t.head),
         declaration: v.handle("declaration", t.declaration),
+        base: v.handle("type", t.base),
+        conditions: rows(
+            t.conditions.map(condition => ({
+                name: condition.name,
+                inputs: rows(condition.inputs.map(n => v.handle("type", n))),
+            })),
+        ),
         parts: rows(t.parts.map(n => v.handle("type", n))),
         signature: t.form === "signature" ? v.signature(id) : null,
     });

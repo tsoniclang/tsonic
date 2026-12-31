@@ -122,7 +122,22 @@ export class CheckApplication implements ImplicitlyCopyable {
     }
 }
 
+// The checked expression and its use can belong to different files.
+export class CalculationSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly site: Span;
+
+    constructor(node: NodeId, site: Span) {
+        this.node = node;
+        this.site = site;
+    }
+}
+
 export class Request implements ImplicitlyCopyable {
+    static value(term: TypeId, environment: Environment, node: NodeId, site: Span): Request {
+        return new Request(term, environment, new CalculationSite(node, site), false, null);
+    }
+
     readonly term: TypeId;
     readonly environment: Environment;
     readonly node: NodeId;
@@ -134,8 +149,7 @@ export class Request implements ImplicitlyCopyable {
     constructor(
         term: TypeId,
         environment: Environment,
-        node: NodeId,
-        site: Span,
+        origin: CalculationSite,
         requireTrue: boolean,
         path: uint32 | null,
     ) {
@@ -143,8 +157,8 @@ export class Request implements ImplicitlyCopyable {
         this.requireTrue = requireTrue;
         this.term = term;
         this.environment = environment;
-        this.node = node;
-        this.site = site;
+        this.node = origin.node;
+        this.site = origin.site;
     }
 }
 

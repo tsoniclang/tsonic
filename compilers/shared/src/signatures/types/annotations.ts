@@ -1,13 +1,15 @@
 import type { Span } from "../../source/span.js";
 import { fit, FitSite } from "../../types/formation/static.js";
-import { Ranges, reserveAlias } from "./ranges.js";
+import { Ranges } from "./ranges.js";
+import { reserveAlias } from "./choices.js";
+import { Premises } from "./premises.js";
 import { ConstructorHead } from "./named-types.js";
 import { is, move, Error, type borrow, type origins, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { Requests, WrittenRange, type BodyAnnotation } from "./requests.js";
+import { SignatureWork, WrittenRange, type BodyAnnotation } from "./requests.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { beside, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
-import { Entry, TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { ConditionalType, Entry, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import {
@@ -20,15 +22,7 @@ import {
 } from "../../syntax/nodes/declaration.js";
 import { boundAt, boundCount, defaultOf, nextBinder } from "../../names/bindings/arguments.js";
 import { conjunct, headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
-import {
-    Equal,
-    Claim,
-    Variable,
-    Together,
-    type TypeId,
-    type TypeRow,
-    type TypeList,
-} from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { DeclaredType, typeSource } from "../../names/declarations/symbol.js";
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { assumes } from "../../types/relations/relations.js";
@@ -38,7 +32,6 @@ import {
     Assumption,
     Scope,
     type ScopeId,
-    subjectOf,
     ConditionInput,
     ConstructorInput,
     ValueInput,
@@ -57,7 +50,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Application, binaryResult, declareBound, Kinds, omissions } from "../inputs/kinds.js";
+import { Application, binaryResult, declareBound, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
@@ -67,95 +60,6 @@ import { Annotations, callable, CallableSite, staticRequirement } from "../input
 const withoutConstructor = "The class needs a constructor that gets what this field borrows.";
 const sharedObject =
     "An object of a class with @reference can live longer than what it borrows. Store a value, or leave @reference out.";
-
-class SignatureWork {
-    requests: Requests;
-    items: TypeList;
-    kinds: Kinds;
-
-    constructor() {
-        this.requests = new Requests();
-        this.items = new IdList<TypeRow>();
-        this.kinds = new Kinds();
-    }
-}
-
-// Declarations add only unconditional reverse equalities to a child. Trials
-// keep all projected premises local and never change the caller's obligations or layout.
-export class Premises {
-    private plan: Scope;
-    private trial: boolean;
-    private local: ScopeId | null;
-
-    constructor(scope: Scope, trial: boolean) {
-        this.plan = scope;
-        this.trial = trial;
-        this.local = null;
-    }
-
-    private child(this: mut<Premises>, types: mut<Types>): ScopeId {
-        const local = this.local;
-        if (local !== null) {
-            return local;
-        }
-        const next = types.bounds.enter(this.plan);
-        this.local = next;
-        return next;
-    }
-
-    add(
-        this: mut<Premises>,
-        types: mut<Types>,
-        formal: TypeId,
-        fact: Assumption,
-        syntax: Syntax,
-        reports: mut<Reports>,
-    ): boolean {
-        const id = this.plan.owner;
-        if (this.trial) {
-            const local = this.child(types);
-            types.bounds.assume(subjectOf(local, formal), fact);
-        }
-        let pending = new IdList<TypeRow>();
-        pending.append(fact.predicate);
-        while (pending.count() !== 0) {
-            if (!reports.admitWork(chargeHeaders, 1, syntax.span(fact.site))) {
-                return false;
-            }
-            const shape = types.at(pending.pop()).shape;
-            if (is<Together>(shape)) {
-                for (let k: uint32 = 0; k < shape.terms.count; k += 1) {
-                    pending.append(types.argument(shape.terms, k));
-                }
-            } else if (is<Claim>(shape) && !this.trial) {
-                const contract: TypeId = shape.contract;
-                const owner = types.nominalOwner(contract);
-                for (let k: uint32 = 0; k < types.argumentCount(contract); k += 1) {
-                    if (types.layouts.loanless(owner, k)) {
-                        const argument = types.at(types.argument(contract, k)).shape;
-                        if (is<Variable>(argument) && argument.declaration.same(id)) {
-                            types.layouts.declareLoanless(id, argument.position);
-                        }
-                    }
-                }
-            } else if (is<Equal>(shape) && !shape.expected.same(formal)) {
-                const other: TypeId = shape.expected;
-                const local = this.child(types);
-                const reverse = types.predicate(new Equal(formal));
-                types.bounds.assume(subjectOf(local, other), new Assumption(reverse, fact.site));
-            }
-        }
-        return true;
-    }
-
-    finish(this: mut<Premises>, types: mut<Types>): ScopeId | null {
-        const local = this.local;
-        if (local !== null) {
-            types.bounds.seal(local);
-        }
-        return local;
-    }
-}
 
 export class SignatureFormation {
     private sealed: boolean;
@@ -763,8 +667,60 @@ export class SignatureFormation {
         return !reports.stopped();
     }
 
-    arm(this: mut<SignatureFormation>, site: NodeId, scope: ScopeId): void {
-        this.scopes.insert(site.position, 1, scope.position);
+    arms(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        owner: DeclarationId,
+        target: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
+        const syntax = bindings.syntax();
+        let boundaries: PairIndex | null = null;
+        let current: ScopeId | null = null;
+        for (let i = target.position; i < syntax.subtreeEnd(target); i += 1) {
+            const node = new Id<Node>(i);
+            if (boundaries !== null) {
+                const entry = boundaries.lookup(i, 0);
+                if (entry !== null) {
+                    current = entry === 0 ? null : new Id<Scope>(entry - 1);
+                }
+                if (current !== null) {
+                    this.scopes.insert(node.position, 1, current.position);
+                }
+            }
+            const data = syntax.production(node);
+            if (!is<ConditionalType>(data)) {
+                continue;
+            }
+            const application = this.annotations.get(node);
+            if (application === null) {
+                continue;
+            }
+            if (boundaries === null) {
+                boundaries = new PairIndex();
+            }
+            const head = types.applicationHead(application);
+            const index = boundaries.lookup(i, 1) ?? 0;
+            const row = types.equations.at(head, index);
+            if (row === null) {
+                continue;
+            }
+            const parent = current ?? this.scope(bindings, owner);
+            let branch = new Premises(new Scope(owner, parent), true);
+            const fact = new Assumption(row.predicate, data.condition.of(node));
+            if (!branch.add(types, row.subject, fact, syntax, reports)) {
+                return false;
+            }
+            const local = branch.finish(types);
+            if (local !== null) {
+                const no = data.no.of(node);
+                boundaries.insert(data.yes.of(node).position, 0, local.position + 1);
+                boundaries.insert(no.position, 0, current === null ? 0 : current.position + 1);
+                boundaries.insert(no.position, 1, index + 1);
+            }
+        }
+        return true;
     }
 
     scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {

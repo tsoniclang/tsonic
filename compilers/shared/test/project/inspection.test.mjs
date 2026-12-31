@@ -1,6 +1,7 @@
 import * as c from "@tsonic/host";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 
 function project(text, imports = {}, inspect = true) {
     const p = inspect ? c.createInspectionProject(false) : c.createProject(false);
@@ -150,6 +151,93 @@ test("same-spelled parameters in two definitions retain separate identities", ()
         assert.equal(read(c.declarationInfo(v, id)).name, "x");
         assert.equal(read(c.references(v, id)).length, 1);
     }
+});
+
+for (const [example, closed] of [
+    ["named", "uint8"],
+    ["scalar", "uint16"],
+    ["identity", null],
+]) {
+    test("the inspected subject of base has the definition's identity in " + example, () => {
+        const source = new URL("../cases/corpus/generics/where/bases/" + example + ".ts", import.meta.url);
+        const v = checked(readFileSync(source, "utf8"));
+        const all = nodes(v, modules(v)[0]);
+        const at = spelling =>
+            all.find(node => {
+                const info = read(c.nodeInfo(v, node));
+                return info.kind === "Call" && text(v, info.site) === spelling;
+            });
+        const call = at("base(k)");
+        const contexts = read(c.contexts(v, call));
+        assert.equal(contexts.length, closed === null ? 1 : 2);
+        const open = read(c.expressionType(v, call, contexts[0]));
+        const projection = read(c.typeInfo(v, open));
+        assert.equal(projection.kind, "base");
+        assert.equal(projection.parts.count(), 1);
+        const subject = read(projection.parts.at(0));
+        assert.equal(read(c.printType(v, subject)), "K");
+        const operand = read(c.children(v, call)).find(child => text(v, read(c.nodeInfo(v, child.node)).site) === "k");
+        assert.equal(read(c.expressionType(v, operand.node, contexts[0])), subject);
+        const target = closed === null ? at("base(n)") : call;
+        const context = closed === null ? read(c.contexts(v, target))[0] : contexts[1];
+        const type = read(c.expressionType(v, target, context));
+        assert.equal(read(c.printType(v, type)), closed ?? "uint8");
+        assert.equal(read(c.typeInfo(v, type)).kind, "primitive");
+        assert.equal(read(c.typeInfo(v, open)).parts[0], subject);
+    });
+}
+
+test("a scalar refinement keeps its base and fixed inputs through transparent aliases", () => {
+    const v = checked(`
+        import { comptime, where } from "lang:comptime";
+        function valid(low: int32, n: int32, high: int32): boolean { return low <= n && n <= high; }
+        type Between<L extends comptime<int32>, H extends comptime<int32>> = int32 & where<valid, L, _, H>;
+        type Month = Between<1, 12>;
+        type CalendarMonth = Month;
+        function keep(n: CalendarMonth): CalendarMonth { return n; }
+        export function run(): CalendarMonth { return keep(Between<1, 12>(5)); }
+    `);
+    const call = nodes(v, modules(v)[0]).find(node => read(c.nodeInfo(v, node)).kind === "Call");
+    const type = read(c.expressionType(v, call, read(c.contexts(v, call))[0]));
+    const info = read(c.typeInfo(v, type));
+    assert.equal(info.kind, "refinement");
+    assert.equal(info.parts.count(), 0);
+    assert.equal(read(c.printType(v, info.base)), "int32");
+    const base = read(c.typeInfo(v, info.base));
+    assert.equal(base.base, null);
+    assert.equal(base.conditions.count(), 0);
+    assert.equal(info.conditions.count(), 1);
+    const condition = read(info.conditions.at(0));
+    assert.equal(condition.name, "valid");
+    assert.deepEqual(
+        condition.inputs.map(input => read(c.printType(v, input))),
+        ["1", "12"],
+    );
+    assert.ok(condition.inputs.every(input => read(c.typeInfo(v, input)).kind === "static"));
+    const low = read(condition.inputs.at(0));
+    condition.inputs[0] = info.base;
+    condition.name = "changed";
+    const fresh = read(c.typeInfo(v, type)).conditions[0];
+    assert.equal(fresh.name, "valid");
+    assert.equal(fresh.inputs[0], low);
+    assert.equal(c.typeInfo(c.parseFile("a.ts", Buffer.from("")), low).kind, "InvalidQuery");
+});
+
+test("a conversion omits every occurrence of its supplied scalar from the condition", () => {
+    const v = checked(`
+        import { where } from "lang:comptime";
+        function matches(x: int32, y: int32): boolean { return x === y; }
+        type Same = int32 & where<matches, _, _>;
+        export function run(): Same { return Same(3); }
+    `);
+    const call = nodes(v, modules(v)[0]).find(node => read(c.nodeInfo(v, node)).kind === "Call");
+    const type = read(c.expressionType(v, call, read(c.contexts(v, call))[0]));
+    const info = read(c.typeInfo(v, type));
+    assert.equal(info.kind, "refinement");
+    assert.equal(info.conditions.count(), 1);
+    const [condition] = info.conditions;
+    assert.equal(condition.name, "matches");
+    assert.equal(condition.inputs.count(), 0);
 });
 
 test("typed direct calls carry selected signatures, results and context identity", () => {

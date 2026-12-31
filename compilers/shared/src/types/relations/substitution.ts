@@ -443,7 +443,7 @@ export class Images {
                             receiver === null
                                 ? types.environment(operation.target, this.items, null)
                                 : types.receiverEnvironment(receiver);
-                        types.calculations.blocked = new Request(result, scope, origin, site, false, null);
+                        types.calculations.blocked = Request.value(result, scope, origin, site);
                         return null;
                     }
                 }
@@ -1019,7 +1019,7 @@ export class Substitutions {
                 ) {
                     const origin = types.calculations.definition(step.target.type, action.owner);
                     if (origin !== null && reports.suspend()) {
-                        types.calculations.blocked = new Request(result, action, origin, site, false, null);
+                        types.calculations.blocked = Request.value(result, action, origin, site);
                         return null;
                     }
                 }
