@@ -697,6 +697,21 @@ test("a writer uses the native slot convention through its receiver and key quer
     assert.throws(() => check(source + "function read() { return slots.mutable; }"), /NativeSlots.mutable/);
 });
 
+test("a target reads the physical kind without changing it or constructing refinements", () => {
+    const source = `
+        import type { Types } from "@types/formation/formation";
+        import type { TypeId } from "@types/rows/type-rows";
+        function layout(types: Types, id: TypeId) { return types.storageKind(id); }
+    `;
+    check(source);
+    check(source.replace("storageKind", "representation"));
+    assert.throws(() => check(source.replace("storageKind(id)", "representation = null")), /write to Types.representation/);
+    assert.throws(() => check(source.replace("storageKind", "baseOf")), /Types.baseOf/);
+    assert.throws(() => check(source.replace("storageKind(id)", "storageKind = null")), /write to Types.storageKind/);
+    assert.throws(() => check(source.replace("storageKind", "refined")), /Types.refined/);
+    assert.throws(() => check(source.replace("storageKind(id)", "refinements")), /Types.refinements/);
+});
+
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
         'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/control/select";';
