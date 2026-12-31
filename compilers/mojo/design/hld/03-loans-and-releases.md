@@ -241,9 +241,20 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 
 **Kept storage.** An owned variable or input whose type Mojo ends by itself is an ordinary `var`. This also holds when a branch, a loop or a `try` takes it or one of its fields and fills it again. Mojo follows the variable and each field of it on every way, and the checked program always fills a missing field before the variable is used or ends.
 
-An ordinary synchronous owner that backs a loan from a choice has its declaration before the choice. Initialize it only on the path that supplies it. This gives the loan the origin of the local itself. Projecting through an optional that is filled in just one arm would give the loan an interior origin invalidated at the join. The support selected by shared determines which owners need enclosing declarations.
+The support selected by shared determines which owners need declarations before a choice. For a direct loan of an ordinary synchronous owner, initialize the local on the supplying path. Its own origin reaches the join. An interface view into a conditionally filled optional would instead refer to an interior origin invalidated at the join.
 
-`Keep[T]` holds an owned variable for one of three reasons only:
+A borrowed union can instead store pointers to its alternatives. When a pointer can outlive the supplying arm, initialize the enclosing home before the choice and fill it only on the supplying path. A bare local initialized in just one arm does not keep the pointee live through the joined read. In `read(first(false) ?? new B(8))` this produced 0 instead of 80 under optimization. Keep the original support, loan rights and end point.
+
+```mojo
+var right = Keep[B]()
+if missing:
+    right.fill(B(8))
+    chosen = lend(right.at())
+```
+
+`Keep[T]` holds an owned variable for one of four reasons only:
+
+- A borrowed union carries a pointer into the selected conditional owner beyond its initializing arm. The empty home exists on both paths.
 
 - The storage lives over a wait. Mojo does not follow a field of a frame.
 - The type has a planned release and the end depends on the way. Shared supplies the flags of that end. This includes an operand of a loop test whose two exits both leave its scope.

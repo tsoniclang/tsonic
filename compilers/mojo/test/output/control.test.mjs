@@ -432,7 +432,7 @@ export function main(): void {
     assert.equal(result.out, "");
     const library = await emitInstalled("index-library", input, ["read", "flag"]);
     const types = generated(library, "tsonic_types");
-    assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
+    assert.match(types, /struct Uint32OrIndex4OrIndex2\(.*\):\s+var payload: Variant\[UInt32, Index4, Index2\]/);
     assert.match(generated(library, home), /struct Index[24]\(.*\):\s+var at: UInt32/);
 });
 
@@ -856,19 +856,21 @@ export function pick(on: boolean, fallback: boolean): int32 {
     return read(chosen);
 }
 export function either(on: boolean): int32 { return read(first(on) ?? new B(8)); }
+export function branch(on: boolean): int32 { return read(on ? new A(4) : new B(9)); }
 `,
     }).projects[0];
     const out = runOutput(
         files,
         "coalescing",
-        `from tsonic_program.app.entry import pick, either
+        `from tsonic_program.app.entry import pick, either, branch
 
 def main():
     print(pick(True, False), pick(False, True), pick(False, False))
     print(either(True), either(False))
+    print(branch(True), branch(False))
 `,
     );
-    assert.equal(out, "3 70 -1\n3 80\n");
+    assert.equal(out, "3 70 -1\n3 80\n4 90\n");
 });
 
 test("coalescing preserves exactly one end for the chosen Mark", () => {
@@ -981,7 +983,9 @@ function render(path: string, other: Row, first: boolean, second: boolean): stri
 }
 function check(two: boolean): void {
     const events = notes();
-    if (events.len() !== (two ? 2 : 1) || events[0] !== 1 || (two && events[1] !== 2)) throw new Error("order");
+    let expected: uint32 = 1;
+    if (two) expected = 2;
+    if (events.len() !== expected || events[0] !== 1 || (two && events[1] !== 2)) throw new Error("order");
 }
 export function main(): void {
     const row = new Row("b");

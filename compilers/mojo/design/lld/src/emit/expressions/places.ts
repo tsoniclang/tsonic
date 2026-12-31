@@ -71,7 +71,7 @@ export function lentConstant(reading: Reading, frame: Frame, use: Use, id: Bindi
     design();
 }
 
-/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. For an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
+/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. When the borrowed result is a union that carries pointers into the selected owners, use reserveHome to initialize an empty home before the choice. Fill only on the selected path. For a direct loan of an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }

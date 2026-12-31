@@ -444,6 +444,10 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     if (use === null || use.mode.owned() || readsOriginal(reading, frame, use)) {
         return;
     }
+    // An arm-local owner can die before the joined union reads its pointer.
+    const result = reading.body.expression(use.expression).type;
+    const carriesPointers =
+        reading.program.types.kind(result).same(kindUnion) && !loanForm(reading.program, result, false).same(loanValue);
     for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
         const root = rowAt(use.support, i).backing.root;
         if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
@@ -451,7 +455,13 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
         }
         const home = rowAt(frame.storage, root.position);
         const type = home.type;
-        if (frame.body.canSuspend || rowCount(frame.catching) !== 0 || home.guarded || home.explicitEnd) {
+        if (
+            carriesPointers ||
+            frame.body.canSuspend ||
+            rowCount(frame.catching) !== 0 ||
+            home.guarded ||
+            home.explicitEnd
+        ) {
             reserveHome(frame, root);
         } else if (type !== null && frame.reserve(root, false)) {
             const name = frame.name(root);
