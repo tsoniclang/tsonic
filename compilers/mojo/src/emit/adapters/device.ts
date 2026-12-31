@@ -46,7 +46,7 @@ function native(
         throw new Error("A device operation outside device code");
     }
     if (effect === null) {
-        // Two contradictory tests stand around the call, so no device comes here.
+        // KERNEL02 refuses every host call that a device can come to. Two contradictory tests stand around this one.
         const abort = frame.link.library("std.os", "abort");
         const callee = reference(frame.link.tree, abort);
         return invoke0(frame.link.tree, callee);

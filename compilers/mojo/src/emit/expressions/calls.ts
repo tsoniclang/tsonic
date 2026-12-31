@@ -129,7 +129,7 @@ export function directCaptures(
     return null;
 }
 
-function indexed(use: Use): BindingRef | null {
+function indexed(reading: Reading, use: Use): BindingRef | null {
     const place: borrow<Location | null> = use.place;
     if (place === null || is<CopyValue>(use.access) || is<MoveValue>(use.access)) {
         return null;
@@ -138,12 +138,27 @@ function indexed(use: Use): BindingRef | null {
     if (!is<BindingRef>(root)) {
         return null;
     }
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        if (is<SavedIndex>(rowAt(place.path, i))) {
-            return root;
+    if (hasIndex(place)) {
+        return root;
+    }
+    // A local loan of an element stands for the element.
+    const row = reading.body.binding(root);
+    for (let i: uint32 = 0; i < rowCount(row.storage.support) && !row.mode.owned(); i += 1) {
+        const backing: borrow<Location> = rowAt(row.storage.support, i).backing;
+        if (is<BindingRef>(backing.root) && hasIndex(backing)) {
+            return backing.root;
         }
     }
     return null;
+}
+
+function hasIndex(place: Location): boolean {
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        if (is<SavedIndex>(rowAt(place.path, i))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Mojo sees no difference between two elements of one list. All but the last are lent before the call without a tracked origin.
@@ -156,14 +171,14 @@ export function separateElements(
     const offset: uint32 = call.receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < rowCount(call.inputs) && !frame.link.inDevice(); i += 1) {
         const input = rowAt(call.inputs, i);
-        const root = indexed(input);
+        const root = indexed(reading, input);
         if (root === null || i + offset >= args.count()) {
             continue;
         }
         const given = args.at(i + offset);
         let shared = false;
         for (let j = i + 1; j < rowCount(call.inputs) && !shared; j += 1) {
-            const other = indexed(rowAt(call.inputs, j));
+            const other = indexed(reading, rowAt(call.inputs, j));
             shared =
                 other !== null &&
                 other.position === root.position &&

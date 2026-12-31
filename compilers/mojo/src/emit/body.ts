@@ -32,12 +32,12 @@ export function writeBody(
 ): Routine {
     const body = selectedBody(selection, number, domain);
     const suspended = needsFrame(body);
-    let storage = homes(link, body);
+    let order = orderOf(body);
+    let storage = homes(link, body, order);
     const kept = retained(body, storage);
     const cleanup = projectCleanup(body, kept, link.layout.releasing.needsPlan);
     let loose = new Loose();
     guardFlagged(link, body, cleanup, storage, loose);
-    let order = orderOf(body);
     guardJumps(link, body, order, storage);
     guardFinalizers(link, body, cleanup, order, storage);
     const reading = new Reading(program, body, move(cleanup));

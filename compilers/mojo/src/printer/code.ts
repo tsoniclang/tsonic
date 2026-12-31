@@ -51,7 +51,7 @@ import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
 import { structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
-import { identifier, quote } from "./words.js";
+import { identifier, quote, conventionWord } from "./words.js";
 
 // Expressions, statements and functions contain each other, so one class prints them.
 export class Code {
@@ -242,8 +242,7 @@ export class Code {
     private parameter(this: mut<Code>, row: Parameter): void {
         this.declare(row.binding);
         // Mojo takes the word for a convention also in backticks, unless another convention stands before it.
-        const read = row.convention.text === "" && this.text.names.of(row.binding) === "read";
-        if (read) {
+        if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
             this.text.out.text("imm ");
         }
         this.text.convention(row.convention);

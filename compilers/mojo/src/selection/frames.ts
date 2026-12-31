@@ -1,8 +1,8 @@
 import { BindingRef } from "@core/bodies/structure";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
-import type { ClosureId, ClosureKey } from "@core/storage/key";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { ClosureId, ClosureKey, ModuleConstantId } from "@core/storage/key";
+import type { ItemDelivery, Suspension, Use, Location } from "@program/targets/control/events";
 import {
     type Signature,
     type Invocation,
@@ -11,6 +11,7 @@ import {
     SequenceBody,
     AsyncSequence,
     type SelectedBody,
+    type Storage,
 } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -24,6 +25,8 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import type { TakenNames } from "./taken.js";
+import { loanForm, loanPointer } from "../layout/loan.js";
+import { scalar } from "../layout/union.js";
 
 // The arrow that a local names whose every use is a direct call. It never becomes a value of its function type.
 export function directArrow(body: SelectedBody, id: BindingRef): ClosureId | null {
@@ -136,11 +139,11 @@ export class FrameNames {
             }
             for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
                 const binding = rowAt(body.bindings, j);
-                if (!frameField(body, j)) {
+                if (!frameField(body, j) || placeOnly(program, body, j)) {
                     continue;
                 }
                 const index = this.origins.index(number, false);
-                if (binding.mode.read() || layout.reads(binding.type)) {
+                if ((binding.mode.read() && !scalar(program.types.kind(binding.type))) || layout.reads(binding.type)) {
                     this.origins.reads.replace(index, 1);
                 }
                 if (binding.mode.mutable() || layout.changes(binding.type)) {
@@ -270,6 +273,34 @@ export function inputFor(sig: Signature, position: uint32): BindingRef | null {
     }
     return null;
 }
+function sameRoot(root: BindingRef | ModuleConstantId, owner: BindingRef): boolean {
+    return is<BindingRef>(root) && root.position === owner.position;
+}
+
+// The loan of a whole list that has a place of its own in the frame. The frame names that place at every read.
+export function placeOnly(program: Program, body: SelectedBody, position: uint32): boolean {
+    const row = rowAt(body.bindings, position);
+    const rights: borrow<Storage> = row.storage;
+    if (row.name !== null || row.mode.owned() || row.mode.mutable() || rowCount(rights.support) === 0) {
+        return false;
+    }
+    const root = rowAt(rights.support, 0).backing.root;
+    if (!is<BindingRef>(root) || root.position === position) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(rights.support); i += 1) {
+        const backing: borrow<Location> = rowAt(rights.support, i).backing;
+        if (!sameRoot(backing.root, root) || rowCount(backing.path) !== 0) {
+            return false;
+        }
+    }
+    const owner = body.binding(root);
+    if (!loanForm(program, row.type, false).same(loanPointer)) {
+        return false;
+    }
+    return owner.mode.owned() && !owner.storage.partial && owner.type.same(row.type) && frameField(body, root.position);
+}
+
 export function frameField(body: SelectedBody, position: uint32): boolean {
     if (suppliedAtStep(body, position)) {
         return false;

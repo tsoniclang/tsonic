@@ -1,5 +1,5 @@
 import { returnScalar, follow, complete, openLoop, finishLoop, crossesHandler, finishExits } from "./exits.js";
-import { sameNode, samePoint, type StatementRef } from "@core/bodies/structure";
+import { sameNode, samePoint, type StatementRef, type BindingRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
 import { signalLeft, signalCompleted, Ordinary, Task, ConstructorBody } from "@program/targets/control/bodies";
 import {
@@ -13,8 +13,7 @@ import {
     waitsFor,
 } from "../values/guard.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
-import { runtimeFailure } from "../../runtime/catalog.js";
-import { take, reference, integer, binary, truth, negated, method0, type ExpressionId } from "../frame/expression.js";
+import { take, reference, integer, binary, truth, negated, type ExpressionId } from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -122,10 +121,11 @@ import { splitRecords } from "../slots/split.js";
 import { declareArrow } from "./arrows.js";
 import { guardTest } from "../frame/bindings.js";
 import type { Order } from "../../selection/order.js";
-import { absent } from "../../tree/literal.js";
-import { intrinsicOptional, intrinsicInt } from "../../tree/intrinsic.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
 import { constantOperand } from "../values/constant.js";
 import { signals } from "../frame/ends.js";
+import type { Id } from "@base/identity/id";
+import { pauses } from "../expressions/joins.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -829,52 +829,45 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
         return code;
     }
     const error = choice.error;
-    // A handler that waits stands behind the protected body, so the error goes there through a place of its own.
-    const pending = frame.link.tree.bindings.add(new Binding(null));
-    const before = frame.mark();
-    frame.begin();
-    const start = frame.written();
+    const waits = pauses(frame, choice.body);
+    let name: Id<Binding> | null = null;
+    let received = false;
     if (error !== null) {
-        const place = reference(frame.link.tree, pending);
-        const failure = method0(frame.link.tree, place, "take");
         const home = rowAt(frame.storage, error.position);
-        const type = home.type;
-        if (type === null || home.field !== null || frame.kept(error)) {
-            settle(reading, frame, error, failure);
-        } else {
-            // No statement outside of the handler reads the error, so its name stands in the handler.
-            const name = frame.name(error);
-            frame.statement(new Variable(name, type, failure));
+        const held = home.type === null || home.field !== null;
+        if (waits && !held) {
+            // A wait divides the handler into parts, and a name of one part is unknown in the next one.
+            reserveHome(frame, error);
         }
+        received = held || frame.kept(error);
+        name = received ? frame.link.tree.bindings.add(new Binding("error")) : frame.name(error);
     }
-    const receiving = frame.written() - start;
+    const before = frame.mark();
+    if (!waits) {
+        frame.begin();
+        if (received) {
+            receiveError(reading, frame, error, name);
+        }
+        writeStatement(reading, frame, choice.body);
+        const handler = frame.end();
+        if (frame.mark() !== before) {
+            throw new Error("Expected a handler without a wait");
+        }
+        frame.begin();
+        frame.statement(new Protect(code, new Handler(name, handler), null));
+        return frame.end();
+    }
+    // A handler that waits stands behind the protected body.
+    frame.begin();
     writeStatement(reading, frame, choice.body);
     const handler = frame.end();
     const after = frame.mark();
     frame.begin();
-    if (before === after) {
-        const name = error === null ? null : frame.name(error);
-        const suite = new Block(handler.first + receiving, handler.count - receiving);
-        frame.statement(new Protect(code, new Handler(name, suite), null));
-        return frame.end();
-    }
-    const name = error === null ? null : frame.link.tree.bindings.add(new Binding("error"));
-    if (error !== null) {
-        const failure = frame.link.runtimeType(runtimeFailure);
-        const form = frame.link.typeOf1(intrinsicOptional, failure);
-        const none = frame.link.tree.addExpression(absent);
-        frame.statement(new Variable(pending, form, none));
-    }
     const resumes = returning(frame, before, after);
     const handling = frame.temporary(resumes, false);
     const protecting = negated(frame.link.tree, handling);
     frame.begin();
-    if (error !== null && name !== null) {
-        const caught = reference(frame.link.tree, name);
-        const failure = take(frame.link.tree, caught);
-        const place = reference(frame.link.tree, pending);
-        frame.statement(new Assign(place, failure));
-    }
+    receiveError(reading, frame, error, name);
     const yes = truth(frame.link.tree, true);
     frame.statement(new Assign(handling, yes));
     const caught = frame.end();
@@ -884,6 +877,14 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     frame.statement(new If(protecting, attempt, null));
     frame.statement(new If(handling, handler, null));
     return frame.end();
+}
+
+function receiveError(reading: Reading, frame: mut<Frame>, error: BindingRef | null, name: Id<Binding> | null): void {
+    if (error !== null && name !== null) {
+        const caught = reference(frame.link.tree, name);
+        const failure = take(frame.link.tree, caught);
+        settle(reading, frame, error, failure);
+    }
 }
 
 // Whether the way with which the finalizer is entered comes to its end.

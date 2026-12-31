@@ -11,9 +11,9 @@ import {
     OrderedStart,
 } from "@program/targets/control/cleanup";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { kindUnion } from "@types/domains/domains";
+import { kindUnion, kindCallable } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { captureIndex, inputFor, frameField, needsFrame, directArrow } from "../../selection/frames.js";
+import { captureIndex, frameField, needsFrame, directArrow, placeOnly } from "../../selection/frames.js";
 import { markJumps, type Order } from "../../selection/order.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
@@ -68,7 +68,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
+export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<Home> {
     let result = createList<Home>();
     const suspended = needsFrame(body);
     for (let position: uint32 = 0; position < rowCount(body.bindings); position += 1) {
@@ -76,17 +76,17 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const row = binding(body, id);
         const rights: borrow<Storage> = row.storage;
         const field: uint32 | null = suspended && frameField(body, position) ? position : null;
+        if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
+            appendRow(result, new Home(null, null, false, false, null));
+            continue;
+        }
         const arrow = directArrow(body, id);
         if (arrow !== null) {
             appendRow(result, arrowHome(link, arrow, field, rights.conditional));
             continue;
         }
         const register =
-            field !== null &&
-            !rights.sharedCell &&
-            !row.mode.mutable() &&
-            scalar(link.program.types.kind(row.type)) &&
-            inputFor(body.signature, position) !== null;
+            field !== null && !rights.sharedCell && !row.mode.mutable() && scalar(link.program.types.kind(row.type));
         const release = row.mode.owned() && link.layout.releasing.has(row.type);
         const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
@@ -102,6 +102,26 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         appendRow(result, new Home(form, field, release, guarded, null));
     }
     return move(result);
+}
+
+// A place without a name for a function value that no operand is saved in. A direct arrow of the same type has made it, and
+// the output names no such type.
+function unread(link: Link, body: SelectedBody, order: Order, position: uint32): boolean {
+    const row = rowAt(body.bindings, position);
+    if (
+        row.name !== null ||
+        order.saved.at(position) !== 0 ||
+        !link.program.types.kind(row.type).same(kindCallable) ||
+        row.type.same(body.signature.result.type)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        if (rowAt(body.bindings, i).type.same(row.type) && directArrow(body, new BindingRef(body.owner, i)) !== null) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // An arrow without captures needs no place. The captures of another one stand in the struct itself, without a heap object.

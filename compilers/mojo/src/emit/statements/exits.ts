@@ -477,8 +477,6 @@ export function translated(
     return result;
 }
 
-// The type of a function value says that a call can fail, and the plan has proved that this one does not. Mojo knows the type
-// alone, so a function that does not raise catches what cannot come.
 // Whether Mojo asks for the end of an owner of this body on every way that it sees.
 function holdsPlanned(frame: Frame): boolean {
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
@@ -496,6 +494,8 @@ function quietArrow(reading: Reading, frame: Frame, call: Call<Use, Invocation>)
     return arrow !== null && !frame.link.layout.selected.facts.failures.body(frame.link.layout.bodies.closure(arrow));
 }
 
+// The type of a function value says that a call can fail, and the plan has proved that this one does not. Mojo knows the type
+// alone, so a function that does not raise catches what cannot come.
 function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>, failure: Outcome | null): boolean {
     const callee: borrow<Use | null> = call.callee;
     const target: borrow<Target> = call.target.target;

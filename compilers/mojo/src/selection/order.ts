@@ -77,9 +77,12 @@ export class Order {
     jumps: Uint32Vector;
     // Order and binding of each move out of an owner and each store into it.
     changes: Uint32Vector;
-    // The waits so far, and position and one for an expression of each choice with a wait in a branch.
+    // The waits so far. Then position and one for an expression of each choice with a wait in a branch, and of each handler with
+    // a wait.
     waits: uint32;
     paused: Uint32Vector;
+    // By binding: one if an operand is saved in it.
+    saved: Uint32Vector;
     // The reachable finalizers.
     finalizers: Uint32Vector;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
@@ -106,6 +109,7 @@ export class Order {
         this.changes = new Uint32Vector(0xffff_ffff);
         this.waits = 0;
         this.paused = new Uint32Vector(0xffff_ffff);
+        this.saved = zeros(rowCount(body.bindings));
         this.finalizers = new Uint32Vector(0xffff_ffff);
     }
     pauses(id: ExpressionRef | StatementRef): boolean {
@@ -299,6 +303,9 @@ function visitTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): uint32 {
     use(body, walk, node.source);
+    if (body.canSuspend) {
+        walk.waits += 1;
+    }
     const own = walk.moves.count();
     const from = walk.next();
     const protocol: borrow<Protocol<Use>> = node.protocol;
@@ -359,6 +366,7 @@ function visitUses(
     } else if (is<ThrowValue<Use>>(node)) {
         use(body, walk, node.error);
     } else if (is<Offer<Use, Suspension>>(node)) {
+        walk.waits += 1;
         use(body, walk, node.value);
     }
 }
@@ -388,7 +396,9 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
         const handler = node.handler;
         if (handler !== null) {
             walk.declare(handler.error);
+            const before = walk.waits;
             visit(body, walk, handler.body);
+            walk.branched(handler.body.position, 0, before);
         }
         if (node.finalizer !== null) {
             walk.finalizers.append(node.finalizer.position);
@@ -421,6 +431,14 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const row = body.expression(input.expression);
     if (!row.reachable) {
         return;
+    }
+    const saved = input.save;
+    if (saved !== null) {
+        walk.saved.replace(saved.position, 1);
+    }
+    const backing: borrow<Location | null> = input.wholeBacking;
+    if (backing !== null && is<BindingRef>(backing.root)) {
+        walk.saved.replace(backing.root.position, 1);
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Read>(node)) {

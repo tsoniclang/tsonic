@@ -31,7 +31,7 @@ import {
     Literal,
     ThroughLoan,
 } from "@core/bodies/expressions";
-import type { Invocation, Storage } from "@program/targets/control/bodies";
+import type { Invocation, Storage, Target } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { copiedArm, lentValue } from "../values/arm.js";
@@ -41,7 +41,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
-import { Reference, Subscript } from "../../tree/expression.js";
+import { Invoke, Load, Member, Receiver, Reference, Subscript } from "../../tree/expression.js";
 import { constantOperand } from "../values/constant.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import {
@@ -64,6 +64,7 @@ import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { relation } from "../values/number.js";
 import { storageType } from "../frame/bindings.js";
+import type { Tree } from "../../tree/tree.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     const root = place.root;
@@ -213,11 +214,36 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
     const row = reading.body.binding(id);
     const form = frame.link.tree.form(value);
     return (
-        (row.declaration === null || !row.mutable) &&
+        (row.declaration === null || !row.mutable || row.mode.mutable()) &&
         frame.outer.at(id.position) === 0 &&
         !frame.link.inDevice() &&
-        (form.place.followed || form.place.projection !== null)
+        (form.place.followed || form.place.projection !== null || standing(frame.link.tree, value))
     );
+}
+
+// An element or a field of a place that has a name. A native reference selects it once.
+function standing(tree: Tree, value: ExpressionId): boolean {
+    let at = value;
+    while (true) {
+        const row = tree.expressions.at(at);
+        if (is<Subscript>(row)) {
+            at = row.value;
+            continue;
+        }
+        if (is<Member>(row)) {
+            at = row.value;
+            continue;
+        }
+        if (is<Invoke>(row)) {
+            const callee = tree.expressions.at(row.callee);
+            if (!is<Member>(callee) || (callee.name !== "at" && callee.name !== "value")) {
+                return false;
+            }
+            at = callee.value;
+            continue;
+        }
+        return is<Reference>(row) || is<Receiver>(row) || is<Load>(row);
+    }
 }
 
 // Without the name that `save` gives, so that a local that nothing reads has no name in the output.
@@ -318,6 +344,8 @@ export function readCarrier(reading: Reading, use: Use): boolean {
         if (is<CallSignature>(signature)) {
             return !signature.content.owned() && !signature.content.mutable();
         }
+        const target: borrow<Target> = kind.target.target;
+        return is<Callable>(target) && reading.program.types.resultBinding(signature).access.read();
     }
     if (is<Projection<Use>>(kind) && is<ThroughLoan>(kind.part)) {
         return readCarrier(reading, kind.base);
