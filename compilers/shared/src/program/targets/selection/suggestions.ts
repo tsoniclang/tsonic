@@ -1,3 +1,4 @@
+import type { TypeNames } from "../../types/public-names.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     type ExpressionKind,
@@ -392,9 +393,16 @@ function subjectNames(name: string | null): Suggestion | null {
     return name === null || name === "" ? null : new Suggestion(name, 2);
 }
 
-export function armNames(program: Program, union: TypeId, arm: TypeId, subject: Suggestion | null): Suggestion {
+export function armNames(
+    program: Program,
+    names: TypeNames,
+    union: TypeId,
+    arm: TypeId,
+    subject: Suggestion | null,
+): Suggestion {
     const present = presentArm(program, union);
-    const noun = typeNoun(program, arm);
+    const selected = names.plainType(arm);
+    const noun = selected === "" ? null : lowerInitial(selected);
     if (present !== null && arm.same(present) && subject !== null) {
         const exact = subject.authored(0);
         return Suggestion.result(
@@ -575,30 +583,6 @@ function arithmetic(op: Scalar<Child>): string {
     return operator === "Remainder" ? "remainder" : "result";
 }
 
-function projectedNames(
-    program: Program,
-    code: Verified,
-    op: Projection<Child>,
-    type: TypeId,
-    target: string | null,
-): Suggestion {
-    const base = op.base.expression;
-    const owner = rowAt(code.body.structure().expressions, base.position).type;
-    const subject = placeName(program, code, base);
-    const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
-    if (is<Element<Child>>(part)) {
-        return elementNames(program, type, subjectNames(subject), target);
-    }
-    if (is<ArmValue>(part)) {
-        return armNames(program, owner, part.type, subjectNames(subject));
-    }
-    if (is<Field>(part) || is<SharedField>(part)) {
-        const field = is<Field>(part) ? fieldName(program, owner, part.position) : part.name;
-        return selectedField(subject ?? typeNoun(program, owner), field, target);
-    }
-    throw new Error("Expected a named projection");
-}
-
 function callNames(
     program: Program,
     code: Verified,
@@ -661,76 +645,6 @@ function reading(program: Program, code: Verified, points: PointUses, id: Expres
 }
 
 // Only walk toward children. Spelling cannot establish identity or lifetime.
-export function expressionName(program: Program, code: Verified, points: PointUses, id: ExpressionRef): Suggestion {
-    const tree = code.body.structure();
-    const type = rowAt(tree.expressions, id.position).type;
-    let at = id;
-    while (true) {
-        const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
-            tree.expressions,
-            at.position,
-        ).kind;
-        if (is<Cast<Child>>(op)) {
-            at = op.value.expression;
-            continue;
-        }
-        if (is<Prefix<Child>>(op)) {
-            at = op.result.expression;
-            continue;
-        }
-        if (is<Wait<Child, Pause>>(op)) {
-            at = op.task.expression;
-            continue;
-        }
-        if (is<Projection<Child>>(op) && is<ThroughLoan>(op.part)) {
-            at = op.base.expression;
-            continue;
-        }
-        if (is<Read>(op)) {
-            return reading(program, code, points, id, op);
-        }
-        const target = destination(program, code, points, id);
-        if (is<Projection<Child>>(op)) {
-            return projectedNames(program, code, op, type, target);
-        }
-        if (is<Call<Child, Target>>(op)) {
-            return callNames(program, code, op, type, target);
-        }
-        if (is<FunctionValue<Child>>(op)) {
-            const functionId = op.functionId;
-            if (is<Id<InstanceKey>>(functionId)) {
-                return named(program.instance(functionId).name, "callback");
-            }
-            if (is<Id<ExternalKey>>(functionId)) {
-                return named(program.external(functionId).name, "callback");
-            }
-            return callbackRole.names(subjectNames(target));
-        }
-        if (is<TypeTest<Child>>(op) || is<Compare<Child>>(op) || is<Negate<Child>>(op) || is<ShortCircuit<Child>>(op)) {
-            return Suggestion.result(target, null, null, "condition");
-        }
-        if (is<Interpolate<Child>>(op)) {
-            return Suggestion.result(target, null, null, "text");
-        }
-        if (is<Start<Child>>(op)) {
-            return Suggestion.result(target, null, null, "task");
-        }
-        if (is<Construct<Child>>(op) || is<Fill>(op)) {
-            return Suggestion.result(target, typeNoun(program, type), null, "instance");
-        }
-        if (is<Conditional<Child>>(op) || is<Coalesce<Child>>(op)) {
-            const subject = is<Conditional<Child>>(op) ? op.test.expression : op.left.expression;
-            const noun = qualified(placeName(program, code, subject), "result");
-            return Suggestion.result(target, noun, typeNoun(program, type), "result");
-        }
-        if (is<Scalar<Child>>(op)) {
-            const noun = arithmetic(op);
-            const left = placeName(program, code, op.left.expression);
-            return Suggestion.result(target, noun, qualified(left, noun), noun);
-        }
-        return Suggestion.result(target, typeNoun(program, type), null, "value");
-    }
-}
 
 // Argument borrows are installed at the call point. Match the selected
 // slot to the exact operand instead of naming it after the call result.
@@ -745,84 +659,194 @@ function suppliedBy(code: Verified, points: PointUses, child: Child, slot: SlotI
     return false;
 }
 
-export function bindingName(
-    program: Program,
-    code: Verified,
-    points: PointUses,
-    slot: SlotId,
-    source: OperationId | BodyId,
-): Suggestion {
-    const home = code.body.slot(slot);
-    if (isLoop(home)) {
-        const role = steps(program.types.kind(home.type)) ? sequenceRole : indexRole;
-        if (is<Id<OperationRow>>(source)) {
-            const tree = code.body.structure();
-            const site = tree.link(source).point.node;
-            if (is<StatementRef>(site)) {
-                const loop = rowAt(tree.statements, site.position);
-                if (is<Traversal<Child, Pause, Point>>(loop.kind)) {
-                    const list = placeName(program, code, loop.kind.source.expression);
-                    return role.names(subjectNames(singular(list) ?? list));
-                }
-            }
+export class BodyNames {
+    private readonly program: borrow<Program, program>;
+    private readonly names: borrow<TypeNames, names>;
+    private readonly code: borrow<Verified, code>;
+
+    constructor(program: Program, names: TypeNames, code: Verified) {
+        this.program = program;
+        this.names = names;
+        this.code = code;
+    }
+
+    private projection(op: Projection<Child>, type: TypeId, target: string | null): Suggestion {
+        const program: borrow<Program> = this.program;
+        const code: borrow<Verified> = this.code;
+        const base = op.base.expression;
+        const owner = rowAt(code.body.structure().expressions, base.position).type;
+        const subject = placeName(program, code, base);
+        const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
+        if (is<Element<Child>>(part)) {
+            return elementNames(program, type, subjectNames(subject), target);
         }
-        return role.names(null);
-    }
-    if (isResult(home)) {
-        return resultRole.names(subjectNames(typeNoun(program, home.type)));
-    }
-    const input = home.role;
-    if (is<InputSlot>(input)) {
-        if (is<Id<InstanceKey>>(source)) {
-            const owner = program.instance(source).application.owner;
-            if (owner !== null && program.types.kind(owner).same(kindRefined)) {
-                return new Suggestion("value", 1);
-            }
+        if (is<ArmValue>(part)) {
+            return armNames(program, this.names, owner, part.type, subjectNames(subject));
         }
-        if (input.position === 0 && is<Id<InstanceKey>>(source) && program.instance(source).signature.receiver) {
-            return receiverRole.names(subjectNames(typeNoun(program, home.type)));
+        if (is<Field>(part) || is<SharedField>(part)) {
+            const field = is<Field>(part) ? fieldName(program, owner, part.position) : part.name;
+            return selectedField(subject ?? typeNoun(program, owner), field, target);
         }
-        return Suggestion.result(null, typeNoun(program, home.type), null, "input");
+        throw new Error("Expected a named projection");
     }
-    if (is<CaptureSlot>(input)) {
-        return captureRole.names(subjectNames(typeNoun(program, home.type)));
-    }
-    if (is<Id<OperationRow>>(source)) {
+
+    expression(points: PointUses, id: ExpressionRef): Suggestion {
+        const program: borrow<Program> = this.program;
+        const code: borrow<Verified> = this.code;
         const tree = code.body.structure();
-        const node = tree.link(source).point.node;
-        if (is<StatementRef>(node)) {
-            const statement = rowAt(tree.statements, node.position);
-            if (is<Update<Child>>(statement.kind)) {
-                const saved = statement.kind.saved;
-                if (saved !== null && rowAt(tree.bindings, saved.position).slot.same(slot)) {
-                    return previousRole.names(subjectNames(placeName(program, code, statement.kind.place.expression)));
-                }
+        const type = rowAt(tree.expressions, id.position).type;
+        let at = id;
+        while (true) {
+            const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                tree.expressions,
+                at.position,
+            ).kind;
+            if (is<Cast<Child>>(op)) {
+                at = op.value.expression;
+                continue;
             }
-            if (is<Store<Child>>(statement.kind)) {
-                const previous = statement.kind.previous;
-                if (previous !== null && rowAt(tree.bindings, previous.saved.position).slot.same(slot)) {
-                    return previousRole.names(subjectNames(placeName(program, code, statement.kind.place.expression)));
-                }
-                return expressionName(program, code, points, statement.kind.value.expression);
+            if (is<Prefix<Child>>(op)) {
+                at = op.result.expression;
+                continue;
             }
-        } else {
-            const row = rowAt(tree.expressions, node.position);
-            if (is<Call<Child, Target>>(row.kind) && is<Borrow>(code.body.row(source).operation)) {
-                const receiver = row.kind.receiver;
-                if (receiver !== null && suppliedBy(code, points, receiver, slot)) {
-                    const subject = expressionName(program, code, points, receiver.expression);
-                    return savedReceiverRole.names(subject);
+            if (is<Wait<Child, Pause>>(op)) {
+                at = op.task.expression;
+                continue;
+            }
+            if (is<Projection<Child>>(op) && is<ThroughLoan>(op.part)) {
+                at = op.base.expression;
+                continue;
+            }
+            if (is<Read>(op)) {
+                return reading(program, code, points, id, op);
+            }
+            const target = destination(program, code, points, id);
+            if (is<Projection<Child>>(op)) {
+                return this.projection(op, type, target);
+            }
+            if (is<Call<Child, Target>>(op)) {
+                return callNames(program, code, op, type, target);
+            }
+            if (is<FunctionValue<Child>>(op)) {
+                const functionId = op.functionId;
+                if (is<Id<InstanceKey>>(functionId)) {
+                    return named(program.instance(functionId).name, "callback");
                 }
-                for (let i: uint32 = 0; i < rowCount(row.kind.inputs); i += 1) {
-                    const child = rowAt(row.kind.inputs, i);
-                    if (suppliedBy(code, points, child, slot)) {
-                        return expressionName(program, code, points, child.expression);
+                if (is<Id<ExternalKey>>(functionId)) {
+                    return named(program.external(functionId).name, "callback");
+                }
+                return callbackRole.names(subjectNames(target));
+            }
+            if (
+                is<TypeTest<Child>>(op) ||
+                is<Compare<Child>>(op) ||
+                is<Negate<Child>>(op) ||
+                is<ShortCircuit<Child>>(op)
+            ) {
+                return Suggestion.result(target, null, null, "condition");
+            }
+            if (is<Interpolate<Child>>(op)) {
+                return Suggestion.result(target, null, null, "text");
+            }
+            if (is<Start<Child>>(op)) {
+                return Suggestion.result(target, null, null, "task");
+            }
+            if (is<Construct<Child>>(op) || is<Fill>(op)) {
+                return Suggestion.result(target, typeNoun(program, type), null, "instance");
+            }
+            if (is<Conditional<Child>>(op) || is<Coalesce<Child>>(op)) {
+                const subject = is<Conditional<Child>>(op) ? op.test.expression : op.left.expression;
+                const noun = qualified(placeName(program, code, subject), "result");
+                return Suggestion.result(target, noun, typeNoun(program, type), "result");
+            }
+            if (is<Scalar<Child>>(op)) {
+                const noun = arithmetic(op);
+                const left = placeName(program, code, op.left.expression);
+                return Suggestion.result(target, noun, qualified(left, noun), noun);
+            }
+            return Suggestion.result(target, typeNoun(program, type), null, "value");
+        }
+    }
+
+    binding(points: PointUses, slot: SlotId, source: OperationId | BodyId): Suggestion {
+        const program: borrow<Program> = this.program;
+        const code: borrow<Verified> = this.code;
+        const home = code.body.slot(slot);
+        if (isLoop(home)) {
+            const role = steps(program.types.kind(home.type)) ? sequenceRole : indexRole;
+            if (is<Id<OperationRow>>(source)) {
+                const tree = code.body.structure();
+                const site = tree.link(source).point.node;
+                if (is<StatementRef>(site)) {
+                    const loop = rowAt(tree.statements, site.position);
+                    if (is<Traversal<Child, Pause, Point>>(loop.kind)) {
+                        const list = placeName(program, code, loop.kind.source.expression);
+                        return role.names(subjectNames(singular(list) ?? list));
                     }
                 }
-                return new Suggestion("input", 1);
             }
-            return expressionName(program, code, points, node);
+            return role.names(null);
         }
+        if (isResult(home)) {
+            return resultRole.names(subjectNames(typeNoun(program, home.type)));
+        }
+        const input = home.role;
+        if (is<InputSlot>(input)) {
+            if (is<Id<InstanceKey>>(source)) {
+                const owner = program.instance(source).application.owner;
+                if (owner !== null && program.types.kind(owner).same(kindRefined)) {
+                    return new Suggestion("value", 1);
+                }
+            }
+            if (input.position === 0 && is<Id<InstanceKey>>(source) && program.instance(source).signature.receiver) {
+                return receiverRole.names(subjectNames(typeNoun(program, home.type)));
+            }
+            return Suggestion.result(null, typeNoun(program, home.type), null, "input");
+        }
+        if (is<CaptureSlot>(input)) {
+            return captureRole.names(subjectNames(typeNoun(program, home.type)));
+        }
+        if (is<Id<OperationRow>>(source)) {
+            const tree = code.body.structure();
+            const node = tree.link(source).point.node;
+            if (is<StatementRef>(node)) {
+                const statement = rowAt(tree.statements, node.position);
+                if (is<Update<Child>>(statement.kind)) {
+                    const saved = statement.kind.saved;
+                    if (saved !== null && rowAt(tree.bindings, saved.position).slot.same(slot)) {
+                        return previousRole.names(
+                            subjectNames(placeName(program, code, statement.kind.place.expression)),
+                        );
+                    }
+                }
+                if (is<Store<Child>>(statement.kind)) {
+                    const previous = statement.kind.previous;
+                    if (previous !== null && rowAt(tree.bindings, previous.saved.position).slot.same(slot)) {
+                        return previousRole.names(
+                            subjectNames(placeName(program, code, statement.kind.place.expression)),
+                        );
+                    }
+                    return this.expression(points, statement.kind.value.expression);
+                }
+            } else {
+                const row = rowAt(tree.expressions, node.position);
+                if (is<Call<Child, Target>>(row.kind) && is<Borrow>(code.body.row(source).operation)) {
+                    const receiver = row.kind.receiver;
+                    if (receiver !== null && suppliedBy(code, points, receiver, slot)) {
+                        const subject = this.expression(points, receiver.expression);
+                        return savedReceiverRole.names(subject);
+                    }
+                    for (let i: uint32 = 0; i < rowCount(row.kind.inputs); i += 1) {
+                        const child = rowAt(row.kind.inputs, i);
+                        if (suppliedBy(code, points, child, slot)) {
+                            return this.expression(points, child.expression);
+                        }
+                    }
+                    return new Suggestion("input", 1);
+                }
+                return this.expression(points, node);
+            }
+        }
+        return Suggestion.result(null, typeNoun(program, home.type), null, "value");
     }
-    return Suggestion.result(null, typeNoun(program, home.type), null, "value");
 }

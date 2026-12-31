@@ -1,5 +1,5 @@
 import type { TemplateTypes } from "../../../core/bodies/body.js";
-import { bindingName, Suggestion } from "../selection/suggestions.js";
+import { BodyNames, Suggestion } from "../selection/suggestions.js";
 import { Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
@@ -206,6 +206,7 @@ export class Observations {
     readonly domain: Domain;
     readonly owner: BodyStamp;
     readonly code: borrow<Verified, program>;
+    readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;
     readonly homes: Homes;
     readonly unresolved: ExpressionRef | null;
@@ -228,6 +229,7 @@ export class Observations {
         this.domain = domain;
         this.owner = owner;
         this.code = code;
+        this.names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
@@ -415,8 +417,7 @@ export class Observations {
         }
         const maker = this.makers.source(slot);
         const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
-        const value: string | Suggestion =
-            written === null ? bindingName(this.program, this.code, this.points, slot, source) : written;
+        const value: string | Suggestion = written === null ? this.names.binding(this.points, slot, source) : written;
         let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
         sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;

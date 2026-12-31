@@ -143,7 +143,6 @@ import {
 import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
-import { expressionName } from "../selection/suggestions.js";
 import type { Observations } from "./observations.js";
 import { deviceText, invocation } from "./invocations.js";
 
@@ -1022,7 +1021,7 @@ export function publishBody(
             row.type,
             view.place(key),
             exits.entered(key),
-            expressionName(view.program, view.code, view.points, key),
+            view.names.expression(view.points, key),
         );
         const choice = kernel(view, suppliers.kernels, key, kind);
         const layout = is<Device>(view.domain) ? suppliers.kernels.layout(view.selectedNumber, i) : null;
