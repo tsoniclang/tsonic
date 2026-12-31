@@ -213,7 +213,7 @@ export class Observations {
      * handoff. The loan needs that home before it can be activated.
      * For an interface delivery the referent of the child's selected place can be the newly
      * filled home even when the delivery changes its view. Preserve the actual root there.
-     * Publish sourceUnchanged only for a CopyValue delivered by one
+     * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one
      * temporary read loan to a synchronous call. Require localInput,
      * no later retention, and stableRead up to and including the handoff.
      * Suppress the proof if any obligation still requires a save.
