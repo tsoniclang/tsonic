@@ -1,5 +1,5 @@
 import { ast } from "lang:ast";
-import { type TypeAst, BasicType, RecordType } from "common:ast";
+import { type TypeAst, type FunctionAst, TypeReference, BasicType, RecordType } from "common:ast";
 
 type Pair = { second: uint64; first: uint64 };
 

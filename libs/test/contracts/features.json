@@ -1,5 +1,10 @@
 [
     {
+        "entry": "classes/map/throwing-drop.ts",
+        "expect": "DROP03",
+        "timeoutMs": 10000
+    },
+    {
         "entry": "values/packed.ts",
         "expect": "pass",
         "timeoutMs": 10000,
@@ -180,7 +185,7 @@
         "entry": "threads/slot-retirement.ts",
         "expect": "pass",
         "timeoutMs": 15000,
-        "js": "JS_PROVIDER",
+        "js": "SEND01",
         "stdout": "local end\nlocal end\n"
     },
     {

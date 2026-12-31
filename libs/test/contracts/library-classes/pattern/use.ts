@@ -1,14 +1,21 @@
-import { RegExp, literal, type Match } from "common:pattern";
+import { RegExp, literal, type Match, type Parsed, type Problem } from "common:pattern";
 import { at16, offset16, replace, replaceAll, split, join } from "common:text";
+
+function problem(result: Parsed): Problem {
+    if (!is<{ value: null; error: Problem }>(result)) {
+        throw new Error("Expected a rejected pattern");
+    }
+    return result.error;
+}
 
 function verdicts(): void {
     const result = literal("😀(", "g");
-    const syntax = result.error;
-    if (syntax === null || syntax.flags || syntax.offset !== 2 || syntax.reason !== "This group has no end") {
+    const syntax = problem(result);
+    if (syntax.flags || syntax.offset !== 2 || syntax.reason !== "This group has no end") {
         throw new Error("Pattern must be read first");
     }
-    const flag = literal("a", "ii").error;
-    if (flag === null || !flag.flags || flag.offset !== 1) {
+    const flag = problem(literal("a", "ii"));
+    if (!flag.flags || flag.offset !== 1) {
         throw new Error("Repeated flag");
     }
     try {
@@ -29,12 +36,16 @@ function captures(): void {
         throw new Error("Bad offset");
     }
     const hit = /(?<=(?<prefix>😀))a(b)?/.find(input, p);
+    if (hit === null) {
+        throw new Error("No match");
+    }
+    const prefix = hit.group("prefix");
+    const whole = hit.group(0);
     if (
-        hit === null ||
-        hit.group("prefix") !== "😀" ||
+        prefix === null || prefix !== "😀" ||
         hit.group(2) !== null ||
         hit.groupEnd(2) !== null ||
-        hit.group(0) !== hit.text()
+        whole === null || whole !== hit.text()
     ) {
         throw new Error("Capture state");
     }
@@ -57,7 +68,8 @@ function independent(): void {
         if (nested === null || nested.group("letter") !== null) {
             throw new Error("Nested");
         }
-        if (count === 0 && hit.group("letter") !== "a") {
+        const captured = hit.group("letter");
+        if (count === 0 && (captured === null || captured !== "a")) {
             throw new Error("Changed capture");
         }
         count += 1;

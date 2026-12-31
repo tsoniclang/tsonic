@@ -17,36 +17,30 @@ class Item {
     }
     @drop retire(this: mut<Item>): void {
         this.log.value.set(this.log.value.get() * 10 + this.id);
-        if (this.id === 3) {
-            throw new Error("third");
-        }
-        if (this.id === 1) {
-            throw new Error("first");
-        }
     }
 }
 
 function ends(): void {
     const log = new Rc<Cell<uint32>>(new Cell<uint32>(0));
-    let values = new Map<uint32, Item>();
-    values.set(1, new Item(log, 1));
-    values.set(2, new Item(log, 2));
-    values.set(3, new Item(log, 3));
-    values.remove(2);
-    values.reserve(30);
-    values.set(2, new Item(log, 4));
     try {
-        values.clear();
+        let values = new Map<uint32, Item>();
+        values.set(1, new Item(log, 1));
+        values.set(2, new Item(log, 2));
+        values.set(3, new Item(log, 3));
+        values.remove(2);
+        values.reserve(30);
+        values.set(2, new Item(log, 4));
+        throw new Error("Body");
     } catch (e) {
-        if (e.message === "first" && log.value.get() === 2431 && values.len() === 0) {
-            return;
+        if (e.message !== "Body" || log.value.get() !== 2431) {
+            throw new Error("Cleanup after failure");
         }
     }
-    throw new Error("Cleanup after failure");
 }
+
 class Broken {
     private readonly trace: Rc<Cell<string>>;
-    private readonly id: int32;
+    readonly id: int32;
 
     constructor(trace: Rc<Cell<string>>, id: int32) {
         this.trace = trace.clone();
@@ -55,8 +49,14 @@ class Broken {
 
     @drop retire(this: mut<Broken>): void {
         this.trace.value.set(this.trace.value.get() + `${this.id},`);
-        throw new Error("End");
     }
+}
+
+function prepare(trace: Rc<Cell<string>>, id: int32): Broken {
+    if (id < 0) {
+        throw new Error("Prepare");
+    }
+    return new Broken(trace, id);
 }
 
 function failedReplacement(): void {
@@ -65,22 +65,22 @@ function failedReplacement(): void {
     table.set(1, new Broken(trace, 10));
     table.set(2, new Broken(trace, 20));
     try {
-        table.set(1, new Broken(trace, 11));
-    } catch {
-        trace.value.set(trace.value.get() + "-1,");
+        table.set(1, prepare(trace, -1));
+    } catch (e) {
+        if (e.message !== "Prepare" || table.len() !== 2 || table[1].id !== 10 || trace.value.get() !== "") {
+            throw new Error("Replacement before preparation");
+        }
+        trace.value.set("-1,");
     }
-    try {
-        table.clear();
-    } catch {
-        trace.value.set(trace.value.get() + "-2,");
+    table.set(1, prepare(trace, 11));
+    if (table[1].id !== 11 || trace.value.get() !== "-1,10,") {
+        throw new Error("Old value retirement");
     }
-    try {
-        table.clear();
-    } catch {
-        trace.value.set(trace.value.get() + "-3,");
-    }
+    table.clear();
+    trace.value.set(trace.value.get() + "-2,");
+    table.clear();
     trace.value.set(trace.value.get() + "99");
-    if (trace.value.get() !== "10,-1,20,11,-2,99") {
+    if (table.len() !== 0 || trace.value.get() !== "-1,10,20,11,-2,99") {
         throw new Error("Replacement cleanup");
     }
 }
@@ -110,7 +110,9 @@ export function main(): void {
     let m = new Map<string, uint32>();
     m.set("a", 1);
     m.set("b", 2);
-    if (m.replace("a", 3) !== 1 || m.remove("a") !== 3) {
+    const replaced = m.replace("a", 3);
+    const removed = m.remove("a");
+    if (replaced === null || replaced !== 1 || removed === null || removed !== 3) {
         throw new Error("Exchange");
     }
     m.reserve(20);
@@ -120,7 +122,8 @@ export function main(): void {
     for (const item of m) {
         order += item.key;
     }
-    if (order !== "ba" || m.get("a") !== 5 || m.containsKey("c")) {
+    const found = m.get("a");
+    if (order !== "ba" || found === null || found !== 5 || m.containsKey("c")) {
         throw new Error("Order");
     }
     let calls: uint32 = 0;
