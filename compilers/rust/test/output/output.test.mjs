@@ -497,9 +497,9 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         const { project, diagnostic } = emit(source, false, testBuild);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.equal(text.match(/\bcheck\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/\bat\(/g)?.length, testBuild ? 2 : 1);
         assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
-        assert.equal(text.match(/ as usize\]/g)?.length, 2);
+        assert.equal(text.match(/ as usize\]/g)?.length ?? 0, testBuild ? 0 : 1);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
         checkClient(
             project,

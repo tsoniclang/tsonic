@@ -80,6 +80,11 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     design();
 }
 
+/** [lld] Form a read-only reference to an installed native place without changing it or making a copy. */
+export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] Evaluate a result that nobody reads. Omit quiet expressions. For an implicit
  * copy, observe the original place once by shared reference. Calls, checked projections,
  * failures and transfers keep their order. An explicit clone remains a call.

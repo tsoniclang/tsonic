@@ -115,12 +115,7 @@ test("fixed projections and slices use the original indexed place and check each
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
         if (type === "Slice<int32>") {
-            assert.deepEqual(text.match(/\bcheck(?=\()|\[1u32 as usize\]/g), [
-                "check",
-                "[1u32 as usize]",
-                "check",
-                "[1u32 as usize]",
-            ]);
+            assert.deepEqual(text.match(/\b(?:check|at)(?=\()|\[1u32 as usize\]/g), ["check", "[1u32 as usize]", "at"]);
             assert.doesNotMatch(text, /\.get(_mut)?\(/);
             checkClient(
                 project,
@@ -282,7 +277,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /\bcheck\([^;]*\)\?;\s*match xs\[0u32 as usize\] \{\}/);
+    assert.match(code, /match \*at\(xs, 0u32\)\? \{\}/);
     checkClient(
         project,
         `assert_eq!(library::read(&vec![]).unwrap_err().to_string(), "Error: The index is out of range");`,
@@ -621,7 +616,7 @@ test("insertion admits the end and element access still excludes it", () => {
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path === "app/main.rs").text;
-    assert.match(body, /\bsplit_check\([\s\S]*\binsert\([\s\S]*\bcheck\(/);
+    assert.match(body, /\bsplit_check\([\s\S]*\binsert\([\s\S]*\bat\(/);
 });
 
 test("an impossible success diverges before a branch rejoins its sibling", () => {

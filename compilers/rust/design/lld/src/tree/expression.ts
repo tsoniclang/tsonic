@@ -106,6 +106,8 @@ export class Builtin implements ImplicitlyCopyable {
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;
+    /** [lld] The native error converts to Failure through From. Convert explicitly when a local route consumes the result. */
+    convertFailure: boolean;
     constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
         design();
     }

@@ -306,7 +306,7 @@ Integer division and remainder check zero before the native operation. For a sig
 | `Fault.ZeroDivisor` | `x/y` | Language error and failed or left route | `if y == 0 { return Err(e) }` |
 | `Fault.ShiftRange` | `x<<n` | Language error and failed or left route | `if n >= 32 { return Err(e) }` |
 | `Fault.ConversionRange` | `int32(f)` | Language error and failed or left route | `return Err(e)` |
-| `Fault.Bounds` | `xs[i]` | Language error and failed or left route | `slice::check(i,n,site)?` |
+| `Fault.Bounds` | `xs[i]` | Language error and failed or left route | `slice::at(xs, i)?` for an immediate read (convert the bounds error to `Failure` before a local handler) or `slice::check(i, n)?` before a deferred access |
 | `Fault.Order` | `s.slice(q,p)` | Language error and failed or left route | `if start > end { return Err(e) }` |
 | `Fault.Throw` | `throw e` | Language error and failed or left route | `return Err(e)` |
 

@@ -192,3 +192,32 @@ fn main() {
     assert.equal(abandoned.signal, "SIGABRT", abandoned.stderr);
     assert.equal(abandoned.stderr.match(/release sentinel/g)?.length, 1, abandoned.stderr);
 });
+
+test("a checked element read returns a reference and checks even the length of zero-sized items", () => {
+    const text = `
+use tsonic_runtime::slice::at;
+fn main() {
+    if std::env::args().len() > 1 {
+        let large = vec![(); u32::MAX as usize + 1];
+        let _ = at(&large, 0);
+        return;
+    }
+    let values = [7u32, 31];
+    assert!(std::ptr::eq(at(&values, 1).ok().unwrap(), &values[1]));
+    assert_eq!(at(&[(), ()], 1).ok().unwrap(), &());
+    for index in [2, u32::MAX] {
+        assert_eq!(tsonic_runtime::Failure::from(at(&values, index).unwrap_err()).message().as_str(), "The index is out of range");
+    }
+    assert!(at::<u32>(&[], 0).is_err());
+}
+`;
+    const folder = application({ manifest: { start: true }, files: [{ path: "main.rs", text }] });
+    const binary = build(folder, false);
+    const options = { cwd: folder, encoding: "utf8", timeout: 15000 };
+    const normal = spawnSync(binary, [], options);
+    assert.ifError(normal.error);
+    assert.equal(normal.status, 0, normal.stderr);
+    const oversized = spawnSync(binary, ["oversized"], options);
+    assert.ifError(oversized.error);
+    assert.equal(oversized.signal, "SIGABRT", oversized.stderr);
+});

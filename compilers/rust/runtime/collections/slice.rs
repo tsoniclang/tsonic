@@ -7,6 +7,18 @@ pub fn check(index: u32, count: u32) -> Result<(), Failure> {
     if index < count { Ok(()) } else { Err(fault::bounds()) }
 }
 
+pub struct Bounds;
+
+impl From<Bounds> for Failure {
+    #[inline]
+    fn from(_: Bounds) -> Self { fault::bounds() }
+}
+
+#[inline]
+pub fn at<T>(items: &[T], index: u32) -> Result<&T, Bounds> {
+    if index < list::count(items.len()) { Ok(&items[index as usize]) } else { Err(Bounds) }
+}
+
 #[inline]
 pub fn split_check(index: u32, count: u32) -> Result<(), Failure> {
     if index <= count { Ok(()) } else { Err(fault::bounds()) }

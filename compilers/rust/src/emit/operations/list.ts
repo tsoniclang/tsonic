@@ -1,13 +1,17 @@
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@program/targets/control/bodies";
-import { kindSlice } from "@types/domains/domains";
+import type { Projection, Field, SharedField, ArmValue, ThroughLoan } from "@core/bodies/expressions";
+import { Element } from "@core/bodies/expressions";
+import { afterValue, checkedValue } from "../expressions/results.js";
+import { proceed } from "../cleanup/entries.js";
+import { kindArray, kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
 import { Address, Variable, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
-import { discard, location, readAddress } from "../expressions/places.js";
+import { discard, indexedPlace, location, readAddress, sharedReference } from "../expressions/places.js";
 import { depart } from "../cleanup/entries.js";
 import { directFinish } from "../cleanup/route.js";
 import type { Source } from "../frame/source.js";
@@ -16,6 +20,9 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import type { Split } from "@core/bodies/statements";
 import {
     BoundCheck,
+    CopyValue,
+    Lend,
+    Immediate,
     type Event,
     Location,
     MeasuredLength,
@@ -28,17 +35,10 @@ import {
 } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-export function selector(frame: mut<Frame>, page: Source, use: Use, event: Event, index: ExpressionId): ExpressionId {
-    const check: borrow<Fault | BoundCheck | null> = event.check;
+function selector(frame: mut<Frame>, page: Source, use: Use, index: ExpressionId): ExpressionId {
     const saved = use.save;
     const variable = frame.tree.expressionAt(index);
-    if (
-        saved === null ||
-        !is<Variable>(variable) ||
-        !variable.name.same(frame.name(saved)) ||
-        (check !== null && (!is<BoundCheck>(check) || !is<Proven>(check.policy))) ||
-        use.convert !== null
-    ) {
+    if (saved === null || !is<Variable>(variable) || !variable.name.same(frame.name(saved)) || use.convert !== null) {
         return index;
     }
     const slot = page.body.binding(saved);
@@ -156,4 +156,63 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
         result = frame.expression(new Fallible(value, failed, false));
     }
     return new Pair(frame.name(row.left), frame.name(row.right), result);
+}
+
+export class ElementOperands {
+    readonly base: ExpressionId;
+    readonly index: ExpressionId;
+    constructor(base: ExpressionId, index: ExpressionId) {
+        this.base = base;
+        this.index = index;
+    }
+}
+
+export function element(
+    frame: mut<Frame>,
+    page: Source,
+    node: Projection<Use>,
+    use: Use,
+    operands: ElementOperands,
+): ExpressionId {
+    const part: borrow<Element<Use> | Field | SharedField | ArmValue | ThroughLoan> = node.part;
+    if (!is<Element<Use>>(part)) {
+        throw new Error("Missing element projection");
+    }
+    const type = page.body.expression(node.base.expression).type;
+    const fixed = page.program.types.kind(type).same(kindArray);
+    const event = eventAt(page.body, part.bounds);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    const direct =
+        is<CopyValue>(use.access) || (is<Lend>(use.access) && is<Immediate>(use.activation) && use.mode.read());
+    const base = operands.base;
+    if (
+        direct &&
+        event.reachable &&
+        is<BoundCheck>(check) &&
+        !check.inclusive &&
+        is<MeasuredLength>(check.length) &&
+        !is<Proven>(check.policy) &&
+        (!is<TestOnly>(check.policy) || page.layout.test)
+    ) {
+        const index = selector(frame, page, part.selector, operands.index);
+        const lent = page.program.types.kind(type).same(kindSlice) || readAddress(frame, page, node.base, base);
+        let args = new IdList<Expression>();
+        args.append(lent ? base : sharedReference(frame, base));
+        args.append(index);
+        let call = new Builtin("tsonic_runtime::slice::at", frame.tree.expressions.run(args), true);
+        call.convertFailure = true;
+        const value = frame.expression(call);
+        const checked = checkedValue(frame, page, part.bounds, value, false);
+        if (checked === null) {
+            throw new Error("Element read without an address");
+        }
+        const address = afterValue(frame, page, checked, part.bounds);
+        frame.tree.referenceResult(address);
+        return frame.tree.loanPlace(address);
+    }
+    bound(frame, page, event, base);
+    proceed(frame, page, part.bounds);
+    const fold = direct && (check === null || (is<BoundCheck>(check) && is<Proven>(check.policy)));
+    const index = fold ? selector(frame, page, part.selector, operands.index) : operands.index;
+    return indexedPlace(frame, base, index, fixed);
 }

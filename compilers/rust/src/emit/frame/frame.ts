@@ -194,8 +194,8 @@ export class Frame {
         const mode = this.heldMode(page, name);
         return mode !== null && mode.mutable();
     }
-    expression(this: mut<Frame>, value: Expression): ExpressionId {
-        return this.tree.expressions.add(value);
+    expression(this: mut<Frame>, value: owned<Expression>): ExpressionId {
+        return this.tree.expressions.add(move(value));
     }
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         const scope = guard.scope.position;

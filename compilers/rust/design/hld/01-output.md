@@ -417,6 +417,9 @@ Use the selected demand in published order, including End for a client-owned res
 
 ## 4. Tree
 
+The tree owns its rows. Give a newly constructed expression to the frame by value and pass it directly to the row store. Each insertion transfers one row to the underlying list. Inspection through an ID borrows the installed row.
+
+
 Give each output module a Tree. Rows refer to positions and lists in a pool. Emit supplies source binding names and hints for necessary unnamed bindings. Omitted events produce no declarations, assignments or placeholder lines. The printer allocates local spellings.
 
 | Kind | Rows |
@@ -525,6 +528,10 @@ Render the final normal return as a Rust tail expression only at the routine bou
 Rules 31, 38–41. A selected narrowing gives the decision and the outcome that prove the payload. Record that decision when emitting a branch. Use one Rust pattern binding for reads of the same stable Rust place on that edge. A local, its safe dereference and direct fields are places. Do not re-evaluate a call or index, cross a conversion, or take a value from an unselected edge. When the opposite edge terminates and the continuing arm is empty, use a let-else guard so that the checked binding remains available in the continuation. Otherwise close its scope with the branch. A pattern over owned storage borrows the payload. Its binding already holds a safe reference, so a read of the whole payload passes that binding. An optional with an unboxed bitwise payload stored by value on both sides keeps its representation across a change of access mode. A pattern over a read enum uses its stored address. Keep mutable access, movement and box extraction separate.
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
+
+### Element reads
+
+Rules 51, 52 and 57. At an immediate read with a measured bound, give the native slice and selected unsigned index once to inline `slice::at`. Check representability of the length before the safe lookup, including for zero-sized items. Return the element reference or a zero-sized bounds error. Convert the error into the usual failure at the selected event, implicitly through `?` or explicitly before a local failure route. No language boundary receives the native marker. A proven index remains a native subscript. A split, deferred activation or write still needs its selected check and later location. A source effect that computed a saved index must stay before any later operand.
 
 ### Compound tag guards
 

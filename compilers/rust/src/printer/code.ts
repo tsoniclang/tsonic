@@ -628,6 +628,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text(")");
     } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) {
         out.text("?");
+    } else if (is<Builtin>(row) && row.convertFailure) {
+        out.text(".map_err(");
+        out.path("tsonic_runtime::Failure");
+        out.text("::from)");
     }
 }
 // The environment moves exactly once, into the invocation or into its checked end.

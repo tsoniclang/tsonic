@@ -47,9 +47,9 @@ const approved = [
     ],
     [
         "runtime/collections/slice.rs",
-        139,
-        "39e961d14444000e930ca8cf803276212671045a16b449e44950bf90ec022c63",
-        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
+        151,
+        "276782436272f056584fde03a524b0463858b8671f70351e686e5bad16f3ebee",
+        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Claude 246, 248 and Ada 176, 179, rule 51. One immediate element read preserves the length limit and bounds failure. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/fault.rs",

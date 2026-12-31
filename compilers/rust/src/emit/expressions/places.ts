@@ -204,6 +204,10 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
 }
 
 // Keep the observation of the source when the implicit copy itself has no consumer.
+export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
+    return frame.expression(new Address(place, false, true));
+}
+
 export function discard(frame: mut<Frame>, value: ExpressionId): void {
     if (frame.tree.quiet(value)) {
         return;
@@ -212,7 +216,7 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     let observed = value;
     if (is<Cloned>(row)) {
         const place = row.value;
-        observed = frame.expression(new Address(place, false, true));
+        observed = sharedReference(frame, place);
     }
     frame.statement(new Evaluate(observed));
 }

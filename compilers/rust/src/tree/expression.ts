@@ -162,7 +162,9 @@ export class Builtin implements ImplicitlyCopyable {
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;
+    convertFailure: boolean;
     constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
+        this.convertFailure = false;
         this.path = path;
         this.inputs = inputs;
         this.propagate = propagate;

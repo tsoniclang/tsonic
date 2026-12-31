@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Safe slice, bounds and split operations.
+ * For one immediate checked read, route the result of the inline safe slice lookup at the selected event. Preserve the length limit for all elements including zero-sized values.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
@@ -7,12 +8,19 @@ import { design } from "../../../design.js";
 import { Pair } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
 import { type mut } from "@platform/core";
+import type { Projection } from "@core/bodies/expressions";
 import type { Split } from "@core/bodies/statements";
 import { type Event, type Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-/** [lld] Fold the final generated numeric index home into this one projection when its bounds require no runtime test. Only an immediate, non-changing projection can consume this hold. Preserve any named place, dynamic check, second read, capture or address requirement. */
-export function selector(frame: mut<Frame>, page: Source, use: Use, event: Event, index: ExpressionId): ExpressionId {
+/** [lld] Read through one checked address for a measured length. Convert the bounds error at the failure edge. An unchecked or proven projection keeps a plain subscript. Consume an adjacent numeric save only at its unique use. */
+export function element(
+    frame: mut<Frame>,
+    page: Source,
+    node: Projection<Use>,
+    use: Use,
+    operands: ElementOperands,
+): ExpressionId {
     design();
 }
 
@@ -23,4 +31,15 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
 /** [lld] Use the runtime split without a location argument. Pass slice results directly, including borrowed results of a nested call. Route failure at begin and bind the two disjoint parts only on success. */
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     design();
+}
+
+/** [lld] The two native operands in evaluation order at an element projection. */
+export class ElementOperands {
+    /** [lld] Selected list, array or slice place. */
+    readonly base: ExpressionId;
+    /** [lld] Observed selector at this operation. */
+    readonly index: ExpressionId;
+    constructor(base: ExpressionId, index: ExpressionId) {
+        design();
+    }
 }

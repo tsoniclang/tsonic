@@ -968,3 +968,24 @@ test("a discarded result and a widened absence keep their effects without invent
     assert.doesNotMatch(body, /let (?:mut )?[a-zA-Z]\w*(?:: [^;=]+)? = (?:values|absent)\(/);
     checkClient(project, "assert_eq!(library::count(), 3);");
 });
+
+test("a single measured read returns the chosen element or reaches its selected handler", () => {
+    const { body, project } = example(`
+        export function read(xs:int32[], i:uint32):int32 { return xs[i]; }
+        export function recover(xs:int32[], i:uint32):int32 {
+            try {return xs[i];} catch {return -1;}
+        }`);
+    assert.match(body, /\bat\([^,]+, i\)\?/);
+    assert.match(body, /\bat\([^,]+, i\)\.map_err\(Failure::from\)/);
+    assert.doesNotMatch(body, /\bcheck\(|\.len\(\)|as usize/);
+    checkClient(
+        project,
+        `
+        let xs=vec![7,31];
+        assert_eq!(library::read(&xs,1)?,31);
+        assert!(library::read(&xs,2).is_err());
+        assert!(library::read(&xs,u32::MAX).is_err());
+        assert_eq!(library::recover(&xs,3),-1);
+    `,
+    );
+});

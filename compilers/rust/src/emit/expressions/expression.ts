@@ -77,7 +77,6 @@ import {
 import {
     discard,
     bindValue,
-    indexedPlace,
     ownerValue,
     projectionPlace,
     readAddress,
@@ -92,7 +91,7 @@ import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { callerLoan, type Source } from "../frame/source.js";
-import { bound as checkBound, selector } from "../operations/list.js";
+import { bound as checkBound, element, ElementOperands } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
@@ -298,14 +297,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
         return common(frame.tree, forms, owner, part);
     }
     const index = operand(frame, page, part.selector);
-    const fixed = page.program.types.kind(type).same(kindArray);
-    const event = eventAt(page.body, part.bounds);
-    checkBound(frame, page, event, value);
-    proceed(frame, page, part.bounds);
-    const direct =
-        is<CopyValue>(use.access) || (is<Lend>(use.access) && is<Immediate>(use.activation) && use.mode.read());
-    const selected = direct ? selector(frame, page, part.selector, event, index) : index;
-    return indexedPlace(frame, value, selected, fixed);
+    return element(frame, page, node, use, new ElementOperands(value, index));
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {

@@ -142,8 +142,8 @@ export class Frame {
     recurse(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Append a typed Rust expression. */
-    expression(this: mut<Frame>, value: Expression): ExpressionId {
+    /** [lld] Transfer the typed Rust expression directly to its row store. */
+    expression(this: mut<Frame>, value: owned<Expression>): ExpressionId {
         design();
     }
     /** [lld] One boolean home per projected guard. */
