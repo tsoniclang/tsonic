@@ -1,3 +1,4 @@
+import type { TypeParameter } from "../tree/type.js";
 /** [lld] Print the constraint selected for the parameter as a type. Do not append an implicit destructor bound to a planned argument. */
 /** [lld] Declarations, assignments and returns supply a destination type. Calls and discarded values require standalone expressions. */
 /** [lld] Use one parameter list for a declaration. Print any varying types in order, then any required origins, then defaulted origins. A free routine has no struct origins. */
@@ -27,7 +28,7 @@ export class Code {
         design();
     }
 
-    variables(this: mut<Code>, run: Run<Binding> | null, form: StructForm | null): void {
+    variables(this: mut<Code>, run: Run<TypeParameter> | null, form: StructForm | null): void {
         design();
     }
     declare(this: mut<Code>, binding: Id<Binding>): void {

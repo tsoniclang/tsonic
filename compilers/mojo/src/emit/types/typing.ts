@@ -189,7 +189,7 @@ export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
     const binding = link.struct(type);
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < variables.count; i += 1) {
-        const variable = link.tree.bindings.item(variables, i);
+        const variable = link.tree.typeParameters.at(link.tree.typeParameters.item(variables, i)).binding;
         inputs.append(link.plain(new VariableName(variable, true)));
     }
     return withOrigins(link, binding, type, inputs);
@@ -218,7 +218,7 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
         }
         const index = link.names.families.variable(owner, routine, position);
         if (!shape.asked && index !== null) {
-            const binding = link.tree.bindings.item(scope, index);
+            const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
             return link.plain(new VariableName(binding, owner !== null && routine === null));
         }
     }

@@ -16,7 +16,7 @@ import { Rows } from "./rows.js";
 import type { Deprecation } from "./routine.js";
 import { Run } from "./run.js";
 import type { MatchCase, Statement } from "./statement.js";
-import type { Parameter, Type } from "./type.js";
+import type { Parameter, Type, TypeParameter } from "./type.js";
 
 export class PlaceForm implements ImplicitlyCopyable {
     readonly followed: boolean;
@@ -68,6 +68,7 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    typeParameters: Rows<TypeParameter>;
     private statements: Rows<Statement>;
     /** True as soon as an emitted import requests the project identity. */
     usesIdentity: boolean;
@@ -94,6 +95,7 @@ export class Tree {
         this.methods = new Rows<Method>();
         this.cases = new Rows<MatchCase>();
         this.types = new Rows<Type>();
+        this.typeParameters = new Rows<TypeParameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
         this.notes = new Rows<Deprecation>();

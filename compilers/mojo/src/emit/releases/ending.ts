@@ -344,7 +344,7 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
         const index = variables === null ? null : link.names.families.releaseParameter(link.program, link.layout, type);
         let error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
         if (index !== null && variables !== null) {
-            const binding = link.tree.bindings.item(variables, index);
+            const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(variables, index)).binding;
             const owner = link.plain(new VariableName(binding, true));
             error = link.plain(new Associated(owner, "Error"));
         }

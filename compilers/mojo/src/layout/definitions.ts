@@ -168,7 +168,7 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
     const direct = directRelease(program, layout, type);
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
         const actual = program.types.argument(type, i);
-        const fixed = direct !== i && layout.releasing.requiresPlan(actual);
+        const fixed = (direct === null || direct !== i) && layout.releasing.requiresPlan(actual);
         key = paths.step(key, fixed ? actual.position + 1 : 0);
         key = paths.argument(program, layout, key, actual);
         if (key === 0) {

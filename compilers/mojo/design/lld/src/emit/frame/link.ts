@@ -31,7 +31,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Item } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
-import { Type, type TypeName } from "../../tree/type.js";
+import { Type, type TypeName, TypeParameter } from "../../tree/type.js";
 
 export function placeText(program: Program, site: SourceSite): string {
     design();
@@ -56,7 +56,7 @@ export class Link {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
     genericRoutine: InstanceId | null;
     inside: boolean;

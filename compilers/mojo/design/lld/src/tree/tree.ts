@@ -14,7 +14,7 @@ import type { Item, Method, StructField } from "./item.js";
 import { Rows } from "./rows.js";
 import type { Deprecation } from "./routine.js";
 import type { MatchCase, Statement } from "./statement.js";
-import type { Parameter, Type } from "./type.js";
+import type { Parameter, Type, TypeParameter } from "./type.js";
 
 /** [lld] How Mojo reaches the place of an expression. A followed place is a native variable, receiver or member of another followed place. The projection carries an actual borrowed pointer and its mutability. */
 export class PlaceForm implements ImplicitlyCopyable {
@@ -52,6 +52,7 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    typeParameters: Rows<TypeParameter>;
     usesIdentity: boolean;
     items: Rows<Item>;
     notes: Rows<Deprecation>;

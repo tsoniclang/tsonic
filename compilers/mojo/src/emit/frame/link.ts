@@ -32,7 +32,7 @@ import { Import, type Item } from "../../tree/item.js";
 import { TextLiteral } from "../../tree/literal.js";
 import type { Run } from "../../tree/run.js";
 import { Tree } from "../../tree/tree.js";
-import { TraitPair, Type, type TypeName } from "../../tree/type.js";
+import { TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
 
 // How many forms a type of the program can have in the output: a value, a loan for reading and one for change, each inside and
 // outside of a struct.
@@ -72,7 +72,7 @@ export class Link {
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
     genericRoutine: InstanceId | null;
     inside: boolean;
@@ -166,7 +166,7 @@ export class Link {
         if (owner === null && routine === null) {
             return;
         }
-        let variables = new IdList<Binding>();
+        let variables = new IdList<TypeParameter>();
         if (owner !== null) {
             for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
                 const type = this.program.types.argument(owner, i);
@@ -187,20 +187,24 @@ export class Link {
                 }
             }
         }
-        this.variables = this.tree.bindings.run(variables);
+        this.variables = this.tree.typeParameters.run(variables);
     }
 
-    private variable(this: mut<Link>, type: TypeId, index: uint32): Id<Binding> {
-        let binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
+    private variable(this: mut<Link>, type: TypeId, index: uint32): Id<TypeParameter> {
+        const binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
+        const id = this.tree.bindings.add(binding);
+        const constraint = this.constraint(type);
+        return this.tree.typeParameters.add(new TypeParameter(id, constraint));
+    }
+
+    private constraint(this: mut<Link>, type: TypeId): Id<Type> {
         if (this.layout.releasing.requiresPlan(type)) {
-            binding.constraint = this.runtimeType(runtimePlanned);
-        } else {
-            const capability = this.names.families.constraint(this.program, this.layout, type);
-            const movement = this.plain(capability);
-            const native = this.plain(intrinsicDeinitable);
-            binding.constraint = this.plain(new TraitPair(movement, native));
+            return this.runtimeType(runtimePlanned);
         }
-        return this.tree.bindings.add(binding);
+        const capability = this.names.families.constraint(this.program, this.layout, type);
+        const movement = this.plain(capability);
+        const native = this.plain(intrinsicDeinitable);
+        return this.plain(new TraitPair(movement, native));
     }
 
     begin(this: mut<Link>, origin: Origin | null): void {

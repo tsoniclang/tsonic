@@ -79,6 +79,16 @@ export class Outcome implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Only a type parameter pairs a name with a required native constraint. A trait import remains a binding and a conjunction remains a type expression. */
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly constraint: Id<Type>;
+
+    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+        design();
+    }
+}
+
 export class Parameter implements ImplicitlyCopyable {
     defaultNone: boolean;
     readonly convention: Convention;

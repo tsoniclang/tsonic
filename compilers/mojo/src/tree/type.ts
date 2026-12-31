@@ -91,6 +91,16 @@ export class Outcome implements ImplicitlyCopyable {
     }
 }
 
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly constraint: Id<Type>;
+
+    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+        this.binding = binding;
+        this.constraint = constraint;
+    }
+}
+
 export class Parameter implements ImplicitlyCopyable {
     defaultNone: boolean;
     readonly convention: Convention;

@@ -1,8 +1,8 @@
-import type { Parameter } from "../tree/type.js";
+import type { Parameter, TypeParameter } from "../tree/type.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import {
@@ -68,7 +68,7 @@ export class Code {
         this.wrapped = new Uint32Vector(0xffff_ffff);
     }
 
-    variables(this: mut<Code>, run: Run<Binding> | null, form: StructForm | null): void {
+    variables(this: mut<Code>, run: Run<TypeParameter> | null, form: StructForm | null): void {
         const parameters = form !== null && (form.readOrigins !== 0 || form.changes);
         if ((run === null || run.count === 0) && !parameters) {
             return;
@@ -79,14 +79,13 @@ export class Code {
                 if (i !== 0) {
                     this.text.out.text(", ");
                 }
-                const id = this.tree.bindings.item(run, i);
-                this.declare(id);
-                this.name(id);
+                const id = this.tree.typeParameters.item(run, i);
+                const parameter = this.tree.typeParameters.at(id);
+                const binding = parameter.binding;
+                const constraint = parameter.constraint;
+                this.declare(binding);
+                this.name(binding);
                 this.text.out.text(": ");
-                const constraint = this.tree.bindings.at(id).constraint;
-                if (constraint === null) {
-                    throw new Error("Missing type parameter constraint");
-                }
                 this.text.type(constraint);
             }
         }

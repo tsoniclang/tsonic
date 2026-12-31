@@ -6,7 +6,7 @@ import type { Binding } from "./binding.js";
 import type { Expression } from "./expression.js";
 import type { Deprecation, Routine } from "./routine.js";
 import type { Run } from "./run.js";
-import type { Convention, Type } from "./type.js";
+import type { Convention, Type, TypeParameter } from "./type.js";
 
 export class Import implements ImplicitlyCopyable {
     readonly module: string;
@@ -19,7 +19,7 @@ export class Import implements ImplicitlyCopyable {
 }
 
 export class FunctionItem implements ImplicitlyCopyable {
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly routine: Routine;
 
@@ -135,7 +135,7 @@ export class StructLabels implements ImplicitlyCopyable {
 }
 
 export class StructItem implements ImplicitlyCopyable {
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;

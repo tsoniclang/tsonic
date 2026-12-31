@@ -4,7 +4,7 @@ import type { Binding } from "./binding.js";
 import type { Expression } from "./expression.js";
 import type { Deprecation, Routine } from "./routine.js";
 import type { Run } from "./run.js";
-import type { Convention, Type } from "./type.js";
+import type { Convention, Type, TypeParameter } from "./type.js";
 
 // `module` is a path of identifiers with points between them.
 export class Import implements ImplicitlyCopyable {
@@ -20,7 +20,7 @@ export class Import implements ImplicitlyCopyable {
 }
 
 export class FunctionItem implements ImplicitlyCopyable {
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly routine: Routine;
 
@@ -170,7 +170,7 @@ export class StructLabels implements ImplicitlyCopyable {
 
 // A struct without `__init__` has the constructor that takes every field.
 export class StructItem implements ImplicitlyCopyable {
-    variables: Run<Binding> | null;
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;
