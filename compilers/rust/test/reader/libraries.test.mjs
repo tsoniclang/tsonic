@@ -293,7 +293,25 @@ import { Set } from "common:collections";
 import { Inspections } from "../command/inspection";
 import { Reader } from "./describe";
 import { closeLink, closeMember } from "./native";
-import { Link, Item, Library, InputShape } from "./links";
+import { Link, Item, Library, InputShape, Crate } from "./links";
+import { Origin } from "./loaded";
+function packageNames(): void {
+    const crate = new Crate("platform-rust", "1.0.0", "sum");
+    const a = new Origin("path+file:///one/pkg#1.0.0", crate, "/one");
+    const b = new Origin("path+file:///two/pkg#1.0.0", crate, "/two");
+    const c = new Origin("registry+https://example.org/index#platform-rust@1.0.0", crate, "");
+    if (a.instance("doc") !== "platform-rust@path+file:///one/pkg#1.0.0#doc" ||
+        b.instance("doc") !== "platform-rust@path+file:///two/pkg#1.0.0#doc" ||
+        a.instance("doc") === b.instance("doc") || a.instance("a") === a.instance("b") ||
+        c.instance("doc") !== "platform-rust@registry+https://example.org/index#platform-rust@1.0.0#doc") {
+        throw new Error("lost Cargo name or source identity");
+    }
+    const system = new Origin("core", new Crate("core", "1.98.1", "sum"), "");
+    const native = new Origin("path+file:///one/app", null, "/one");
+    if (system.instance("doc") !== "core#doc" || native.instance("doc") !== "project@path+file:///one/app#doc") {
+        throw new Error("wrong standard or application identity");
+    }
+}
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
     const fs = reader.select(".", "std::fs", requested);
@@ -562,6 +580,7 @@ function checkMarkers(reader: mut<Reader>): void {
 }
 
 export function main(): void {
+    packageNames();
     let reader = new Reader(new Inspections());
     const lib = reader.read(".", "calc");
     if (!lib.error.isEmpty()) { throw new Error(lib.error); }

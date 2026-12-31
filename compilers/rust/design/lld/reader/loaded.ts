@@ -11,6 +11,11 @@ import { Json } from "./json";
 
 /** The package that a document is about. */
 export class Origin {
+    /** [lld] Form a package instance with a stable declared name and the complete opaque Cargo identity and document digest. Keep standard identities and identify application native files separately. */
+    instance(content: string): string {
+        design();
+    }
+
     /** The identity of the package for Cargo. */
     readonly identity: string;
     /** Null for the native files of an application, which are no crate of their own. */

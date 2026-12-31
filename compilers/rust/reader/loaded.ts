@@ -5,6 +5,15 @@ import { Json } from "./json";
 
 /** The package that a document is about. */
 export class Origin {
+    instance(content: string): string {
+        const source = this.identity + "#" + content;
+        const crate = this.crate;
+        if (crate === null) {
+            return "project@" + source;
+        }
+        return this.identity === crate.name ? source : crate.name + "@" + source;
+    }
+
     /** The identity of the package for Cargo. */
     readonly identity: string;
     /** Null for the native files of an application, which are no crate of their own. */
@@ -60,7 +69,7 @@ export class Loaded {
 
     constructor(inspected: owned<Inspected>, root: string) {
         const { origin, files, content, json } = move(inspected);
-        this.instance = origin.identity + "#" + content;
+        this.instance = origin.instance(content);
         this.content = content;
         this.crate = origin.crate;
         this.base = origin.base;
