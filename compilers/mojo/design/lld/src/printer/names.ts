@@ -1,3 +1,4 @@
+/** [lld] Before allocating each scope, count generated stems and reserve all authored spellings. A unique stem takes its plain form when free. Number competing generated stems from firstSuffix, skipping occupied and reserved words. Release counts and choices with the scope. Use one allocated name at every reference to the binding. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import { type mut, type uint32 } from "@platform/core";
