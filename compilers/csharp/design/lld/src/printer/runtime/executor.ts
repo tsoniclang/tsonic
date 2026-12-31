@@ -2,6 +2,8 @@ import { design } from "../../../design.js";
 import type { Tree } from "../../tree/tree.js";
 
 export class ExecutorInputs {
+    /** [lld] Active implicit parameter. Use the same free name for calls, policies and admission. */
+    caller: string;
     readonly releases: Set<uint32>;
     readonly methods: Set<uint32>;
     readonly adapters: Set<uint32>;

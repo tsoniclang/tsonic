@@ -36,7 +36,7 @@ A constructor writes `ConstructorBody.receiver`. This binding denotes
 A static factory initializes the same binding according to its storage
 and returns it after normal completion. A constructor invocation uses
 the selected CLR signature in either case. Native adapter methods are
-internal members of `M0`. Qualify those calls in a generated struct.
+internal members of `CompilerServices`. Qualify those calls in a generated struct.
 Apply this visibility to foreign, supplied, machine and runtime methods.
 
 For a failed `Path` at `Call.invoke`, read `Entry.failure` from the
@@ -186,7 +186,7 @@ directly. A projected borrow uses its selected path from the managed
 home. Never synthesize a descriptor name from a slot number.
 
 Emit callable and interface dispatch methods as internal members
-of `M0` and qualify direct calls to them. A method on a generated
+of `CompilerServices` and qualify direct calls to them. A method on a generated
 struct can therefore call the same dispatch as a module function.
 
 The environment holds only the prepared slots in order. This

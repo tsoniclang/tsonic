@@ -1,3 +1,4 @@
+import type { TypeNames } from "@program/types/public-names";
 import { design } from "../../design.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct } from "../tree/item.js";
@@ -25,6 +26,11 @@ export class Symbols {
     /** [lld] Index exactly the release implementations emitted for captured environments. */
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    /** [lld] Logical file stems and C# container names by module, and declaring modules by product. Resolve native collisions only among declarations sharing the same namespace. */
+    readonly files: Map<uint32, string>;
+    readonly owners: Map<uint32, string>;
+    readonly homes: Map<uint32, uint32>;
+    readonly containers: Map<uint32, string>;
     /** [lld] Index a native routine by its selected method number for lexical printing. */
     rows: Map<uint32, uint32>;
     /** [lld] The active routine’s native loan spellings for captured owners. */
@@ -39,7 +45,7 @@ export class Symbols {
     defaults: string[];
     constants: Map<uint32, string>;
 
-    constructor(tree: Tree, types: Struct[], runtime: boolean) {
+    constructor(tree: Tree, types: Struct[], runtime: boolean, names: TypeNames) {
         design();
     }
 
@@ -72,11 +78,17 @@ export class Symbols {
         design();
     }
 
+    /** [lld] Qualify static calls with the same module class that declares the method. Receiver calls and lexical calls keep their native syntax. */
+    qualified(id: uint32): string {
+        design();
+    }
+
     method(id: uint32): string {
         design();
     }
 
     /** [lld] Seed the printer names from the complete routine reservation set, including delayed handler storage. Allocate catch names from that set so no generated local can shadow the pending fault. */
+    /** [lld] Name required saves by suggestion and actual multiplicity in this function. Use the implicit parameter spelling of this routine, including when re-entering after a lexical declaration. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }

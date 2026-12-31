@@ -262,7 +262,7 @@ for that call without copying elements or extending access rights.
 A visible item end or independent item copy uses the checked policy.
 Use the same element policy in all containers.
 Plain elements, including text, require no release operation.
-For a move-only class or record use one closed `M0.Rn` per payload
+For a move-only class or record use one closed `CompilerServices.Rn` per payload
 identity used by the selected storage. Its `End` runs the
 same checked end as a local. A requested but missing verified copy is
 a compiler defect. An incompatible provider is a link issue. Neither
