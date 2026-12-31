@@ -147,10 +147,19 @@ export class Types {
     }
 
     /** [lld] Return the direct base of a Refinement and every other id
-     * unchanged. Use only for storage of a selected value. Never recurse
+     * unchanged. Use for storage and authorized base reads only. Never recurse
      * through a signature, aggregate, instance key or choice of arms.
      */
     representation(id: TypeId): TypeId {
+        design();
+    }
+
+    /** [lld] Form the result of an authorized scalar read. Return a primitive
+     * unchanged, use representation for a closed refinement and intern
+     * a projection for an open subject. Reading a projection twice is
+     * identical to reading it once.
+     */
+    baseOf(this: mut<Types>, subject: TypeId): TypeId {
         design();
     }
 

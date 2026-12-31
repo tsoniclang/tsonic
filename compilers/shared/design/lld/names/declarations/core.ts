@@ -6,6 +6,9 @@
  * Register where in lang:comptime as a type-syntax marker. Resolve its
  * identity through the catalog, including re-exports and import aliases.
  * It has no callable value. Keep ordinary identifiers with this spelling.
+ * Register base once in lang:comptime, with a type role for the
+ * condition and a value role for the single-argument read. Resolve both
+ * through the ordinary binding, including aliases and re-exports.
  */
 
 import type { NodeId } from "../../syntax/nodes/node.js";

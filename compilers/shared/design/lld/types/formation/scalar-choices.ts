@@ -4,6 +4,10 @@
  * Return no scalar view if one alternative is undecided or non-scalar. Preserve
  * the existing scalar iteration order for literal fit, conversions and operations.
  * Excludes: recognizing bounds by syntax, admission and overload selection.
+ * Do not enumerate the members of a BaseSet on its subject. Enumerate
+ * them on an explicit BaseProjection, using the proof for its subject
+ * in this scope. Keep the identity of the projection as the varying
+ * column. Ordinary equality choices still use their original subject.
  */
 
 import { design } from "../../design.js";

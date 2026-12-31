@@ -13,6 +13,12 @@
  * connects it to its base. Reuse the base answer for Copy, implicit copy,
  * Clone, Send and Sync. Answer no for Plain and zero construction.
  * In a union select the logical arm before any storage projection.
+ * A primitive or refinement meets BaseSet precisely when its underlying
+ * scalar belongs. An open subject must meet it on every remaining path.
+ * Compare a forwarded set by inclusion. Do not add equality to any member.
+ * The bound grants the copy and transfer properties common to all such
+ * scalars and same-subject equality. No zero, Plain or numeric right
+ * arises, even from a singleton. Ordinary numeric bounds stay exact.
  */
 
 import type { Subject } from "../formation/bounds.js";

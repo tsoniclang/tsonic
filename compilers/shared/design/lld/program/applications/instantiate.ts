@@ -18,6 +18,9 @@
  * the predicate bypasses that branch. Build both body and verification
  * steps together, with normal failure, cleanup and private evaluation.
  * No predicate result is cached between dynamic calls.
+ * Close each base read at the subject of this application. Select the
+ * already checked scalar operation for that projection. Retain the original
+ * type on the input, collection arguments and all returned typed keys.
  */
 
 import { design } from "../../design.js";

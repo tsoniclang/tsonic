@@ -14,6 +14,10 @@
  * type and mark the operation fallible even for a total predicate.
  * Extraction produces an independent scalar read, never a place, mutable
  * view or intermediate for a different conversion.
+ * For the resolved base operation require exactly one scalar, refined
+ * value or subject with a proved base condition. Select Types.baseOf at
+ * the operand type. Preserve the single evaluation even when both types
+ * are identical. Both forms of extraction yield the same scalar read.
  */
 
 import { design } from "../../design.js";

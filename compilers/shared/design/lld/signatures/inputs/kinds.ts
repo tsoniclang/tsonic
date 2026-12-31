@@ -24,6 +24,9 @@
  * Excludes: deriving conformance, ranking overloads and committing trial substitutions
  * Before declaring assumptions, separate required where calls in a
  * parameter's top-level conjunction, preserving parameter and source order.
+ * Descend through grouped intersections. Keep alternatives intact and
+ * reject a check within one. Resolve the static domain among the remaining
+ * conjuncts before binding names in a check, independently of its order.
  * Classify the parameter from the remaining bound, defaulting to a type.
  * Do this before treating an intersection as a conjunction of proofs.
  * Reserve its own binder as well as the enclosing binders. Resolve the

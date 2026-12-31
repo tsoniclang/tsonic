@@ -229,7 +229,31 @@ export class Either implements ImplicitlyCopyable {
     }
 }
 
-export type Predicate = Equal | Claim | Fields | Capability | Together | Either;
+/** [lld] Membership of the exact underlying scalar in a finite set.
+ * This is a condition on a type. It does not assert equality to a member.
+ */
+export class BaseSet implements ImplicitlyCopyable {
+    /** [lld] Canonical primitive members after expanding aliases. */
+    readonly members: TypeRange;
+
+    constructor(members: TypeRange) {
+        design();
+    }
+}
+
+export type Predicate = Equal | Claim | Fields | Capability | BaseSet | Together | Either;
+
+/** [lld] Result of reading the base of an open subject. Traverse subject
+ * as the single child. A closed projection is always a primitive id.
+ */
+export class BaseProjection implements ImplicitlyCopyable {
+    /** [lld] The type being read, distinct for independent parameter binders. */
+    readonly subject: TypeId;
+
+    constructor(subject: TypeId) {
+        design();
+    }
+}
 
 // Index into the remaining entries of the enclosing constructor. Depth zero
 // names the nearest binder. This is never a declaration or an inference variable.
@@ -332,8 +356,11 @@ export class StaticValue implements ImplicitlyCopyable {
  * inputs as the range and the selection as for any SelectedCall.
  */
 export class Refinement implements ImplicitlyCopyable {
+    /** [lld] Exact scalar type before the checked conversion. */
     readonly base: TypeId;
+    /** [lld] Selected predicate including its receiver and generic arguments. */
     readonly call: SelectedCall;
+    /** [lld] Ordered static terms and the occurrences of the unnamed input. */
     readonly inputs: TypeRange;
 
     constructor(base: TypeId, call: SelectedCall, inputs: TypeRange) {
@@ -397,6 +424,7 @@ export type Type =
     | StaticValue
     | StaticCalculation
     | Refinement
+    | BaseProjection
     | ClassType
     | InterfaceType
     | LibraryType

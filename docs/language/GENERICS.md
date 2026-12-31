@@ -114,16 +114,25 @@ in unreachable code. A discarded overload trial creates no use.
 The first failed check rejects that application. It cannot choose a
 different overload or the other arm of a conditional alias.
 
-During one compilation evaluate a selected closed function once for
-the same ordered, typed inputs. A type input is identified by the
-closed type it describes. Keep each requesting location separate.
+During one compilation share the answer to a required calculation
+for the same selected closed function and ordered, typed inputs.
+A type input is identified by the closed type it describes. Keep each
+requesting location separate. Ordinary calls, including dynamic
+conversions reached inside a computation, still run on each execution.
 Re-entering an unfinished calculation through a required dependency
 is a cycle. An ordinary recursive call made by the function follows
 the usual evaluation rules.
 
-Report a failure at the use with the check declaration and the chain
-of applications that led to it. Name the function by its declaration.
-For example, if `relay<6>` calls `fft<6>`, report
+For every false result, including a [named conversion](VALUES.md#construction-and-extraction),
+use the declaration name, the supplied arguments in parentheses separated
+by a comma and a space, and ` returned false`. Display scalar values in
+their checked domains, quote and escape text and characters, and name
+the described type for a type argument. Use the same spelling during
+compilation and execution. A thrown error keeps its own message.
+
+Report a compile-time failure at the use with the declaration and the
+chain of applications that led to it. For example, if `relay<6>` calls
+`fft<6>`, report
 `isPowerOfTwo(6) returned false` at the use of `relay<6>` and show both
 applications. If `canMove` throws, preserve its message, for example
 `An order cannot go from draft to sent`. For a cycle show the repeated
@@ -141,6 +150,7 @@ during substitution.
 | --- | --- |
 | Interface, capability, record | A claim, the capability's derivation or all the public fields |
 | Ordinary type expression, including a parameter of kind type | Equality of normalized types |
+| [`base<U>`](#bounds-on-a-base) | The underlying scalar is one of the members of U |
 | Parameter of kind `condition` | Evidence for that particular predicate and subject |
 | `A & B` | Both proofs, with compatible bindings and suppliers |
 | `A` or `B` written with a vertical bar | At least one proof. A body may use only the guarantees common to all remaining choices. |
@@ -228,6 +238,60 @@ that needs no conversion and has only plain type parameters.
 `boolean`, an index with a bound, a union, a loan and a value with identity
 or cleanup do not satisfy this bound. A body that also copies its argument
 writes `T extends Plain & Clone` or `T extends Plain & Copy`.
+
+### Bounds on a base
+
+```ts
+import { base } from "lang:comptime";
+
+type Small = base<uint8 | uint16>;
+
+function asNumber<K extends Small>(k: K): uint32 {
+    return uint32(base(k));
+}
+```
+
+The condition `base<U>` accepts a scalar in U or a
+[named scalar](VALUES.md#named-scalar-types) with that underlying scalar.
+U names one base or a choice of bases, including through aliases. Use
+numbers, `char`, `boolean` and `string`. A value of a stored union is
+not a single scalar. The condition itself cannot occupy a value position.
+
+`K extends Small` keeps K intact. It permits storage, copying, passing on
+and equality of two values of the same K. It promises neither `Plain`
+nor a default. A literal cannot introduce K. Arithmetic and overload
+selection over the members of U are unavailable on K itself. Ordinary
+`K extends uint8 | uint16` retains its [numeric rules](#bounds-of-numeric-types)
+and excludes any named type over these numbers.
+
+`base(k)` explicitly reads the exact underlying scalar. For a scalar
+itself the result is that scalar. For a named value this is the same
+read as spelling its exact base. For an open K use the same base choice
+at every occurrence of that K. An independent parameter with the same
+bound can choose differently. An operation on the read must work for
+each possible choice. Its result can follow those choices without
+acquiring the identity K. In particular the body above works
+for Month, but `function make<K extends Small>(): K { return 0; }` fails.
+The read neither changes the representation nor exposes a mutable loan.
+
+A [where check](#where-checks) beside this condition on K receives
+the description of K itself. Checking a generic collection likewise
+retains each original type argument.
+
+```ts
+import { Key, Map } from "common:collections";
+import { RefinedType, TypeAst } from "common:ast";
+import { where } from "lang:comptime";
+
+function named(t: TypeAst): boolean { return is<RefinedType>(t); }
+function count<K extends Key & where<named, K>, V>(table: Map<K, V>): uint32 {
+    return table.len();
+}
+```
+
+The map in the [price example](VALUES.md#keys-of-named-types) satisfies
+both requirements. A map with `uint8` keys satisfies Key and fails the
+check with `named(uint8) returned false`.
 
 ### Bounds of numeric types
 
@@ -1048,8 +1112,8 @@ type Tile = float32[extent];
 
 `comptime(expr)` requests a value now. Module constants, fixed extents and
 static value arguments already ask for one. So do checks on closed
-applications and on known inputs to named conversions. Follow the immutable inputs of
-a request to their initializers. A run-time input cannot supply an answer.
+applications and on known inputs to named conversions. Follow the
+immutable inputs of a request to their initializers. A run-time input cannot supply an answer.
 A call elsewhere in a function remains an ordinary call, even with constant
 arguments. Static requests on open
 parameters are recorded, then evaluated for each closed instance before

@@ -196,6 +196,37 @@ selected bodies in addition to their results.
   base and a second refinement. Reject a graph missing the arm or
   substituting an unrelated reference for the base field.
 
+**C02/C08 — [named keys](../docs/language/VALUES.md#keys-of-named-types)
+and the three forms together.** Run each pair on JavaScript, C#, Rust
+and Mojo with the same observations.
+
+- Insert `Month(1)` in `Map<Month, float64>`, replace its price, then
+  grow, remove and reinsert. Read `entry.key` as Month in insertion
+  order. Repeat with set membership, named strings and booleans.
+  Compare public hashes with the corresponding base under the same
+  seed. Count no predicate call beyond the written constructions.
+  Reject a literal, a typed base, a different refinement, substitution
+  of a map with the base key, and named keys over unsupported bases.
+- Use an independent collection with the public base condition and
+  read. Pass a projected value to a family with one overload per
+  primitive. Reject the same call on K and a return of its computed
+  base as K. Exercise both a singleton and a mixed bound. In a body
+  over an ordinary numeric union allow a zero result, then refuse
+  admission of Month. Keep the old union usable as a value while
+  rejecting a field declared with the new Key condition.
+- Instantiate one generic boolean function with a static integer, a
+  type description and the unnamed integer of a named conversion.
+  Reuse the known answer only for identical closed calls. At a
+  dynamic use evaluate it anew. Compare concrete false messages on
+  both paths and preserve a thrown message. Use two conjuncts beside
+  `K extends Key`, pass `Map<Month, float64>` through a checked T and
+  confirm the key description is the same as `ast<Month>()`. Reverse
+  the conjuncts and assert which failure is observed.
+- Confirm each writer emits an ordinary selected body and base
+  storage with distinct semantic type identities. The JavaScript
+  index returns a row number. Check stored key identity after a
+  collision or growth in the shared bucket implementation.
+
 ## D. Ownership and access
 
 | ID | Required observation | Opposite or edge | Cases |

@@ -10,6 +10,9 @@
  * For equality or inequality of the same refinement select the comparison
  * of its base. Establish that identity before choosing the comparison.
  * No numeric context, arithmetic operation or ordering follows from it.
+ * On equal subjects satisfying a base condition, select equality at
+ * the closed underlying scalar. No choice of an overload on the subject
+ * is implied. Only an explicit base read admits scalar operations.
  */
 
 import { design } from "../../design.js";

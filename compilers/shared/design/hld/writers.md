@@ -265,6 +265,15 @@ conversion share their representation. An ordinary call, branch, return
 and throw in the selected body express the dynamic check. There is no
 target operation for a predicate and no wrapper allocation.
 
+For JavaScript, C#, Rust and Mojo the same rule applies at each value
+position, including constants, captures, argument transfers, equality,
+text and generic storage. A backend that already obtains its carrier
+from shared needs no extra case. A direct primitive lookup for physical
+storage must first use the shared projection. Name an instance or
+overload by its semantic identity even if two physical signatures
+coincide. The [index implementation](../../../../libs/common/design/LLD.md#ordered-map-index-and-row-storage)
+is a library choice on all four targets.
+
 The type row `Carrier(kind, element)` has one of three kinds. A Block owns
 the allocation of typed storage. Include the element in storage, exposure and
 thread analysis, with any live slots managed by the checked caller of the

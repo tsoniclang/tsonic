@@ -11,6 +11,10 @@
  * In that check alone bind each standalone _ input as the same unnamed
  * base parameter. Require at least one. A constructor hole in an ordinary
  * type application keeps its established meaning.
+ * In a base condition require one scalar or a choice of scalar types
+ * after expanding aliases. Reject a refined member, nonscalar or empty
+ * set. Canonicalize the primitive ids as a BaseSet. Preserve the condition
+ * kind through a transparent alias. A field cannot hold that condition.
  */
 
 import { design } from "../../design.js";

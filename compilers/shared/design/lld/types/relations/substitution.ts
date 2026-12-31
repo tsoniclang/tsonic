@@ -31,6 +31,9 @@
  * same environment. Retain every base position. Re-intern after fitting
  * and normalizing closed inputs. A pattern, even a closed one, has no
  * value to test. Never ask for its predicate during substitution.
+ * Project the subject of a BaseProjection first. Normalize with
+ * Types.baseOf so no closed operation, description or layout retains
+ * the open projection. Preserve a BaseSet as a condition.
  */
 
 import type { PairIndex } from "../../base/identity/pair-index.js";

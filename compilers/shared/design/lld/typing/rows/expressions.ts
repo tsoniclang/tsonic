@@ -334,13 +334,14 @@ export class DirectCall implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Exactly one side of this explicit conversion is a Refinement.
- * The typed result and the operand fix the direction. For known entry,
- * required is the boolean calculation with the scalar supplied, linked
- * to its required use. For dynamic entry and extraction it is null.
+/** [lld] An explicit read of the base or checked entry into a Refinement.
+ * Only entry has a refined result. An open read has a BaseProjection
+ * result until substitution. A read of a plain scalar is an identity.
  */
 export class ScalarView implements ImplicitlyCopyable {
+    /** [lld] The single expression evaluated at this conversion. */
     readonly operand: ExpressionId;
+    /** [lld] Required boolean calculation for a known input, otherwise null. */
     readonly required: TypeId | null;
 
     constructor(operand: ExpressionId, required: TypeId | null) {

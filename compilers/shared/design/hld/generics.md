@@ -96,7 +96,8 @@ Checks on parameters never require a representation or a run-time check.
 The pattern still has positions for the input value. Substitution closes
 the other terms and the selection. The value is never part of the type.
 An alias supplies a spelling and a diagnostic location. The base supplies
-storage and ordinary copy behavior. Neither determines type equality.
+storage and ordinary copy behavior. Equal base types alone do not
+establish type equality.
 
 **Construction.** A new value of this identity requires one successful
 checked conversion from the base. All other producers must carry that
@@ -109,8 +110,9 @@ would introduce two more ways to make or change the value. Reuse the
 ordinary layout, transfer and cleanup paths for the scalar itself.
 
 **Execution.** The usual scalar knowledge determines which use requires
-a compile-time answer. Supply that exact scalar at every input position
-and schedule the same required call as for a parameter. Publish the scalar
+a compile-time answer. Supply that exact scalar at each `_`, leave the
+fixed inputs in place and schedule the same required call as for a
+parameter. Publish the scalar
 that passed. For a dynamic use demand one ordinary checked body for
 the closed refinement. The caller evaluates the argument once. The body
 lends its input to the selected call and branches on the result. Only
@@ -126,6 +128,32 @@ already selected comparison or text operation. Keep the original type
 for instance keys, union tags, requirements, names and graph references.
 Extraction and the successful conversion need only the ordinary scalar
 transfer. They need no wrapper, user field, revalidation or target cast.
+
+## Bounds on a base
+
+A [base condition](../../../../docs/language/GENERICS.md#bounds-on-a-base)
+proves membership of the underlying scalar. An ordinary equality bound
+continues to prove identity. These are different facts even for a single
+member. For example, a body accepting either of two integer types can
+return zero as its parameter. Admitting Month there would create an
+unchecked value. An overload returning each possible input type could
+do the same without a literal in the caller.
+
+Keep the subject of a base condition opaque to primitive operations.
+An explicit read projects the subject to the underlying scalar. Intern
+that projection by the subject while it remains open. Only the projection
+can supply the finite choices for scalar overload selection. Rebuilding
+a result from a column of matching choices therefore recovers the
+projection. It cannot recover the named type. Closing the subject
+resolves the projection to its exact scalar. There is no stored union.
+
+The [collection implementation](../../../../libs/common/design/LLD.md#ordered-map-index-and-row-storage)
+uses the same condition and read as any user collection. Shared knows
+neither a collection name nor a particular function for hashing. Equality
+observes the original operands. Hashing reads their bases explicitly.
+A submitted key and a retrieved key always have the original type.
+All four targets keep the original id for the collection and use the
+base for each payload.
 
 ## Equality inside a declaration
 

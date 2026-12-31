@@ -81,6 +81,7 @@ export class Request implements ImplicitlyCopyable {
     readonly environment: Environment;
     readonly node: NodeId;
     readonly site: Span;
+    /** [lld] A false answer fails this use even when supplied from the term cache. */
     readonly requireTrue: boolean;
 
     constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean) {

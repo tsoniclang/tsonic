@@ -78,7 +78,9 @@ not run the check again. In particular `const m: Month = 5` is an error.
   apply. In `fromInput(13)` the parameter is an ordinary input, so the
   error occurs when the call runs.
 - `uint8(m)` reads the base of a Month. Only its exact base can be read
-  this way. There is no representation change, allocation or check.
+  this way. [`base(m)`](GENERICS.md#bounds-on-a-base) names that same read
+  when the base is inferred. There is no representation change, allocation
+  or check.
   In particular `string(c)` for a named string follows the usual
   implicit copy rules for strings. The result gives no mutable access
   to the original value.
@@ -90,13 +92,68 @@ or zero construction, even if its predicate accepts zero. It is never
 base comparison. A template displays the base value, using the character
 itself for a named `char`. No other base operation follows. For example,
 `m === 1`, `m + m`, a loan as `mut<uint8>` and passing a Month to a
-parameter of type `uint8` all fail. Use `uint8(m)` for a numeric operation
-or an ordinary integer map key.
+parameter of type `uint8` all fail. Use `uint8(m)` for a numeric operation.
+Use a Month directly as a [key](#keys-of-named-types).
 
 The [external boundary](BOUNDARIES.md#named-values) cannot supply unchecked
 values. At compile time `ast<Month>()` gives a `RefinedType` whose `base`
 refers to `uint8`. The reference to Month remains distinct from the
 reference to its base.
+
+### Keys of named types
+
+```ts
+import { Map } from "common:collections";
+import { where } from "lang:comptime";
+
+function isMonth(n: uint8): boolean { return n >= 1 && n <= 12; }
+type Month = uint8 & where<isMonth, _>;
+
+function price(): float64 {
+    let prices = new Map<Month, float64>();
+    const january = Month(1);
+    prices.set(january, 9.5);
+    for (const entry of prices) {
+        const month: Month = entry.key;
+        if (month === january) return entry.value;
+    }
+    return 0.0;
+}
+```
+
+A collection accepting a key by its [base](GENERICS.md#bounds-on-a-base)
+accepts a named key over that same base. The `Key` bound exported by
+`common:collections` admits strings, booleans and integers this way.
+Floating values and characters remain outside this set, including named
+ones. Equality, hashing and any ordering used by the collection follow
+the base. Iteration still follows the collection's own order.
+
+The key type is invariant. `prices.set(3, 9.5)` and
+`prices.set(uint8(3), 9.5)` both fail. A `Map<uint8, float64>` cannot
+replace this map. Stored and returned keys keep their checked identity.
+No check runs during hashing, insertion, lookup or iteration of an
+existing key.
+
+The public [`base` bound and read](GENERICS.md#bounds-on-a-base) are
+available to every collection author. The public `hash(k)` accepts a
+`K extends Key` and gives the same hash as its base under the same seed.
+It does not change the key type.
+
+#### Existing uses of Key
+
+`Key` is now a condition. Existing `K extends Key` declarations using
+storage, copying, equality and hashing keep their spelling. Two kinds
+of uses need a change.
+
+- For a stored value, such as `const k: Key = 5`, name the actual
+  union `string | boolean | Integers`. This also applies to a field,
+  parameter, result, type argument, type test or alias requiring a value
+  type. `Integers` remains the exported union of integer types.
+- A body relying on the exhaustive members of the old bound, including
+  an overload selected for each member or a switch covering just those
+  members, must either keep the explicit ordinary bound or read
+  `base(k)` for that operation. A computed base result cannot be returned
+  as K. Returning or copying an existing K is valid.
 
 ## From token to number
 

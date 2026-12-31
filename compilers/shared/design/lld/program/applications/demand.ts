@@ -3,7 +3,8 @@
  * A symbolic delivery retains its use site if there is no concrete claim yet.
  * A closed delivery requires the actual implementation claim.
  * Excludes: Overload ranking
- * At a dynamic ScalarView reserve a made instance with the closed
+ * At a dynamic ScalarView introducing a refinement, reserve a made
+ * instance with the closed
  * refinement as owner. Its signature reads one base value and returns
  * the named type by value. All copies of a refinement are representation
  * copies, so its owner never needs a made clone. Answer the signature
