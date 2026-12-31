@@ -10,7 +10,7 @@ import {
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { assembleReceiver } from "../expressions/receiver.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
-import { Part, PendingPart } from "../../tree/expression.js";
+import { Method, Part, PendingPart } from "../../tree/expression.js";
 import {
     Branch,
     Destroy,
@@ -87,8 +87,26 @@ export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean 
     );
 }
 
-// Several failing ends record their failures, and the last one leaves by the way of the holder.
 function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    if (!frame.separated.shared(root.position)) {
+        return endSeparated(frame, page, root, failed);
+    }
+    // The other incoming arm can still own an intact replacement.
+    const slot = frame.local(root);
+    const present = frame.expression(new Method(slot, "is_some"));
+    frame.begin();
+    const holder = frame.name(root);
+    const whole = ownerValue(frame, holder, true, false);
+    endTyped(frame, page, page.body.binding(root).type, failed, whole);
+    const intact = frame.end();
+    frame.begin();
+    endSeparated(frame, page, root, failed);
+    const parts = frame.end();
+    frame.statement(new Branch(present, intact, parts));
+}
+
+// Several failing ends record their failures, and the last one leaves by the way of the holder.
+function endSeparated(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
     if (failed === null || is<Remember>(failed) || failingFields(page, root) < 2) {
         return writeFields(frame, page, root, failed);
     }

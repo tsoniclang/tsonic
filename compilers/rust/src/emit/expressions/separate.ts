@@ -5,8 +5,8 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import type { Binding } from "../../tree/binding.js";
-import { Method, type Expression } from "../../tree/expression.js";
-import { Assign, Branch, Hold } from "../../tree/statement.js";
+import { Method, Optional, type Expression } from "../../tree/expression.js";
+import { Assign, Branch, Hold, Store } from "../../tree/statement.js";
 import { ownerValue } from "./places.js";
 import { Forms } from "../types/typing.js";
 import { fieldPlace } from "../values/storage.js";
@@ -43,7 +43,8 @@ function separateOptional(frame: mut<Frame>, page: Source, event: Event, root: B
     const slot = frame.local(root);
     const present = frame.expression(new Method(slot, "is_some"));
     frame.begin();
-    const taken = ownerValue(frame, root, true, false);
+    const holder = frame.name(root);
+    const taken = ownerValue(frame, holder, true, false);
     frame.statement(new Hold(prior, taken));
     for (let i: uint32 = 0; i < names.count(); i += 1) {
         frame.statement(new Assign(names.at(i), values.at(i)));
@@ -52,6 +53,11 @@ function separateOptional(frame: mut<Frame>, page: Source, event: Event, root: B
     frame.begin();
     const no = frame.end();
     frame.statement(new Branch(present, yes, no));
+    if (frame.separated.enclosing(holder)) {
+        // A vacant arrival and a split arrival leave the same empty home.
+        const vacant = frame.expression(new Optional(null));
+        frame.statement(new Store(slot, vacant));
+    }
 }
 
 // Declares the fields that leave their holder before this event. The value that is already formed for the event keeps its

@@ -37,10 +37,11 @@ import {
     FunctionValue as NativeFunction,
     Optional,
     Part,
+    TailValue,
     Variable,
     Vector,
 } from "../../tree/expression.js";
-import { Evaluate, Hold } from "../../tree/statement.js";
+import { Evaluate, Hold, Store } from "../../tree/statement.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -83,6 +84,23 @@ export function ownerValue(
     }
     if (take || write) {
         frame.tree.markWrite(slot);
+    }
+    if (
+        take &&
+        is<BindingRef>(root) &&
+        rowAt(frame.storage, root.position).guardedLoan &&
+        frame.separated.enclosing(slot)
+    ) {
+        // A call to Option::take cannot tell Rust the old reference is gone.
+        const previous = frame.fresh();
+        frame.begin();
+        frame.statement(new Hold(previous, home));
+        const vacant = frame.expression(new Optional(null));
+        frame.statement(new Store(home, vacant));
+        const prefix = frame.end();
+        const value = frame.tree.read(previous);
+        const owner = frame.expression(new Method(value, "unwrap"));
+        return frame.expression(new TailValue(prefix, owner));
     }
     const selected = frame.expression(new Method(home, take ? "take" : write ? "as_mut" : "as_ref"));
     const owner = frame.expression(new Method(selected, "unwrap"));

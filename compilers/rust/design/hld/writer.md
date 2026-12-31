@@ -100,6 +100,17 @@ guarded end. A whole replacement hides the old field names. A later
 separation of the new installation can use the same empty storage.
 A location for a field never authorizes a read or an end by itself.
 
+A published field slot identifies a possible location. A sibling may
+have installed a different whole owner. At the enabled end consume the
+intact owner when its slot is occupied, otherwise end the separated
+fields. Use the same failure continuation for either representation.
+On a path taking an enclosing holder with stored references, move out
+and explicitly assign the vacant option. At a split clear the whole
+slot on both outcomes of its presence test. This ends the old Rust loan
+before an access to its backing, even if another arm later needs the
+whole slot. Rust cannot infer this from a call through a mutable
+reference. Do not add a source separation or a new liveness flag.
+
 When the ends of two or more fields can fail, every one of them runs and the last failure is the result, as for a whole holder. endFields then writes an Endings of its own around them: each field ends with Remember, and the failure block of the holder follows. Inside an Endings that is already open the fields record there. An installation that is common to a success and a failure needs one Result of the old value, so a separated holder with two failing fields takes the two ways apart.
 
 ### Unions at a delivery

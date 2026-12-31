@@ -29,6 +29,16 @@ export class SeparatedFields {
         design();
     }
 
+    /** [lld] Whether the guarded holder was declared in a surrounding block. */
+    enclosing(holder: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Whether a visible field can be supplied by a sibling through reserved storage. */
+    shared(root: uint32): boolean {
+        design();
+    }
+
     /** [lld] A field of an enclosing guarded holder has one slot across arms and installations. */
     reserved(root: uint32, field: uint32): Id<Binding> | null {
         design();

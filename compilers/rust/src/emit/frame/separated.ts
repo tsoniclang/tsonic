@@ -93,6 +93,24 @@ export class SeparatedFields {
         this.homes.insert(holder.position, 0, this.blocks.count());
     }
 
+    enclosing(holder: Id<Binding>): boolean {
+        const depth = this.homes.lookup(holder.position, 0);
+        return depth !== null && depth < this.blocks.count();
+    }
+
+    shared(root: uint32): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.slots); i += 1) {
+            const slot = rowAt(this.slots, i);
+            if (slot.root === root) {
+                const visible = this.find(root, slot.field);
+                if (visible !== null && visible.same(slot.name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     reserved(root: uint32, field: uint32): Id<Binding> | null {
         for (let i: uint32 = 0; i < rowCount(this.slots); i += 1) {
             const slot = rowAt(this.slots, i);
@@ -111,8 +129,7 @@ export class SeparatedFields {
         holder: Id<Binding>,
         declaration: Id<Statement>,
     ): boolean {
-        const depth = this.homes.lookup(holder.position, 0);
-        if (depth === null || depth >= this.blocks.count()) {
+        if (!this.enclosing(holder)) {
             return false;
         }
         appendRow(this.slots, new Reservation(root, field, name, holder, declaration));

@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: The names of the fields that leave a holder at an event.
+ * Owns: The names of the fields that leave a holder at an event. Empty the whole option on all paths before its field slots cross a block.
  * Excludes: Reading and ending a separated field
  */
 

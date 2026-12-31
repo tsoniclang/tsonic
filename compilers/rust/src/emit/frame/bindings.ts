@@ -13,7 +13,10 @@ import type { Program } from "@program/rows/program";
 export class Home {
     readonly explicitEnd: boolean;
 
-    constructor(explicitEnd: boolean) {
+    readonly guardedLoan: boolean;
+
+    constructor(explicitEnd: boolean, guardedLoan: boolean) {
+        this.guardedLoan = guardedLoan;
         this.explicitEnd = explicitEnd;
     }
 }
@@ -52,7 +55,7 @@ export function homes(
         if (layout.pointer(row.type, row.mode)) {
             tree.markReference(home);
         }
-        appendRow(result, new Home(explicitEnd));
+        appendRow(result, new Home(explicitEnd, optional && member === null && layout.lifetime(row.type)));
     }
     return move(result);
 }

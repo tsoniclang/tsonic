@@ -838,3 +838,57 @@ test("a packed constructor wraps reduced fields and preserves the aligned array 
         }`);
     checkClient(project, "assert_eq!(library::result(40)?, 41);");
 });
+
+test("intact and separated arrivals both finish every field before reporting the last failure", () => {
+    const { project } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            count: mut<int32, count>;
+            tag: int32;
+            constructor(count: mut<int32>, tag: int32) {
+                this.count = count;
+                this.tag = tag;
+            }
+            @drop close(this: mut<Ticket>): void {
+                this.count += 1;
+                if (this.tag === 1) throw new Error("left");
+                if (this.tag === 2) throw new Error("right");
+            }
+        }
+        class Bundle {
+            source: mut<int32, source>;
+            left: origins<Ticket, left>;
+            right: origins<Ticket, right>;
+            constructor(source: mut<int32>, left: owned<Ticket>, right: owned<Ticket>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+        }
+        function consume(item: owned<Bundle>): int32 { return item.source; }
+        export function run(replaceOwner: boolean): int32 {
+            let source: int32 = 0;
+            let alternate: int32 = 0;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let c: int32 = 0;
+            let d: int32 = 0;
+            let tag: int32 = 0;
+            try {
+                let item = new Bundle(source, new Ticket(a, replaceOwner ? 0 : 1), new Ticket(b, replaceOwner ? 0 : 2));
+                if (replaceOwner) {
+                    tag = consume(move(item));
+                    if (tag === 0) item = new Bundle(alternate, new Ticket(c, 1), new Ticket(d, 2));
+                    source += 1;
+                } else {
+                    source += 1;
+                    tag = item.left.tag;
+                }
+                source += 1;
+            } catch (error) {
+                if (error.message !== "left") return -1;
+                return a + 10 * b + 100 * c + 1000 * d + 10000 * source + 100000 * tag;
+            }
+            return -2;
+        }`);
+    checkClient(project, "assert_eq!(library::run(false), 120011); assert_eq!(library::run(true), 21111);");
+});
