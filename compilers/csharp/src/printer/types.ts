@@ -431,7 +431,7 @@ export class Symbols {
         if (offset === null) {
             throw new Error("Missing check site range");
         }
-        return `global::Tsonic.Runtime.FaultSites.SiteBase + ${offset + index}U`;
+        return `${this.support("FaultSites")}.ExternalFault(${offset + index}U)`;
     }
 }
 

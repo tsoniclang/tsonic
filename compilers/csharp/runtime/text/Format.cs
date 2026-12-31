@@ -18,6 +18,9 @@ internal partial struct Text
         private bool integer, negative;
         private UInt128 bits;
 
+        public static implicit operator Part(Text text) => Of(text);
+        public static implicit operator Part(string text) => Of(Text.Literal(text));
+
         internal static Part Of(Text text) => new() { Source = text, Size = text.units };
 
         internal static Part Character(uint code)
@@ -142,7 +145,7 @@ internal partial struct Text
         prefix = result;
     }
 
-    internal static Text Concat(ReadOnlySpan<Part> parts)
+    internal static Text Concat(params ReadOnlySpan<Part> parts)
     {
         ulong total = 0;
         foreach (ref readonly Part part in parts) total += part.Size;

@@ -177,7 +177,9 @@ class Probe
         foreach (uint c in new uint[] {97,98,99,0x1f319,45,49,50,102,97,108,115,101})
             if (!text.TryNextScalar(ref scan, out uint at) || at != c) throw new Exception("scalar");
         if (text.TryNextScalar(ref scan, out _) || scan != 13) throw new Exception("end");
-        var other = Text.Concat([Text.Part.Of(old), Text.Part.Of(old)]);
+        var other = Text.Concat(old, old);
+        var bracketed = Text.Concat("{", old, "}");
+        if (Show(bracketed) != "{abc}") throw new Exception("typed parts");
         if (Show(other) != "abcabc" || Show(old) != "abc") throw new Exception("copy");
         var self = Text.Import("pair");
         Text.Extend(ref self, self);

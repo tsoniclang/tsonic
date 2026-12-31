@@ -456,7 +456,19 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.len(); i += 1) {
-        const text = operand(symbols, row, call.arguments[i]);
+        const argument: borrow<Operand> = call.arguments[i];
+        if (call.method === "Concat" && is<Child>(argument)) {
+            const part: borrow<Expression> = row.expressions[argument.index];
+            if (is<TextLiteral>(part)) {
+                parts.push(quoted(part.value));
+                continue;
+            }
+            if (row.expressionTypes[argument.index].keyword === "global::Tsonic.Runtime.Text") {
+                parts.push(directCode(symbols, row, argument.index));
+                continue;
+            }
+        }
+        const text = operand(symbols, row, argument);
         if (call.method === "Concat") {
             const format = call.formats[i];
             const input = format === "Brain" ? `(${text}).Bits` : text;
@@ -473,11 +485,7 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
     if (call.method === "Concat" && parts.len() === 1) {
         return `${symbols.support("Text")}.Single(${inputs})`;
     }
-    const value =
-        call.method === "Concat"
-            ? `${symbols.support("Text")}.Concat([${inputs}])`
-            : `${name}.${call.method}(${inputs})`;
-    return value;
+    return `${name}.${call.method}(${inputs})`;
 }
 
 function choiceCode(symbols: Symbols, row: Routine, value: Conditional, grouped: boolean): string {

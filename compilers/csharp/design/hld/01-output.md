@@ -318,7 +318,14 @@ in Tsonic.Generated. Put all conversion bodies and projection helpers there.
 Qualify references across these namespaces. A public Text, CompilerServices or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
 together in the embedded reader and case batches. Test Text with a string field.
 
-Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels and declarations. For an invalid directive path
+Pass interpolation pieces in order to Text.Concat. Its scoped parameter
+span accepts literals and Text directly through the same Part conversion.
+Keep typed conversions for character, floating and numeric formatting.
+Do not introduce string conversion, boxing or an extra array for the call.
+Resolve a local fault id through FaultSites.ExternalFault in the generated
+site table. Keep the package base there and preserve the id at every call.
+
+Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels, declarations and tests or scalar expressions with no call or possible fault. For an invalid directive path
 (quote or line separator) or a line outside the CLR range, retain the
 original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Count physical lines between
 calls. Use a number-only directive when the logical line would drift, including two calls on one source line. Map to the actual source in force, with a path relative to the generated

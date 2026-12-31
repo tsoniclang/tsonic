@@ -378,11 +378,19 @@ test("clients sharing a runtime resolve the same local fault number in their own
                     text: `namespace Tsonic.Generated;
 internal static class main {
     private static class C0 { }
+    internal static int Fail() => (int)global::Tsonic.Runtime.Fault.At(
+        global::Tsonic.Runtime.FaultSites.ExternalFault(0U), "test").Origin!.Value.Line;
+}`,
+                },
+                {
+                    path: "generated/FaultSites.cs",
+                    text: `namespace Tsonic.Runtime;
+internal static class FaultSites {
     internal const uint SiteBase = 0U;
+    internal static uint ExternalFault(uint local) => SiteBase + local;
     internal const uint SiteCount = 1U;
     internal static Fault.Site CheckSite(uint id) => id == SiteBase ? new(3, 1, "probe.ts", ${line}, 1)
         : throw new global::System.InvalidOperationException();
-    internal static int Fail() => (int)Fault.At(SiteBase + 0U, "test").Origin!.Value.Line;
 }`,
                 },
                 {

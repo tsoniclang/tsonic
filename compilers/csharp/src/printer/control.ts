@@ -2,7 +2,20 @@ import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import { Declare, Evaluate, Assign, ReleaseValue, Yield } from "../tree/statement.js";
 import type { Case, Line, Statement, Reader } from "../tree/statement.js";
-import { Literal, Reference, TextLiteral } from "../tree/expression.js";
+import {
+    Literal,
+    Reference,
+    TextLiteral,
+    Child,
+    type Operand,
+    type Expression,
+    Binary,
+    Cast,
+    Negated,
+    ArmTest,
+    Conditional,
+    DefaultValue,
+} from "../tree/expression.js";
 import { quoted } from "./machine/words.js";
 import type { Tree } from "../tree/tree.js";
 import { typeName } from "./types.js";
@@ -27,9 +40,44 @@ import { Direct, GatedBody, IteratorBody, type Execution } from "../tree/routine
 import type { Routine, Block, Variable } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
-// A move or a constant cannot fail and calls nothing.
+function operandWorks(row: Routine, value: Operand): boolean {
+    if (is<Child>(value)) {
+        return works(row, value.index);
+    }
+    return !is<Literal | Reference | TextLiteral>(value);
+}
+
 function works(row: Routine, value: uint32 | null): boolean {
-    return value !== null && !is<Literal | Reference | TextLiteral>(row.expressions[value]);
+    if (value === null) {
+        return false;
+    }
+    const item: borrow<Expression> = row.expressions[value];
+    if (is<Binary>(item)) {
+        return (
+            item.text ||
+            item.pointerIdentity ||
+            item.operator === "/" ||
+            item.operator === "%" ||
+            operandWorks(row, item.left) ||
+            operandWorks(row, item.right)
+        );
+    }
+    if (is<Cast>(item)) {
+        return item.truncating || item.type.small() || !item.via.isEmpty() || operandWorks(row, item.value);
+    }
+    if (is<Conditional>(item)) {
+        return works(row, item.condition) || works(row, item.yes) || works(row, item.no);
+    }
+    if (is<ArmTest>(item)) {
+        return operandWorks(row, item.source);
+    }
+    if (is<Negated>(item)) {
+        return operandWorks(row, item.value);
+    }
+    if (is<Child>(item)) {
+        return works(row, item.index);
+    }
+    return !is<Literal | Reference | TextLiteral | DefaultValue>(item);
 }
 
 // Whether a debugger or a stack trace can stop at the statement.
@@ -46,7 +94,19 @@ function mapped(row: Routine, value: Statement): boolean {
     if (is<Raise>(value)) {
         return value.failure !== null;
     }
-    return is<If | While | For | ForEach | Switch | ReleaseValue>(value);
+    if (is<If | While>(value)) {
+        return works(row, value.condition);
+    }
+    if (is<For>(value)) {
+        const first = value.initial;
+        const last = value.advance;
+        return (
+            (first !== null && mapped(row, row.statements[first])) ||
+            works(row, value.condition) ||
+            (last !== null && mapped(row, row.statements[last]))
+        );
+    }
+    return is<ForEach | Switch | ReleaseValue>(value);
 }
 
 function directive(path: string): boolean {

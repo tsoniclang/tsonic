@@ -2,10 +2,21 @@ import { design } from "../../design.js";
 import type { Line, Statement, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Routine, Variable } from "../tree/routine.js";
+import type { Operand } from "../tree/expression.js";
 import type { Symbols } from "./types.js";
 
+/** [lld] Inspect operand children recursively for source calls or failures. Literals and direct local reads need no separate mapping. */
+function operandWorks(row: Routine, value: Operand): boolean {
+    design();
+}
+
+/** [lld] Inspect both arms and the condition, arithmetic inputs and casts. A native helper, truncating conversion or potentially throwing expression needs a mapping. */
+function works(row: Routine, value: uint32 | null): boolean {
+    design();
+}
+
 /** [lld]
- * Whether a debugger or a stack trace can stop at the statement: a test, a loop, a release, a raise, and a value that calls or computes.
+ * Whether a debugger or a stack trace can stop at the statement: a release, a raise, or a value, test or loop header with a call or possible failure.
  * A declaration without a value, a move, a constant, a label and a jump get no directive.
  */
 function mapped(row: Routine, value: Statement): boolean {

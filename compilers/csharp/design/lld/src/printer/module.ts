@@ -22,7 +22,7 @@ export class Part {
     }
 }
 
-/** [lld] Walk expression sites in method order. Quote the first path and each change of path once. Carry the last path and literal across 256-entry groups, keeping every site ID and coordinate. */
+/** [lld] Walk expression sites in method order. Emit ExternalFault beside SiteBase, adding that base exactly once for a local site index. Quote the first path and each change of path once. Carry the last path and literal across 256-entry groups, keeping every site ID and coordinate. */
 function checkSites(parts: mut<Part[]>, tree: Tree): void {
     design();
 }

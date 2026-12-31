@@ -253,6 +253,7 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
     header.push("            _ => throw new global::System.InvalidOperationException() };");
     header.push("    }");
     header.push("    internal const uint SiteBase = 0U;");
+    header.push("    internal static uint ExternalFault(uint local) => SiteBase + local;");
     header.push(`    internal const uint SiteCount = ${id}U;`);
     append(parts, shared, header);
 }

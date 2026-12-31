@@ -62,6 +62,11 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }
 
+/** [lld] Emit text parts as ordered native arguments. Let the span element type convert literal and Text inputs and preserve explicit format selection for other types. Single retains its one-part behavior. */
+function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site: string): string {
+    design();
+}
+
 /** [lld] Omit the outer pair only at a whole expression. In the test keep a nested conditional grouped. Preserve both arms of a ref conditional as places. */
 function choiceCode(symbols: Symbols, row: Routine, value: Conditional, grouped: boolean): string {
     design();

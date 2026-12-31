@@ -95,6 +95,7 @@ export class Symbols {
         design();
     }
 
+    /** [lld] Resolve the local expression offset with the site table's ExternalFault helper. Use the same collision-aware runtime qualifier as for other helpers. */
     site(method: uint32, index: uint32 | null): string {
         design();
     }

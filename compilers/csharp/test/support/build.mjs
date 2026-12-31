@@ -25,7 +25,7 @@ function scoped(text, space, local = space, sites = false) {
         if (kind === "Generated") {
             return prefix + local;
         }
-        if ((sites && prefix === "namespace ") || rest.startsWith(".FaultSites.SiteBase")) {
+        if ((sites && prefix === "namespace ") || rest.startsWith(".FaultSites.")) {
             return prefix + local;
         }
         return prefix + space;
