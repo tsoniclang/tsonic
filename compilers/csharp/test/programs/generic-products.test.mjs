@@ -208,14 +208,14 @@ class Table {
     constructor() { this.rows = new Map<uint32, Group>(); }
 }
 function add(group: mut<Group>, name: string): void { group.values.insert(name); }
-function select(table: mut<Table>, at: uint32): mut<Group, table> {
-    return table.rows[at];
+function insert(rows: mut<Map<uint32, Group>>, at: uint32): void {
+    add(rows[at], "right");
 }
 export function main(): void {
     let table = new Table();
     table.rows.set(1, new Group());
     table.rows.set(2, new Group());
-    add(select(table, 2), "right");
+    insert(table.rows, 2);
     if (!table.rows[2].values.contains("right") || table.rows[1].values.contains("right")) {
         throw new Error("wrong element");
     }

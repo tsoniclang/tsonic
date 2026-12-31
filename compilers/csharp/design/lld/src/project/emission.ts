@@ -76,8 +76,8 @@ function sourcePath(path: string, style: boolean): string {
 }
 
 /** [lld] Resolve file-local product names at their actual use sites with Program.importName. Use a source word when a nested namespace hides the product. Reserve authored declarations before aliases. */
-/** [lld] Imported namespaces also expose their static hosts. Resolve them against the outer runtime namespace. Compare an explicit rename against the source declaration name, preserving the argument words of a closed product when the generic declaration is imported unchanged. */
+/** [lld] Imported namespaces also expose their static hosts. Resolve them against the outer runtime namespace. Use shared LocalSpelling.renamed before applying style to LocalSpelling.text. Keep closed argument words for unrenamed imports. */
 /** [lld] Index importable declarations separately from child namespaces. For each file intersect all exposed type names with bindings of imported static members and protect every shadowed runtime name. */
-function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
+function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], style: boolean): void {
     design();
 }

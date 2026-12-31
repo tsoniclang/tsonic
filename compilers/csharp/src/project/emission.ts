@@ -1,5 +1,5 @@
 import { Id } from "@base/identity/id";
-import { type TypeRow, ClassType, InterfaceType } from "@types/rows/type-rows";
+import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
 import { className, title } from "../layout/platform.js";
@@ -189,7 +189,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     specialize(program, selected, table, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
-    planImports(program, symbols, types, selected.facts.names, options.styleNames);
+    planImports(program, symbols, types, options.styleNames);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
     if (layout.rawAddress) {
         const rows = prepareStorage(layout, tree, types);
@@ -585,7 +585,7 @@ function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: s
     scopes[space].insert(name);
 }
 
-function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
+function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], style: boolean): void {
     let indices = new Map<string, uint32>();
     let exports = new Map<string, Set<string>>();
     let scopes = new Map<string, Set<string>>();
@@ -659,13 +659,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             }
             const product = new Id<TypeRow>(indices[key]);
             const authored = program.importName(new Id<ModuleKey>(id), product);
-            const shape = program.types.at(product).shape;
-            const original = is<ClassType | InterfaceType>(shape)
-                ? program.name(shape.declaration)
-                : names.plainType(product);
             let alias = key;
-            if (authored !== null && authored !== original && authored !== names.plainType(product)) {
-                alias = className(title(authored, style));
+            if (authored !== null && authored.renamed) {
+                alias = className(title(authored.text, style));
             }
             if (alias === key && !scopes[space].contains(key)) {
                 let ambiguous = false;

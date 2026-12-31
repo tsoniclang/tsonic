@@ -572,7 +572,9 @@ a namespace import in CLR lookup, also when no static member of that
 type is called. Physical cell fields use the same type spelling as
 ordinary fields. An import of a generic declaration under its original
 name is not a rename of each of its closed applications. Retain the
-argument words on each closed product. Keep real source renames.
+argument words on each closed product. Take the local word and the
+explicit rename decision together from the shared import query. C#
+spelling and escaping follow that decision.
 
 A lexical routine follows the method that encloses it, recursively.
 When an instance member moves into its product file, follow its local
