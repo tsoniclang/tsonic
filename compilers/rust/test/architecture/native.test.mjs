@@ -189,6 +189,12 @@ const approved = [
         "1f03e098da78c3cb0ec2a966e0e7a0ca4459296dc33efd0bd8501ac8e0946bf9",
         "Claude 99 and 2026-12-30, Ada via 102, Rust LLD c414e895dc tests §3. Keep turn delivery in the driver.",
     ],
+    [
+        "test/programs/ticket.rs",
+        96,
+        "b9fa4cc0426a9154e69cbd5183b64454f3b1ed7d46b037d8c43ce6de966b906f",
+        "Claude 2026-12-31, test code without unsafe, Rust LLD 05-tasks-and-threads. A wait polls once more to leave its waker. A poll with the closing context stays an error.",
+    ],
 ];
 
 const remaining = [
@@ -202,7 +208,6 @@ const remaining = [
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],
     ["test/cost/waits/clock.rs", 26, "19fe63402f21e52aa89e4ca4a7c838a06f5f4ecd27b38adcbfdb232254b8e00d"],
-    ["test/programs/ticket.rs", 92, "0c80694754a954d30fbda1ea13f65318f09da6b58969c424d74b1e3f7c1dd1f6"],
     ["test/support/heap.rs", 137, "7c29a6e1c7b9a1647547451bf1653fdab604f80de0b39f640db56929b58d148c"],
 ];
 

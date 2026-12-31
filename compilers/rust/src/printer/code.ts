@@ -30,7 +30,6 @@ import {
     Instruction,
     Invoke,
     Launch,
-    Lent,
     Load,
     Matches,
     Method,
@@ -122,8 +121,6 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         callback(out, tree, row);
     } else if (is<Converted | NativeField | Tuple>(row)) {
         conversion(out, tree, row);
-    } else if (is<Lent>(row)) {
-        expression(out, tree, row.value);
     } else if (is<Global>(row)) {
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {

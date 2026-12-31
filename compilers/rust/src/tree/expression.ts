@@ -392,7 +392,6 @@ export type Expression =
     | Converted
     | Tuple
     | NativeField
-    | Lent
     | Global
     | Adapt
     | JobValue
@@ -545,14 +544,6 @@ export class Extract implements ImplicitlyCopyable {
 }
 
 // Each pair of tags maps one source arm to the corresponding destination.
-// A place which already holds a union of read loans.
-export class Lent implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
-        this.value = value;
-    }
-}
-
 export class Mapping implements ImplicitlyCopyable {
     readonly source: VariantPath;
     readonly target: VariantPath;

@@ -59,7 +59,7 @@ export function writeStored(tree: mut<Tree>, place: Id<Expression>, value: Id<Ex
         return value;
     }
     if (form === "usize" || form === "isize") {
-        return tree.expressions.add(new Cast(value, form));
+        return tree.expressions.add(new Cast(value, form === "usize" ? "usize" : "isize"));
     }
     const mutable = form === "raw-result";
     const row = tree.expressionAt(value);
