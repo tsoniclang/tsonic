@@ -123,7 +123,6 @@ import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
-import { assembleReceiver } from "../expressions/receiver.js";
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
@@ -886,21 +885,20 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         frame.insideFinalizer &&
         active !== null &&
         samePoint(finalizerExit(page, active.body).point, at) &&
-        (endsPerWay(page, event) || splitSignal(frame, page, event, signalCompleted, null))
+        endsPerWay(page, event)
     ) {
         return;
     }
+    // A local completion can enter another finalizer under distinct waiting
+    // routes. Use the same grouped completion as every other checked step.
+    proceed(frame, page, at);
     const answers = outcomesAt(page.body, event, frame.context);
-    if (answers.completesReceiver) {
-        assembleReceiver(frame, page, answers.conditionalReceiver);
-    }
-    const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;
-    written(frame, page, event, signalCompleted, outcome);
+    if (left === null || splitSignal(frame, page, event, signalLeft, null)) {
+        return;
+    }
     written(frame, page, event, signalLeft, left);
-    if (is<Path>(outcome)) {
-        depart(frame, page, outcome.transfer, null, null);
-    } else if (is<Path>(left)) {
+    if (!is<Path>(answers.completed) && is<Path>(left)) {
         depart(frame, page, left.transfer, null, null);
     }
 }
