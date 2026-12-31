@@ -11,23 +11,24 @@ import type { Deprecation } from "./routine.js";
 import type { MatchCase, Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
-/** [lld] Store the native form selected at construction. The projection carries an actual borrowed pointer and its mutability. A followed place is a native variable, receiver or member of another followed place. */
-export class NativeForm implements ImplicitlyCopyable {
-    readonly literal: boolean;
-    readonly contextual: boolean;
-    readonly staticText: boolean;
+/** [lld] How Mojo reaches the place of an expression. A followed place is a native variable, receiver or member of another followed place. The projection carries an actual borrowed pointer and its mutability. */
+export class PlaceForm implements ImplicitlyCopyable {
     readonly followed: boolean;
     /** [lld] A name bound with `ref`, or a field behind one. Mojo moves nothing out of it. */
     readonly lent: boolean;
     readonly projection: Load | null;
-    constructor(
-        literal: boolean,
-        contextual: boolean,
-        staticText: boolean,
-        followed: boolean,
-        lent: boolean,
-        projection: Load | null,
-    ) {
+    constructor(followed: boolean, lent: boolean, projection: Load | null) {
+        design();
+    }
+}
+
+/** [lld] Store the native form selected at construction. */
+export class NativeForm implements ImplicitlyCopyable {
+    readonly literal: boolean;
+    readonly contextual: boolean;
+    readonly staticText: boolean;
+    readonly place: PlaceForm;
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
         design();
     }
 }

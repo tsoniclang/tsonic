@@ -108,6 +108,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           packed.ts             vector values and operations
           text.ts                String assembly
           union.ts               Native tags and selected conversions
+          unions.ts              places of arms and fields inside a union
           view.ts                Typed receiver representation and requirement calls
       layout/                 how values and loans are represented
         box.ts                boxes for cycles in inline storage

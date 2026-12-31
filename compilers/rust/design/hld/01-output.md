@@ -190,14 +190,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         position.rs           positions in retained text
         split.rs              splitting and replacement
         words.rs              comparison, conversion and extension
-    reader/                reading crates and staging native package sources
-      packages/
-        pointers/
-          src/
-            index.rs          operations on explicit addresses
-        simd/
-          src/
-            vector.rs         CPU vector operations
+    reader/                reading crates
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. host/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
