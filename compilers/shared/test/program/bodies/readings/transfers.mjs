@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { selection } from "../readings.mjs";
 import { bodyText } from "./text.mjs";
 
-function selected(api, source, name, expected) {
+function selected(api, source, name, expected, loans = null) {
     const result = selection(api, { library: true, source }, "run");
     const body = api.textBody(result, "run", null);
     const text = bodyText(api, body);
@@ -31,6 +31,13 @@ function selected(api, source, name, expected) {
             return m[2];
         });
     assert.deepEqual(answers, expected, source);
+    if (loans !== null) {
+        assert.deepEqual(
+            body.bindings.filter(b => b.lendInitial).map(b => b.name),
+            loans,
+            source,
+        );
+    }
     return api.textBinding(body, Number(root.slice(1))).storage;
 }
 
@@ -72,11 +79,22 @@ export function transferPaths(api) {
 
 export function transferReads(api) {
     const pair = 'class Pair { left:string; right:string; constructor(){ this.left="a"; this.right="b"; } }';
-    const field = selected(
+    const observed = selected(
         api,
         pair + "export function run(x: owned<Pair>): string { const y=x.left; return y+x.right; }",
         "x",
+        [copy, lend],
+        ["y"],
+    );
+    assert.equal(observed.partial, false);
+    const field = selected(
+        api,
+        pair +
+            "function use(s: owned<string>): string { return move(s); }" +
+            "export function run(x: owned<Pair>): string { const y=x.left; return use(y)+x.right; }",
+        "x",
         [moved, lend],
+        [],
     );
     assert.equal(field.partial, true);
     selected(api, pair + "export function run(x: owned<Pair>): string { const y=x.left; return y+x.left; }", "x", [
