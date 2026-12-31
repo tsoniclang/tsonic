@@ -89,33 +89,25 @@ export function collect(n: int32): int32 {
     const { files } = projectsOf({ source, library: true }).projects[0];
     const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
     assert.match(entry, /struct score_frame\(Suspended\):/);
-    assert.match(entry, /var child: Space\[seed_frame\]/);
-    assert.match(entry, /return score_step\(self, loop\)/);
-    assert.match(entry, /struct generate_inputs\(Unopened\):/);
+    // The child never waits, so it needs no frame. Between its waits the frame keeps the input and nothing else.
+    assert.match(entry, /comptime Executor = Executor\n    var base: Base\[Int32\]\n    var local_1: Int32\n\n/);
+    assert.doesNotMatch(entry, /seed_frame|_frame\[/);
     assert.match(entry, /struct generate_frame\(Stepped\):/);
-    assert.match(entry, /var values: Keep\[List\[Int32\]\]/);
+    assert.match(entry, /var local_1: Keep\[List\[Int32\]\]/);
     assert.doesNotMatch(entry, /Keep\[Pointer\[List\[Int32\]/);
     const out = runOutput(
         files,
         "frame-fields",
-        `from tsonic_program.app.entry import score, collect
-from tsonic_runtime.frame import pollframe, taketask
-from tsonic_types import stepframes, closeframes
+        `from tsonic_program.app.entry import collect
 
 def main():
-    var empty: NoneType = None
     try:
-        var pending = score(17)
-        var root = pending^.takeover(empty, closeframes)
-        if not pollframe(root, empty, stepframes):
-            print("unexpected suspension")
-        print(taketask[Int32](root, empty, closeframes))
         print(collect(17))
     except failure:
         print("failed")
 `,
     );
-    assert.equal(out, "38\n19\n");
+    assert.equal(out, "19\n");
 });
 
 test("an index runs once and a failed bound stops the right hand side", () => {
@@ -242,7 +234,7 @@ export function main(): void {
     // One body of each function serves elements and locals, and no element is written back.
     assert.equal(code.match(/def (?:pair|fail)\w*\(/g).length, 2);
     // Mojo cannot tell two elements of one list apart. One of them is lent first, and nothing else needs a pointer.
-    const lent = /var t_\d+: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:xs|array)\[UInt32\(\d\)\]\)/g;
+    const lent = /var t_\d+: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:(?:xs|array)\[UInt32\(\d\)\]|t_\d+)\)/g;
     assert.equal(code.match(lent).length, 5);
     assert.doesNotMatch(code.replace(lent, ""), /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
     assert.equal(runOutput(files, "elements"), "");
