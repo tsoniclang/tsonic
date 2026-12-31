@@ -277,9 +277,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/word_ops.rs",
-        31,
-        "c0e3521b8d500cf048578b688dae8868c4a3650f08db9d8c7b4d3ac9b5d23ed6",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        32,
+        "3e71700179befca334a56137210fa0be78d28d5486b9aac29c72cae592fc028f",
+        "Juno and Ada, 31 December 2026. Recover the mapped address in the checked non-null pointer carrier.",
     ],
     [
         "packages/gpu/test/cost/checked.mojo",
