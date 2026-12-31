@@ -11,7 +11,7 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 | `reader/tool` | locked Cargo metadata, compiler identity, one inspection as a question, inputs and rows, states and digests of files | reading the answer, reusing it |
 | `command/inspection` | `Documents` for the reader: the store, the files and variables that the inputs name, a run of the tool on a miss | what a document says |
 | `command/documents` | the bytes of a document in an entry | when an entry applies |
-| `reader/workspace.rs` | inherited Cargo inputs and runtime dependency of the native probe | selecting dependencies |
+| `reader/probe.rs` | matching selected direct edges to Cargo artifacts and supplying Rustdoc arguments | resolving dependencies |
 | `reader/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
 | `reader/bytes` | an input of the shared compiler from the content of a file | |
 | `reader/json` | the answers of `cargo` and `rustdoc` as a table, the fields of an item that are left out | what the other fields mean |
@@ -31,7 +31,7 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 | `src/emit/adapters/foreign` | the call with its conversions | choosing |
 | `src/emit/adapters/callback` | a function value as a closure of Rust | |
 
-`tool.mjs` and `bytes.mjs` serve the Node bootstrap. The Rust command uses `tool.rs` with `workspace.rs`.
+`tool.mjs` and `bytes.mjs` serve the Node bootstrap. The Rust command uses `tool.rs` with `probe.rs`.
 
 ## 2. Finding
 
@@ -96,10 +96,10 @@ or let a probe for a different folder satisfy the check.
 
 - Resolve the package id, dependency rename and target conditions from
   the graph. Match the selected target, compiler and enabled features.
-  For application native modules make a probe crate in a work folder below
-  `target/tsonic/read` with the same locked dependency identities
-  and paths to the originals. Use the installed library's own crate for
-  its native modules. No probe contains generated application code.
+  For application native modules, document a library root containing
+  paths to the original files. Supply the products of the project's
+  locked dependencies directly. Use the installed library's own crate
+  for its native modules. No probe contains generated application code.
 - `reader/tool` confines inspection output to `target/tsonic/read`,
   including build products of dependencies. It holds work in progress. Use
   locked, offline commands. Do not alter project files, fetch missing
@@ -139,10 +139,24 @@ gives one answer about a crate, even if a file changes while it runs.
 
 `reader/tool` asks the toolchain each question once per command: the report
 of a compiler, its installation folder, and the Cargo graph of a folder for a
-target. It also keeps the digest of each input file with the identity, size
-and change times of the file, and reads the file again when one of them
-differs. `begin` forgets all of this. The reader calls it when it starts. A
-failed question is asked again.
+target. The reader calls `begin` to forget these answers at startup.
+A failed question is asked again.
+
+The tool returns the bytes of a file or the sorted entry names of a
+directory in UTF-8 separated by zero bytes. The command uses
+`common:hash/sha256` and lowercase hexadecimal for all content identities.
+Within one reader, reuse the digest for a path only with the same
+nonempty state, including device, file number, size and both times.
+An absent path has the distinct answer `absent`. A recent change
+requires reading the contents again.
+
+Supply the variant as text and list the paths of Cargo settings separately.
+Include the workspace manifest here whenever its text mentions `profile`.
+The command hashes the variant for the store location. It adds the paths
+and their digests to the question without putting settings contents there.
+For registry sources, match the exact name, version and source record in
+the lock. The command accepts only a cached archive whose digest equals
+that checksum. Record the accepted path among the inputs before Rustdoc.
 
 Keep the graph together with the contents of the files that decided it: the
 lock, the workspace manifest, every manifest outside of the registry and the
@@ -151,8 +165,11 @@ Compare the contents again before and after each inspection. If they differ,
 refuse with "Dependency inputs changed during documentation inspection". The
 selected features and the identity of a document thereby come from one moment.
 
-An inspection works in a folder of its own. Remove that folder at the end of
-the inspection, also after a failure.
+Each inspection has an exclusive work folder. In Rust, try
+`inspection-PID-COUNTER` below the work root with atomic directory creation.
+Retry only a name collision. A guard owns only the newly created directory
+and removes it on drop, including on error. Node uses its temporary
+directory primitive with the same lifetime.
 
 Form the names of the items for the requested module only.
 
@@ -546,17 +563,33 @@ and renaming origin parameters by position. Names of fields are
 significant. Use the declared effects of a native operation after
 checking the Rust signature. Locate binding failures as in section 8. Library features apply to files, before the name lookup.
 
-Resolve inherited edition, rust-version and dependencies from package.workspace or the nearest [workspace]. Register its manifest, resolve paths and patches at the declaring root, merge features and check the installed runtime path and version. Use the Cargo metadata workspace root for probes.
-Validate non-ASCII path segments with Unicode 17 XID_Start and XID_Continue, excluding join controls. Show the expected declaration and the Rust signature together for mismatches.
+Read package fields and target paths with `cargo metadata --no-deps --offline`.
+Cargo applies workspace inheritance and resolves paths. Register the
+workspace manifest. Require the unconditional, nonoptional runtime
+dependency under its original name at the installed path with the
+required version. Validate non-ASCII path segments with Unicode 17
+XID_Start and XID_Continue, excluding join controls. Show the expected
+declaration and the Rust signature together for mismatches.
 
-The application probe keeps the application package name, version and
-locked dependency graph. Use a separate manifest with absolute path
-dependencies, no application targets or application build script, and
-a library root containing just the selected native module paths.
-Compare the graph before using its signatures. Reject a probe that
-cannot reproduce the selected dependencies. Never edit the original
-manifest, lock or source. Put each probe in a separate directory to
-allow simultaneous command invocations.
+For an application probe, record the edition and direct normal dependency
+names and package ids in the question. Start with the locked graph filtered
+for the target. Run `cargo check --lib` from the project, selecting each
+such package id once, locked and offline, with the target and output
+folders above. For workspace members disable default features and request
+each resolved feature qualified by the package name. With no dependencies,
+skip Cargo check. Neither copy the manifest and patches nor compile the
+application. The application's binary may not exist yet.
+
+Read Cargo's JSON messages. For each direct dependency require a library
+artifact with the selected package id and feature set. Use its target
+metadata file, or the host dynamic library for a procedural macro.
+Otherwise report "Cargo did not build the locked dependency NAME".
+Supply each source name and product as `--extern` and the distinct product
+folders as dependency search paths to Rustdoc on the temporary library
+root. Use the project edition, target and environment Rustdoc flags.
+As for a direct invocation on the standard library, Cargo-specific
+Rustdoc flags from configuration files do not reach this invocation.
+Track dependency files and build script inputs from the Cargo messages.
 
 Class constants use static zero-input readers because the shared
 external class grammar has no static data fields. The link selects the

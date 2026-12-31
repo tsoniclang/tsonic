@@ -531,3 +531,14 @@ For an external declared with the caller executor, Rustdoc includes one addition
 Validate that physical slot in the command. Supply conversions only for declared inputs and the result. The native
 adapter already appends the selected executor reference once. For example, the reservation call has two source
 inputs and three Rust inputs. A missing or mutable final executor does not match that binding.
+
+### Building the inspection host
+
+Both command packages include common for SHA-256. The seed uses the
+JavaScript host of the reader. When staging the native package, bind each
+tool declaration by an ordinary named import from `./tool.rs` and a
+`binds` attribute. Keep the same signature, parameter contracts and
+effects in both packages. The native host depends on the standard library,
+the runtime, libc and serde_json. Cargo supplies manifest data. No extra
+TOML parser, hash implementation or temporary directory package is needed.
+The reader and writer use their ordinary native linking rules.

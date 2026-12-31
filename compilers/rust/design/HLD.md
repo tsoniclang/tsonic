@@ -37,7 +37,9 @@ Call `select(assembly, choices)` once and then borrow the published program. Con
 
 Native callers use the [selected functions and public types](hld/01-output.md#6-names)
 through the library root and its `types` module. The [library reader](hld/06-libraries.md)
-reuses cached rustdoc results for unchanged Cargo inputs.
+reuses cached rustdoc results for unchanged Cargo inputs. Cargo alone resolves
+the project and selects the products for native inspection. Both builds of
+the command use the same Tsonic code for content identity and archive checks.
 
     Assembly → shared selection → native bindings and layouts → Rust tree → Cargo
 

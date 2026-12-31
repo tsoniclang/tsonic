@@ -21,8 +21,8 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
 export declare function roots(folder: string): string[];
 
 /**
- * The question that a document answers, its place in the store in three parts, the identity of the package, the name, the
- * version and the folder of the crate, the folder for relative source names, the lock, then the versions of the crate that
+ * The question that a document answers, its package, version and variant text, the identity of the package, the name, the
+ * version and the folder of the crate, the folder for relative source names, the lock, the count and paths of settings, then the versions of the crate that
  * the project uses.
  */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
@@ -47,15 +47,9 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
     paths: native({ escapes: "no" }),
 });
 export declare function states(paths: string[]): string[];
-/** The digest of the contents of each path for the store, for a folder of the names in it. `absent` if there is nothing. */
-attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
-    paths: native({ escapes: "no" }),
-});
-export declare function digests(paths: string[]): string[];
-attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
-    data: native({ escapes: "no" }),
-});
-export declare function digest(data: uint8[]): string;
+/** File bytes or sorted UTF-8 directory entry names separated by zero bytes. */
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
+export declare function contents(path: string): uint8[];
 /** The value of a variable of the environment in a list, empty if it is not set. */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function variable(name: string): string[];
