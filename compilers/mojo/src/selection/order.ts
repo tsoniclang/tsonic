@@ -51,6 +51,7 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, type Form, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import {
+    ArmPath,
     FieldPath,
     type ItemDelivery,
     type Location,
@@ -453,7 +454,11 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const place: borrow<Location | null> = row.place;
     if (is<MoveValue>(input.access) && place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
-        if (rowCount(place.path) === 1 && is<FieldPath>(rowAt(place.path, 0))) {
+        const depth = rowCount(place.path);
+        if (
+            (depth === 1 || (depth === 2 && is<ArmPath>(rowAt(place.path, 1)))) &&
+            is<FieldPath>(rowAt(place.path, 0))
+        ) {
             walk.moves.append(place.root.position);
         }
     }

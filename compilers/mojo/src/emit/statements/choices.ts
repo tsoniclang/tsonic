@@ -28,7 +28,7 @@ import { UnionBase, armPlace } from "../values/unions.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm, armTag } from "../../layout/union.js";
 import { absent, TruthLiteral } from "../../tree/literal.js";
-import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { operatorAnd, operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate, Assign, If } from "../../tree/statement.js";
 
 export function constantChoice(node: Choose<Use>): boolean {
@@ -120,12 +120,12 @@ function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: 
 function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, label: ConstantId): ExpressionId {
     const key = constantOperand(frame.link, reading.program, label);
     const arm = onlyArm(reading.program, subject.type);
-    if (storedArms(reading, frame, subject) && !is<AbsentConstant>(reading.program.value(label))) {
+    if (arm === null && storedArms(reading, frame, subject) && !is<AbsentConstant>(reading.program.value(label))) {
         const held = labelArm(reading, subject.type, label);
         return fieldLabel(frame, subject, held, key);
     }
     if (arm === null || is<AbsentConstant>(reading.program.value(label))) {
-        return binary(frame.link.tree, operatorEqual, subject.value, key);
+        return binary(frame.link.tree, arm === null ? operatorEqual : operatorIs, subject.value, key);
     }
     let inside = shown(frame.link.tree, subject.value, "value");
     if (!loanForm(reading.program, arm, false).whole) {
@@ -142,7 +142,11 @@ function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, la
 
 // Whether the label has to be compared with one stored arm of the union.
 export function storedArms(reading: Reading, frame: Frame, subject: LabelSubject): boolean {
-    return fieldChoice(frame.link, subject.type) || nativeChoice(frame.link, subject.type);
+    return (
+        onlyArm(reading.program, subject.type) !== null ||
+        fieldChoice(frame.link, subject.type) ||
+        nativeChoice(frame.link, subject.type)
+    );
 }
 
 export function nativeMatch(reading: Reading, frame: Frame, node: Choose<Use>, type: TypeId): boolean {

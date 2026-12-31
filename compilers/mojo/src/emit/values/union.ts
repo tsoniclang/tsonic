@@ -298,22 +298,22 @@ export function typedInput(
     }
     if (fieldChoice(frame.link, source)) {
         const optional = onlyArm(frame.link.program, target);
-        if (optional !== null) {
-            return member(frame.link.tree, value, itemName(optional));
-        }
         if (nativeChoice(frame.link, target)) {
             const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
             return eachArm(frame.link, source, target, given);
         }
-        if (fieldChoice(frame.link, target)) {
-            if (followed(frame.link.tree, value)) {
-                return readFields(frame.link, source, target, value);
+        if (optional !== null || fieldChoice(frame.link, target)) {
+            let input = value;
+            if (!followed(frame.link.tree, value)) {
+                // Resolve the origin before extracting any nested Optional[Pointer[...]].
+                const form = loanType(frame.link, source, false);
+                const name = frame.link.tree.bindings.add(new Binding(null));
+                frame.statement(new Variable(name, form, value));
+                input = reference(frame.link.tree, name);
             }
-            const form = loanType(frame.link, source, false);
-            const name = frame.link.tree.bindings.add(new Binding(null));
-            frame.statement(new Variable(name, form, value));
-            const input = reference(frame.link.tree, name);
-            return readFields(frame.link, source, target, input);
+            return optional !== null
+                ? member(frame.link.tree, input, itemName(optional))
+                : readFields(frame.link, source, target, input);
         }
     }
     if (nativeChoice(frame.link, source) && fieldChoice(frame.link, target)) {

@@ -89,6 +89,10 @@ def same[T: Movable, //](var value: T) -> T:
     return value^
 
 
+def first[T: AnyType, //](value: Int32, other: T) -> Int32:
+    return value
+
+
 def read(value: Bool) -> Bool:
     return value
 

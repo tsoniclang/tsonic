@@ -101,6 +101,9 @@ def releaseSaved() raises Failure:
 def keep[F: OwnedGet, //](var f: F):
     try:
         releaseSaved()
+    except failure:
+        abort(failure.text)
+    try:
         var value = Keep[F]()
         value.fill(f^)
         _Saved.get_or_create_ptr()[] = Saved(Block(value^), _consume[F])

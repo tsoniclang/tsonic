@@ -62,7 +62,6 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     if (
         name === null ||
         frame.kept(id) ||
-        home.explicitEnd ||
         home.field !== null ||
         captureIndex(reading.body.signature, id.position) !== null ||
         frame.unfinished(id, 0) !== null
@@ -72,6 +71,9 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     const object = frame.local(id);
     const some = loosely(frame, id, null);
     const row = frame.link.tree.expressions.at(object);
+    if (home.explicitEnd && !(some && is<Receiver>(row))) {
+        return;
+    }
     if (!(is<Reference>(row) || (some && is<Receiver>(row))) || !movable(frame.link.tree, object)) {
         return;
     }

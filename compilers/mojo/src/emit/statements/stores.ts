@@ -30,7 +30,7 @@ import type { Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import { handled } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { followed, movedOut } from "../slots/moved.js";
+import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
 import { maybeValue } from "../values/arm.js";
@@ -41,6 +41,7 @@ import {
     runtimeSkippedof,
     runtimeSkippedfrom,
     runtimeTakeelement,
+    runtimeTakefrom,
     runtimeSpentlist,
     runtimeForget,
     runtimeTailof,
@@ -200,7 +201,7 @@ function replaceAt(
         frame.statement(new Evaluate(fill, true));
         return false;
     }
-    if (unseenVacancy(reading, frame, node, place)) {
+    if (!movable(frame.link.tree, place) && unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
         frame.statement(new Evaluate(fill, true));
         return false;
@@ -236,8 +237,17 @@ export function splitOwner(
                 gaps.append(index);
                 open = false;
             }
-            const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
-            settle(reading, frame, binding, item);
+            const size = reading.program.types.kind(type).same(kindArray)
+                ? reading.program.types.size(reading.program.types.extent(type))
+                : null;
+            if (!part.rest && size !== null && (part.field ?? i) < size) {
+                const element = frame.link.tree.addExpression(new Subscript(view, index));
+                const item = runtimeCall(frame.link, runtimeTakefrom, element);
+                settle(reading, frame, binding, item);
+            } else {
+                const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
+                settle(reading, frame, binding, item);
+            }
         }
         if (part.rest) {
             rest = true;
