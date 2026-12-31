@@ -302,7 +302,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     if (form.same(loanUnion) || form.same(loanWide)) {
         const name = link.names.structs.at(type).readName;
         if (name !== null && !link.inDevice()) {
-            const binding = link.common(name);
+            const binding = link.companion(type, name);
             if (changesLoans(link, type)) {
                 const changes = origin(link, true);
                 return link.typeOf2(binding, from, changes);

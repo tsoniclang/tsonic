@@ -115,7 +115,7 @@ function writeStructs(
             writeStruct(link, program, layout, row.type);
         }
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
-            const alias = link.common(rowAt(row.aliases, i));
+            const alias = link.companion(row.type, rowAt(row.aliases, i));
             const target = link.struct(row.type);
             link.item(new AliasItem(alias, target));
         }

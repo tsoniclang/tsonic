@@ -86,19 +86,16 @@ function hidden(code: Code): string {
 // The names of the module itself come first, because other modules use them. Then nothing of the module changes them.
 function declare(code: mut<Code>, tree: Tree): void {
     const count = tree.items.count();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const item = tree.items.row(position);
-        if (is<FunctionItem>(item)) {
-            // An overload set has one binding. Equal spellings with different ids still compete.
-            if (!code.text.names.declared(item.binding)) {
-                code.declare(item.binding);
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const item = tree.items.row(position);
+            if (is<Import | Deprecation>(item)) {
+                continue;
             }
-        } else if (is<AliasItem>(item)) {
-            code.declare(item.binding);
-        } else if (is<ConstantItem>(item)) {
-            code.declare(item.binding);
-        } else if (is<StructItem>(item)) {
-            code.declare(item.binding);
+            const binding = item.binding;
+            if (tree.bindings.at(binding).fixed === (pass === 0) && !code.text.names.declared(binding)) {
+                code.declare(binding);
+            }
         }
     }
     code.text.names.reserve(tree.bindings);

@@ -4,6 +4,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
+    fixed: boolean;
     suggestion: string;
     firstSuffix: uint32;
 
@@ -12,6 +13,10 @@ export class Binding implements ImplicitlyCopyable {
     constructor(wanted: string | null) {
         design();
     }
+}
+
+export function definition(name: string): Binding {
+    design();
 }
 
 export function temporary(suggestion: string, firstSuffix: uint32): Binding {
