@@ -428,6 +428,11 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
     point(frame, page, node.end);
 }
 
+function guardExit(frame: Frame, page: Source, id: StatementRef): boolean {
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    return is<ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop>(kind) || !completes(frame, page, id);
+}
+
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     const condition = operand(frame, page, node.test);
     const at = node.test.decision;
@@ -451,8 +456,8 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     branch.present = present;
     branch.guard =
         present === null &&
-        ((no.count === 0 && !completes(frame, page, node.yes)) ||
-            (yes.count === 0 && node.no !== null && !completes(frame, page, node.no)));
+        ((no.count === 0 && guardExit(frame, page, node.yes)) ||
+            (yes.count === 0 && node.no !== null && guardExit(frame, page, node.no)));
     if (!branch.guard) {
         frame.closedPatterns.insert(test.position, 0, 1);
     }

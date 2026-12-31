@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
+ * Use the same variant delimiters for a binding, a wildcard and a computed payload.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -32,6 +33,16 @@ export function lifetimeArguments(count: uint32, spelling: string): string {
 }
 
 export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+    design();
+}
+
+/** [lld] Start a nonempty variant, with an outer optional constructor when selected. */
+export function openVariant(out: mut<Writer>, tag: VariantPath): void {
+    design();
+}
+
+/** [lld] Close the tag and its optional constructor around one payload. */
+export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
     design();
 }
 

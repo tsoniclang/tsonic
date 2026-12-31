@@ -94,14 +94,21 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
         out.text("None");
         return;
     }
+    openVariant(out, tag);
+    out.text(bind ? "payload" : "_");
+    closeVariant(out, tag);
+}
+
+export function openVariant(out: mut<Writer>, tag: VariantPath): void {
     if (tag.optional) {
         out.text("Some(");
     }
     out.path(tag.path);
-    out.text(bind ? "(payload)" : "(_)");
-    if (tag.optional) {
-        out.text(")");
-    }
+    out.text("(");
+}
+
+export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
+    out.text(tag.optional ? "))" : ")");
 }
 
 export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {

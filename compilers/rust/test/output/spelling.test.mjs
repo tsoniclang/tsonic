@@ -854,16 +854,21 @@ test("a successful optional edge shares its payload after an early return", () =
             if (pair === null) { return 0; }
             return pair.left + pair.right;
         }
+        function direct(pair: Pair | null): uint32 {
+            if (pair === null) return 0;
+            return pair.left + pair.right;
+        }
         export function run(): uint32 {
             const pair: Pair = {left: 19, right: 23};
-            return total(pair) + total(null);
+            return total(pair) + total(null) + direct(pair) + direct(null);
         }
     `);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /let Some\((\w+)\) = pair else \{[\s\S]*?\1\.left \+ \1\.right/);
     assert.doesNotMatch(code, /\.unwrap\(\)|unreachable!\(\)/);
-    runClient(project, "fn main() { assert_eq!(library::run(),42); }");
+    assert.equal(code.match(/let Some\(\w+\) = pair else \{/g)?.length, 2);
+    runClient(project, "fn main() { assert_eq!(library::run(),84); }");
 });
 
 test("a tested enum lends a single pattern binding in the selected arm", () => {

@@ -78,7 +78,7 @@ import { concat, decimal } from "../platform/format.js";
 import { absentSubject, ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
+import { binding, globalName, pattern, openVariant, closeVariant, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, textValue, template } from "./words.js";
 import { numberText, inferredInteger } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -634,9 +634,12 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
         const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
         pattern(out, mapping.source, true);
         out.text(" => ");
-        const convert = mapping.action !== "same" && mapping.target.path !== "";
-        if (convert) {
-            out.text("{ let payload = ");
+        if (mapping.target.path === "") {
+            out.text("None");
+        } else if (mapping.source.path === "") {
+            out.path(mapping.target.path);
+        } else {
+            openVariant(out, mapping.target);
             const action = mapping.action;
             if (action === "clone" || action === "read") {
                 out.text("(*payload).clone()");
@@ -645,7 +648,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
                 out.text("((*payload).clone())");
             } else if (action === "object" || action === "block") {
                 out.text("&**payload");
-            } else if (action === "address") {
+            } else if (action === "same" || action === "address") {
                 out.text("payload");
             } else if (action === "scalar") {
                 out.text("*payload");
@@ -653,15 +656,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
                 out.path(action);
                 out.text("::Object(&**payload)");
             }
-            out.text("; ");
-        }
-        if (mapping.source.path === "" && mapping.target.path !== "") {
-            out.path(mapping.target.path);
-        } else {
-            pattern(out, mapping.target, true);
-        }
-        if (convert) {
-            out.text(" }");
+            closeVariant(out, mapping.target);
         }
         out.text(", ");
     }

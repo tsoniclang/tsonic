@@ -9,6 +9,7 @@
  * supplied value through Job::consuming. Use the release argument only on refusal.
  * A direct scoped job borrows its environment for the call and ends it on both outcomes.
  * Print explicit type arguments between the name and the call.
+ * Print each selected arm operation in the destination constructor, without an intermediate binding.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

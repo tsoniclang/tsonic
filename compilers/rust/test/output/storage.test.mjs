@@ -72,7 +72,8 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /let payload = \(\*payload\)\.clone\(\)/);
+    assert.match(text, /::String\(\(\*payload\)\.clone\(\)\)/);
+    assert.doesNotMatch(text, /let payload =/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
 

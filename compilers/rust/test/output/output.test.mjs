@@ -280,7 +280,8 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.match(code, /Int32\(i32\)/);
     assert.match(code, /String\(Text\)/);
     assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
-    assert.doesNotMatch(code, /unreachable!\(\)/);
+    assert.doesNotMatch(code, /unreachable!\(\)|let payload =/);
+    assert.match(code, /::Int32\(\*payload\)/);
     checkClient(project, "assert_eq!(library::run(43), 42);");
 });
 

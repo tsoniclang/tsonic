@@ -542,6 +542,10 @@ Rules 71–72. CommentGroup belongs to a source site. Preserve a break before th
 
 Rules 16, 33, 41, 43 and 75. A deferred call input that requires its own home takes its name candidates from that operand. A block containing just another block and no separate notes represents a single lexical extent. Keep the inner statements in that extent, including the routine tail. In an alternative print a lone conditional as an else-if chain when it needs no separate notes or preceding statement. Keep a separate block around an extracted guard or an independently ending scope.
 
+### Payload conversion
+
+Rules 39–40, 43, 47 and 75. Perform a selected scalar read, clone, rebox or loan in the destination variant itself. Match the source once and bind only its actual payload. A terminating arm can be a direct exit or a sequence. In either spelling the selected decision must justify any binding that continues after the test.
+
 ## 7. Runtime
 
 The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.
