@@ -19,8 +19,6 @@ export interface BlockPrinter {
 }
 
 export class Writer {
-    /** [lld] The printer of the blocks in the text of this writer. It outlives the writer. */
-    readonly blocks: borrow<BlockPrinter, blocks>;
     authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
@@ -33,7 +31,12 @@ export class Writer {
     /** [lld] A Finish here breaks out of a body that never waits, with the delivery itself. Set by module for a ready task. */
     inReady: boolean;
 
-    constructor(blocks: BlockPrinter) {
+    constructor(printer: BlockPrinter) {
+        design();
+    }
+
+    /** [lld] The printer of the blocks in the text of this writer. It outlives the writer, so the result does not hold the writer: a caller passes the writer to it for a change. */
+    blocks(): borrow<BlockPrinter, printer> {
         design();
     }
 
