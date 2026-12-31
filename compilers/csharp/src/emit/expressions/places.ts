@@ -111,7 +111,7 @@ function fieldPlace(frame: Frame, index: uint32): boolean {
     }
 }
 
-export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
+function confinedInput(source: Source, use: Use, field: boolean): boolean {
     const saved = use.save;
     if (
         saved === null ||
@@ -123,13 +123,9 @@ export function directInput(frame: mut<Frame>, source: Source, use: Use, value: 
         rowCount(use.selectors) !== 0 ||
         !is<Lend | CopyValue>(use.access)
     ) {
-        return null;
+        return false;
     }
     const expression = source.body.expression(use.expression);
-    const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
-    if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {
-        return null;
-    }
     const binding = source.body.binding(saved);
     const storage: borrow<Storage> = binding.storage;
     if (
@@ -149,6 +145,19 @@ export function directInput(frame: mut<Frame>, source: Source, use: Use, value: 
         rowCount(storage.support) !== 0 ||
         (!field && source.layout.shapes.selected.facts.hasDuty(binding.type))
     ) {
+        return false;
+    }
+    return true;
+}
+
+export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
+    const saved = use.save;
+    const expression = source.body.expression(use.expression);
+    const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
+    if (saved === null || !confinedInput(source, use, field)) {
+        return null;
+    }
+    if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {
         return null;
     }
     const result: borrow<Expression> = frame.routine.expressions[value];

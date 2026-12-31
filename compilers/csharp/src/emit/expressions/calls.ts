@@ -572,7 +572,6 @@ export function checkedElement(
     event: Event,
     receiver: uint32,
     index: uint32,
-    writable: boolean,
 ): uint32 | null {
     const type = frame.routine.expressionTypes[receiver];
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -598,8 +597,7 @@ export function checkedElement(
     completeAt(frame, source, length.at);
     nativeAt(frame, source, event, signalFailed);
     frame.requests.runtime.faults = true;
-    const result = frame.value(new CheckedElement(receiver, index), mark(source, event.site));
-    return writable ? frame.hold(result, "ref ", frame.names) : result;
+    return frame.value(new CheckedElement(receiver, index), mark(source, event.site));
 }
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {

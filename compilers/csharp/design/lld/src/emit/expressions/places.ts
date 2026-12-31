@@ -16,6 +16,11 @@ function fieldPlace(frame: Frame, index: uint32): boolean {
     design();
 }
 
+/** [lld] Verify the operand has only a compiler-created save with no independent identity, release, mediation or retention. */
+function confinedInput(source: Source, use: Use, field: boolean): boolean {
+    design();
+}
+
 /** [lld] Deliver an adjacent synthetic argument directly for an immutable read, a constant with no physical copy, or a confined field ref whose observation needs no computation. Preserve the declaration when any backing, selector, conversion, cleanup, materialization or retained identity relies on it. */
 export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
     design();

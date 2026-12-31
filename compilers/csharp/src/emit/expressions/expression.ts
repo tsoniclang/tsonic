@@ -279,9 +279,9 @@ export function writeProjection(
         const event = eventAt(source.body, part.bounds);
         const check: borrow<Fault | BoundCheck | null> = event.check;
         if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
-            const checked = checkedElement(frame, source, event, receiver, index, writable);
+            const checked = checkedElement(frame, source, event, receiver, index);
             if (checked !== null) {
-                return checked;
+                return writable ? frame.hold(checked, "ref ", frame.names) : checked;
             }
             const length = is<MeasuredLength>(check.length)
                 ? measured(frame, source, check.length, receiver)

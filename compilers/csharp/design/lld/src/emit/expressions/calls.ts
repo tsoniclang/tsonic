@@ -70,7 +70,6 @@ export function checkedElement(
     event: Event,
     receiver: uint32,
     index: uint32,
-    writable: boolean,
 ): uint32 | null {
     design();
 }
