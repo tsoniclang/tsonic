@@ -4,7 +4,7 @@ import { Literal, Read } from "@core/bodies/expressions";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
-import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
@@ -35,7 +35,7 @@ import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
 import { deliverUnion, storedView } from "../values/union.js";
-import { callerArgument } from "../../layout/driver.js";
+import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import {
@@ -179,7 +179,11 @@ export function handoff(
         }
     }
     proceed(frame, page, call.handoff);
-    if (call.target.requiresExecutor) {
+    const destination: borrow<SharedTarget> = call.target.target;
+    const needsCaller = is<Id<ExternalKey>>(destination)
+        ? externalExecutor(page.program, page.layout.selection, destination)
+        : call.target.requiresExecutor;
+    if (needsCaller) {
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
     }

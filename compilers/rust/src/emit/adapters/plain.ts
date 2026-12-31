@@ -45,7 +45,7 @@ export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalI
         );
     }
     const external = program.external(target);
-    const inputs = new Arity(count, receives, externalExecutor(program, target));
+    const inputs = new Arity(count, receives, externalExecutor(program, selection, target));
     return new FunctionValue(
         arrowPath(type),
         concat("crate::", externalName(target)),

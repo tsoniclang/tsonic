@@ -25,7 +25,8 @@ export function valueExecutor(selection: Selection, type: TypeId): boolean {
     design();
 }
 
-export function externalExecutor(program: Program, id: ExternalId): boolean {
+/** [lld] Use the shared demand of the generated provider adapter. A runtime operation keeps its declared executor argument. */
+export function externalExecutor(program: Program, selection: Selection, id: ExternalId): boolean {
     design();
 }
 
