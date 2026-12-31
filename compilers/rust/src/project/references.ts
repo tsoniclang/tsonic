@@ -7,14 +7,14 @@ import type { ModuleId } from "@source/project";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import { Origin } from "@core/storage/origin";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindInterface, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindInterface, kindRecord } from "@types/domains/domains";
 import type { Selected } from "../selection/exports.js";
 import type { OutputModules } from "../selection/modules.js";
 import type { Layout } from "../layout/layout.js";
 import type { ImportNames } from "../printer/imports.js";
 import { constantWord, externalName, publicIdentifier, typeWord, valueWord } from "../selection/names.js";
 import { routinePath } from "../selection/members.js";
-import { unionPath } from "../layout/union.js";
+import { tagged } from "../layout/union.js";
 import { concat } from "../platform/format.js";
 
 export class References implements ImportNames {
@@ -57,8 +57,8 @@ export class References implements ImportNames {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
             const kind = program.types.kind(type);
-            if (kind.same(kindUnion)) {
-                this.add(unionPath(program, type), type);
+            if (tagged(program, type)) {
+                this.add(layout.structs.unions.path(program, type, false), type);
             } else if (program.classLayout(type) !== null || kind.same(kindRecord) || kind.same(kindInterface)) {
                 this.add(layout.structs.path(type), type);
             }

@@ -136,7 +136,8 @@ export class Spellings {
         this.note(word);
         // A qualified path contains :: and cannot be a source identifier.
         if (home !== null) {
-            this.note(qualified(home.name, publicIdentifier(this.word(name)), this.styleNames));
+            const path = qualified(home.name, publicIdentifier(word), this.styleNames);
+            this.note(path);
         }
     }
     private word(name: string): string {
