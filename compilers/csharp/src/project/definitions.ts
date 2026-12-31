@@ -1,4 +1,4 @@
-import type { Definitions } from "@program/targets/definitions";
+import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { ShapeTable } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
@@ -20,6 +20,7 @@ import type { Tree } from "../tree/tree.js";
 
 class Parameters {
     owner: uint32;
+    fixed: Set<uint32>;
     names: string[];
     actuals: string[];
     slots: Map<uint32, string>;
@@ -32,6 +33,7 @@ class Parameters {
 
     constructor(owner: uint32) {
         this.owner = owner;
+        this.fixed = new Set<uint32>();
         this.names = [];
         this.actuals = [];
         this.slots = new Map<uint32, string>();
@@ -79,31 +81,42 @@ class Parameters {
         for (const slot of product.policies) {
             const position = slots[slot];
             this.policies.set(position, product.actuals[at]);
-            parts.push(this.names[position] + "Items");
+            parts.push(this.policy(position));
             at += 1;
         }
         this.products.set(open.position, product.stem + "<" + parts.join(", ") + ">");
         return true;
     }
 
+    private policy(position: uint32): string {
+        return this.fixed.contains(position) ? this.policies[position] : this.names[position] + "Items";
+    }
+
     constraints(): string {
         let where = "";
         for (const slot of this.policies) {
+            if (this.fixed.contains(slot.key)) {
+                continue;
+            }
             const name = this.names[slot.key];
             where += ` where ${name} : struct where ${name}Items : struct, Items<${name}>`;
         }
         return where;
     }
 
-    declaration(): string {
+    list(declaration: boolean): string {
         let names: string[] = [];
-        for (const name of this.names) {
-            names.push(name);
+        for (let i: uint32 = 0; i < this.names.len(); i += 1) {
+            if (!this.fixed.contains(i)) {
+                names.push(declaration ? this.names[i] : this.actuals[i]);
+            }
         }
         for (const slot of this.policies) {
-            names.push(this.names[slot.key] + "Items");
+            if (!this.fixed.contains(slot.key)) {
+                names.push(declaration ? this.policy(slot.key) : slot.value);
+            }
         }
-        return "<" + names.join(", ") + ">";
+        return names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     }
 
     // An empty answer is a fixed type. An unknown open shape forces a split.
@@ -127,7 +140,7 @@ class Parameters {
                 return null;
             }
             const name = this.names[part.position];
-            return `ListBlock<${name}, ${name}Items>`;
+            return `ListBlock<${name}, ${this.policy(part.position)}>`;
         }
         const shape = program.types.at(open).shape;
         if (
@@ -138,19 +151,25 @@ class Parameters {
         ) {
             return null;
         }
-        return this.names[shape.position];
+        return this.fixed.contains(shape.position) ? "" : this.names[shape.position];
     }
 
     arguments(program: Program, types: uint32[], target: Parameters | null): string | null {
         let parts: string[] = [];
         for (let i: uint32 = 0; i < types.len(); i += 1) {
+            if (target !== null && target.fixed.contains(i)) {
+                continue;
+            }
             const type = new Id<TypeRow>(types[i]);
             const name = this.parameter(program, type);
             if (name === null) {
                 return null;
             }
             if (name.isEmpty()) {
-                const fixed = scalarName(program.types.kind(type));
+                const source = program.types.at(type).shape;
+                const fixed = is<Variable>(source)
+                    ? this.actuals[source.position]
+                    : scalarName(program.types.kind(type));
                 if (fixed === null) {
                     return null;
                 }
@@ -161,6 +180,9 @@ class Parameters {
         }
         if (target !== null) {
             for (const slot of target.policies) {
+                if (target.fixed.contains(slot.key)) {
+                    continue;
+                }
                 if (slot.key >= types.len()) {
                     return null;
                 }
@@ -168,10 +190,10 @@ class Parameters {
                 if (!is<Variable>(arg) || !this.policies.containsKey(arg.position)) {
                     return null;
                 }
-                parts.push(this.names[arg.position] + "Items");
+                parts.push(this.policy(arg.position));
             }
         }
-        return "<" + parts.join(", ") + ">";
+        return parts.len() === 0 ? "" : "<" + parts.join(", ") + ">";
     }
 }
 
@@ -205,7 +227,13 @@ function argumentName(program: Program, table: ShapeTable, type: TypeId): string
     return plain === null || plain.retained || plain.keyword === "void" ? "" : plain.keyword;
 }
 
-function parameters(program: Program, selected: Selection, table: ShapeTable, row: Routine): Parameters | null {
+function parameters(
+    program: Program,
+    selected: Selection,
+    table: ShapeTable,
+    row: Routine,
+    varying: Set<uint32> | null,
+): Parameters | null {
     const definitions: borrow<Definitions> = table.definitions;
     const id = new Id<InstanceKey>(row.method);
     if (
@@ -240,7 +268,12 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
         plan.actuals.push(argumentName(program, table, arg));
-        plan.names.push(distinct(count === 1 ? "T" : `T${i + 1}`, taken));
+        if (varying !== null && !varying.contains(i)) {
+            plan.fixed.insert(i);
+            plan.names.push(plan.actuals[i]);
+        } else {
+            plan.names.push(distinct(count === 1 ? "T" : `T${i + 1}`, taken));
+        }
     }
     if (!plan.collect(program, definitions.result(id), table.products.get(body.signature.result.type.position))) {
         return null;
@@ -255,9 +288,6 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
         if (actual.isEmpty()) {
             return null;
         }
-    }
-    for (const item of plan.policies) {
-        plan.actuals.push(item.value);
     }
     const result = plan.parameter(program, definitions.result(id));
     if (
@@ -376,7 +406,7 @@ function expressionNames(program: Program, row: Routine, plan: mut<Parameters>):
 }
 
 function applyNames(row: mut<Routine>, plan: Parameters): void {
-    row.parameters = plan.declaration();
+    row.parameters = plan.list(true);
     row.constraints = plan.constraints();
     row.transfer = plan.transfer;
     row.result.parameter = plan.result;
@@ -410,7 +440,7 @@ function applications(program: Program, plans: Map<uint32, Parameters>, row: mut
         if (target === null) {
             continue;
         }
-        let text = "<" + target.actuals.join(", ") + ">";
+        let text = target.list(false);
         if (item.openArguments.len() !== 0 && member !== null) {
             text = member.arguments(program, item.openArguments, target) ?? text;
         }
@@ -504,6 +534,31 @@ function representation(row: Routine, plan: Parameters): string {
     return parts.join("|");
 }
 
+function varyingInputs(
+    selected: Selection,
+    groups: Representatives,
+    plans: Map<uint32, Parameters>,
+): Map<uint32, Set<uint32>> {
+    let varying = new Map<uint32, Set<uint32>>();
+    for (const plan of plans) {
+        const primary = groups.routine(new Id<InstanceKey>(plan.key)).position;
+        if (primary === plan.key) {
+            continue;
+        }
+        if (!varying.containsKey(primary)) {
+            varying.set(primary, new Set<uint32>());
+        }
+        const first = selected.body(primary, new Host());
+        const member = selected.body(plan.key, new Host());
+        for (let i: uint32 = 0; i < rowCount(first.definition.actuals); i += 1) {
+            if (!rowAt(first.definition.actuals, i).same(rowAt(member.definition.actuals, i))) {
+                varying[primary].insert(i);
+            }
+        }
+    }
+    return move(varying);
+}
+
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     const definitions: borrow<Definitions> = table.definitions;
     let fields = zeros(program.types.count());
@@ -547,7 +602,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         ) {
             continue;
         }
-        let plan = parameters(program, selected, table, row);
+        let plan = parameters(program, selected, table, row, null);
         if (plan === null) {
             routines.replace(number, number + 1);
         } else {
@@ -560,22 +615,24 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         }
     }
     const refined = definitions.refine(fields, routines);
-    let shared = new Set<uint32>();
-    for (const plan of plans) {
-        const primary = refined.routine(new Id<InstanceKey>(plan.key)).position;
-        if (primary !== plan.key) {
-            shared.insert(primary);
-        }
-    }
+    const varying = varyingInputs(selected, refined, plans);
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const number = tree.methods[i].method;
         if (!plans.containsKey(number)) {
             continue;
         }
         const primary = refined.routine(new Id<InstanceKey>(number)).position;
-        if (!shared.contains(primary)) {
+        const positions: borrow<Set<uint32> | null> = varying.get(primary);
+        if (positions === null) {
             plans.remove(number);
             continue;
+        }
+        if (positions.len() < plans[number].names.len()) {
+            let partial = parameters(program, selected, table, tree.methods[i], positions);
+            if (partial === null) {
+                throw new Error("Missing C# application after fixing constant positions");
+            }
+            plans.set(number, move(partial));
         }
         tree.methods[i].representative = primary;
         if (number === primary) {

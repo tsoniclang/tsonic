@@ -18,7 +18,19 @@ export function main(): void {
     assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
     assert.match(code, /int Caller<T>\(in T x, int n\)/);
     assert.match(code, /return Leaf<T>\(x, n\)/);
-    assert.match(code, /T1 First<T1, T2>\(T1 a, in T2 b\)/);
+    assert.match(code, /T1 First<T1>\(T1 a, int b\)/);
+});
+
+test("a fixed binder stays concrete at both a caller and its forwarded generic call", () => {
+    const code = run(`function pick<K, V>(key: K, value: owned<V>): origins<V, value> { return move(value); }
+function outer<A, B>(a: A, b: owned<B>): origins<B, b> { return pick<A, B>(a, move(b)); }
+export function main(): void {
+    if (outer<int32, int32>(2, 1) !== 1 || !outer<int32, boolean>(3, true)) throw new Error("partial");
+}`);
+    assert.match(code, /T2 Pick<T2>\(int key, T2 \w+\)/);
+    assert.match(code, /T2 Outer<T2>\(int a, T2 b\)/);
+    assert.match(code, /Pick<T2>\(a,/);
+    assert.match(code, /Outer<bool>\(3,/);
 });
 
 test("an open read accepts a scalar expression and an inline record without changing the fixed input", () => {

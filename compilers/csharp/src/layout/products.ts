@@ -71,7 +71,8 @@ export class Product {
             program.types.argumentCount(open) === this.names.len()
         ) {
             for (let i: uint32 = 0; i < this.names.len(); i += 1) {
-                if (this.slot(program, program.types.argument(open, i)) !== i) {
+                const slot = this.slot(program, program.types.argument(open, i));
+                if (slot === null || slot !== i) {
                     return null;
                 }
             }

@@ -634,3 +634,13 @@ by just one application does not require an additional type. A second
 incompatible implementation of the same member requires a split.
 Use the open self type for the receiver and for each matching occurrence
 in the member signature. A matching closed type alone proves nothing.
+
+### Partial specialization under rule 62
+
+Within each final routine group, compare type identities at the
+original parameter positions. Only the positions that vary become
+method parameters. A constant position retains its selected type
+and storage policy, including when its actual happens to equal an
+argument at another position. Project the same positions at direct
+calls and at forwarded open calls. Derive owner parameters separately
+from the nominal family.

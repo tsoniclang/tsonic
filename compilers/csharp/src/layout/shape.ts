@@ -890,17 +890,16 @@ function memberGroups(
             }
             members[owner.position].constructorGroup = group + 1;
         } else {
-            const key = shapes.program.instance(id).application;
+            const source = shapes.program.instance(id).origin.node;
             if (
                 !is<Ordinary>(body.form) ||
                 body.signature.receiver === null ||
-                key.made() ||
                 product.parameter(shapes.program, definitions.result(id)) === null
             ) {
                 blocked.insert(owner.position);
                 continue;
             }
-            members[owner.position].methods.set(key.declaration().position, group);
+            members[owner.position].methods.set(source.position, group);
         }
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
