@@ -218,42 +218,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return selectedPlace;
     }
     if (is<Lend>(use.access)) {
-        const saved = use.save;
-        if (saved !== null && page.body.binding(saved).mode.owned()) {
-            return selectedPlace;
-        }
-        if (!is<Immediate>(use.activation)) {
-            return selectedPlace;
-        }
-        if (readAddress(frame, page, use, selectedPlace)) {
-            if (
-                use.mode.read() &&
-                !page.layout.pointer(expression.type, use.mode) &&
-                page.layout.bitwise(expression.type)
-            ) {
-                // A loan of a scalar is the value itself.
-                return frame.tree.dereference(selectedPlace);
-            }
-            // A local that takes the changing loan of a field would move it out of its owner.
-            // So would a reading loan. A direct argument is lent again by Rust itself.
-            const direct = saved === null && use.mode.mutable();
-            if (direct || !is<Field>(frame.tree.expressionAt(selectedPlace)) || !changingField(page, use)) {
-                return selectedPlace;
-            }
-            const content = frame.tree.dereference(selectedPlace);
-            return borrowPlace(frame, page, use, content, true);
-        }
-        if (!page.layout.pointer(expression.type, use.mode)) {
-            return selectedPlace;
-        }
-        // A reference-class literal must have a distinct address even when
-        // Rust could promote its constant fields into a single static.
-        if (is<ObjectValue>(frame.tree.expressionAt(selectedPlace)) && identity(page.program, expression.type)) {
-            const home = frame.fresh();
-            frame.statement(new Hold(home, selectedPlace));
-            selectedPlace = frame.tree.read(home);
-        }
-        return borrowPlace(frame, page, use, selectedPlace, true);
+        return lendAtActivation(frame, page, use, selectedPlace);
     }
     const stable = use.sourceUnchanged && use.mode.read();
     if (!stable && is<MoveValue>(use.access)) {
@@ -318,6 +283,47 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return frame.expression(new Cloned(observed));
     }
     return observed;
+}
+
+function lendAtActivation(frame: mut<Frame>, page: Source, use: Use, place: ExpressionId): ExpressionId {
+    const expression = page.body.expression(use.expression);
+    let selectedPlace = place;
+    const saved = use.save;
+    if (saved !== null && page.body.binding(saved).mode.owned()) {
+        return selectedPlace;
+    }
+    if (!is<Immediate>(use.activation)) {
+        return selectedPlace;
+    }
+    if (readAddress(frame, page, use, selectedPlace)) {
+        if (
+            use.mode.read() &&
+            !page.layout.pointer(expression.type, use.mode) &&
+            page.layout.bitwise(expression.type)
+        ) {
+            // A loan of a scalar is the value itself.
+            return frame.tree.dereference(selectedPlace);
+        }
+        // A local that takes the changing loan of a field would move it out of its owner.
+        // So would a reading loan. A direct argument is lent again by Rust itself.
+        const direct = saved === null && use.mode.mutable();
+        if (direct || !is<Field>(frame.tree.expressionAt(selectedPlace)) || !changingField(page, use)) {
+            return selectedPlace;
+        }
+        const content = frame.tree.dereference(selectedPlace);
+        return borrowPlace(frame, page, use, content, true);
+    }
+    if (!page.layout.pointer(expression.type, use.mode)) {
+        return selectedPlace;
+    }
+    // A reference-class literal must have a distinct address even when
+    // Rust could promote its constant fields into a single static.
+    if (is<ObjectValue>(frame.tree.expressionAt(selectedPlace)) && identity(page.program, expression.type)) {
+        const home = frame.fresh();
+        frame.statement(new Hold(home, selectedPlace));
+        selectedPlace = frame.tree.read(home);
+    }
+    return borrowPlace(frame, page, use, selectedPlace, true);
 }
 
 export function finishUse(

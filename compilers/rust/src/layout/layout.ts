@@ -397,7 +397,7 @@ export class Layout {
         storage.spread(local);
         this.local = move(local);
         this.releasing = new Releasing(program, selection.facts, native);
-        this.environments = new Environments(program, selection, loans);
+        this.environments = new Environments(program, selection, loans, storage);
         this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());

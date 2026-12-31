@@ -320,6 +320,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         cli.mjs                 stage the command and run the same inputs on each host
         command.test.mjs
         manifest.test.mjs       package creation, Cargo manifests, paths and versions
+        bridges.test.mjs        run local channel, child, address and watch clients with the staged compiler
         host-graph.test.mjs     ordinary and projected command builds
         inspection.test.mjs     the exact questions to the tools, and nothing left behind
         shutdown.test.mjs       unclaimed tasks at the end of a program return every block

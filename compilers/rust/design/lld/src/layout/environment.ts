@@ -11,6 +11,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
+import type { Graph } from "@base/order/graph";
 import { type mut, type uint32 } from "@platform/core";
 
 /** [lld] Generate a private type name for the closed capture record. */
@@ -30,8 +31,8 @@ export class Environments {
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
 
-    /** [lld] Use the loans still carried by the captured storage after independent fields have been accounted for. */
-    constructor(program: Program, selected: Selection, loans: Uint32Vector) {
+    /** [lld] Add every callable supplier-to-view edge and stored capture edge to the storage graph after excluding independent fields. Spread borrowed representations to a fixed point before assigning lifetimes to the individual capturing structs. Include direct environments only for their own fields. */
+    constructor(program: Program, selected: Selection, loans: Uint32Vector, storage: mut<Graph>) {
         design();
     }
 

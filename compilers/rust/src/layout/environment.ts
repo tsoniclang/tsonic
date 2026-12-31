@@ -5,6 +5,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { Input } from "@core/storage/signature";
 import { Host, type Invocation } from "@program/targets/control/bodies";
 import type { ClosureId, ClosureKey, DeliveryKey } from "@core/storage/key";
+import type { Graph } from "@base/order/graph";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -106,7 +107,7 @@ export class Environments {
         }
     }
 
-    constructor(program: Program, selected: Selection, loans: Uint32Vector) {
+    constructor(program: Program, selected: Selection, loans: Uint32Vector, storage: mut<Graph>) {
         this.tokens = zeros(program.types.count());
         this.independents = zeros(program.types.count());
         this.demanding = zeros(selected.facts.bodies.count);
@@ -166,6 +167,9 @@ export class Environments {
                 if (capture.content.owned() && program.types.kind(capture.type).same(kindCallable)) {
                     holders.insert(key.position, capture.type.position, 1);
                 }
+                if (stored) {
+                    storage.connect(capture.type.position, type.position);
+                }
                 const plain =
                     capture.content.read() &&
                     program.types.kind(capture.type).same(kindCallable) &&
@@ -185,6 +189,7 @@ export class Environments {
         // A Rust enum containing a supplier must be able to carry its
         // references and to call it with the appropriate receiver.
         const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+        this.captureLoans(selected, storage, dispatch);
         let changed = true;
         while (changed) {
             changed = false;
@@ -207,10 +212,6 @@ export class Environments {
                     this.mutable.replace(to, 1);
                     changed = true;
                 }
-                if (this.borrowed.at(from) !== 0 && this.borrowed.at(to) === 0) {
-                    this.borrowed.replace(to, 1);
-                    changed = true;
-                }
             }
         }
         // One interface value can also be seen as another interface without a delivery of its own.
@@ -218,6 +219,25 @@ export class Environments {
             this.views.insert(dispatch.interfaceSeen(i).position, dispatch.interfaceSupplier(i).position, 1);
         }
         this.inherit();
+    }
+
+    // A callable supplier can introduce a lifetime through a converted
+    // function held in an otherwise wholly owned environment.
+    private captureLoans(this: mut<Environments>, selected: Selection, storage: mut<Graph>, dispatch: Dispatch): void {
+        for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+            storage.connect(dispatch.supplierType(i).position, dispatch.seenType(i).position);
+        }
+        storage.spread(this.borrowed);
+        for (let i: uint32 = 0; i < this.variants.count(); i += 1) {
+            const key = new Id<ClosureKey>(this.variants.rightAt(i));
+            const captures: borrow<List<Input>> = selected.environment(key);
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                if (this.borrows(rowAt(captures, j).type)) {
+                    this.scope(selected.facts.bodies.closure(key), true);
+                    break;
+                }
+            }
+        }
     }
 
     // The checked program gives a job of such a thread its own launch where it

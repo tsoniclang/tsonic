@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { stageCommand } from "../../../../tools/bridge/index.mjs";
 import { buildCommand } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { commandPackage } from "../../build/command-package.mjs";
 import { executable, supplyRuntime } from "./cli.mjs";
 
 const json = file => JSON.parse(readFileSync(file, "utf8"));
-const libs = process.env.TSONIC_LIBS;
 const run = (cwd, command, ...args) => execFileSync(command, args, { cwd, timeout: 180000 });
 
 test("only explicit staging selects the service reader", async () => {
@@ -135,103 +135,97 @@ export function guard(n: uint32): uint32 {
     );
 }
 
-test(
-    "the reader sees native signatures and shared type ids in the emitting compiler",
-    {
-        skip: libs ? false : "Set TSONIC_LIBS to the matching library source for the service integration test",
-    },
-    async () => {
-        const dir = temporaryDirectory("rust command service ");
-        const cli = join(dir, "compiler");
-        const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
-        supplier(dir);
-        const path = join(dir, "out/rust/host-graph.json");
-        run(dir, process.execPath, await executable(), "build");
-        assert.equal(existsSync(path), false);
-        run(dir, process.execPath, compiler, "build");
-        const graph = json(path);
-        assert.equal(Object.hasOwn(graph, "failurePlan"), false);
-        const { operations, shapes, aliases } = graph;
-        if (process.platform === "linux" && process.arch === "x64") {
-            assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
-            assert.ok(operations.some(row => row.name === "owner"));
-            const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-            assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
-            assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
-            assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
+test("the reader sees native signatures and shared type ids in the emitting compiler", async () => {
+    const dir = temporaryDirectory("rust command service ");
+    const cli = join(dir, "compiler");
+    const compiler = await stageCommand(buildCommand, cli);
+    supplier(dir);
+    const path = join(dir, "out/rust/host-graph.json");
+    run(dir, process.execPath, await executable(), "build");
+    assert.equal(existsSync(path), false);
+    run(dir, process.execPath, compiler, "build");
+    const graph = json(path);
+    assert.equal(Object.hasOwn(graph, "failurePlan"), false);
+    const { operations, shapes, aliases } = graph;
+    if (process.platform === "linux" && process.arch === "x64") {
+        assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
+        assert.ok(operations.some(row => row.name === "owner"));
+        const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+        assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
+        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
+        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
+    }
+    const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+    assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
+    assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
+    const bodies = join(dir, "out/rust/tsonic_program");
+    const code = readdirSync(bodies)
+        .map(file => readFileSync(join(bodies, file), "utf8"))
+        .join("\n");
+    assert.match(emitted + code, /platform_rust::diagnostics::damaged\(/);
+    assert.match(code, /let environment = [^;]+; move \|\| /);
+    assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
+    assert.match(
+        emitted,
+        /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/,
+    );
+    assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
+    assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
+    assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
+    const privateNames = [
+        "enter",
+        "stop",
+        "port",
+        "post",
+        "run",
+        "current",
+        "subscribe",
+        "cancel",
+        "microtask",
+        "uncaught",
+        "worker",
+    ];
+    assert.ok(!operations.some(row => privateNames.includes(row.name)));
+    const pair = operations.find(row => row.name === "pair");
+    const guard = operations.find(row => row.name === "guard");
+    assert.equal(guard.fails, true);
+    assert.equal(guard.inputs[0].type, guard.result.type);
+    const record = shapes.find(shape => shape.id === pair.result.type);
+    assert.deepEqual(
+        record.parts.map(part => part.name),
+        ["owner", "pid"],
+    );
+    assert.ok(record.parts.every(part => part.type === guard.result.type));
+    assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
+    assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
+    const byId = id => shapes.find(shape => shape.id === id);
+    assert.equal(byId(guard.result.type).implicit, false);
+    assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
+    assert.equal(graph.roles.length, 1);
+    const [host] = graph.roles;
+    assert.equal(host.key, "failure.host");
+    assert.equal(byId(host.result).family, "never");
+    const inputs = host.inputs.map(byId);
+    assert.deepEqual(
+        inputs.map(row => row.family),
+        ["union", "union", "string", "string"],
+    );
+    const cases = input => input.parts.map(part => byId(part.type).family).sort();
+    assert.deepEqual(cases(inputs[0]), ["null", "uint32"]);
+    assert.deepEqual(cases(inputs[1]), ["int32", "null", "string"]);
+    for (const item of shapes) {
+        for (const part of item.parts) {
+            assert.ok(shapes.some(shape => shape.id === part.type));
         }
-        const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-        assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
-        assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
-        const bodies = join(dir, "out/rust/tsonic_program");
-        const code = readdirSync(bodies)
-            .map(file => readFileSync(join(bodies, file), "utf8"))
-            .join("\n");
-        assert.match(emitted + code, /platform_rust::diagnostics::damaged\(/);
-        assert.match(code, /let environment = [^;]+; move \|\| /);
-        assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
-        assert.match(
-            emitted,
-            /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/,
-        );
-        assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
-        assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
-        assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
-        const privateNames = [
-            "enter",
-            "stop",
-            "port",
-            "post",
-            "run",
-            "current",
-            "subscribe",
-            "cancel",
-            "microtask",
-            "uncaught",
-            "worker",
-        ];
-        assert.ok(!operations.some(row => privateNames.includes(row.name)));
-        const pair = operations.find(row => row.name === "pair");
-        const guard = operations.find(row => row.name === "guard");
-        assert.equal(guard.fails, true);
-        assert.equal(guard.inputs[0].type, guard.result.type);
-        const record = shapes.find(shape => shape.id === pair.result.type);
-        assert.deepEqual(
-            record.parts.map(part => part.name),
-            ["owner", "pid"],
-        );
-        assert.ok(record.parts.every(part => part.type === guard.result.type));
-        assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
-        assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
-        const byId = id => shapes.find(shape => shape.id === id);
-        assert.equal(byId(guard.result.type).implicit, false);
-        assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
-        assert.equal(graph.roles.length, 1);
-        const [host] = graph.roles;
-        assert.equal(host.key, "failure.host");
-        assert.equal(byId(host.result).family, "never");
-        const inputs = host.inputs.map(byId);
-        assert.deepEqual(
-            inputs.map(row => row.family),
-            ["union", "union", "string", "string"],
-        );
-        const cases = input => input.parts.map(part => byId(part.type).family).sort();
-        assert.deepEqual(cases(inputs[0]), ["null", "uint32"]);
-        assert.deepEqual(cases(inputs[1]), ["int32", "null", "string"]);
-        for (const item of shapes) {
-            for (const part of item.parts) {
-                assert.ok(shapes.some(shape => shape.id === part.type));
-            }
-        }
-        application(dir, cli);
-        suspension(dir, cli);
-        failingThread(dir, cli);
-        missingPlatform(dir, cli);
-        if (process.platform === "linux" && process.arch === "x64") {
-            invalidImports(dir, cli);
-        }
-    },
-);
+    }
+    application(dir, cli);
+    suspension(dir, cli);
+    failingThread(dir, cli);
+    missingPlatform(dir, cli);
+    if (process.platform === "linux" && process.arch === "x64") {
+        invalidImports(dir, cli);
+    }
+});
 
 function missingPlatform(dir, cli) {
     const client = join(dir, "node_modules/client");

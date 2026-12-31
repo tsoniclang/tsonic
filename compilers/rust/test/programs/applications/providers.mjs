@@ -33,7 +33,8 @@ export function platformFunctions(project, options, request, source) {
             api.linkValue(options, input);
         }
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null, null, "safe");
+        const failure = name === "slice_units" || name === "scalar_text";
+        api.linkNeeds(options, failure ? "failure" : "none", null, null, "safe");
     }
 }
 
