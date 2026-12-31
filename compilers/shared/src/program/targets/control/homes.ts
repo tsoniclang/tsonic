@@ -493,13 +493,26 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
-function observesValue(program: Program, selected: Facts, number: uint32, use: Use): boolean {
+function observesValue(program: Program, selected: Facts, number: uint32, makers: Fillers, use: Use): boolean {
     const site = use.site;
     if (!is<Id<OperationRow>>(site) || !use.action.same(useTake) || use.until.count !== 0) {
         return false;
     }
     const code = selected.bodies.code(program, number);
     const op = code.body.row(site).operation;
+    if (is<Write>(op)) {
+        // The new constant can keep its own copy. If it also borrows,
+        // its consumers keep the full declaration chain alive.
+        const target = wholeSlot(code.body, op.place);
+        const subject = use.subject;
+        return (
+            target !== null &&
+            is<Id<Slot>>(subject) &&
+            is<Id<Slot>>(op.value) &&
+            subject.same(op.value) &&
+            initialSource(program, selected, code, makers, target) !== null
+        );
+    }
     return (
         is<Join>(op) ||
         (is<Call>(op) &&
@@ -583,7 +596,7 @@ class StorageFacts {
                     }
                     if (
                         state.initialLoan !== null &&
-                        !observesValue(program, selected, number, use) &&
+                        !observesValue(program, selected, number, makers, use) &&
                         !(source !== null && detached(program, code, source, slot)) &&
                         !observation(program, selected, number, makers, use)
                     ) {

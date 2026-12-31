@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addExecutor, addFrame } from "../entry/executor.mjs";
 
 export function compoundStores(compile, client) {
     test("a compound operator reads the previous value of its selected place before the right operand", () => {
@@ -466,8 +467,7 @@ export function declarationReads(compile, client) {
         const select = compile(`
             class Tag implements Copy { text: string; constructor(t: string) { this.text = t; } }
             class Box { tag: Tag; constructor(t: string) { this.tag = new Tag(t); } }
-            @reference class Ref {}
-            class Pair implements Copy { ref: Ref; constructor(ref: Ref) { this.ref = ref; } }
+            @reference class Ref { tag: Tag; constructor(t: string) { this.tag = new Tag(t); } }
             function matches(t: Tag): boolean { return t.text === "name"; }
             export function field(input: Box): boolean {
                 const saved = input.tag;
@@ -478,30 +478,122 @@ export function declarationReads(compile, client) {
                 const next = saved;
                 return matches(next);
             }
+            type Row = { tag: Tag, code: int32 };
+            export function record(input: Row): boolean {
+                const saved = input;
+                return matches(saved.tag);
+            }
             export function option(input: Tag | null): boolean {
                 const saved = input;
                 return saved === null;
             }
-            export function indirect(input: Pair, r: Ref): boolean {
-                const saved = input;
-                return saved.ref === r;
+            export function indirect(input: Ref): boolean {
+                const saved = input.tag;
+                return matches(saved);
+            }
+            export function indexed(rows: Tag[], i: uint32): boolean {
+                const saved = rows[i];
+                return matches(saved);
+            }
+            export function widened(input: Box): boolean {
+                const saved: Tag | null = input.tag;
+                return saved !== null;
             }
             export function returned(input: Box): Tag {
                 const saved = input.tag;
                 return saved;
             }
         `);
-        for (const name of ["field", "chain", "option", "indirect", "returned"]) {
+        for (const name of ["field", "chain", "record", "option", "indirect", "indexed", "widened", "returned"]) {
             const body = select(name);
-            for (const row of body.named("declare")) {
+            const declarations = body.named("declare");
+            assert.equal(declarations.length, name === "chain" ? 2 : 1, name);
+            for (const row of declarations) {
                 const binding = api.bindingAt(body.sample, row.value.binding);
-                const loan = ["field", "chain", "option"].includes(name);
+                const loan = ["field", "chain", "record", "option"].includes(name);
                 assert.equal(binding.lendInitial, loan, name + " " + binding.name);
                 if (loan) {
                     assert.equal(api.variantAccess(row.value.initial.access), "CopyValue", name);
                 }
             }
         }
+    });
+
+    test("dependent declaration loans protect an owning call across a loop and a failed call", () => {
+        const api = client();
+        const select = compile(`
+            class Tag implements Copy { text: string; constructor(t: string) { this.text = t; } }
+            function consume(x: owned<Tag>): boolean {
+                if (x.text === "bad") throw new Error("bad");
+                return true;
+            }
+            function read(x: Tag): boolean { return x.text === "ok"; }
+            export function loop(s: string, n: int32): boolean {
+                const owner = new Tag(s);
+                const saved = owner;
+                const again = saved;
+                for (let i: int32 = 0; i < n; i += 1) {
+                    if (!consume(owner)) return false;
+                    if (!read(again)) return false;
+                }
+                return true;
+            }
+            export function failed(s: string): boolean {
+                const owner = new Tag(s);
+                const saved = owner;
+                const again = saved;
+                try { return consume(owner); } catch { return read(again); }
+            }
+            export function escape(input: Tag): Tag {
+                const saved = input;
+                const again = saved;
+                return again;
+            }
+            export function taken(s: string): boolean {
+                const owner = new Tag(s);
+                const saved = owner;
+                return consume(move(owner)) && read(saved);
+            }
+        `);
+        for (const name of ["loop", "failed", "escape", "taken"]) {
+            const body = select(name);
+            const declared = body.named("declare").map(x => x.value);
+            const locals = declared.filter(d =>
+                ["saved", "again"].includes(api.bindingAt(body.sample, d.binding).name),
+            );
+            assert.equal(locals.length, name === "taken" ? 1 : 2, name);
+            for (const d of locals) {
+                const binding = api.bindingAt(body.sample, d.binding);
+                if (name === "escape" && binding.name === "saved") continue;
+                assert.equal(binding.lendInitial, name === "loop" || name === "failed", name + " " + binding.name);
+                if (binding.lendInitial) assert.equal(api.variantAccess(d.initial.access), "CopyValue", name);
+            }
+            if (name === "loop" || name === "failed") {
+                const call = body.named("call").find(x => x.value.inputs[0]?.mode.access.label === "Value");
+                assert.ok(call, name);
+                assert.equal(api.variantAccess(call.value.inputs[0].access), "CopyValue", name);
+            }
+        }
+    });
+
+    test("a declaration held across suspension keeps its independent aggregate", () => {
+        const api = client();
+        const body = compile(
+            `
+            class Tag implements Copy { text: string; constructor(t: string) { this.text = t; } }
+            async function wait(): Task<boolean> { return true; }
+            export async function run(input: Tag): Task<boolean> {
+                const saved = input;
+                return await wait() && saved.text === "ok";
+            }`,
+            (client, project) => {
+                addExecutor(client, project);
+                addFrame(client, project);
+            },
+        )();
+        const declarations = body.named("declare");
+        assert.equal(declarations.length, 1);
+        assert.equal(api.bindingAt(body.sample, declarations[0].value.binding).lendInitial, false);
     });
 
     test("a local loan keeps the original place through its last observation", () => {

@@ -5,7 +5,9 @@
  * joins. Check the actual input against all result origins. A synchronous
  * read can copy its value without retaining the caller's address.
  * An independent scalar projected from a value has its own life. Keep
- * the stronger input proof separate. Exclude transferred roots, shared
+ * the stronger input proof separate. An implicit copy that initializes another
+ * eligible constant observes its source at the write. Continue checking the
+ * dependent reads and all other stores. Exclude transferred roots, shared
  * indirection, short-lived producers and undocumented lifetime extensions.
  * Publish permission at the declaration only. This is not an input fact.
  * Owns: Binding homes, slot state, traversal counters and cleanup storage for one selected body.
