@@ -1,3 +1,4 @@
+import { length16 } from "@platform/text";
 import type { List } from "@platform/list";
 import { move, type owned, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -35,7 +36,7 @@ function renamed(out: mut<Writer>, name: string, other: string): void {
 }
 
 function source(out: mut<Writer>, specifier: string): void {
-    out.text(" } from ");
+    out.text(" from ");
     quote(out, specifier);
     out.text(";");
 }
@@ -53,7 +54,7 @@ export class PrintedModule {
     }
 }
 
-function printItem(code: mut<Code>, tree: Tree, item: ModuleItem, first: boolean, last: boolean): void {
+function printItem(code: mut<Code>, tree: Tree, item: ModuleItem): void {
     code.out.mark(0, null);
     if (is<NamedDeprecation>(item)) {
         return deprecation(code.out, item.name, item.message);
@@ -75,14 +76,6 @@ function printItem(code: mut<Code>, tree: Tree, item: ModuleItem, first: boolean
         code.note(item.binding, true);
         return code.constant(item.binding, item.value);
     }
-    if (is<Import>(item)) {
-        code.out.text(first ? "import { " : ", ");
-        renamed(code.out, item.name, code.names.of(item.binding));
-        if (last) {
-            source(code.out, item.specifier);
-        }
-        return;
-    }
     if (is<Export>(item)) {
         code.out.text("export { ");
         renamed(code.out, code.names.of(item.binding), item.name);
@@ -91,6 +84,7 @@ function printItem(code: mut<Code>, tree: Tree, item: ModuleItem, first: boolean
     if (is<Reexport>(item)) {
         code.out.text("export { ");
         renamed(code.out, item.name, item.exported);
+        code.out.text(" }");
         return source(code.out, item.specifier);
     }
 }
@@ -107,9 +101,54 @@ function declareItem(code: mut<Code>, item: ModuleItem): void {
     }
 }
 
-function beside(tree: Tree, at: uint32, specifier: string): boolean {
-    const other = tree.items.row(at);
-    return is<Import>(other) && other.specifier === specifier;
+// Link groups by specifier in first-use order. Include aliases and the path in the line budget.
+function imports(code: mut<Code>, tree: Tree, start: uint32, path: string): uint32 {
+    let end = start;
+    let width: uint32 = length16('import {  } from "";') + length16(path);
+    while (end < tree.items.count()) {
+        const item = tree.items.row(end);
+        if (!is<Import>(item) || item.specifier !== path) {
+            break;
+        }
+        const local = code.names.of(item.binding);
+        if (end !== start) {
+            width += 2;
+        }
+        width += length16(item.name);
+        if (local !== item.name) {
+            width += 4 + length16(local);
+        }
+        end += 1;
+    }
+    const wrapped = width > 120 && end > start + 1;
+    code.out.mark(0, null);
+    code.out.text("import ");
+    if (wrapped) {
+        code.out.open();
+    } else {
+        code.out.text("{ ");
+    }
+    for (let i = start; i < end; i += 1) {
+        const item = tree.items.row(i);
+        if (is<Import>(item)) {
+            if (wrapped) {
+                code.out.line();
+            } else if (i !== start) {
+                code.out.text(", ");
+            }
+            renamed(code.out, item.name, code.names.of(item.binding));
+            if (wrapped) {
+                code.out.text(",");
+            }
+        }
+    }
+    if (wrapped) {
+        code.out.close();
+    } else {
+        code.out.text(" }");
+    }
+    source(code.out, path);
+    return end;
 }
 
 export function printModule(tree: Tree): PrintedModule {
@@ -124,12 +163,12 @@ export function printModule(tree: Tree): PrintedModule {
         if (position !== 0 && is<FunctionItem | ClassItem>(item)) {
             code.out.line();
         }
-        const first = !is<Import>(item) || position === 0 || !beside(tree, position - 1, item.specifier);
-        const last = !is<Import>(item) || position + 1 === count || !beside(tree, position + 1, item.specifier);
-        printItem(code, tree, item, first, last);
-        if (last) {
-            code.out.line();
+        if (is<Import>(item)) {
+            position = imports(code, tree, position, item.specifier) - 1;
+        } else {
+            printItem(code, tree, item);
         }
+        code.out.line();
     }
     const text = code.out.finish();
     const mappings = code.out.mappings();

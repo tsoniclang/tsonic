@@ -22,7 +22,7 @@ export class Names {
         design();
     }
 
-    /** [lld] Resolve forbidden words with the fixed native prefix before suffixes. Protect only referenced native globals. Legal authored names take precedence over prefixed ones. Alias generated imports used by a routine with a competing authored local. Permit an authored local to hide an unreferenced module binding, restoring that binding when the local scope closes. Reserve authored names from mark first. Try the shared spellings in order. Assign free suffixes of the first choice only after other options conflict. Undo reservations on leave. */
+    /** [lld] Resolve forbidden words with the fixed native prefix before suffixes. Protect only referenced native globals. Legal authored names take precedence over prefixed ones. Alias generated imports used by a routine with a competing authored local. Try the defining file and enclosing directory words for real collisions before numbering any import. Reserve all first choices first. Permit an authored local to hide an unreferenced module binding, restoring that binding when the local scope closes. Reserve authored names from mark first. Try the shared spellings in order. Assign free suffixes of the first choice only after other options conflict. Undo reservations on leave. */
     assign(this: mut<Names>, mark: uint32, tree: Tree): void {
         design();
     }

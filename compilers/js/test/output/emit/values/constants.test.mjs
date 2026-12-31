@@ -133,6 +133,38 @@ test("a call through a private prototype needs no method export across modules",
     exercise(output, "assert.equal(api.run(4), 12);");
 });
 
+test("a long import group wraps without a second import and permits unused names to be shadowed", () => {
+    const names = [
+        "size",
+        "numberOfCharacters",
+        "numberOfLines",
+        "numberOfWords",
+        "numberOfColumns",
+        "numberOfSpaces",
+        "numberOfBlankLines",
+    ];
+    const output = compile(
+        {
+            "counts.ts": names.map(name => "export function " + name + "(): int32 { return 1; }").join("\n"),
+            "main.ts":
+                "import { " +
+                names.join(", ") +
+                ' } from "./counts.ts";\n' +
+                "export function read(): int32 { return " +
+                names.map(name => name + "()").join(" + ") +
+                "; }\n" +
+                "export function total(size: int32): int32 { return size + read() + numberOfWords(); }\n" +
+                "export function both(readValue: int32): int32 { return readValue + size(); }",
+        },
+        { names: ["read", "total", "both"] },
+    );
+    const code = text(output, output.manifest.exports[0].module);
+    assert.equal(code.match(/from "\.\/counts\.mjs";/g)?.length, 1);
+    assert.match(code, /import \{\n    size,/);
+    assert.match(code, /\n    numberOfBlankLines,\n\} from "\.\/counts\.mjs";/);
+    exercise(output, "assert.deepEqual([api.read(), api.total(2), api.both(3)], [7, 10, 4]);");
+});
+
 test("only used module names constrain authored locals and imports yield to them", () => {
     const output = compile(
         {

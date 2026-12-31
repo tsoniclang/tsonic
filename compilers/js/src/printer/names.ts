@@ -1,14 +1,45 @@
+import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { unitWidth } from "@platform/text";
+import { appendScalar, appendText, createText, finishText } from "@platform/unicode";
+import { Import } from "../tree/module.js";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { numberedName } from "@base/text/digits";
 import { type Binding } from "../tree/binding.js";
 import { concat } from "../platform/format.js";
 import type { Tree } from "../tree/tree.js";
 import { bindingName, escaped, memberName } from "./words.js";
+
+// For colliding imports try the file word first and then its containing directories.
+function qualified(path: string, start: uint32, end: uint32, local: string): string {
+    let result = createText();
+    let upper = false;
+    for (let i = start; i < end;) {
+        const point = scalarAt(path, i);
+        if (point === null || point === 46) {
+            break;
+        }
+        if (point === 45) {
+            upper = true;
+        } else {
+            appendScalar(result, upper && point >= 97 && point <= 122 ? point - 32 : point);
+            upper = false;
+        }
+        i += unitWidth(point);
+    }
+    const first = scalarAt(local, 0);
+    if (first !== null && first >= 97 && first <= 122) {
+        appendScalar(result, first - 32);
+        appendText(result, sliceUnits(local, 1, unitLength(local)) ?? "");
+    } else {
+        appendText(result, local);
+    }
+    return finishText(result);
+}
 
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
 export class Names {
@@ -121,6 +152,59 @@ export class Names {
         );
     }
 
+    private imports(this: mut<Names>, tree: Tree): void {
+        for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+            const item = tree.items.row(i);
+            if (!is<Import>(item)) {
+                continue;
+            }
+            const id = item.binding;
+            const local = tree.bindings.at(id).wanted;
+            if (!bindingName(local) || tree.needsRoot(local, null)) {
+                continue;
+            }
+            const base = this.word(local);
+            if (this.plain(id, base)) {
+                continue;
+            }
+            const path = item.specifier;
+            let parts = new Uint32Vector(0xffff_ffff);
+            parts.append(0);
+            const length = unitLength(path);
+            for (let offset: uint32 = 0; offset < length;) {
+                const point = scalarAt(path, offset);
+                if (point === null) {
+                    break;
+                }
+                offset += unitWidth(point);
+                if (point === 47 || point === 58) {
+                    parts.append(offset);
+                }
+            }
+            let end = length;
+            while (parts.count() !== 0) {
+                const start = parts.pop();
+                if (start >= end || (scalarAt(path, start) ?? 0) === 46) {
+                    continue;
+                }
+                const alias = qualified(path, start, end, local);
+                if (start > 0) {
+                    end = start - 1;
+                }
+                if (!bindingName(alias) || tree.needsRoot(alias, null)) {
+                    continue;
+                }
+                const word = this.word(alias);
+                if (this.taken.at(word) === 0 && this.counts.at(word) === 0) {
+                    this.reserve(id, word);
+                    const count = this.counts.at(base);
+                    this.counts.replace(base, count - 1);
+                    break;
+                }
+            }
+        }
+    }
+
     // Reserve the whole group before allocating suffixes. In particular an earlier save
     // cannot take a later declaration's name, including an authored name ending in _2.
     assign(this: mut<Names>, mark: uint32, tree: Tree): void {
@@ -142,6 +226,9 @@ export class Names {
             if (row.firstSuffix === null && this.available(tree, row, base) && spelling === wanted) {
                 this.reserve(id, base);
             }
+        }
+        if (mark === 0) {
+            this.imports(tree);
         }
         // The counts table protects every first choice from being taken as an alternative.
         for (let i = mark; i < end; i += 1) {

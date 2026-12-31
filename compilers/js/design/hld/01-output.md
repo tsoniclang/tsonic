@@ -9,6 +9,82 @@ Imports of a public file of the compiler use its path below `src`, prefixed with
 
 Another backend repeats the folders. It has its own tree and printer, because those describe its target language.
 
+## Source forms in JavaScript
+
+Follow these rows throughout selection, layout, emission and printing. The [low-level rules](LLD.md#source-forms) identify the decisions and the evidence needed for each exception. Preserve evaluation order, results, ownership, speed, identity, failure and lifetime.
+
+| Row | Source | JavaScript |
+|---|---|---|
+| 1 | directory | directory |
+| 2 | file | module |
+| 3 | library package | its package name |
+| 4 | class | class |
+| 5 | free function | function |
+| 6 | method | method, `this.x` |
+| 7 | constructor | constructor |
+| 8 | constant of a file | const |
+| 9 | interface bound | erased |
+| 10 | type alias | erased |
+| 11 | union A \| B | value if cases are distinguishable, else named case with payload |
+| 12 | T \| null | T or null |
+| 13 | test, then use | direct test |
+| 14 | short circuit, conditional, ?? | native lazy operators |
+| 15 | for, while, do, break, continue | native loops |
+| 16 | local variable | only those of the author |
+| 17 | argument of a call | stands in the call |
+| 18 | list element | checked access |
+| 19 | throw, catch | throw, catch |
+| 20 | ordinary end of an owner | try/finally per extent |
+| 21 | generic function or class | one body |
+| 22 | read without transfer | direct |
+| 23 | last owned use selected for transfer | direct |
+| 24 | text with parts | template or + in one expression |
+| 25 | async function and await | async function, await |
+| 26 | import | one declaration per module |
+| 27 | name of the author | unchanged, with the fixed spelling table for forbidden words |
+| 28 | name we must invent | a noun for what it holds, then a number only if no word works |
+| 29 | number | authored literal when exact |
+| 30 | source place of an error | none by default |
+| 31 | comments and blank lines between members | keep |
+| 32 | suppressed warning | none |
+| 33 | interface value | direct call or selected dispatch |
+| 34 | switch, is, has, patterns | switch or tests |
+| 35 | text and number cases | switch on the value |
+| 36 | mutable place, escaping loan, reborrow | direct location or owner and key |
+| 37 | owned input, move, explicit copy | hand over or copy by value semantics |
+| 38 | function value, arrow, captures | function or closure |
+| 39 | native call and conversion | bound import |
+| 40 | generator, yield, delegation, iteration | generator and for-of |
+| 41 | async iteration, cancellation, close | async iterator and explicit close where needed |
+| 42 | finally, failing or awaited end | explicit try/finally |
+| 43 | scoped threads, locks, atomics | selected provider where supported |
+| 44 | where, conditional type, type function, quotation, comptime | evaluate at compile time |
+| 45 | record, fixed array, list, slice | object, array or typed storage, view |
+| 46 | destructuring, spread, rest | native pattern or ordered selections |
+| 47 | named scalars, arithmetic, conversion, operators | exact Number or BigInt operation |
+| 48 | assignment, compound update, increment | assignment or native update |
+| 49 | reference identity and shared ownership | shared object |
+| 50 | overloads, static requirements, operator methods | selected function or method |
+| 51 | character, text, slash literal | scalar, string, selected regex provider |
+| 52 | entry, export, re-export, type-only import | named exports, erase type-only edge |
+| 53 | kernel | selected provider where supported |
+
+### Permitted departures
+
+- **1–6, 26–28, 50, 52**. Keep package instances distinct. An import cannot run a source initializer. Use the fixed spelling table for an illegal name. Only a real ambiguity, shadowing, foreign receiver or change of selection justifies qualification. Choose the shortest distinguishing component of the source path. Wrap long import groups.
+- **4, 6–8, 36, 45, 49**. Preserve a single stable owner for identity, escaping views and replacing receivers. Defer an observable constant initializer. Initialize fields directly in source order and retain partial owners until transfer. A failed acquisition ends only the initialized fields.
+- **9–13, 33–35**. Erase aliases and constraints without adding a runtime identity. Keep distinct modules. Test the subject once. Use a named discriminator when representations overlap, including numbers, erased type arguments and indistinguishable records. Use a distinct option only if null cannot encode absence. Match source text literally. Reuse a stable borrowed view only until invalidation.
+- **14–18, 22–24, 36–38, 46, 48**. Keep each evaluated operand in order, once, and keep lazy work inside the selected arm. Check the destination before the right side. Add the narrowest binding needed for repeated evaluation, observable order, failure, an address, lifetime, join, suspension or cleanup. Respect accepted unchecked accesses.
+- **15, 34, 40**. Preserve each loop's start, live bound, test, step and overflow behavior. Run the step exactly once on continue. Use labels for authored destinations, outer transfers, breaks crossing a switch and a step requiring statements.
+- **19–20, 37, 40–42**. Propagate directly only across equivalent cleanup. End owners in reverse binding order, temporaries in reverse acquisition order and fields in their specified reverse order. Preserve partial moves, explicit finish, the handler, pending transfer and last escaping failure, including release of an abandoned result.
+- **21, 44**. Share one definition only with equivalent representation, passing, dispatch, failure and cleanup and no speed loss. Incompatible instances need separate definitions. Keep only the selected constant or residual operation.
+- **22–23, 36–38**. A last read alone grants no move. Follow the selected transfer. Copy for value semantics, including owned delivery from a borrow, or if a loan cannot be proved. Preserve capture rights, escape, single use and backing for returned loans.
+- **24–25, 40–43**. Use native formatting only with equivalent conversions, effects and text. Use a frame if native behavior changes eager start, first advance, cancellation, suspension, delivery or close. Retain unstarted owners. Close the child before outer cleanup. Respect wait restrictions, capabilities, join, guards and memory order.
+- **29–30, 39, 47, 51, 53**. Preserve exact precision, wrapping, bits, overload and encoding. Honor the selected ABI, rights and error conversion once. Preserve existing provider details on rethrow and add no source location by default. Refuse unsupported providers.
+- **31–32**. Preserve comments and member spacing on surviving constructs. Do not turn comments into directives or change return syntax. Do not suppress generated defects.
+
+Record each measured departure here with the row, count, reason and generation. Counts of candidates include necessary operations and do not establish that each use is justified.
+
 ## 1. Directory structure
 
 ### Modules
@@ -267,7 +343,7 @@ values and upper camel case for types. If two generated values both need the
 same name, try later choices before numbering the first choice. For storage introduced
 only by JavaScript use its role, such as `key`, `result` or `error`. Before printing
 a scope, collect its declarations, including later declarations captured by a closure.
-The emitter records which module bindings each source routine references. A routine includes its nested closures. An authored local may shadow a module binding unused by that routine. When the routine uses both, give a generated import an alias before renaming the local. Distinct local bindings within one routine still obey the open lexical scopes, including forward captures.
+The emitter records which module bindings each source routine references. A routine includes its nested closures. An authored local may shadow a module binding unused by that routine. When the routine uses both, give a generated import an alias before renaming the local. Prefer the author’s local import spelling, then prefix the selected name with the file stem or nearest distinguishing directory. A native guard and its imported operation keep distinct bindings, for example rowAt and platformRowAt. Wrap an import group after 120 columns by putting one name on each indented line. Distinct local bindings within one routine still obey the open lexical scopes, including forward captures.
 The emitter stores native spellings in the tree. The printer has no dependency
 on the program. Reserve legal authored names first, then distinct first choices.
 On conflict, try each later spelling before numbering. Recheck first choices

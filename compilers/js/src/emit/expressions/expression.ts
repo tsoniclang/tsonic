@@ -270,7 +270,13 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return new Stored(frame.link.constant(source.program, root), null);
 }
 
-export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    use: Use,
+    node: Projection<Use>,
+    passLocation: boolean,
+): Stored {
     const id = use.expression;
     let value = writeValue(frame, source, node.base);
     const type = source.body.expression(node.base.expression).type;
@@ -320,6 +326,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
             quiet(frame, source, part.bounds);
         if (
             contents &&
+            !(passLocation && is<SelectOnly>(use.access)) &&
             is<ListShape>(shape) &&
             !shape.packed &&
             event.reachable &&
@@ -827,7 +834,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         if (is<SelectOnly>(kind.base.access) && (is<CopyValue>(use.access) || takes(frame, use, takesOriginal))) {
             frame.direct.insert(kind.base.expression.position, 0, takesOriginal);
         }
-        return writeProjection(frame, source, use, kind);
+        return writeProjection(frame, source, use, kind, passLocation);
     }
     if (is<TypeTest<Use>>(kind)) {
         return writeTypeTest(frame, source, id, kind);

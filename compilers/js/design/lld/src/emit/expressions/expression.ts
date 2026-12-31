@@ -57,8 +57,14 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. For a value or a contents-only read of an unpacked list with a measured exclusive bound, use at(list, index) when the length, success and failure require no separate work. Evaluate both inputs once. Keep a place or an explicit cleanup on the separate check path. With a proof or omitted test-only check, consume a quiet selector directly. For a copied element or a selection consumed immediately by an enclosing projection or direct store, with a simple local index, bind the saved selector to its native name through the check instead of copying it. Do not mark this name as fixed after the check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
-export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
+/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. For a value or a contents-only read of an unpacked list with a measured exclusive bound, use at(list, index) when the length, success and failure require no separate work. Evaluate both inputs once. A SelectOnly access that passes a location always needs the owner and key, even if a direct store may skip a copy. Keep this address and any explicit cleanup on the separate check path. With a proof or omitted test-only check, consume a quiet selector directly. For a copied element or a selection consumed immediately by an enclosing projection or direct store, with a simple local index, bind the saved selector to its native name through the check instead of copying it. Do not mark this name as fixed after the check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    use: Use,
+    node: Projection<Use>,
+    passLocation: boolean,
+): Stored {
     design();
 }
 

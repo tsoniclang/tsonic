@@ -2,6 +2,22 @@
 
 The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861d2527aa9e301b850a92c8f4/compilers/shared/design/hld/writers.md#common-writer-outline) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](../lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../../shared/design/hld/bodies.md), including the [host and launch answers](https://github.com/tsoniclang/tsonic/blob/872e5e5a864581a22d1e518e384a54e0218b6708/compilers/shared/design/lld/program/targets/control/bodies.ts) at `872e5e5a86` and the common outline at `9befefcc98`.
 
+## Source forms
+
+Apply the [JavaScript column and its permitted departures](01-output.md#source-forms-in-javascript) to the complete written compiler. The following divisions specify who implements each row.
+
+| Rows | Owner and verification |
+|---|---|
+| 1–3, 26–28, 32, 52 | selection/modules and links assign the file and exported spelling. Link keeps the import's path. Names reserves authored declarations and first choices, then uses the shortest distinguishing module word for a conflicting import. Module prints one declaration and wraps long groups. Verify relative paths, cycles, re-exports and shadowing in nested scopes. |
+| 4–10, 33, 50 | layout/classes and selection/links select the constructor, prototype and dispatch. Use direct calls on class receivers where the selected entry preserves identity and rights. Keep the location for replacement, a stable receiver for construction and a necessary dispatch for incompatible view contracts. Erase constraints and aliases. Check constants before use. |
+| 11–15, 34–35 | layout and emit/values own case representation. Emit one subject and a direct test or named discriminator. Keep each lazy branch inside its conditional. Statement emission distinguishes the nearest breakable statement from the nearest loop. Preserve outer, switch-crossing, stepped and exhaustion exits. |
+| 16–18, 22–24, 36–38, 46, 48–49 | emit/expressions consumes each selected save, observation and handoff. Preserve locations for replacement, result loans and escaping closures. Keep an extra binding only for the reasons in the HLD. Verify failing operands, lazy arms, checked destinations, captures and release of abandoned owners. |
+| 19–20, 25, 30, 39–43 | Frame omits compiler-added places. Adapters translate at receipt. Cleanup writes one protection per extent with the selected trigger and handler. Check failures during acquisition and release, cancellation, unstarted iteration and continuation after suspension. Respect provider capabilities. |
+| 21, 44 | Selection keeps residual work only. Share a definition only on the approved proof, otherwise preserve distinct incompatible instances. |
+| 29, 31, 45, 47, 51, 53 | The layout, operation and literal printers preserve exact storage, arithmetic and encoding. Attach the available comments and spacing at the surviving declarations. Resolve the selected provider and reject an unsupported kernel. |
+
+For each group compare the generated compiler to the source and record the count and reason for each departure. Verify byte equality on self-compilation.
+
 ## Command bootstrap
 
 Stage the command libraries with `installCommand` beside the first compiler,

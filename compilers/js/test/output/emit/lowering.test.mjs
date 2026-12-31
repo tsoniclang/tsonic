@@ -709,3 +709,35 @@ test("only a strictly bounded local with a single increment drops the wrap", asy
     assert.match(text, /sum \+= delta;/);
     assert.equal(text.match(/index\+\+/g)?.length, 1);
 });
+
+test("a checked store uses its selected index once and fails before the right side", async () => {
+    const { api } = await run(`
+        function next(log: mut<int32[]>, i: uint32): uint32 {
+            log.push(1);
+            return i;
+        }
+        function value(log: mut<int32[]>): int32 {
+            log.push(2);
+            return 7;
+        }
+        export function store(i: uint32): int32 {
+            let items: int32[] = [5];
+            let log: int32[] = [];
+            try {
+                items[next(log, i)] = value(log);
+            } catch (error) {
+                return int32(log.len()) * 10 + items[0];
+            }
+            return int32(log.len()) * 10 + items[0];
+        }
+        export function direct(i: uint32): int32 {
+            let items: int32[] = [3];
+            items[i] = 6;
+            return items[i];
+        }
+    `);
+    assert.equal(api.store(0), 27);
+    assert.equal(api.store(1), 15);
+    assert.equal(api.direct(0), 6);
+    assert.throws(() => api.direct(1), { category: "Bounds", operation: "Index" });
+});
