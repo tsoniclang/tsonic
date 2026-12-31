@@ -238,6 +238,8 @@ The only code that produces JavaScript text.
 
 **Element selection.** Consume a single-use selector directly when its bounds event is quiet and the target emits no check. Respect the shared proof and test policy. Evaluate a checked selector once before the check and reuse that value for the access.
 
+**Interpolation.** A character conversion or floating formatter produces text. Start concatenation with its result just as for a string. Force conversion with an empty string only when the initial addition would otherwise be numeric or a single non-string must become text.
+
 **Numeric expressions.** Widening an integer to BigInt needs no reduction when the destination contains the entire source range. Use the opposite strict equality operator to negate an equality test. Preserve relational tests with NaN and the sign of zero wherever observable.
 
 **Parentheses.** Printed only where they are needed. Special cases of the JavaScript grammar: a statement that begins with `{` or `function`, an arrow body that begins with `{`, `??` beside `&&` or `||`, a negative left operand of `**`, a number before a dot, `yield` and assignment as operands.
@@ -259,7 +261,7 @@ Use the selected name of a closed function or class in its defining module. A si
 application keeps its name. Applications that need distinguishing use the shared type
 arguments. A method has its own class scope. A public alias remains a separate export.
 
-For each required save try shared candidates in order. Keep a supplied authored
+Name each copy, release or recursive step helper by its operation and the selected type it acts on. For each required save try shared candidates in order. Keep a supplied authored
 spelling unchanged. Join generated words in lower camel case for functions and
 values and upper camel case for types. If two generated values both need the
 same name, try later choices before numbering the first choice. For storage introduced
@@ -271,8 +273,7 @@ on the program. Reserve legal authored names first, then distinct first choices.
 On conflict, try each later spelling before numbering. Recheck first choices
 after alternatives are allocated. A unique generated name stays plain. Two generated
 counters in one scope become `counter_1` and `counter_2`. A save of an authored
-`count` beside it becomes `count_2`. Skip occupied spellings, strict module words
-and intrinsic roots. Resolve ties in declaration order. Release reservations on scope
+`count` beside it becomes `count_2`. Use one fixed strict-module spelling table in the printer, from [ECMAScript identifiers](https://tc39.es/ecma262/multipage/ecmascript-language-lexical-grammar.html#sec-names-and-keywords) and [identifier early errors](https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-identifiers-static-semantics-early-errors). Bind a forbidden word with an underscore prefix, for example `_await`. Use the same prefix for a global referenced by generated code in that scope. Reserve legal authored names before these alternatives. Retain legal labels, fields, paths and public export aliases. For a TypeScript type alias also apply the fixed type-position exclusions. No target compiler is consulted while generating names. Resolve ties in declaration order. Release reservations on scope
 exit, including the suffix counters, so independent functions and loops reuse names.
 
 **Output modules and link names**

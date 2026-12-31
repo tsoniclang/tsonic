@@ -6,58 +6,108 @@ import type { Tree } from "../tree/tree.js";
 import { afterNote } from "../tree/mark.js";
 import type { Writer } from "./writer.js";
 
-// Strict module code reserves these as names of bindings. All of them can name a member.
-function reserved(text: string): boolean {
-    return (
-        text === "arguments" ||
-        text === "await" ||
-        text === "break" ||
-        text === "case" ||
-        text === "catch" ||
-        text === "class" ||
-        text === "const" ||
-        text === "continue" ||
-        text === "debugger" ||
-        text === "default" ||
-        text === "delete" ||
-        text === "do" ||
-        text === "else" ||
-        text === "enum" ||
-        text === "eval" ||
-        text === "export" ||
-        text === "extends" ||
-        text === "false" ||
-        text === "finally" ||
-        text === "for" ||
-        text === "function" ||
-        text === "if" ||
-        text === "implements" ||
-        text === "import" ||
-        text === "in" ||
-        text === "instanceof" ||
-        text === "interface" ||
-        text === "let" ||
-        text === "new" ||
-        text === "null" ||
-        text === "package" ||
-        text === "private" ||
-        text === "protected" ||
-        text === "public" ||
-        text === "return" ||
-        text === "static" ||
-        text === "super" ||
-        text === "switch" ||
-        text === "this" ||
-        text === "throw" ||
-        text === "true" ||
-        text === "try" ||
-        text === "typeof" ||
-        text === "var" ||
-        text === "void" ||
-        text === "while" ||
-        text === "with" ||
-        text === "yield"
-    );
+// ECMAScript §§12.7.2, 13.1.1 and 14.1.1. A Unicode escape cannot make a reserved binding legal.
+export function escaped(text: string): string | null {
+    switch (text) {
+        case "arguments":
+            return "_arguments";
+        case "await":
+            return "_await";
+        case "break":
+            return "_break";
+        case "case":
+            return "_case";
+        case "catch":
+            return "_catch";
+        case "class":
+            return "_class";
+        case "const":
+            return "_const";
+        case "continue":
+            return "_continue";
+        case "debugger":
+            return "_debugger";
+        case "default":
+            return "_default";
+        case "delete":
+            return "_delete";
+        case "do":
+            return "_do";
+        case "else":
+            return "_else";
+        case "enum":
+            return "_enum";
+        case "eval":
+            return "_eval";
+        case "export":
+            return "_export";
+        case "extends":
+            return "_extends";
+        case "false":
+            return "_false";
+        case "finally":
+            return "_finally";
+        case "for":
+            return "_for";
+        case "function":
+            return "_function";
+        case "if":
+            return "_if";
+        case "implements":
+            return "_implements";
+        case "import":
+            return "_import";
+        case "in":
+            return "_in";
+        case "instanceof":
+            return "_instanceof";
+        case "interface":
+            return "_interface";
+        case "let":
+            return "_let";
+        case "new":
+            return "_new";
+        case "null":
+            return "_null";
+        case "package":
+            return "_package";
+        case "private":
+            return "_private";
+        case "protected":
+            return "_protected";
+        case "public":
+            return "_public";
+        case "return":
+            return "_return";
+        case "static":
+            return "_static";
+        case "super":
+            return "_super";
+        case "switch":
+            return "_switch";
+        case "this":
+            return "_this";
+        case "throw":
+            return "_throw";
+        case "true":
+            return "_true";
+        case "try":
+            return "_try";
+        case "typeof":
+            return "_typeof";
+        case "var":
+            return "_var";
+        case "void":
+            return "_void";
+        case "while":
+            return "_while";
+        case "with":
+            return "_with";
+        case "yield":
+            return "_yield";
+        default:
+            return null;
+    }
 }
 
 // An IdentifierName of ECMAScript.
@@ -79,7 +129,7 @@ export function memberName(text: string): boolean {
 }
 
 export function bindingName(text: string): boolean {
-    return memberName(text) && !reserved(text);
+    return memberName(text) && escaped(text) === null;
 }
 
 // An exported alias also needs to parse as a type reference. Some contextual words start

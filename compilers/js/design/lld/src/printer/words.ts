@@ -7,6 +7,11 @@ export function memberName(text: string): boolean {
     design();
 }
 
+/** [lld] Fixed output spelling of a strict module binding, or null if the source spelling is legal. */
+export function escaped(text: string): string | null {
+    design();
+}
+
 export function bindingName(text: string): boolean {
     design();
 }

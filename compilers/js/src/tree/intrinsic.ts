@@ -1,6 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 
-// A JavaScript global that generated code refers to. No binding may take the root's name.
+// A JavaScript global that generated code refers to. A scope that uses it keeps this root free.
 class Intrinsic implements ImplicitlyCopyable {
     readonly root: string;
     readonly member: string | null;
@@ -41,28 +41,3 @@ export const intrinsicAtomicsAdd = new Intrinsic("Atomics", "add");
 export const intrinsicAtomicsCompareExchange = new Intrinsic("Atomics", "compareExchange");
 export const intrinsicAtomicsStore = new Intrinsic("Atomics", "store");
 export const intrinsicError = new Intrinsic("Error", null);
-
-// The names that no binding may take, because generated code reaches the global by them.
-export function intrinsicRoot(name: string): boolean {
-    return (
-        name === "Symbol" ||
-        name === "Object" ||
-        name === "Promise" ||
-        name === "Math" ||
-        name === "Number" ||
-        name === "String" ||
-        name === "BigInt" ||
-        name === "Array" ||
-        name === "Int8Array" ||
-        name === "Float16Array" ||
-        name === "Uint8Array" ||
-        name === "Int16Array" ||
-        name === "Uint16Array" ||
-        name === "Int32Array" ||
-        name === "Uint32Array" ||
-        name === "BigInt64Array" ||
-        name === "BigUint64Array" ||
-        name === "Atomics" ||
-        name === "Error"
-    );
-}

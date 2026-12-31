@@ -164,16 +164,52 @@ test("names stay as written unless they collide", () => {
     ]);
     assert.equal(
         text,
-        "const value = 1;\n\nfunction Math_2(value_2) {\n    const value_3 = value_2;\n    const await_2 = value;\n" +
+        "const value = 1;\n\nfunction Math(value_2) {\n    const value_3 = value_2;\n    const _await = value;\n" +
             "    const value_4 = value_3;\n    return value_4;\n}\n",
     );
 });
 
-test("only typed arrays used by the emitter reserve their names", () => {
+test("unused globals leave their names free", () => {
     for (const spelling of ["Float32Array", "Float64Array", "Int32Array", "BigUint64Array"]) {
         const text = print(api, [{ kind: "constant", binding: name(spelling), value: integer(1) }]);
-        const emitted = spelling.startsWith("Float") ? spelling : spelling + "_2";
+        const emitted = spelling;
         assert.equal(text, `const ${emitted} = 1;\n`);
+    }
+});
+
+test("native globals and strict words use the next free prefixed spelling", () => {
+    const values = ["Math", "_Math", "class", "_class"].map(name);
+    const body = values.map((binding, i) => ({ kind: "constant", binding, value: integer(i) }));
+    body.push({ kind: "return", value: { kind: "imul" } });
+    const code = print(api, [{ ...routine("function", [], body), binding: name("run") }]);
+    assert.match(code, /const _Math_2 = 0;/);
+    assert.match(code, /const _Math = 1;/);
+    assert.match(code, /const _class_2 = 2;/);
+    assert.match(code, /const _class = 3;/);
+    assert.match(code, /return Math\.imul;/);
+});
+
+test("strict module words keep their member and export names in a running program", async () => {
+    const reserved = `arguments await break case catch class const continue debugger default delete do else enum eval
+        export extends false finally for function if implements import in instanceof interface let new null package
+        private protected public return static super switch this throw true try typeof var void while with yield`.split(
+        /\s+/,
+    );
+    const items = [];
+    for (const [i, word] of reserved.entries()) {
+        const fn = name(word);
+        const local = name(word);
+        const body = [
+            { kind: "constant", binding: local, value: integer(i) },
+            { kind: "return", value: { kind: "object", fields: [{ name: word, value: reference(local) }] } },
+        ];
+        items.push({ ...routine("function", [], body), binding: fn }, { kind: "export", binding: fn, name: word });
+    }
+    const code = print(api, items);
+    const program = await import("data:text/javascript," + encodeURIComponent(code));
+    for (const [i, word] of reserved.entries()) {
+        assert.ok(code.includes("function _" + word + "()"), word);
+        assert.deepEqual(program[word](), { [word]: i });
     }
 });
 

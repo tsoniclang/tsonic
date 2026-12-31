@@ -421,6 +421,10 @@ In separate CPU profiles of 0.3.0, loading the 702 compiler modules in Node took
 
 Apply the same limits to the whole-program runner and the ordinary runner. A 16-second command is within the command limit. Report a timeout as a failed run.
 
+Exercise the strict module words together in generated JavaScript under Node. Check exported type and function aliases, fields and file names in command output with TypeScript clients. Source spellings rejected by the language itself enter through the tree driver.
+
+Coverage checks count calls in modules under the project directory. Use the URL of that directory with a trailing slash. Exclude runtime and dependency functions even when they share the tested spelling.
+
 ## 8. Whole programs
 
 Use the checked input and result slots of a native declaration in
