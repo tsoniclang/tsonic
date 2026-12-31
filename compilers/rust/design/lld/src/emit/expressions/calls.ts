@@ -56,7 +56,7 @@ function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Bi
     design();
 }
 
-/** [lld] Leave an unsaved read or copy in the call only when no preceding deferred operand needs the same native base. A non-lazy static is always separate from a changing place. Retain computed inputs and selected conversions, separations and loan backing at their preparation point. */
+/** [lld] Leave an unsaved read, copy or immediate reborrow in the call only when no preceding deferred operand needs the same native base. Require a selected place for a changing reborrow. A non-lazy static is always separate from a changing place. Retain computed inputs and selected conversions, separations and loan backing at their preparation point. */
 export function directInput(
     frame: Frame,
     call: Call<Use, Invocation>,
@@ -67,7 +67,7 @@ export function directInput(
     design();
 }
 
-/** [lld] Hold the address of a stable union place until invocation, including a transferable last read. The view of its arm follows at the handoff. */
+/** [lld] Reborrow an incoming changing reference even when the call takes it directly. Hold the address of a stable union place until invocation, including a transferable last read. The view of its arm follows at the handoff. */
 export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

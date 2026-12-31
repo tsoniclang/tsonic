@@ -804,6 +804,32 @@ export function run(): boolean {
     checkClient(project, "assert!(library::run());");
 });
 
+test("a second changing parameter is reborrowed in the call and remains usable", () => {
+    const { diagnostic, project } = emit(`
+class Total {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    update(this: mut<Total>, delta: int32, other: mut<Total>): void {
+        this.n += delta;
+        other.n += this.n;
+    }
+}
+function apply(out: mut<Total>, delta: int32, other: mut<Total>): int32 {
+    out.update(delta, other);
+    out.update(delta, other);
+    return other.n;
+}
+export function run(): int32 {
+    let out = new Total(1);
+    let other = new Total(4);
+    return apply(out, 2, other);
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.equal(text.match(/out\.update\(delta, (?:&mut \*)?other\)/g)?.length, 2);
+    checkClient(project, "assert_eq!(library::run(), 12);");
+});
+
 test("a repeated final read through a deferred receiver keeps the earlier place available", () => {
     const { project, diagnostic } = emit(`
 class Row {
