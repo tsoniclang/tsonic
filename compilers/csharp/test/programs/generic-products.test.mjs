@@ -278,6 +278,24 @@ export function main(): void {
     assert.doesNotMatch(body, /= (?:input|Limit);/);
 });
 
+test("immutable text and its plain field reach read-only inputs without aliases", () => {
+    const code = run(`type Options = { root: string };
+const settingsName: string = "settings";
+const defaults: Options = { root: "site" };
+function equal(left: string, right: string): boolean { return left === right; }
+function check(candidate: string): boolean {
+    return equal(settingsName, candidate) || equal(defaults.root, candidate);
+}
+export function main(): void {
+    if (!check("settings") || !check("site") || check("other")) throw new Error("input");
+}`);
+    const body = code.match(/internal static bool Check\([^]*?\n    \}/)?.[0];
+    assert.ok(body, "missing reader");
+    assert.match(body, /Equal\((?:\w+\.)*SettingsName, candidate\)/);
+    assert.match(body, /Equal\((?:\w+\.)*Defaults\.(?:value\.)?_?[Rr]oot, candidate\)/);
+    assert.doesNotMatch(body, /= (?:\w+\.)*(?:SettingsName|Defaults)\b/);
+});
+
 test("a runtime type hidden by a source namespace uses one short unambiguous import", () => {
     const code = run(
         `import { label } from "./text/labels";

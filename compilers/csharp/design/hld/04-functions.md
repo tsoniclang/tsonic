@@ -114,6 +114,13 @@ names already evaluated selectors. A moved child remains in the indicated
 scope until handoff. Apply `activation` and transfer at the supplied
 events, including for simultaneous borrows.
 
+For a read-only formal, `Use.sourceUnchanged` permits reading the
+actual operand directly through handoff. This includes immutable module
+constants and their plain fields. Preserve the original observation,
+including an explicit copy or a saved operand before an overlapping
+write. A different parameter providing a returned loan does not by
+itself force a save. Use the shared answer for that distinction.
+
 For `rows[index()] += amount()` select rows and the index, check the bound,
 read the old value, evaluate amount, compute, replace and install. Where
 amount can pause, save the original value and stable backing separately.

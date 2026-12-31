@@ -27,7 +27,7 @@ export function directInput(frame: mut<Frame>, source: Source, use: Use, value: 
 }
 
 /** [lld] Deliver an observed argument to the selected formal. For an unsaved read between two sums, form the descriptor from the original tagged operand before any change of arm set. Supply the whole descriptor to a sum, project a single member for its own type, and materialize an independent read only where required. Omit the extra snapshot of an unsaved copied place for a read with Use.sourceUnchanged. Preserve any prior save, conversion and cleanup. */
-/** [lld] A plain by-value read or a confined loan of a stable immutable local or constant can use the original name at the call. Require an immediately preceding synthetic declaration and exclude explicit copies, selectors, conversions, captures, backing, escaping loans and duties. */
+/** [lld] For a read-only formal pass the observed value directly when sourceUnchanged is supplied, including a constant or plain field. Otherwise, to substitute an alias require an immediately preceding synthetic declaration and exclude explicit copies, selectors, conversions, captures, backing, escaping loans and duties. */
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     design();
 }
