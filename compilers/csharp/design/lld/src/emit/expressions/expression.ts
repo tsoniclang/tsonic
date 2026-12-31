@@ -50,7 +50,7 @@ export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRe
     design();
 }
 
-/** [lld] Select the declared home or a module constant. Consume Read.acquire at the read if present. The parent still owns observation and handoff. */
+/** [lld] Select the declared home, including a singleton literal, or a module constant. Consume Read.acquire at the read if present. The parent still owns observation and handoff. */
 export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
     design();
 }

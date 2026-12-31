@@ -312,3 +312,24 @@ export function main(): void {
     assert.match(code, /TryNextScalar\(ref captionIndex, out var letter\)/);
     assert.match(code, /TryNextScalar\(ref index, out var letter\)/);
 });
+
+test("clearing a borrowed option has no physical save for the absent payload", () => {
+    const code = run(`import { Mutex } from "common:mutex";
+type Row = { count: int32 };
+function clear(lock: Mutex<Row | null>): void {
+    let guard = lock.lock();
+    if (guard.value === null) return;
+    guard.value = null;
+}
+export function main(): void {
+    const lock = new Mutex<Row | null>({ count: 42 });
+    clear(lock);
+    clear(lock);
+    const guard = lock.lock();
+    if (guard.value !== null) throw new Error("clear");
+}`);
+    const method = code.match(/static void Clear\([^)]*\)\s*\{[\s\S]*?\n    \}/)?.[0];
+    assert.ok(method);
+    assert.match(method, /\.Absent;/);
+    assert.doesNotMatch(method, /byte \w+ = 0;/);
+});

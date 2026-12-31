@@ -44,7 +44,7 @@ import {
 import { rowAt, rowCount, type List } from "@platform/list";
 import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
 import { SequenceBody, type Invocation, signalFailed, Task, AsyncSequence } from "@program/targets/control/bodies";
-import { Syntax, Reference, type Expression, AsyncReader } from "../../tree/expression.js";
+import { Syntax, Reference, type Expression, AsyncReader, Literal } from "../../tree/expression.js";
 import {
     If,
     Try,
@@ -80,7 +80,7 @@ import { deliverValue, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
-import { addressable, observe } from "../expressions/places.js";
+import { addressable, observe, absentInput } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -302,6 +302,16 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             value = frame.add(new Syntax(["default"], []));
         }
         if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
+            if (
+                initial !== null &&
+                value !== null &&
+                is<Literal>(frame.routine.expressions[value]) &&
+                absentInput(source, initial, node.binding, true)
+            ) {
+                frame.homes.singletons.set(home, value);
+                completeAt(frame, source, node.complete);
+                return;
+            }
             let declaration = new NativeDeclare(home, value, false);
             declaration.lendInitial =
                 binding.lendInitial &&

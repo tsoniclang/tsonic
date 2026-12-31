@@ -17,6 +17,7 @@ export function replace(
 }
 
 /** [lld] Return the native block writing the prepared value to the evaluated destination, preserving the installation event and occupancy changes. */
+/** [lld] A literal home is the singleton absence. Preserve the effects of a replacement and complete the event, with no physical store. */
 export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
     design();
 }

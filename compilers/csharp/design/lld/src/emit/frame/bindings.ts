@@ -35,6 +35,8 @@ export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */
     variables: uint32[];
+    /** [lld] Native slot to its only possible value for synthetic, address-free declarations of absence. */
+    singletons: Map<uint32, uint32>;
     /** [lld] Selected binding to ordinary method index, fixed before projecting physical cleanup. */
     functions: Map<uint32, uint32>;
     /** [lld] Physical obligations for the single cleanup projection. */

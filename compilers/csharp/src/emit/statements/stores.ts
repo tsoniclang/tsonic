@@ -1,7 +1,7 @@
 import { type Work, Action, Arrive, EndValue, Install, StepRef } from "@program/targets/control/cleanup";
 import type { EntryKey } from "@program/targets/control/events";
 import { platformOwner } from "../../layout/class.js";
-import type { Frame } from "../frame/frame.js";
+import { type Frame, discard } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Store, type Update, Destructure } from "@core/bodies/statements";
 import { type Use, type Outcome, Path, MoveValue } from "@program/targets/control/events";
@@ -13,7 +13,7 @@ import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If }
 import type { Point } from "@core/bodies/structure";
 import { writeTarget, writeUse } from "../expressions/expression.js";
 import { requireLocation } from "../expressions/places.js";
-import { type Expression, Reference, Syntax, runtimeCall, FieldAccess } from "../../tree/expression.js";
+import { type Expression, Reference, Syntax, runtimeCall, FieldAccess, Literal } from "../../tree/expression.js";
 import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
 import { growList, onlyInstalls } from "../values/growth.js";
@@ -124,7 +124,11 @@ export function replace(
 }
 
 export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
-    if (frame.grown) {
+    if (is<Literal>(frame.routine.expressions[location])) {
+        if (!is<Literal | Reference>(frame.routine.expressions[value])) {
+            discard(frame, value);
+        }
+    } else if (frame.grown) {
         growList(frame, location, value);
     } else {
         frame.emit(new Assign(location, value, "="));

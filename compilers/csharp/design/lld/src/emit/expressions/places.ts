@@ -1,3 +1,4 @@
+import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -64,5 +65,10 @@ function stabilizeRoot(frame: mut<Frame>, use: Use): void {
 
 /** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. For a stored read from a coalescing choice with a temporary value on the left, snapshot the selected result. A reference conditional over two genuine places retains the selected backing. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Only the literal absence supplying an anonymous temporary without identity, a conditional lifetime, support or backing may be represented directly. A mutable declaration qualifies only for the singleton type. */
+export function absentInput(source: Source, use: Use, saved: BindingRef, declaration: boolean): boolean {
     design();
 }

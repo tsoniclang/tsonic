@@ -301,7 +301,7 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
     return saved;
 }
 
-function absentInput(source: Source, use: Use, saved: BindingRef): boolean {
+export function absentInput(source: Source, use: Use, saved: BindingRef, declaration: boolean): boolean {
     const destination = source.body.binding(saved);
     const expression = source.body.expression(use.expression);
     return (
@@ -309,7 +309,7 @@ function absentInput(source: Source, use: Use, saved: BindingRef): boolean {
         is<Literal>(expression.kind) &&
         destination.name === null &&
         destination.declaration === null &&
-        !destination.mutable &&
+        (declaration ? absence(source.program, destination.type) : !destination.mutable) &&
         !destination.storage.captured &&
         !destination.storage.conditional &&
         !destination.storage.addressRequired &&
@@ -348,7 +348,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
-    if (absentInput(source, use, saved)) {
+    if (absentInput(source, use, saved, false)) {
         return value;
     }
     const stackOnly = frame.routine.variables[index].type.stackOnly;

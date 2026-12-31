@@ -121,7 +121,7 @@ export function main(): void {
     const value = forward("7");
     if (value === null || value !== "row7") throw new Error("forward");
 }`);
-    assert.match(code, /forward\(in [^)]*\bn\)\s*\{[^}]*return (?:global::Tsonic\.Generated\.)?@?\w+\.name\(\w+\);/);
+    assert.match(code, /OptionalString Forward\(in Text n\)\s*\{\s*return Name\(n\);\s*\}/);
 });
 
 test("a union with only move-only payloads has no unreachable materialization tail", () => {

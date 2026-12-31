@@ -243,7 +243,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     if (is<BindingRef>(root)) {
         const index = frame.homes.local(root);
         frame.type = frame.routine.variables[index].type;
-        return frame.add(new Reference(index));
+        return frame.homes.singletons.get(index) ?? frame.add(new Reference(index));
     }
     let value = new Reference(source.program.constant(root).value.position);
     value.constant = true;

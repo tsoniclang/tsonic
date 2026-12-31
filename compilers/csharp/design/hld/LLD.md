@@ -94,7 +94,11 @@ writer. No callback or second dispatcher connects the families.
    method and homes, without calling back into expression evaluation.
    A literal absence needs no evaluation before a completion prefix.
    Emit the completion at its point and let the consuming operation
-   select the representation of absence.
+   select the representation of absence. For a compiler-created declaration
+   of the singleton absence type, use the literal itself as the home if
+   there is no identity, suspension, capture, conditional lifetime or support.
+   Mutability alone cannot change a singleton. Preserve observation, evaluation
+   of any replacement, and every completion. Keep named and addressable homes.
    Record required physical releases and
    call `body.cleanup(retained, null)` once. Managed storage alone contributes
    nothing. Keep all semantic ends. Use the same choices for signatures,

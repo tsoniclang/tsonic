@@ -128,6 +128,7 @@ export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion
 
 export class Homes {
     variables: uint32[];
+    singletons: Map<uint32, uint32>;
     functions: Map<uint32, uint32>;
     releases: List<BindingRef>;
 
@@ -135,6 +136,7 @@ export class Homes {
 
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
         this.variables = [];
+        this.singletons = new Map<uint32, uint32>();
         this.functions = new Map<uint32, uint32>();
         this.releases = createList<BindingRef>();
         this.issue = null;
