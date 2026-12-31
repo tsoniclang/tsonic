@@ -197,8 +197,8 @@ export class Link {
         appendRow(this.items, item);
     }
 
-    private declare(this: mut<Link>, name: string): Id<Binding> {
-        const binding = this.tree.bindings.add(new Binding(name));
+    private declare(this: mut<Link>, name: string, firstSuffix: uint32 | null): Id<Binding> {
+        const binding = this.tree.bindings.add(new Binding(name, firstSuffix));
         this.tree.settle(binding);
         return binding;
     }
@@ -283,7 +283,7 @@ export class Link {
     }
 
     private use(this: mut<Link>, name: string, link: ImportLink | null): Id<Binding> {
-        const binding = this.declare(name);
+        const binding = this.declare(name, link === null ? null : 2);
         if (link !== null) {
             appendRow(this.imports, new Import(link.specifier, link.name, binding));
         }
@@ -298,10 +298,11 @@ export class Link {
         if (position < this.runtimeBindings.count()) {
             return this.runtimeBindings.at(position);
         }
-        const binding = this.declare(needed.name);
+        const binding = this.declare(needed.name, 1);
         this.runtimeBindings.append(binding);
         appendRow(this.runtimeFiles, needed.file);
-        appendRow(this.imports, new Import(concat("./runtime/", needed.file.name), needed.name, binding));
+        const file = this.links.modules.at(this.links.modules.position(this.id));
+        appendRow(this.imports, new Import(file.relative(concat("runtime/", needed.file.name)), needed.name, binding));
         return binding;
     }
 
@@ -344,7 +345,7 @@ export class Link {
         if (index < this.sites.count()) {
             return this.sites.at(index);
         }
-        const binding = this.declare("site");
+        const binding = this.declare("site", 1);
         this.sites.append(binding);
         let fields = new IdList<FieldValue>();
         const packageInstance = this.tree.addExpression(new TextLiteral(origin.instance));
@@ -422,7 +423,8 @@ export class Link {
         if (position < this.libraryBindings.count()) {
             return this.libraryBindings.at(position);
         }
-        const binding = this.use(wanted, new ImportLink(target.specifier, name));
+        const home = this.links.modules.at(this.links.modules.position(this.id));
+        const binding = this.use(wanted, new ImportLink(home.library(target.specifier), name));
         this.libraryBindings.append(binding);
         return binding;
     }
@@ -436,7 +438,7 @@ export class Link {
         const key = program.external(id).rules.effects.runtime;
         if (key !== null) {
             if (needsAdapter(key)) {
-                const binding = this.declare(program.external(id).name);
+                const binding = this.declare(program.external(id).name, null);
                 this.externals.request(id.position, binding, this.current);
                 return binding;
             }
@@ -453,7 +455,7 @@ export class Link {
             this.externals.add(id.position, imported);
             return imported;
         }
-        const binding = this.declare(name);
+        const binding = this.declare(name, null);
         this.externals.request(id.position, binding, this.current);
         return binding;
     }
@@ -481,7 +483,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("copy");
+        const binding = this.declare("copy", 1);
         this.copies.request(type.position, binding, this.current);
         return binding;
     }
@@ -492,7 +494,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("release");
+        const binding = this.declare("release", 1);
         this.releases.request(type.position, binding, this.current);
         return binding;
     }
@@ -503,7 +505,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("step");
+        const binding = this.declare("step", 1);
         this.steps.request(type.position, binding, this.current);
         return binding;
     }
@@ -514,7 +516,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare(name);
+        const binding = this.declare(name, 1);
         this.views.request(id.position, binding, this.current);
         return binding;
     }
@@ -525,7 +527,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("give");
+        const binding = this.declare("give", 1);
         this.objects.request(type.position, binding, this.current);
         return binding;
     }
@@ -536,7 +538,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare(taking ? "receive" : "give");
+        const binding = this.declare(taking ? "receive" : "give", 1);
         if (taking) {
             this.received.request(type.position, binding, this.current);
         } else {
@@ -551,7 +553,7 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("constant");
+        const binding = this.declare("constant", 1);
         this.values.request(id.position, binding, this.current);
         return binding;
     }

@@ -724,7 +724,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         if (error !== null && !boxed) {
             name = frame.homes.name(error);
         } else if (boxed || guarded || bypass !== null) {
-            name = frame.link.tree.bindings.add(new Binding("caught"));
+            name = frame.link.tree.bindings.add(new Binding("caught", 1));
         }
         frame.enter();
         if (bypass !== null && name !== null) {
@@ -820,7 +820,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (end.count() === 0) {
         frame.effect(offer);
     } else {
-        const resumed = frame.link.tree.bindings.add(new Binding("resumed"));
+        const resumed = frame.link.tree.bindings.add(new Binding("resumed", 1));
         const no = frame.link.tree.addExpression(new TruthLiteral(false));
         frame.statement(new Variable(resumed, no));
         const flag = reference(frame.link.tree, resumed);

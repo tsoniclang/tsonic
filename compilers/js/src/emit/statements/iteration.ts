@@ -360,7 +360,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         complete(frame, source, loop.deliver.point);
     } else if (is<Elements>(protocol)) {
         const native = protocol.index;
-        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
+        const binding =
+            native === null ? frame.link.tree.bindings.add(new Binding("index", 1)) : frame.homes.name(native);
         index = new Variable(binding, integer(frame.link.tree, 0));
         const i = reference(frame.link.tree, binding);
         const count = countOf(frame, source, type, sequence);
@@ -384,7 +385,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         iterator = frame.homes.name(loop.item);
         complete(frame, source, loop.deliver.point);
     } else {
-        iterator = frame.link.tree.bindings.add(new Binding("item"));
+        iterator = frame.link.tree.bindings.add(new Binding("item", 1));
         let value = reference(frame.link.tree, iterator);
         if (is<Scalars>(protocol)) {
             let args = new IdList<Expression>();

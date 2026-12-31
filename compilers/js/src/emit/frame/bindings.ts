@@ -18,8 +18,8 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-function allocate(link: mut<Link>, wanted: string | null, fixed: boolean): Id<Native> {
-    const id = link.tree.bindings.add(new Native(wanted));
+function allocate(link: mut<Link>, binding: Native, fixed: boolean): Id<Native> {
+    const id = link.tree.bindings.add(binding);
     if (fixed) {
         link.tree.settle(id);
     }
@@ -131,14 +131,15 @@ export class Homes {
             ) {
                 base = link.tree.addExpression(keywordThis);
             } else {
-                const name = allocate(link, row.name, boxed || fixed);
+                const native = new Native(row.name ?? row.suggestion, row.name === null ? row.firstSuffix : null);
+                const name = allocate(link, native, boxed || fixed);
                 names.replace(i, name.position + 1);
                 if (row.name === null && !boxed) {
                     free.replace(i, 1);
                 }
                 base = reference(link.tree, name);
                 if (keyed) {
-                    const keyName = allocate(link, "key", fixed);
+                    const keyName = allocate(link, new Native("key", 1), fixed);
                     keyNames.replace(i, keyName.position + 1);
                     key = reference(link.tree, keyName);
                 }

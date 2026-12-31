@@ -52,7 +52,7 @@ export function closure(
         if (owns(source, body)) {
             const type = source.program.closure(target).type;
             if (source.program.callableOnce(type)) {
-                pending = frame.link.tree.bindings.add(new Native("pending"));
+                pending = frame.link.tree.bindings.add(new Native("pending", 1));
                 const live = frame.link.tree.addExpression(new TruthLiteral(true));
                 frame.statement(new Variable(pending, live));
             }
@@ -90,7 +90,7 @@ function home(frame: mut<Frame>, source: Source, binding: Binding, value: Stored
     if (!binding.mutable) {
         return value;
     }
-    const id = frame.link.tree.bindings.add(new Native(binding.name));
+    const id = frame.link.tree.bindings.add(new Native(binding.name ?? binding.suggestion, binding.firstSuffix));
     frame.statement(new Variable(id, value.value));
     return new Stored(reference(frame.link.tree, id), null);
 }
@@ -121,7 +121,7 @@ function endAction(
     const type = source.program.closure(target).type;
     let inputs = new IdList<Native>();
     if (source.layout.releasing.group(type) !== null) {
-        inputs.append(frame.link.tree.bindings.add(new Native("work")));
+        inputs.append(frame.link.tree.bindings.add(new Native("work", 1)));
     }
     const work = inputs.count() === 0 ? null : reference(frame.link.tree, inputs.at(0));
     const executor = endParameter(frame.link, inputs, source.layout.selection.facts.needsExecutorRelease(type));

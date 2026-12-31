@@ -2,11 +2,11 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Assign, Element, type Expression } from "../../tree/expression.js";
+import { Assign, Element, type Expression, Reference } from "../../tree/expression.js";
 import {
     Variable,
     Caught,
@@ -41,7 +41,7 @@ export class FaultSite implements ImplicitlyCopyable {
 
 // try { … } catch (error) { throw errorFrom(error); }
 export function receipt(link: mut<Link>, body: Block): Protect {
-    const caught = link.tree.bindings.add(new Binding("error"));
+    const caught = link.tree.bindings.add(new Binding("error", 1));
     const thrown = reference(link.tree, caught);
     const error = link.nativeError(thrown);
     let handler = new IdList<Statement>();
@@ -149,14 +149,14 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const binding = this.link.tree.bindings.add(new Binding("pending"));
+        const binding = this.link.tree.bindings.add(new Binding("pending", 1));
         this.selectors.insert(body.position, 0, binding.position);
         this.pending.append(binding);
         return binding;
     }
 
     guard(this: mut<Frame>, guard: Guard, initial: boolean | null): void {
-        const id = this.link.tree.bindings.add(new Binding("live"));
+        const id = this.link.tree.bindings.add(new Binding("live", 1));
         this.guards.insert(guard.scope.position, guard.position, rowCount(this.flags));
         appendRow(this.flags, new LiveFlag(id, initial));
     }
@@ -194,7 +194,11 @@ export class Frame {
     }
 
     name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
-        const binding = this.link.tree.bindings.add(new Binding(wanted));
+        const row = this.link.tree.expressions.at(value);
+        const saved = is<Reference>(row)
+            ? new Binding(this.link.tree.bindings.at(row.binding).wanted, 2)
+            : new Binding(wanted ?? "value", 1);
+        const binding = this.link.tree.bindings.add(saved);
         this.link.tree.settle(binding);
         this.append(new Constant(binding, value));
         return reference(this.link.tree, binding);
@@ -260,7 +264,7 @@ export class Frame {
     keys(this: mut<Frame>): ExpressionId {
         let known = this.keyArray;
         if (known === null) {
-            known = this.link.tree.bindings.add(new Binding("keys"));
+            known = this.link.tree.bindings.add(new Binding("keys", 1));
             this.keyArray = known;
             this.link.tree.settle(known);
         }

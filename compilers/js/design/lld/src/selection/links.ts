@@ -7,6 +7,7 @@ import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
 import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "@platform/core";
 import type { FunctionLinks } from "./library.js";
+import type { Layout } from "../layout/layout.js";
 import type { OutputModules } from "./modules.js";
 
 export class ImportLink implements ImplicitlyCopyable {
@@ -44,6 +45,7 @@ export class Links {
         program: Program,
         publications: List<Entry>,
         request: JavaScriptRequest,
+        layout: Layout,
         modules: owned<OutputModules>,
         functions: owned<FunctionLinks>,
     ) {

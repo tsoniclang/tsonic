@@ -7,6 +7,11 @@ import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type borrow, type uint32 } from "@platform/core";
 
+/** [lld] Escape URL delimiters once when linking a logical output path. Keep the disk spelling in the manifest. */
+export function urlPath(path: string): string {
+    design();
+}
+
 export class OutputModule {
     readonly module: ModuleId;
     readonly stem: string;
@@ -32,7 +37,7 @@ export class OutputModule {
     }
 }
 
-/** [lld] Group selected definitions by the shared logical path of their declaring module, preserving every hostNumber beside the ordinary closed instances. Lexical closures belong to their creation sites. */
+/** [lld] Group selected definitions by the shared logical path of their declaring module, reserving the output root names consistently across packages and preserving every hostNumber beside the ordinary closed instances. Lexical closures belong to their creation sites. */
 export class OutputModules {
     constructor(program: Program, selection: Selection) {
         design();

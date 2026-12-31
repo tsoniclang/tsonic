@@ -184,7 +184,7 @@ function root(
     }
     types.definitions(d);
     // NodeNext resolves .mjs to .d.mts and the .js reference below to .d.ts.
-    const target = concat(concat(' from "./', module.stem), '.js";\n');
+    const target = concat(concat(' from "', module.relative(concat(module.stem, ".js"))), '";\n');
     const forward = concat("export *", target);
     return hasDefault ? concat(forward, concat("export { default }", target)) : forward;
 }

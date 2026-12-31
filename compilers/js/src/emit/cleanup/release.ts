@@ -108,7 +108,7 @@ export function endAction(link: mut<Link>, types: Closed, type: TypeId): Express
     if (!types.layout.releasing.has(type) || !types.layout.selection.facts.needsExecutorRelease(type)) {
         return releaser(link, types.program, types.layout, type);
     }
-    const binding = link.tree.bindings.add(new Binding("item"));
+    const binding = link.tree.bindings.add(new Binding("item", 1));
     let parameters = new IdList<Binding>();
     parameters.append(binding);
     const value = reference(link.tree, binding);

@@ -86,7 +86,7 @@ export function protectedWork(
         }
         return;
     }
-    const error = frame.link.tree.bindings.add(new Binding("error"));
+    const error = frame.link.tree.bindings.add(new Binding("error", 1));
     frame.enter();
     if (is<Departure>(failure)) {
         enterCleanup(frame, source, failure, install);
@@ -224,7 +224,7 @@ function bypass(frame: mut<Frame>, arrival: Arrival): void {
         const handler = frame.handlers.at(i - 1);
         let flag = frame.bypasses.lookup(handler, 0);
         if (flag === null) {
-            const binding = frame.link.tree.bindings.add(new Binding("leaving"));
+            const binding = frame.link.tree.bindings.add(new Binding("leaving", 1));
             flag = binding.position;
             frame.bypasses.insert(handler, 0, binding.position);
         }

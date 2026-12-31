@@ -168,9 +168,9 @@ export class PublicTypes {
             d.out.text(this.local(d.prefix, alias.name));
         } else if (memberName(alias.name)) {
             const home = this.modules.at(this.modules.position(alias.root));
-            d.out.text('import("./');
-            d.out.text(home.stem);
-            d.out.text('.js").');
+            d.out.text('import("');
+            d.out.text(this.modules.at(this.modules.position(this.root)).relative(concat(home.stem, ".js")));
+            d.out.text('").');
             d.out.text(alias.name);
         } else {
             this.unnamed(d, type);
@@ -472,7 +472,9 @@ export class PublicTypes {
             d.brands.text(" }");
             d.brands.line();
         }
-        d.out.text('import("./handles.js").');
+        d.out.text('import("');
+        d.out.text(this.modules.at(this.modules.position(this.root)).relative("handles.js"));
+        d.out.text('").');
         d.out.text(local);
     }
 

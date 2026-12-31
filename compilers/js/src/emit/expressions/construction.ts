@@ -119,7 +119,7 @@ export function appendRange(
         // The old list remains unchanged while the suffix is constructed.
         let prefix = frame.prefix;
         if (prefix === null) {
-            prefix = frame.link.tree.bindings.add(new Binding("prefix"));
+            prefix = frame.link.tree.bindings.add(new Binding("prefix", 1));
             frame.prefix = prefix;
             frame.prefixType = from;
         }

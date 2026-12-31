@@ -32,15 +32,15 @@ import { Binding } from "../../tree/binding.js";
 import { Assign } from "../../tree/expression.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 
-function variable(frame: mut<Frame>): ExpressionId {
-    const id = frame.link.tree.bindings.add(new Binding(null));
+function variable(frame: mut<Frame>, role: string): ExpressionId {
+    const id = frame.link.tree.bindings.add(new Binding(role, 1));
     frame.statement(new Variable(id, null));
     return reference(frame.link.tree, id);
 }
 
 export function temporary(frame: mut<Frame>, keyed: boolean): Stored {
-    const base = variable(frame);
-    return new Stored(base, keyed ? variable(frame) : null);
+    const base = variable(frame, "result");
+    return new Stored(base, keyed ? variable(frame, "key") : null);
 }
 
 export function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {

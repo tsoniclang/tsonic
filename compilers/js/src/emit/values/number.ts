@@ -221,8 +221,8 @@ function divide(
     site: FaultSite | null,
 ): ExpressionId {
     const domain = operation.domain;
-    const left = frame.keep(first, null);
-    const right = frame.keep(second, null);
+    const left = frame.keep(first, "left");
+    const right = frame.keep(second, "right");
     divisor(frame, domain, right, site);
     const value = binary(frame.link.tree, symbol(operation.operator), left, right);
     // The remainder of a negative number can be -0. Everything else is an integer of the type.
@@ -263,8 +263,8 @@ function shifted(
     site: FaultSite | null,
 ): ExpressionId {
     const domain = operation.domain;
-    const left = frame.keep(first, null);
-    const right = frame.keep(second, null);
+    const left = frame.keep(first, "left");
+    const right = frame.keep(second, "right");
     count(frame, domain, right, site);
     const large = wide(domain);
     const amount = large ? intrinsic1(frame.link.tree, intrinsicBigInt, right) : right;
@@ -435,7 +435,7 @@ function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, sit
         if (site === null) {
             return exact;
         }
-        const kept = frame.keep(exact, null);
+        const kept = frame.keep(exact, "exact");
         const wrapped = wrap(frame.link.tree, to, kept);
         const differs = binary(frame.link.tree, operatorNotEqual, kept, wrapped);
         frame.fault(differs, runtimeConversion, site);
@@ -444,7 +444,7 @@ function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, sit
     if (site === null) {
         return intrinsic1(frame.link.tree, intrinsicBigInt, whole);
     }
-    const kept = frame.keep(whole, null);
+    const kept = frame.keep(whole, "whole");
     const magnitude = signed(to) ? width(to) - 1 : width(to);
     const lower = signed(to) ? power(frame.link.tree, magnitude, true) : integer(frame.link.tree, 0);
     const upper = power(frame.link.tree, magnitude, false);

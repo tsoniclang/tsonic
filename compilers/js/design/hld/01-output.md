@@ -264,7 +264,9 @@ names and passing conventions. For library declarations see [TypeScript callers]
 **Output modules.** A module becomes a file if a selected export belongs to it or if it defines a function or a module constant that is needed. Use the shared package and logical source path with the JavaScript extension.
 For example, `shop/orders/lines.ts` produces `shop/orders/lines.mjs`. Keep classes
 and their methods with the defining source. Erased types add no runtime declarations.
-Keep `start.mjs` and `runtime/` at the output root. Form relative module URLs from
+Keep `start.mjs` and `runtime/` at the output root. Reserve these and the manifest and
+handle names before assigning package directories. If a package collides, rename
+its first component consistently for all its files. Form relative module URLs from
 the importing directory, including re-exports and links to runtime and native files.
 Leave bare package names and absolute URLs unchanged. The manifest records paths
 relative to the output root. Neither physical source paths nor module numbers name files.

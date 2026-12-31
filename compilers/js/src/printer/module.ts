@@ -115,6 +115,7 @@ export function printModule(tree: Tree): PrintedModule {
     for (let position: uint32 = 0; position < count; position += 1) {
         declareItem(code, tree.items.row(position));
     }
+    code.assign(0);
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
         if (position !== 0 && is<FunctionItem | ClassItem>(item)) {

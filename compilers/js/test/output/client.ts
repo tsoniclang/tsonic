@@ -261,7 +261,7 @@ export function takeBlock(builder: mut<Builder>): uint32 {
 }
 
 export function nameBinding(builder: mut<Builder>, wanted: string | null): uint32 {
-    return builder.tree.bindings.add(new Binding(wanted)).position;
+    return builder.tree.bindings.add(new Binding(wanted ?? "value", wanted === null ? 1 : null)).position;
 }
 export function newLabel(builder: mut<Builder>): uint32 {
     return builder.tree.labels.add(new Label()).position;

@@ -3,11 +3,11 @@ import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
 import { type Binding } from "../tree/binding.js";
 import { intrinsicRoot } from "../tree/intrinsic.js";
 import type { Rows } from "../tree/rows.js";
-import { bindingName } from "./words.js";
+import { bindingName, memberName } from "./words.js";
 
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
 export class Names {
@@ -15,6 +15,7 @@ export class Names {
     // By word: is the name taken, and the next number to add to it.
     private taken: Uint32Vector;
     private next: Uint32Vector;
+    private counts: Uint32Vector;
     // By binding: its word plus one, or zero outside its scope.
     private given: Uint32Vector;
     private open: IdList<Binding>;
@@ -25,6 +26,7 @@ export class Names {
         this.words = new TextIndex(0xffff_ffff);
         this.taken = new Uint32Vector(0xffff_ffff);
         this.next = new Uint32Vector(0xffff_ffff);
+        this.counts = new Uint32Vector(0xffff_ffff);
         this.given = zeros(bindings);
         this.open = new IdList<Binding>();
         this.bases = new Uint32Vector(0xffff_ffff);
@@ -52,31 +54,71 @@ export class Names {
         if (word === this.taken.count()) {
             this.taken.append(0);
             this.next.append(1);
+            this.counts.append(0);
         }
         return word;
     }
 
-    give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
-        const wanted = bindings.at(id).wanted;
-        const valid = wanted !== null && bindingName(wanted) ? wanted : null;
-        const plain = valid === null ? "$" : valid;
-        const stem = valid === null ? "$" : concat(valid, "_");
-        const base = this.word(plain);
-        let number = this.next.at(base);
-        this.bases.append(base);
-        this.numbers.append(number);
-        let word = base;
-        if (valid === null || intrinsicRoot(plain) || this.taken.at(base) !== 0) {
-            word = this.word(concat(stem, decimal(number)));
-            while (this.taken.at(word) !== 0) {
-                number += 1;
-                word = this.word(concat(stem, decimal(number)));
-            }
-            this.next.replace(base, number + 1);
-        }
+    add(this: mut<Names>, id: Id<Binding>): void {
+        this.open.append(id);
+    }
+
+    private reserve(this: mut<Names>, id: Id<Binding>, word: uint32): void {
         this.taken.replace(word, 1);
         this.given.replace(id.position, word + 1);
-        this.open.append(id);
+    }
+
+    // Reserve the whole group before allocating suffixes. In particular an earlier save
+    // cannot take a later declaration's name, including an authored name ending in _2.
+    assign(this: mut<Names>, mark: uint32, bindings: Rows<Binding>): void {
+        const end = this.open.count();
+        for (let i = mark; i < end; i += 1) {
+            const id = this.open.at(i);
+            const row = bindings.at(id);
+            const wanted = memberName(row.wanted) ? row.wanted : "value";
+            const base = this.word(wanted);
+            this.bases.append(base);
+            this.numbers.append(this.next.at(base));
+            this.counts.replace(base, this.counts.at(base) + 1);
+            if (
+                row.firstSuffix === null &&
+                this.taken.at(base) === 0 &&
+                bindingName(wanted) &&
+                !intrinsicRoot(wanted)
+            ) {
+                this.reserve(id, base);
+            }
+        }
+        for (let i = mark; i < end; i += 1) {
+            const base = this.bases.at(i);
+            if (this.counts.at(base) === 1 && this.taken.at(base) === 0) {
+                const wanted = this.words.key(base);
+                if (bindingName(wanted) && !intrinsicRoot(wanted)) {
+                    this.reserve(this.open.at(i), base);
+                }
+            }
+            this.counts.replace(base, 0);
+        }
+        for (let i = mark; i < end; i += 1) {
+            const id = this.open.at(i);
+            if (this.given.at(id.position) !== 0) {
+                continue;
+            }
+            const base = this.bases.at(i);
+            const wanted = this.words.key(base);
+            const first: uint32 = bindings.at(id).firstSuffix ?? 2;
+            let number = this.next.at(base);
+            if (number < first) {
+                number = first;
+            }
+            let word = this.word(numberedName(wanted, number));
+            while (this.taken.at(word) !== 0) {
+                number += 1;
+                word = this.word(numberedName(wanted, number));
+            }
+            this.next.replace(base, number + 1);
+            this.reserve(id, word);
+        }
     }
 
     of(id: Id<Binding>): string {

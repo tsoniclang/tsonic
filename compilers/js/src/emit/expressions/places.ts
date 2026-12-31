@@ -60,13 +60,13 @@ export function takes(frame: Frame, use: Use, what: uint32): boolean {
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
     const field = selected.field;
     if (field !== null) {
-        const base = frame.keep(field.base, null);
+        const base = frame.keep(field.base, "base");
         return new Address(base, null, field.known, field.companion);
     }
     const key = selected.key;
     if (key !== null) {
-        const base = frame.keep(selected.value, null);
-        const index = frame.keep(key, null);
+        const base = frame.keep(selected.value, "base");
+        const index = frame.keep(key, "index");
         return new Address(base, index, null, null);
     }
     const place: borrow<Location | null> = use.place;
@@ -151,7 +151,7 @@ export function represented(frame: mut<Frame>, source: Source, from: TypeId, tar
     if (value.key !== null || from.same(target) || source.program.types.kind(from).same(kindNever)) {
         return value;
     }
-    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, null) : value.value;
+    const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, "value") : value.value;
     return new Stored(widen(frame.link.tree, source, from, target, input), null);
 }
 

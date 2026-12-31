@@ -290,11 +290,11 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ArmValue>(part)) {
         if (source.layout.shapes.encloses(type, part.type)) {
             const nullable = source.layout.shapes.nullable(part.type);
-            const input = nullable ? frame.keep(value, null) : value;
+            const input = nullable ? frame.keep(value, "value") : value;
             value = untagged(frame.link.tree, input, nullable);
         }
     } else if (is<Element<Use>>(part)) {
-        value = frame.keep(value, null);
+        value = frame.keep(value, "value");
         const given = writeUse(frame, source, part.selector);
         let index = load(frame, given);
         bounds(frame, source, part.bounds, value);
@@ -315,7 +315,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const raw = writeUse(frame, source, node.value);
     const input = testInput(frame, source, node.value, raw);
-    const value = frame.keep(input.value, null);
+    const value = frame.keep(input.value, "input");
     const union = is<UnionShape>(source.layout.shapes.at(type));
     let result: ExpressionId | null = null;
     // A generic test can name a type excluded from the closed view. Only
@@ -360,7 +360,7 @@ export function writeCast(
             result = new Stored(convert(frame, numeric, input.value, null), null);
         } else {
             const outside = explicitWork(frame, source, check, failed);
-            const raw = outside ? frame.keep(input.value, null) : input.value;
+            const raw = outside ? frame.keep(input.value, "input") : input.value;
             frame.enter();
             const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
             result = protectedOperation(frame, source, check, new Stored(value, null), false);
@@ -411,8 +411,8 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
                 const outside = explicitWork(frame, source, check, failed);
-                const a = outside ? frame.keep(args.at(0), null) : args.at(0);
-                const b = outside ? frame.keep(args.at(1), null) : args.at(1);
+                const a = outside ? frame.keep(args.at(0), "left") : args.at(0);
+                const b = outside ? frame.keep(args.at(1), "right") : args.at(1);
                 frame.enter();
                 const site = new FaultSite(operation.operation.operator.label, check.site);
                 const raw = arithmetic(frame, operation.operation, a, b, site);
@@ -421,7 +421,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         }
         height += 1;
         if (height === 100) {
-            value = frame.keep(value, null);
+            value = frame.keep(value, "value");
             height = 0;
         }
         left = completedValue(frame, source, operation.compute, new Stored(value, null));
@@ -700,7 +700,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     frame.effect(admit);
     const body = frame.leave();
     const attempt = frame.link.tree.block(body);
-    const error = frame.link.tree.bindings.add(new Binding("error"));
+    const error = frame.link.tree.bindings.add(new Binding("error", 1));
     frame.enter();
     const reporter = reference(frame.link.tree, notify);
     const failure = reference(frame.link.tree, error);
@@ -819,7 +819,7 @@ function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use)
     const value = writeWhole(frame, source, right);
     const statements = frame.leave();
     let pair = new IdList<Expression>();
-    pair.append(statements.count() === 0 ? left : frame.keep(left, null));
+    pair.append(statements.count() === 0 ? left : frame.keep(left, "left"));
     for (let i: uint32 = 0; i < statements.count(); i += 1) {
         frame.include(statements.at(i));
     }

@@ -84,7 +84,9 @@ function parameter(
     const base = frame.homes.name(id);
     const row = source.body.binding(id);
     if (cell(source.program.types, row)) {
-        const incoming = frame.link.tree.bindings.add(new Binding(row.name));
+        const incoming = frame.link.tree.bindings.add(
+            new Binding(row.name ?? row.suggestion, row.name === null ? row.firstSuffix : null),
+        );
         inputs.append(incoming);
         inputNote(frame.link.tree, source, index, incoming);
         let values = new IdList<Expression>();
@@ -114,7 +116,7 @@ function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
     }
     const result = signature.result;
     if (replaceable(source.program.types, result.type, result.mode.local())) {
-        const keys = frame.link.tree.bindings.add(new Binding("key_out"));
+        const keys = frame.link.tree.bindings.add(new Binding("key_out", 1));
         frame.outputKey = keys;
         inputs.append(keys);
     }

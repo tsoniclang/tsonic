@@ -62,7 +62,7 @@ export function capture(frame: mut<Frame>, guard: Guard): void {
     if (loopEnds(frame.limits, guard)) {
         return;
     }
-    const id = frame.link.tree.bindings.add(new Binding("wasLive"));
+    const id = frame.link.tree.bindings.add(new Binding("wasLive", 1));
     const value = flag(frame, guard);
     frame.statement(new Constant(id, value));
     const top = rowCount(frame.samples) - 1;
