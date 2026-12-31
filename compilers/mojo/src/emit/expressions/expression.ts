@@ -132,7 +132,7 @@ import { followed, movedOut } from "../slots/moved.js";
 import { checkAt } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
-import { armOut, copiedArm } from "../values/arm.js";
+import { armOut, copyLoan } from "../values/arm.js";
 import { constructed } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
@@ -560,7 +560,7 @@ function writeCoalesce(
         inner = widen(frame, type, target, transfer, inner);
         const lent = loanForm(reading.program, target, false);
         if (hasFallback && !transfer && node.fallback.mode.owned() && !lent.same(loanValue)) {
-            inner = copiedArm(frame.link, target, lent, inner);
+            inner = copyLoan(frame, target, lent, inner);
         }
     } else if (hasFallback && !transfer && node.fallback.mode.owned()) {
         inner = copiedRead(reading, frame, type, inner, readLeft);

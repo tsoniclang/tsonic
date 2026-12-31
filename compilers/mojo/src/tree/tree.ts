@@ -143,10 +143,18 @@ export class Tree {
         return this.forms.at(new Id<NativeForm>(id.position));
     }
     addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
+        return this.insert(move(row), false);
+    }
+
+    addSpan(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
+        return this.insert(move(row), true);
+    }
+
+    private insert(this: mut<Tree>, row: owned<Expression>, projectedSpan: boolean): Id<Expression> {
         const literal =
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
-        let span = false;
+        let span = projectedSpan;
         let followed = is<Reference>(row) || is<Receiver>(row);
         let lent = false;
         let projection: Load | null = null;

@@ -1,3 +1,4 @@
+/** [lld] Convert an optional owner to an optional span by testing for presence before lending the bytes. The reverse conversion constructs a String only on the present branch. Keep a nontrivial operand in a single save. */
 /** [lld] Use the source union for inspecting a tag and the destination union for constructing one. A raw carrier can only be reused under identical encodings. */
 import { design } from "../../../design.js";
 import { type mut } from "@platform/core";
@@ -11,6 +12,9 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     design();
 }
 
+export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    design();
+}
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }
@@ -50,6 +54,9 @@ export function maybeValue(
 }
 
 /** [lld] Convert an owner to its native read representation once. An indirect optional lends the present payload. A tagged owner lends its fields. An arm already represented by value needs no operation. */
+export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    design();
+}
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }

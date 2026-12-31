@@ -1,3 +1,4 @@
+/** [lld] Project a text arm as a span under a read loan. No pointer load is needed. */
 /** [lld] Read a view by the exact loan type of its active Variant alternative. Dereference a pointer once and leave a self-contained loan intact. */
 /** [lld] A whole union and its lent conversion select the same boxed arm through the native pointer or scheduled box chosen for this union. */
 /** [lld]

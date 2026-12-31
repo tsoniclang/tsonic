@@ -213,15 +213,17 @@ export function argumentValue(
     given: ExpressionId,
 ): ExpressionId {
     const input = rowAt(call.inputs, position);
-    const value =
-        frame.link.tree.form(given).textSpan && !receivesSpan(frame, call, position)
-            ? copiedRead(reading, frame, deliveredType(reading, input), given, false)
-            : given;
     const formal = formalInput(reading, call, position);
+    const actual = deliveredType(reading, input);
+    const widening =
+        formal !== null && formal.lent && !actual.same(formal.type) && !takesWhole(frame, call, position, formal.type);
+    const value =
+        frame.link.tree.form(given).textSpan && !widening && !receivesSpan(frame, call, position)
+            ? copiedRead(reading, frame, actual, given, false)
+            : given;
     if (formal === null) {
         return callInput(reading, frame, call, input, value);
     }
-    const actual = deliveredType(reading, input);
     if (formal.lent && takesWhole(frame, call, position, formal.type)) {
         const payload =
             !actual.same(formal.type) && readsOriginal(reading, frame, input)

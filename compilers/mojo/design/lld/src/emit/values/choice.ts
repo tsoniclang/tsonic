@@ -1,3 +1,4 @@
+/** [lld] The read type of a text arm is StringSpan at its own origin. The selector uses the same type. A projection keeps the span form. */
 /** [lld] Inspect the tag in the source union, then build the chosen arm using the destination union's own representation. */
 /** [lld] Use one Variant for a read, containing one alternative per source arm. Pointer alternatives retain their own origins. Scalar collisions use the same wrapper as the owner. A test and its projection must use exactly the same native type. */
 /** [lld] An owned Optional promoted to a wider choice must be consumed on both paths. In the absent branch explicitly end the empty Optional before returning the absence arm. Only the present branch extracts its payload. */

@@ -1,3 +1,4 @@
+/** [lld] Read-only arm conversion accepts the span directly. Materialize an owned String only for the consumption of the text itself. */
 /** [lld] At a direct text input use the same binding and receiver offset as the declaration. Forward a span unchanged through compatible inputs. Form a String only for a full text boundary. */
 /** [lld] Specialize an independent method in the same owner-then-method order as its formals. Offset a method index by the original owner arity before looking up its projected position. */
 /** [lld] Specialize the selected routine using precisely the parameter positions on its definition, including owner positions for a free method. Keep each open argument at its original index before projecting the list. */

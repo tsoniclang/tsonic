@@ -1,3 +1,4 @@
+/** [lld] The loan of a stored text arm is a span of its bytes. The loan of a nontext place keeps the pointer convention. */
 /** [lld] Place the representative tag before the matching stored member. Use the same arm correspondence for its name and position. */
 /** [lld]
  * Owns: Closed native sum fields and their read views.

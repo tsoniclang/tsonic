@@ -40,7 +40,7 @@ import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { activeCase, awaitItem, freshPrefix, awaitTask } from "../suspension/resume.js";
 import { frameArgument, valueType } from "../types/typing.js";
-import { lentValue } from "../values/arm.js";
+import { readLoan } from "../values/arm.js";
 import { loanForm } from "../../layout/loan.js";
 import {
     runtimeTakeitem,
@@ -155,7 +155,7 @@ function elementValue(reading: Reading, frame: mut<Frame>, binding: BindingRef, 
         return item;
     }
     const form = loanForm(reading.program, target.type, false);
-    return lentValue(frame.link, target.type, form, item);
+    return readLoan(frame, target.type, form, item);
 }
 
 // Opens the loop of Mojo up to its item, and gives the name that Mojo binds.

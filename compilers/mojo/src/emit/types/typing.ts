@@ -49,6 +49,7 @@ import {
     intrinsicNoneType,
     intrinsicOptional,
     intrinsicPointer,
+    intrinsicStringSpan,
     intrinsicUntracked,
     intrinsicRead,
     intrinsicSpan,
@@ -254,6 +255,9 @@ export function declaredContent(link: mut<Link>, source: TypeId | null, type: Ty
         if (arm === null || actual === null) {
             throw new Error("Missing optional loan substitution");
         }
+        if (spanArm(link, actual)) {
+            return loanType(link, type, false);
+        }
         const inside = declaredContent(link, arm, actual, content);
         return link.typeOf1(intrinsicOptional, inside);
     }
@@ -416,6 +420,10 @@ function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
 }
 
 // The type of a loan everywhere except in an input.
+export function spanArm(link: Link, type: TypeId): boolean {
+    return !link.inDevice() && link.program.types.kind(type).same(kindString);
+}
+
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     // A device pointer targets the projected value. Do not share its type with a loan from the host.
     if (link.inDevice() && link.gpu.forms.lookup(type.position, 0) !== null) {
@@ -443,7 +451,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     }
     const arm = onlyArm(link.program, type);
     if (form.same(loanMaybe) && arm !== null) {
-        const inside = loanType(link, arm, false);
+        const inside = spanArm(link, arm) ? link.typeOf1(intrinsicStringSpan, from) : loanType(link, arm, false);
         return link.typeOf1(intrinsicOptional, inside);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {

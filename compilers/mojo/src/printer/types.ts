@@ -70,8 +70,8 @@ export class TypePrinter {
         } else if (is<InteriorOrigin>(name)) {
             this.intrinsic("type_of");
             this.out.text("(");
-            this.intrinsic("Pointer");
-            this.out.text("(to=self.");
+            this.intrinsic(name.span ? "StringSpan" : "Pointer");
+            this.out.text(name.span ? "(self." : "(to=self.");
             identifier(this.out, name.field);
             const arm = name.arm;
             if (name.scheduled) {

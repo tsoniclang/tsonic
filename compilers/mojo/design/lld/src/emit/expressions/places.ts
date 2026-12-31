@@ -1,5 +1,5 @@
+/** [lld] A widened text read passes on a span. A read of a text arm tests its presence and uses the span directly. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
-/** [lld] An immediate read of text may use its bytes unchanged. A widened read that borrows a String arm needs the address of String storage. Materialize the selected backing from a span or static bytes once before lending the arm. Escaping reads already have their original place. */
 /** [lld] Make an owned String from a text span where the program takes ownership. Copy a native String with its own copy method. */
 /** [lld] Reuse an unchanged place directly if it already supplies the whole union. If a whole union is required and the place supplies a copied arm, construct the owner from that selected copy. Do not construct a read view first. */
 /** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */

@@ -20,6 +20,20 @@ infer them by comparing closed types. Separate incompatible bounds, origins,
 boxes and release paths. Ambiguous arm correspondence requires separate
 definitions.
 
+### Read-only text arms
+
+Carry a read-only text arm as `StringSpan[o]` in a read companion and
+as `Optional[StringSpan[o]]` when absence is the other arm. The origin
+belongs to the bytes. For a field `s` of a stored owner use
+`type_of(StringSpan(self.s)).origin`. The origin of the enclosing
+String can differ. A span passes through a widening unchanged. A String
+or literal lends its bytes there. When constructing a Variant or an
+Optional first bind the span at the chosen origin if the constructor
+would otherwise require two implicit conversions. Preserve the tag,
+evaluate the source once and project the span without a dereference.
+Build a String for a transfer into owned storage. A mutable loan still
+addresses the original String.
+
 ### Names of fields and consuming methods
 
 Allocate a name for each closed arm in the scope of its union. Use the

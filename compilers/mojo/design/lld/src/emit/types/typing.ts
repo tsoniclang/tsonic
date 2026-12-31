@@ -95,6 +95,10 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 /** [lld] Apply the read origin to the view. For a typed union read whose contents borrow mutably, supply its mutable origin as the second required argument. The remaining arm origins default to the first read origin. */
+/** [lld] A borrowed text arm carries the span of its bytes. */
+export function spanArm(link: Link, type: TypeId): boolean {
+    design();
+}
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     design();
 }

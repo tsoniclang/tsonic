@@ -57,7 +57,7 @@ import type { Frame } from "../frame/frame.js";
 import { heldValue, heldAs, holding, exposed } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
-import { copiedArm, lentValue } from "../values/arm.js";
+import { copyLoan, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
@@ -168,12 +168,8 @@ export function originalRead(
         return value;
     }
     let place = value;
-    const native = frame.link.tree.form(value);
-    if ((native.staticText || native.textSpan) && reading.program.types.storageKind(type).same(kindString)) {
-        const text = copiedRead(reading, frame, type, value, false);
-        place = frame.temporary(text, false);
-    } else if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
-        place = lentValue(frame.link, type, loanForm(reading.program, type, false), value);
+    if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
+        place = readLoan(frame, type, loanForm(reading.program, type, false), value);
     }
     return typedInput(frame, type, target, false, place);
 }
@@ -224,7 +220,7 @@ export function copiedRead(
     if (lent && reading.program.types.kind(type).same(kindUnion)) {
         const form = loanForm(reading.program, type, false);
         if (!form.same(loanValue)) {
-            return copiedArm(frame.link, type, form, value);
+            return copyLoan(frame, type, form, value);
         }
     }
     if (plainType(frame.link.program, type)) {
@@ -764,7 +760,7 @@ export function savedOperand(
                 return frame.local(id);
             }
             const form = loanForm(reading.program, source, false);
-            place = lentValue(frame.link, source, form, place);
+            place = readLoan(frame, source, form, place);
         }
         place = typedInput(frame, source, binding.type, false, place);
     }
@@ -940,7 +936,7 @@ export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: 
         return value;
     }
     const form = loanForm(reading.program, source, false);
-    return lentValue(frame.link, source, form, value);
+    return readLoan(frame, source, form, value);
 }
 
 // A later part can fail, and the end of the unfinished object then takes this part by its own name.
@@ -998,7 +994,7 @@ export function presentCompare(
     const none = frame.link.tree.addExpression(absent);
     const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
     const pointer = shown(frame.link.tree, once, "value");
-    const place = load(frame.link.tree, pointer, false);
+    const place = reading.program.types.kind(arm).same(kindString) ? pointer : load(frame.link.tree, pointer, false);
     const same = binary(frame.link.tree, relation(node.relation), place, right);
     return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);
 }

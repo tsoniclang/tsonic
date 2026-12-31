@@ -54,7 +54,7 @@ import { checkedOperation } from "../statements/exits.js";
 import { fixedLayout } from "../types/fixed.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
-import { armOut, copiedArm } from "../values/arm.js";
+import { armOut, copyLoan } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { settleCaptures } from "../values/captures.js";
 import { constantLoan, declaredPlace, constantOperand } from "../values/constant.js";
@@ -207,7 +207,7 @@ export function castValue(
             result = widen(frame, from, expression.type, owned, operand);
             if (shows && reading.program.types.kind(expression.type).same(kindUnion)) {
                 const form = loanForm(reading.program, expression.type, false);
-                result = copiedArm(frame.link, expression.type, form, result);
+                result = copyLoan(frame, expression.type, form, result);
             }
         }
     }

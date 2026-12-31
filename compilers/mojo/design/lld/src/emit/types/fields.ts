@@ -1,3 +1,4 @@
+/** [lld] Keep one origin for every text span as for every pointer. Lend the bytes of the text arm directly. Reconstruct a String only when copying the read view to an owner. */
 /** [lld] A read struct has a single Variant payload. Name the exact origin of each borrowed place in declaration order. The owner lends the active arm once. The read copies only a selected copyable alternative and preserves the owning representation. */
 /** [lld] Use the same owner projection as a direct read when constructing the typed loan of a boxed arm. */
 import { design } from "../../../design.js";

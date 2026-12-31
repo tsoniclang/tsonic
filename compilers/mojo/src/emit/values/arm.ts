@@ -1,3 +1,7 @@
+import { intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { operatorIsNot } from "../../tree/operator.js";
+import { plainInvoke } from "../adapters/view.js";
+import { followed } from "../slots/moved.js";
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
@@ -17,12 +21,22 @@ import { Evaluate } from "../../tree/statement.js";
 import { Choice } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    shown,
+    type ExpressionId,
+    integer,
+    invoke0,
+    invoke1,
+    method0,
+    reference,
+    typeValue,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { armType, valueType } from "../types/typing.js";
+import { loanType, spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -34,9 +48,45 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     return invoke1(link.tree, callee, parts);
 }
 
+// Testing and projecting a text option must evaluate its producer just once.
+function stableOption(
+    frame: mut<Frame>,
+    type: TypeId,
+    form: LoanForm,
+    value: ExpressionId,
+    read: boolean,
+): ExpressionId {
+    if (form.same(loanMaybe) && !followed(frame.link.tree, value)) {
+        const arm = onlyArm(frame.link.program, type);
+        if (arm !== null && spanArm(frame.link, arm)) {
+            return frame.temporary(value, read);
+        }
+    }
+    return value;
+}
+
+function textOption(link: mut<Link>, type: TypeId, value: ExpressionId, read: boolean): ExpressionId {
+    const none = link.tree.addExpression(absent);
+    const there = binary(link.tree, operatorIsNot, value, none);
+    const inside = shown(link.tree, value, "value");
+    const text = plainInvoke(link, read ? intrinsicStringSpan : intrinsicString, inside);
+    const target = read ? loanType(link, type, false) : valueType(link, type);
+    const callee = typeValue(link.tree, target);
+    const some = invoke1(link.tree, callee, text);
+    return link.tree.addExpression(new Choice(there, some, none));
+}
+
 // A loan containing the arm itself needs no conversion. Other loans must supply the stored payload.
+export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    const saved = stableOption(frame, type, form, value, false);
+    return copiedArm(frame.link, type, form, saved);
+}
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, type);
+        if (arm !== null && spanArm(link, arm)) {
+            return textOption(link, type, value, false);
+        }
         return runtimeCall(link, runtimeCopymaybe, value);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {
@@ -179,9 +229,16 @@ export function maybeValue(
     return frame.link.tree.addExpression(new Choice(there, given, missing));
 }
 
+export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    const saved = stableOption(frame, type, form, value, true);
+    return lentValue(frame.link, type, form, saved);
+}
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
         const arm = onlyArm(link.program, type);
+        if (arm !== null && spanArm(link, arm)) {
+            return textOption(link, type, value, true);
+        }
         if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
             throw new Error("Expected an arm whose loan is a pointer");
         }

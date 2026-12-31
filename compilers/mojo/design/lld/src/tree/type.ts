@@ -1,3 +1,4 @@
+/** [lld] Use the origin of the bytes for a StringSpan arm of a read view. A pointer arm uses the origin of the stored place. */
 import type { owned } from "@platform/core";
 /** [lld] The type owns its incoming name and stores it once. */
 /** [lld] Represent a declared type parameter by its binding in a local scope and its qualification by Self inside its owner. */
@@ -130,6 +131,7 @@ export class TraitPair implements ImplicitlyCopyable {
 }
 
 export class InteriorOrigin implements ImplicitlyCopyable {
+    readonly span: boolean;
     readonly field: string;
 
     readonly indirect: boolean;
@@ -137,7 +139,7 @@ export class InteriorOrigin implements ImplicitlyCopyable {
 
     readonly arm: Id<Type> | null;
 
-    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null) {
+    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null, span: boolean) {
         design();
     }
 }

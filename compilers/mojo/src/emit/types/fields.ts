@@ -1,3 +1,7 @@
+import { intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { plainInvoke } from "../adapters/view.js";
+import { intrinsicString } from "../../tree/intrinsic.js";
+
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
@@ -62,7 +66,7 @@ import {
     takeName,
 } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { changesLoans, loanType, loopParameter, readsLoans, valueType } from "./typing.js";
+import { origin, changesLoans, loanType, loopParameter, readsLoans, valueType, spanArm } from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -167,6 +171,9 @@ function leaveFields(link: mut<Link>, type: TypeId): Method {
 // Copying a loan is legal only on the copyable alternatives of the checked view.
 // The loan of one arm with a proven origin, for a union whose arms have different origins.
 function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
+    if (spanArm(link, arm)) {
+        return readField(link, arm, place);
+    }
     const type = loanType(link, arm, false);
     if (!loanForm(link.program, arm, false).whole) {
         const pointer = holding(link, place, heldRead);
@@ -188,6 +195,9 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
         return form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
     }
     const place = readChoice(link, type, self, arm, true);
+    if (spanArm(link, arm)) {
+        return plainInvoke(link, intrinsicString, place);
+    }
     const value = loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
     return plainType(link.program, arm) ? value : method0(link.tree, value, "copy");
 }
@@ -216,7 +226,8 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
         let yes = new IdList<Statement>();
         if (form.wide && !absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
             const name = link.tree.bindings.add(temporary("loan", 1));
-            const pointer = loanType(link, arm, false);
+            const from = origin(link, false);
+            const pointer = spanArm(link, arm) ? link.typeOf1(intrinsicStringSpan, from) : loanType(link, arm, false);
             yes.append(link.tree.addStatement(new Variable(name, pointer, value)));
             value = reference(link.tree, name);
         }
@@ -270,12 +281,12 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             if (!read) {
                 if (native) {
                     const child = choiceArm(link, type, arm);
-                    origins.append(link.plain(new InteriorOrigin("payload", false, false, child)));
+                    origins.append(link.plain(new InteriorOrigin("payload", false, false, child, spanArm(link, arm))));
                 } else {
                     const boxed = link.layout.boxes.has(arm);
                     const scheduled = boxed && scheduledBox(link, type);
                     const name = itemName(link, type, arm);
-                    origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null)));
+                    origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null, spanArm(link, arm))));
                 }
                 if (count === 0 && changes) {
                     origins.append(link.plain(originChange));

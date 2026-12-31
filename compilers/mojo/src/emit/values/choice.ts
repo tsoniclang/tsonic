@@ -1,5 +1,5 @@
 import { loanForm } from "../../layout/loan.js";
-import { intrinsicPointer } from "../../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -29,7 +29,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { plainType } from "../../layout/shape.js";
-import { valueType, loanType } from "../types/typing.js";
+import { valueType, loanType, origin, spanArm } from "../types/typing.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
 
@@ -85,6 +85,10 @@ function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): 
     if (wrappedArm(link.program, union, arm) || absence(link.program, arm)) {
         return choiceArm(link, union, arm);
     }
+    if (!inside && spanArm(link, arm)) {
+        const from = origin(link, false);
+        return link.typeOf1(intrinsicStringSpan, from);
+    }
     if (!inside || loanForm(link.program, arm, false).whole) {
         return loanType(link, arm, false);
     }
@@ -98,9 +102,12 @@ function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): 
             position += 1;
         }
     }
+    const from = link.plain(readOrigin(position));
+    if (spanArm(link, arm)) {
+        return link.typeOf1(intrinsicStringSpan, from);
+    }
     const target = valueType(link, arm);
-    const origin = link.plain(readOrigin(position));
-    return link.typeOf2(intrinsicPointer, target, origin);
+    return link.typeOf2(intrinsicPointer, target, from);
 }
 
 function selector(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId, view: boolean): ExpressionId {
@@ -215,6 +222,9 @@ export function readChoice(
 ): ExpressionId {
     const inside = payload(link, value);
     const type = selector(link, union, arm, value, view);
+    if (view && spanArm(link, arm)) {
+        return link.tree.addSpan(new Subscript(inside, type));
+    }
     const item = link.tree.addExpression(new Subscript(inside, type));
     return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }

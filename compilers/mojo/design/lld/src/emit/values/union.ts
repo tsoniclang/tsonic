@@ -1,3 +1,4 @@
+/** [lld] Supply text bytes at the selected read origin before a constructor widens the arm. Do not request the address of a String from its span. */
 /** [lld] Keep the union identity at every membership test, including a numeric test of a typed owner. Ask the family for its tag. */
 /** [lld] Resolve an abstract pointer field of self to its declared read pointer before the enclosing optional or union constructor. Use the original pointer and its selected lifetime, with no cast or copy of the payload. */
 /** [lld]

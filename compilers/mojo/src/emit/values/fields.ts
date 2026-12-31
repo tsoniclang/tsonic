@@ -1,3 +1,5 @@
+import { plainInvoke } from "../adapters/view.js";
+
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -6,7 +8,7 @@ import { loanForm } from "../../layout/loan.js";
 import { absence, tagged } from "../../layout/union.js";
 import { concat } from "../../platform/format.js";
 import { type Expression, Load } from "../../tree/expression.js";
-import { intrinsicPointer } from "../../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 import {
@@ -21,7 +23,7 @@ import {
     shown,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { armType, valueType } from "../types/typing.js";
+import { armType, valueType, spanArm } from "../types/typing.js";
 
 // Lowering §30.1. A field and its consuming method use the same arm name.
 
@@ -70,6 +72,9 @@ export function fieldValue(link: mut<Link>, union: TypeId, value: ExpressionId, 
 
 // A projected place needs a pointer only when the arm does not carry the whole read by itself.
 export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
+    if (spanArm(link, arm)) {
+        return plainInvoke(link, intrinsicStringSpan, place);
+    }
     if (loanForm(link.program, arm, false).whole) {
         return place;
     }

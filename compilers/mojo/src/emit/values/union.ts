@@ -1,3 +1,5 @@
+import { intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { plainInvoke } from "../adapters/view.js";
 import { convertView } from "./view.js";
 import { Choice, Member, Receiver } from "../../tree/expression.js";
 import { temporary } from "../../tree/binding.js";
@@ -48,7 +50,7 @@ import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
 import { armPlace, UnionBase } from "./unions.js";
 import { hasArm, nativeChoice, recordChoice, testChoice, makeChoice, readChoice, makeRead } from "./choice.js";
-import { loanType, valueType } from "../types/typing.js";
+import { origin, spanArm, loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(
@@ -326,7 +328,15 @@ export function typedInput(
         return convertRead(frame, source, source, target, value);
     }
     let arm = value;
-    if (!loanForm(frame.link.program, source, false).whole) {
+    if (spanArm(frame.link, source)) {
+        const from = origin(frame.link, false);
+        const form = frame.link.typeOf1(intrinsicStringSpan, from);
+        const name = frame.link.tree.bindings.add(temporary("text", 1));
+        const span = frame.link.tree.form(value).textSpan ? value : plainInvoke(frame.link, intrinsicStringSpan, value);
+        frame.statement(new Variable(name, form, span));
+        frame.link.tree.markText(name, true);
+        arm = reference(frame.link.tree, name);
+    } else if (!loanForm(frame.link.program, source, false).whole) {
         arm = holding(frame.link, value, heldRead);
         const pointer = frame.link.tree.expressions.at(arm);
         if (into || (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value)))) {

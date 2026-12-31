@@ -325,6 +325,11 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
     assert.match(code, /def link\(word: String\)/);
     assert.match(code, /relay\("LParen"\)/);
     assert.match(code, /relay\(message\.text\)/);
+    assert.match(code, /Optional\[StringSpan\[/);
+    assert.match(code, /Variant\[[^\n]*StringSpan\[/);
+    const body = code.match(/def widen\([^\n]+(?:\n +[^\n]+)+/);
+    assert.ok(body);
+    assert.doesNotMatch(body[0], /\bString\(/);
     assert.equal(runOutput(files, "span-input"), "");
 });
 
