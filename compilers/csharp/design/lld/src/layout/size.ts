@@ -20,6 +20,15 @@ function joinNullable(
 }
 
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
+/** [lld] Combine direct inline field and arm dependencies with selected CLR type arguments. An argument and its owner in the same strongly connected component would require loading the constructed type through its own layout. Mark that application for a concrete declaration. Do not follow separated payloads or identity handles. */
+export function circularApplications(
+    shapes: Shapes,
+    products: TypeId[],
+    candidates: Map<uint32, Product>,
+): Set<uint32> {
+    design();
+}
+
 export class ShapeTable {
     /** [lld] One stem per closed type, shared by its whole end and pending action. */
     endNames: Map<uint32, string>;

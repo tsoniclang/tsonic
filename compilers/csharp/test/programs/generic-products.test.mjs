@@ -712,11 +712,13 @@ class Child {
 export function main(): void {
     const root = new Root();
     const number = new Key<uint32>(7);
+    const flag = new Key<boolean>(9);
     const child = new Child();
-    if (root.id.index + number.index + child.root.id.index !== 15) throw new Error("declaration ordering");
+    if (root.id.index + number.index + child.root.id.index + flag.index !== 24) throw new Error("declaration ordering");
 }`);
     assert.match(code, /struct Key<T>/);
-    assert.match(code, /Key<Child>/);
+    assert.doesNotMatch(code, /Key<Child>/);
+    assert.match(code, /Key<bool>/);
     assert.match(code, /Key<uint>/);
     assert.doesNotMatch(code, /Cell<Root>/);
 });

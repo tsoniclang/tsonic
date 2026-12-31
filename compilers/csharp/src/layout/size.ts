@@ -1,3 +1,5 @@
+import { Graph } from "@base/order/graph";
+import { Circles } from "@base/order/circles";
 import type { Product } from "./products.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
@@ -188,6 +190,53 @@ function joinNullable(
 // A selection owns exactly one table for its checked program. The
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
+// The CLR also loads the actuals of a generic value, including phantom
+// parameters. A cycle here is a constraint on the declaration, not its size.
+export function circularApplications(
+    shapes: Shapes,
+    products: TypeId[],
+    candidates: Map<uint32, Product>,
+): Set<uint32> {
+    const program: borrow<Program> = shapes.program;
+    let links = new Graph(program.types.count());
+    for (const type of products) {
+        if (separate(shapes, type) || identity(program, type)) {
+            continue;
+        }
+        let value = new Measure(program, type);
+        while (value.next < value.count) {
+            const child = value.child(program);
+            if (child !== null) {
+                links.connect(type.position, program.types.withoutAbsence(child).position);
+            }
+            value.next += 1;
+        }
+        if (candidates.containsKey(type.position)) {
+            for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+                const arg = program.types.argument(type, i);
+                links.connect(type.position, program.types.withoutAbsence(arg).position);
+            }
+        }
+    }
+    const cycles = new Circles(links);
+    let closed = new Set<uint32>();
+    for (const candidate of candidates) {
+        const group = cycles.of(candidate.key);
+        if (group === null) {
+            continue;
+        }
+        const type = new Id<TypeRow>(candidate.key);
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const arg = program.types.argument(type, i);
+            if (cycles.of(program.types.withoutAbsence(arg).position) === group) {
+                closed.insert(candidate.key);
+                break;
+            }
+        }
+    }
+    return move(closed);
+}
+
 export class ShapeTable {
     endNames: Map<uint32, string>;
     products: Map<uint32, Product>;

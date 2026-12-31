@@ -22,7 +22,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { className, title } from "./platform.js";
-import { Shapes, ShapeTable, separate, fits } from "./size.js";
+import { Shapes, ShapeTable, separate, fits, circularApplications } from "./size.js";
 import {
     identity,
     clrHandle,
@@ -930,7 +930,7 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
             }
         }
     }
-    let blocked = new Set<uint32>();
+    let blocked = circularApplications(shapes, products, candidates);
     const members = memberGroups(shapes, candidates, blocked);
     let leaders = new Map<uint32, Map<uint32, Members>>();
     let result = new Map<uint32, Product>();

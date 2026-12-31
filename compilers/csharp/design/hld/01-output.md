@@ -700,3 +700,10 @@ the physical field walk before selecting declarations mentioned only by
 the written type arguments. An ID parameterized by its own enclosing
 record introduces no recursive physical storage. Traverse every emitted
 argument transitively, even when its layout has no other use.
+
+A constructed CLR value type must also load successfully. Its type
+arguments participate in type loading even when absent from its fields.
+If an argument closes a cycle through inline fields, keep that application
+concrete. Check this before comparing member families. Do not introduce
+an allocation or change the physical layout to break a loader dependency.
+Applications outside the cycle remain eligible to share.
