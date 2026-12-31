@@ -275,6 +275,44 @@ test("unreached job and scope operations do not demand a JavaScript provider", c
     run(cwd, ["out/js/start.mjs"]);
 });
 
+test("a failed reentry or wait leaves the first grant live until its owner exits", context => {
+    const cwd = project(
+        context,
+        `import { Condvar, Mutex } from "common:mutex";
+function reenter(lock: Mutex<int32>): void {
+    try {
+        const second = lock.lock();
+        throw new Error("reentry succeeded");
+    } catch (error) {
+        if (error.message !== "The lock is already held") throw move(error);
+    }
+}
+function check(lock: Mutex<int32>, changed: Condvar, reason: string): void {
+    let guard = lock.lock();
+    reenter(lock);
+    try {
+        changed.wait(guard);
+        throw new Error("wait succeeded");
+    } catch (error) {
+        if (error.message !== reason) throw move(error);
+    }
+    reenter(lock);
+    guard.value += 1;
+}
+export function main(): void {
+    const first = new Mutex<int32>(5);
+    const other = new Mutex<int32>(9);
+    const changed = new Condvar();
+    check(first, changed, "Cannot wait on the only JavaScript thread because no other thread can notify it");
+    check(other, changed, "The condition belongs to another mutex");
+    const after = first.lock();
+    if (after.value !== 6) throw new Error("lost value");
+}`,
+    );
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
 test("a blocked channel wait fails without losing the lock or the queued item", context => {
     const cwd = project(
         context,

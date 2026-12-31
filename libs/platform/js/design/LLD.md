@@ -54,13 +54,20 @@ Applications use [`common:threads`](../../../common/README.md#running-work-on-an
 Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
-throws on reentry before changing the lock. Reuse one private native
-grant per lock and track whether the lock is held. Each successful
-entry gives the caller a new noncopyable Grant tied to the lock. Its
-compiler-invoked drop hook alone releases the native grant. Keep the
-native grant and its release operation private so no earlier caller
-can release the next acquisition. WaitSet.wait lends the native grant
-exclusively by base and key without replacing it. A WaitSet remembers the first lock. A wait with
+throws on reentry before changing the lock. The handwritten operation is
+
+~~~js
+if (held) throw new Error("The lock is already held");
+held = true;
+try { use(value); } finally { held = false; }
+~~~
+
+The private native lock stores this bit. Each successful entry lends
+the lock to one noncopyable language Grant. Only its compiler-invoked
+drop hook releases the loan. A rejected entry creates no Grant. The
+condition sees the lock through the exclusive Grant loan. It remembers
+only the lock's identity token so it cannot retain or release a lock.
+A wait with
 another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.

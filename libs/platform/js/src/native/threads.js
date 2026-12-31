@@ -1,28 +1,21 @@
 export class Lock {
-    #grant = new Grant(this);
+    #held = false;
+    identity = Symbol();
 
     enter() {
-        if (this.#grant.held) throw new Error("The lock is already held");
-        this.#grant.held = true;
-        return this.#grant;
+        if (this.#held) throw new Error("The lock is already held");
+        this.#held = true;
     }
-}
 
-// Only the provider can reach this object. The source owner calls
-// release at its end and cannot survive the next acquisition.
-export class Grant {
-    held = false;
-    constructor(lock) { this.lock = lock; }
-    release() { this.held = false; }
+    release() { this.#held = false; }
 }
 
 export class WaitSet {
-    #lock = null;
+    #identity = null;
 
-    wait(base, key) {
-        const lock = base[key].lock;
-        if (this.#lock === null) this.#lock = lock;
-        if (this.#lock !== lock) return false;
+    wait(lock) {
+        if (this.#identity === null) this.#identity = lock.identity;
+        if (this.#identity !== lock.identity) return false;
         // No other thread can notify us. Fail with the caller's grant intact.
         throw new Error("Cannot wait on the only JavaScript thread because no other thread can notify it");
     }

@@ -121,9 +121,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/threads.js",
-        32,
-        "d22ea906a9d2a5c665ce3ad70cea63c154ecf89e7afaba86a0b21029b584cc84",
-        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
+        25,
+        "96436a2fa20defb7f8d39cc35105c4b02a0f32201608bbea0350c900af401dab",
+        "Lena and Juno, 31 December 2026, Lena 021. Store the held bit on the lock and retain only its identity for a condition.",
     ],
     [
         "platform/js/src/native/words.js",
