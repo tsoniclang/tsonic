@@ -490,8 +490,17 @@ initializer. Publish in completion order even for nested initializers.
 Each cleanup job is an Entry, which takes the executor as its one input.
 Executor.close passes itself. The thread exit hook passes a new unused
 Executor, which a job of a thread never reads.
-A driver owns one Executor with slot storage alone. Close its slots
-before retiring its thread. Foreign threads use the thread exit hook.
+A driver owns one Executor with slot storage alone. Put the registry,
+end list and closed flag together in one shared allocation of `_State`.
+Access it directly through `ArcPointer[_State]` on the driver path. Do
+not add a second pointer to reach the state. `Executor.retained()` returns
+a handle to that same allocation for an owned native callback selected
+under [the callback rule](../../../../compilers/shared/design/hld/writers.md#native-callbacks-that-keep-the-calling-executor).
+Copy that one handle at handoff, lend its Executor view on dispatch, and
+release it after end. A confined call only borrows. A reservation borrows
+its state during initialization. Moving the driver leaves the registry
+in place. Close once before retiring its thread and refuse a reservation
+after close even when a callback still holds the allocation. Foreign threads use the thread exit hook.
 Process roots have no cleanup job or shutdown. Detached threads may still
 clone their values after the driver returns. The caller’s ets broker
 accounts for idle time. Diagnostics projects only a native Fault with kind ordinal,
