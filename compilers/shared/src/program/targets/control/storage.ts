@@ -61,6 +61,41 @@ import type { Facts } from "../selection/facts.js";
 import { separationPoint } from "./exits.js";
 import { type Access, Separation, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
 
+// A new value needs an address before it can be lent. A mutable
+// loan itself prevents Fillers from treating this home as unchanged.
+export function producedBacking(
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    ref: ExpressionRef,
+    slot: SlotId | null,
+): SlotId | null {
+    if (slot === null || !isTemporary(code.body.slot(slot))) {
+        return null;
+    }
+    // A parent's conversion can create the referent of this exact loan.
+    const maker = makers.source(slot);
+    if (maker !== null && code.reached(maker) && is<Widen>(code.body.row(maker).operation)) {
+        const point = code.body.structure().link(maker).point;
+        const take = points.edge(ref).take;
+        if (sameNode(point.node, take.node) && point.phase < take.phase) {
+            return slot;
+        }
+    }
+    const end = points.observed(ref);
+    for (let i: uint32 = 0; i <= end.phase; i += 1) {
+        const at = new Point(ref, i);
+        for (let j: uint32 = 0; j < points.count(at); j += 1) {
+            const id = points.operation(at, j);
+            const result = filled(code.body, code.body.row(id).operation);
+            if (result !== null && result.same(slot) && code.reached(id)) {
+                return slot;
+            }
+        }
+    }
+    return null;
+}
+
 // A widened loan retains its backing. Compare storage with the type actually
 // delivered, never with the narrowed view at the original borrow.
 export function wholeBacking(code: Verified, use: Use): PlaceId | null {

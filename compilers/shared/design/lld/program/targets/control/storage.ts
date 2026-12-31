@@ -189,3 +189,14 @@ export function requiresSave(
 export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
     design();
 }
+
+/** [lld] Locate the actual filled temporary, including a widening at the parent before handoff. */
+export function producedBacking(
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    ref: ExpressionRef,
+    slot: SlotId | null,
+): SlotId | null {
+    design();
+}

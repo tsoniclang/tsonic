@@ -155,6 +155,15 @@ export class Homes {
     }
 
     /** [lld]
+     * A whole temporary number, Boolean or character and its read loan
+     * must each have just one consumer. Require a direct synchronous
+     * observing formal, no other storage obligations and a clean interval.
+     */
+    immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
+        design();
+    }
+
+    /** [lld]
      * For a stable borrowed copy, require an uncaptured slot and a
      * direct synchronous body whose result cannot extend the loan.
      * Callers establish source stability through handoff and exclude

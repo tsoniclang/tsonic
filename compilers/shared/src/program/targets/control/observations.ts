@@ -33,7 +33,6 @@ import {
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
-import { Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
@@ -91,6 +90,7 @@ import {
 import { frameDeliveries } from "./frames.js";
 import {
     beforeSavedOperand,
+    producedBacking,
     observationEffect,
     borrowedCopy,
     requiresSave,
@@ -529,33 +529,9 @@ export class Observations {
         return new ExpressionRef(this.owner, id.position);
     }
 
-    // A new value needs an address before it can be lent. A mutable
-    // loan itself prevents Fillers from treating this home as unchanged.
     private producedHome(ref: ExpressionRef, slot: SlotId | null): BindingRef | null {
-        if (slot === null || !isTemporary(this.code.body.slot(slot))) {
-            return null;
-        }
-        // A parent's conversion can create the referent of this exact loan.
-        const maker = this.makers.source(slot);
-        if (maker !== null && this.code.reached(maker) && is<Widen>(this.code.body.row(maker).operation)) {
-            const point = this.code.body.structure().link(maker).point;
-            const take = this.points.edge(ref).take;
-            if (sameNode(point.node, take.node) && point.phase < take.phase) {
-                return this.binding(slot);
-            }
-        }
-        const end = this.points.observed(ref);
-        for (let i: uint32 = 0; i <= end.phase; i += 1) {
-            const at = new Point(ref, i);
-            for (let j: uint32 = 0; j < this.points.count(at); j += 1) {
-                const id = this.points.operation(at, j);
-                const result = filled(this.code.body, this.code.body.row(id).operation);
-                if (result !== null && result.same(slot) && this.code.reached(id)) {
-                    return this.binding(slot);
-                }
-            }
-        }
-        return null;
+        const result = producedBacking(this.code, this.points, this.makers, ref, slot);
+        return result === null ? null : this.binding(result);
     }
 
     // Only the first computed operand can own the address. A selector
@@ -858,7 +834,7 @@ export class Observations {
     }
 
     use(child: Child): ChildUse {
-        return this.operand(child, null);
+        return this.operand(child, null, false);
     }
 
     ordered(child: Child, savedLater: boolean): ChildUse | null {
@@ -868,17 +844,29 @@ export class Observations {
             !is<CopyValue | MoveValue>(rowAt(this.modes, ref.position)) ||
             !observationEffect(this.code, this.points, ref)
         ) {
-            return this.use(child);
+            return this.operand(child, null, savedLater);
         }
-        const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref));
+        const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref), true);
         if (operand.save === null && !operand.sourceUnchanged) {
             return null;
         }
         return move(operand);
     }
 
-    private operand(child: Child, earlier: SlotId | null): ChildUse {
+    private loanHome(child: Child, use: Use, backing: PlaceId, immediate: boolean): BindingRef | null {
+        const slot = wholeSlot(this.code.body, backing);
+        if (slot !== null && immediate && child.convert === null && child.decision === null) {
+            const maker = this.makers.source(slot);
+            if (maker !== null && this.homes.immediateRead(this.program, this.selected, this.number, use, maker)) {
+                return null;
+            }
+        }
+        return this.producedHome(child.expression, slot);
+    }
+
+    private operand(child: Child, earlier: SlotId | null, savedLater: boolean): ChildUse {
         const ref = child.expression;
+        const cut = separated(this.code, this.points, ref);
         const keys = this.points.takes(ref);
         const place = this.points.place(ref);
         let support = createList<Support>();
@@ -903,16 +891,17 @@ export class Observations {
             }
             if (keys.count() === 1) {
                 backing = wholeBacking(this.code, use);
-                const home =
-                    is<Lend>(action) && backing !== null
-                        ? this.producedHome(ref, wholeSlot(this.code.body, backing))
-                        : null;
+                let home: BindingRef | null = null;
+                if (is<Lend>(action)) {
+                    activation = this.activation(child, use);
+                    if (backing !== null) {
+                        const immediate = !savedLater && place === null && cut === null && is<Immediate>(activation);
+                        home = this.loanHome(child, use, backing, immediate);
+                    }
+                }
                 const storage = this.saved(ref, use, home);
                 stable = is<StableInput>(storage) && is<CopyValue | MoveValue>(action) ? storage : null;
                 save = is<StableInput>(storage) ? null : storage;
-                if (is<Lend>(action)) {
-                    activation = this.activation(child, use);
-                }
             }
         }
         const read = this.readSaves.at(ref.position);
@@ -982,7 +971,6 @@ export class Observations {
         if (is<MoveValue>(action) && place !== null && mode.owned() && rowCount(support) === 0) {
             last = true;
         }
-        const cut = separated(this.code, this.points, ref);
         const locations = new Backing(
             this.place(ref),
             this.selectors(place),

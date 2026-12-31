@@ -5,7 +5,7 @@ import { Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Construct, FieldGroup, type ExpressionKind } from "../../../core/bodies/expressions.js";
-import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
     type Action,
@@ -59,7 +59,7 @@ import {
 import { ClosureBuild, Join } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
-import { Compare, Compute } from "../../../core/operations/compute.js";
+import { Arithmetic, Compare, Compute, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
@@ -897,6 +897,51 @@ export class Homes {
                 }
             }
         }
+    }
+
+    immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
+        const site = use.site;
+        const loan = use.subject;
+        if (!is<Id<OperationRow>>(site) || !is<Id<Slot>>(loan) || selected.index.job(number, site) !== null) {
+            return false;
+        }
+        const code = selected.bodies.code(program, number);
+        const call = code.body.row(site).operation;
+        if (!is<Call>(call) || !observesArgument(program, selected, code, call, use) || !code.reached(maker)) {
+            return false;
+        }
+        const op = code.body.row(maker).operation;
+        if (!is<Arithmetic | Unary | Not | Compare | Test | Call>(op)) {
+            return false;
+        }
+        const value = filled(code.body, op);
+        if (value === null || !isTemporary(code.body.slot(value)) || !isTemporary(code.body.slot(loan))) {
+            return false;
+        }
+        const kind = program.types.kind(code.body.slot(value).type);
+        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar)) {
+            return false;
+        }
+        const state = this.state(value);
+        const right = this.state(loan);
+        return (
+            this.storage.counts.at(value.position) === 1 &&
+            this.storage.counts.at(loan.position) === 1 &&
+            state.stable &&
+            !state.captured &&
+            !state.suspended &&
+            !state.escapes &&
+            !state.conditional &&
+            !state.partial &&
+            !right.captured &&
+            !right.suspended &&
+            !right.escapes &&
+            !right.conditional &&
+            !right.partial &&
+            !this.required(value.position) &&
+            !this.required(loan.position) &&
+            !requiresSave(code, this.outline, maker, site, null)
+        );
     }
 
     localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {

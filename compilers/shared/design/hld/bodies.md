@@ -69,6 +69,14 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. An empty set proves absence. Null leaves the answer unresolved. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
 
+A loan normally requires an address for a fresh whole result. A number,
+Boolean or character computed for one immediate observing input may stay
+in its operand position. Require an unchanged, unconverted value, a
+synchronous call that cannot retain the address, and no intervening
+obligation or later saved operand. Keep the verified backing, access,
+support and activation. A selected base or an address needed for later
+work still has its own home.
+
 A local declaration can keep a read of its initializer instead of making an
 implicit copy only when `Binding.lendInitial` permits it. This describes the
 declaration, independently of how the function received its inputs. It does

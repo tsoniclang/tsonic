@@ -209,8 +209,10 @@ export class Observations {
      * the supporting roots of all arms alive as required. Those roots
      * do not identify which value or loan reached the join.
      * When the child creates an owned temporary and lends that whole
-     * value, name the newly filled backing as its save, even for immediate
-     * handoff. The loan needs that home before it can be activated.
+     * value, name the newly filled backing as its save. Omit that name
+     * only for one immediate, unconverted scalar read proved by Homes,
+     * without a selected base, separation, deferred activation or later
+     * saved operand. Preserve support, whole backing and activation.
      * For an interface delivery the referent of the child's selected place can be the newly
      * filled home even when the delivery changes its view. Preserve the actual root there.
      * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one

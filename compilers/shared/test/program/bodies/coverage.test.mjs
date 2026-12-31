@@ -74,6 +74,7 @@ import {
     orderedText,
     earlierOperand,
     missingObservation,
+    immediateReads,
     lentOperand,
     preservedOperand,
     strictArguments,
@@ -177,6 +178,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("save each earlier operand before a later write to its place", () => earlierOperand(api));
     await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
     await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
+    await context.test("omit the name of a fresh scalar only for immediate reads", () => immediateReads(api));
     await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
     await context.test("save the owner needed on failure of a later argument", () => preservedOperand(api));
     await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
