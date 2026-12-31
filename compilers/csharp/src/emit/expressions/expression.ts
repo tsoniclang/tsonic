@@ -84,7 +84,7 @@ import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct } from "../../layout/union.js";
-import { deliverValue, test, widenValue, unionRead } from "../values/union.js";
+import { bindUnionLocal, deliverValue, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import { type Fault } from "@types/domains/operators";
 import { extentOf, elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
@@ -316,7 +316,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
     const left = writeUse(frame, source, node.left);
     const right = writeUse(frame, source, node.right);
-    return comparison(frame, node, left, right);
+    return comparison(frame, source, node, left, right);
 }
 
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
@@ -711,7 +711,7 @@ function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | n
         target !== null
             ? writeInto(frame, source, use, target)
             : frame.type.union && use.mode.read()
-              ? writeUnionLoan(frame, source, use)
+              ? writeUnionLoan(frame, source, use, null)
               : writeStoredLoan(frame, source, use);
     const reference = target !== null && use.mode.mutable() && !frame.type.view ? "ref " : "";
     return finishValue(frame, source, point, value, reference);
@@ -916,7 +916,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     let right = stopped
         ? writeUse(frame, source, fallback)
         : borrowed
-          ? writeUnionLoan(frame, source, fallback)
+          ? writeUnionLoan(frame, source, fallback, null)
           : writeInto(frame, source, fallback, result);
     if (stopped) {
         finishNever(frame, right);
@@ -1038,7 +1038,10 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     return frame.add(move(choice));
 }
 
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
     const operand = writeReceiver(frame, source, use, use.mode.mutable(), true);
+    if (local !== null && bindUnionLocal(frame, source, use, operand, local)) {
+        return operand;
+    }
     return unionRead(frame, source, use, operand);
 }

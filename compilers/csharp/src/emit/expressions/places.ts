@@ -25,7 +25,7 @@ import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
-import { Conditional as NativeConditional, Syntax, type Expression, Reference } from "../../tree/expression.js";
+import { Conditional as NativeConditional, Syntax, type Expression, Invoke, Reference } from "../../tree/expression.js";
 import {
     type ExpressionKind,
     Call,
@@ -47,7 +47,7 @@ import type { Invocation, Target } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
-import { unionRead, deliverValue } from "../values/union.js";
+import { unionRead, deliverValue, tagSource } from "../values/union.js";
 import { Declare } from "../../tree/statement.js";
 import { retainedLoan } from "../../layout/loan.js";
 
@@ -81,7 +81,11 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
 
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
-        return unionRead(frame, source, use, value);
+        const original =
+            use.save === null && tagged(source.program, source.body.expression(use.expression).type)
+                ? tagSource(frame, value)
+                : value;
+        return unionRead(frame, source, use, original);
     }
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan")) {
@@ -177,12 +181,15 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
-    if (frame.routine.variables[index].type.stackOnly) {
+    const stackOnly = frame.routine.variables[index].type.stackOnly;
+    const transientRange = stackOnly && is<Invoke>(actual) && actual.native;
+    if (stackOnly) {
         callOnly(frame, value);
     }
     let initial = ordinaryLoan(frame, value);
     const input = frame.routine.expressionTypes[initial];
     const keepSlice =
+        !transientRange &&
         input.view &&
         frame.routine.variables[index].type.view &&
         (!input.stackOnly || !retainedLoan(destination.storage));

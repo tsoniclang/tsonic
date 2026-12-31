@@ -3,7 +3,13 @@ import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
+import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
+
+/** [lld] For an immediate discriminant or an unsaved borrowed union argument follow only the operand of a tagged-to-tagged arm conversion. The shared tag and address of its active field already identify the borrowed value. Stop at any other expression, preserving the original evaluation and any saved value. */
+export function tagSource(frame: Frame, value: uint32): uint32 {
+    design();
+}
 
 /** [lld] Use the closed tag, null test or proven discriminant without boxing. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
@@ -17,6 +23,11 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 
 /** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For them at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Bind a fixed, confined read of an addressable union directly to the verified local of identical layout. Return false without changing storage when the local requires a descriptor. */
+export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
     design();
 }
 

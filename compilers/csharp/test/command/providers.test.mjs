@@ -539,6 +539,44 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
+test("a local union field loan tests its tag without a heap snapshot", () => {
+    const cwd = temporaryDirectory("direct union field ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Row {
+    readonly shape: string | int32 | boolean;
+    constructor(shape: string | int32 | boolean) { this.shape = shape; }
+    kind(): int32 {
+        const view: borrow<string | int32 | boolean> = this.shape;
+        if (is<string>(view)) return 1;
+        if (is<boolean>(view)) return 2;
+        return view;
+    }
+}
+function codeOf(row: Row): int32 {
+    const item = row.shape;
+    if (is<string>(item)) return 3;
+    if (is<boolean>(item)) return 4;
+    return item;
+}
+export function main(): void {
+    const a = new Row(7);
+    const b = new Row(false);
+    const c = new Row("text");
+    if (a.kind() !== 7 || b.kind() !== 2 || c.kind() !== 1) throw new Error("view");
+    if (codeOf(a) !== 7 || codeOf(b) !== 4 || codeOf(c) !== 3) throw new Error("tag");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /ref readonly \w+ view = ref this\.shape;/);
+    assert.doesNotMatch(code, /Snapshot\(this\.shape\)/);
+    assert.doesNotMatch(code, /item switch \{[^\n]*\}\.Tag/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
 test("testing the remaining arms of a borrowed union does not copy a move-only payload", () => {
     const cwd = temporaryDirectory("borrowed union tags ");
     invoke(cwd, "new", 0);
@@ -563,6 +601,42 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.doesNotMatch(code, /\.Read\(value\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("captured and suspended union field loans keep their descriptors", () => {
+    const cwd = temporaryDirectory("retained union field ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Row {
+    readonly shape: string | int32 | boolean;
+    constructor(shape: string | int32 | boolean) { this.shape = shape; }
+}
+function captured(row: Row): origins<() => boolean, row> {
+    const saved: borrow<string | int32 | boolean> = row.shape;
+    return (): boolean => is<boolean>(saved);
+}
+async function step(): Task<void> {}
+async function later(row: owned<Row>): Task<boolean> {
+    const pending: borrow<string | int32 | boolean> = row.shape;
+    await step();
+    return is<int32>(pending);
+}
+export async function main(): Task<void> {
+    const a = new Row(true);
+    const b = new Row(19);
+    const observe = captured(a);
+    if (!observe() || !await later(move(b)) || await later(new Row(true))) throw new Error("retained union");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.doesNotMatch(code, /ref readonly \w+ (saved|pending) = ref /);
+    assert.match(code, /UnionLoan saved\b/);
+    assert.match(code, /UnionLoan pending\b/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -598,8 +672,12 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
-    assert.equal(method.match(/\bleft\.As<A>\(\)/g)?.length, 1);
-    assert.equal(method.match(/\bright\.As<A>\(\)/g)?.length, 1);
+    const payload = method.match(/left\.Tag is ([1-9]\d*)U/)[1];
+    assert.match(method, /ref readonly \w+ left = ref this\.subject;/);
+    assert.match(method, /ref readonly \w+ right = ref other\.subject;/);
+    for (const name of ["left", "right"]) {
+        assert.equal(method.split(name + ".Data.a" + payload).length - 1, 1, method);
+    }
     assert.doesNotMatch(method, /\.(?:Copy|clone)\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -866,4 +944,67 @@ test("a text extension alone supplies the runtime for a prepared suffix", () => 
         cwd,
         timeout: 90000,
     });
+});
+
+test("stored CLR handles compare references without an identity method", () => {
+    const cwd = temporaryDirectory("handle equality ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Allocation } from "common:allocation";
+import { unsafe } from "lang:unsafe";
+
+export function main(): void {
+    const first = unsafe(() => new Allocation<uint32, uint32>(7, 41));
+    const alias = first;
+    const other = unsafe(() => new Allocation<uint32, uint32>(8, 41));
+    const observed: uint32 = unsafe(() => alias.value());
+    const same = first === alias && first !== other;
+    const x = unsafe(() => first.take());
+    const header: uint32 = unsafe(() => alias.header());
+    const a = unsafe(() => alias.release());
+    const y = unsafe(() => other.take());
+    const b = unsafe(() => other.release());
+    if (!same || x !== observed || y !== 41 || a !== 7 || b !== 8 || header !== a) {
+        throw new Error("Allocation identity or ownership");
+    }
+}
+`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /Object\.ReferenceEquals\(first, alias\)/);
+    assert.match(code, /!global::System\.Object\.ReferenceEquals\(first, other\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("narrowed union loans pass the original active arm to a borrowed argument", () => {
+    const cwd = temporaryDirectory("narrowed borrowed input ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
+function consume(value: string | int32 | boolean): int32 {
+    if (is<int32>(value)) return value;
+    if (is<boolean>(value)) return value ? 2 : 3;
+    return value === "word" ? 4 : 5;
+}
+function use(value: owned<string | int32 | boolean | null>): int32 {
+    if (value === null) return 1;
+    return consume(value);
+}
+export function main(): void {
+    if (use(null) !== 1 || use(true) !== 2 || use(false) !== 3 || use("word") !== 4 || use(17) !== 17)
+        throw new Error("lost arm");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const source = moduleSource(cwd);
+    assert.match(source, /consume\(.*UnionLoan\.From\(/);
+    assert.doesNotMatch(source, /Loan\.Snapshot\(\(\w+ switch/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

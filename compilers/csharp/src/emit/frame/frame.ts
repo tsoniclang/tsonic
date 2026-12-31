@@ -5,7 +5,7 @@ import type { Homes } from "./bindings.js";
 import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
-import { type Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
+import type { Refusal, SourceSite } from "@program/targets/refusal";
 import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
@@ -200,20 +200,12 @@ export class Frame {
 
 export function mark(source: Source, site: SourceSite): Line {
     const program: borrow<Program> = source.program;
-    const start = source.layout.shapes.selected.facts.driver.start;
-    if (start !== null) {
-        // The module of the driver is generated. No file bears its label.
-        const generated = siteOf(program, program.instance(start).origin);
-        if (generated.instance === site.instance && generated.source === site.source) {
-            return new Line("", 1, 1, true);
-        }
-    }
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const id = new Id<ModuleKey>(i);
         const row = program.module(id);
         if (row.packageInstance === site.instance && row.name === site.source) {
             const at = program.position(id, site.start);
-            return new Line(row.path, at.line + 1, at.column + 1, row.language());
+            return new Line(row.path, at.line + 1, at.column + 1, row.language() || program.driverModule(id));
         }
     }
     return new Line("", 1, 1, true);

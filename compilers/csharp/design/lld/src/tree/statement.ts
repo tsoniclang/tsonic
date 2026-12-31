@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Type } from "./type.js";
 import type { Reference } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
@@ -191,7 +192,9 @@ export class BlockStatement {
     }
 }
 
+/** [lld] A stored receiver type identifies a selected hook requiring an addressable home in a consuming release frame. */
 export class ReleaseValue {
+    storedReceiver: Type | null;
     caller: boolean;
     element: uint32 | null;
     block: boolean;

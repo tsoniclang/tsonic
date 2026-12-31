@@ -171,9 +171,16 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     let call = "";
     if (hook !== null) {
         const member = symbols.members.contains(hook);
-        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : "ref " + place);
+        const stored = value.storedReceiver;
+        const receiver = stored !== null ? "__releaseHome" : "ref " + place;
+        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : receiver);
         const owner = member ? place : "M0";
         call = `${owner}.${symbols.method(hook)}(${args});`;
+        if (!member && stored !== null) {
+            const type = symbols.spelling(typeName(stored));
+            const home = `${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(__releasePlace))`;
+            call = `{ ref var __releasePlace = ref ${place}; var __releaseHome = ${home}; __releasePlace = default!; try { ${call} } finally { __releasePlace = __releaseHome.Value; } }`;
+        }
     }
     if (group !== null) {
         const action = value.binding ? symbols.support("Binding") : `M0.S${group}`;

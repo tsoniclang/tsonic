@@ -433,6 +433,10 @@ export class Program {
     libraryRoot(id: ModuleId): boolean {
         return this.rows.libraryRoot(id);
     }
+    driverModule(id: ModuleId): boolean {
+        const plain = this.rows.plainJob;
+        return plain !== null && this.instance(plain).module.same(id);
+    }
     module(id: Id<ModuleKey>): Module {
         return this.rows.modules.at(id);
     }
