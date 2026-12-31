@@ -28,6 +28,12 @@ export class Imports {
                 insertUsing(lines, "using global::" + name + ";");
             }
         }
+        for (const alias of this.aliases) {
+            insertUsing(
+                lines,
+                "using " + alias.value + " = global::" + this.products[alias.key] + "." + alias.key + ";",
+            );
+        }
         return lines.len() === 0 ? "" : lines.join("\n") + "\n";
     }
 
@@ -72,9 +78,6 @@ export class Imports {
         if (space !== "Tsonic.Generated" && !this.usingNames.contains("Tsonic.Generated")) {
             insertUsing(lines, "using " + this.path("Tsonic.Generated") + ";");
         }
-        if (runtime) {
-            insertUsing(lines, "using " + this.path("Tsonic.Runtime") + ";");
-        }
         for (const name of this.usingClasses) {
             insertUsing(lines, "using static " + this.path(name) + ";");
         }
@@ -85,7 +88,7 @@ export class Imports {
         if (lines.len() !== 0) {
             lines.push("");
         }
-        return "namespace " + space + ";\n" + lines.join("\n") + "\n";
+        return (runtime ? "using Tsonic.Runtime;\n" : "") + "namespace " + space + ";\n" + lines.join("\n") + "\n";
     }
 }
 

@@ -89,6 +89,7 @@ export function mode(content: PassingMode, interior: boolean): string {
 }
 
 /** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Reserve a separate record’s empty CLR constructor for backing allocation. A member whose receiver is also the first input to a separate suspension activation has an explicit receiver so its body refers to that input. Retain an authored hook on its record whenever representable. */
+/** [lld] Reserve storage protocol signatures on retained products before assigning an authored instance method. */
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     design();
 }

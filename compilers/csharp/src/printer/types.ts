@@ -315,8 +315,16 @@ export class Symbols {
         let files = new Map<uint32, Imports>();
         let classes = new Map<string, string[]>();
         let support = new Imports();
+        let hosts = new Set<string>();
+        for (const host of this.modules.owners) {
+            hosts.insert(identifierKey(host.value));
+        }
         for (const product of this.modules.products) {
             support.usingNames.insert(product.value);
+            if (product.value !== "Tsonic.Generated" && hosts.contains(identifierKey(product.key))) {
+                support.products.set(product.key, product.value);
+                support.aliases.set(product.key, product.key);
+            }
         }
         this.supportImports = support.directives();
         for (const name of this.modules.owners) {

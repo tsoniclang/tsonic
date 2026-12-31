@@ -489,3 +489,15 @@ chosen fields, properties and cells. A field chain rooted in an ordinary
 variable can supply its address. A conditional needs two such addresses
 of the same representation and one evaluation of its condition. Keep the
 original expression for any other case. Never infer a loan from syntax.
+
+Keep runtime imports at file scope and program imports in the generated
+namespace. A product visible beside a file host of the same name needs
+an explicit type alias in their common support scope. A call to the host
+keeps its qualified owner. User source files use the same precedence and
+consider the hosts of the namespaces they actually import. The runtime
+has no reserved-name list. Qualify a hidden runtime type at the use.
+
+Storage operations belong to the native representation. A selected method
+whose CLR declaration would collide with one has the same explicit
+receiver convention as another erased signature collision. Preserve the
+source name, receiver mode, argument order and statically selected method.

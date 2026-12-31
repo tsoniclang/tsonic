@@ -210,7 +210,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, new Notices(tree, types));
-        publish(project, space, exports, symbols.supportImports + api);
+        publish(project, space, exports, api);
     }
     // Only the files selected above contribute to Tsonic.Runtime.
     if (used.bounded) {
@@ -269,7 +269,7 @@ function writeTypes(
         }
     }
     if (layouts.len() !== 0) {
-        const header = symbols.supportImports + programScope(project.runtime.len() !== 0);
+        const header = programScope(project.runtime.len() !== 0) + symbols.supportImports;
         project.files.push(new CSharpFile("generated/Layouts.cs", header + layouts.join("\n")));
     }
 }
@@ -289,7 +289,7 @@ function storage(project: mut<CSharpProject>, rows: PlainRow[], tree: Tree, impo
     if (rows.len() === 0) {
         return;
     }
-    project.files.push(new CSharpFile("generated/RawLayouts.cs", imports + plainSource(rows)));
+    project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows, imports)));
     const raw = rawSource(tree.adapters, rows, compare);
     if (!raw.isEmpty()) {
         project.files.push(new CSharpFile("generated/RawStorage.cs", imports + raw));
@@ -597,6 +597,16 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
                 alias = className(title(authored, style));
             }
             if (alias === key && !scopes[space].contains(key)) {
+                let ambiguous = false;
+                for (const imported of symbols.imports[id].usingNames) {
+                    if (imported !== target && scopes.containsKey(imported) && scopes[imported].contains(key)) {
+                        ambiguous = true;
+                        break;
+                    }
+                }
+                if (ambiguous) {
+                    symbols.imports[id].aliases.set(key, key);
+                }
                 continue;
             }
             const pieces = target.split(".");

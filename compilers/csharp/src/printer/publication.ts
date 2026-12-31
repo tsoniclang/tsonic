@@ -141,13 +141,13 @@ class Output {
     api: string[];
     calls: string[];
     readonly notices: borrow<Notices, notices>;
-    constructor(runtime: boolean, notices: Notices) {
+    constructor(symbols: Symbols, notices: Notices) {
         this.notices = notices;
         this.api = ["using Encoded_Program = global::Tsonic.Generated;"];
-        this.calls = ["namespace Tsonic.Generated {"];
-        if (runtime) {
-            this.calls.push("using global::Tsonic.Runtime;");
+        if (symbols.runtime) {
+            this.api.push("using global::Tsonic.Runtime;");
         }
+        this.calls = ["namespace Tsonic.Generated {", symbols.supportImports];
         this.calls.push("internal static class ExportCalls {");
     }
 }
@@ -247,7 +247,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
 }
 
 export function library(symbols: Symbols, namespaceName: string, rows: Publication[], notices: Notices): string {
-    let output = new Output(symbols.runtime, notices);
+    let output = new Output(symbols, notices);
     let handles = new Set<uint32>();
     for (const row of rows) {
         handle(output.api, handles, row.result, notices, symbols);

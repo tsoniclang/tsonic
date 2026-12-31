@@ -384,6 +384,12 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     row.explicitReceiver =
         (row.inputs.len() !== 0 && row.inputs[0] === receiver) ||
         type.address ||
+        (type.retained &&
+            !row.constructs &&
+            (row.authored === "End" ||
+                row.authored === "Take" ||
+                (type.copyMethod() &&
+                    (row.authored === "Copy" || row.authored === "Duplicate" || row.authored === "Release")))) ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
         (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||

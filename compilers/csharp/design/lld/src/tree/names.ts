@@ -16,6 +16,7 @@ export class Imports {
     bind(this: mut<Imports>, name: string, owner: string): void {
         design();
     }
+    /** [lld] Import products in the program namespace and disambiguate names shared with file hosts. */
     directives(): string {
         design();
     }
@@ -23,7 +24,7 @@ export class Imports {
     spelling(type: string): string {
         design();
     }
-    /** [lld] Sort directives after the namespace. Qualify a hidden root at the directive. */
+    /** [lld] Place the runtime outside the namespace and sort program imports inside it. Qualify a hidden root at the directive. */
     header(space: string, runtime: boolean): string {
         design();
     }

@@ -163,7 +163,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
 }
 
 export function programScope(runtime: boolean): string {
-    return runtime ? "namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;\n" : "namespace Tsonic.Generated;\n";
+    return runtime ? "using global::Tsonic.Runtime;\nnamespace Tsonic.Generated;\n" : "namespace Tsonic.Generated;\n";
 }
 
 export class Part {
@@ -205,7 +205,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     }
     const shared = parts.len();
     parts.push(
-        new Part("CompilerServices", "CompilerServices", symbols.supportImports + programScope(symbols.runtime)),
+        new Part("CompilerServices", "CompilerServices", programScope(symbols.runtime) + symbols.supportImports),
     );
     for (const item of tree.constants) {
         const home = item.module;

@@ -346,7 +346,7 @@ export function begin(): Dispose { return new Dispose(); }`,
     );
     const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     assert.ok(types.some(t => t.name === "Cell") && types.some(t => t.name === "Receive"));
-    assert.ok(types.some(t => t.name.startsWith("Dispose_")));
+    assert.ok(types.some(t => t.name === "MainDispose"));
     writeFileSync(
         join(cwd, "Probe.cs"),
         `using Api = ${exports[0].type};
