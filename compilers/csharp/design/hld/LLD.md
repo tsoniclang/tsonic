@@ -251,7 +251,11 @@ native calling convention. It has no verifier operation number.
 A returned or thrown expression is evaluated before its explicit cleanup.
 When the CLR itself owns the surrounding finalizer the normal return
 expression already has this property. No value copy is needed to compare
-borrowed text. Capture an update target only when its selection would
+borrowed text. For Text.Equal compare the lengths first. Empty ranges
+are equal. For nonempty ranges the same backing object and start
+establish equality. Compare the visible UTF-16 units in every other
+equal-length case, including equal text held in different allocations.
+Capture an update target only when its selection would
 otherwise evaluate a call or another observable operation more than once.
 
 ## Acquisitions, transfers and native prefixes

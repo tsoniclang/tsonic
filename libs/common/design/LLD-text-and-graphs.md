@@ -12,7 +12,9 @@ and index. Read error.message directly. Import exchange separately from common:o
   the backing values permits a position to cross equal allocations.
   Validate ownership before comparing offsets, taking a slice or
   beginning a search. Advance by the width of one scalar. Reject an
-  interior unit. Convert foreign widths by counting the prefix once.
+  interior unit. Return the stored index for a native offset after
+  the owner check. Count the prefix once in a separate conversion
+  routine only for the other width.
   Each selected unit module declares the encoding as a constant.
   Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
   The platform provides unit access, unit scans and construction. Count bytes,
