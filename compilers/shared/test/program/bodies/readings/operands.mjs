@@ -264,7 +264,7 @@ export async function separatedFields(api) {
 // A target can require a physical end even when no method of the
 // holder is called at scope exit. The guard remains on the release.
 export function separatedEnds(api) {
-    const rows = bodyText => {
+    const rows = (bodyText, inspect = null) => {
         const source = `
             class Holder {
                 slot: mut<int32>;
@@ -286,12 +286,14 @@ export function separatedEnds(api) {
             function consume(h: owned<Holder>): void {}
             export function run(skip: boolean): int32 {
                 let value: int32 = 1;
+                let alternate: int32 = 7;
                 let holder = new Holder(value);
                 holder.bump();
                 ${bodyText}
             }
         `;
         const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        inspect?.(body);
         return [...body.rows.statements, ...body.rows.expressions]
             .flatMap(row => row.events)
             .filter(event => event.separations.length !== 0);
@@ -324,6 +326,48 @@ export function separatedEnds(api) {
         assert.equal(joined[0].releaseFrom, 1);
         assert.deepEqual(
             joined[0].separations.map(p => p.path[0].value.index),
+            [2, 3],
+        );
+    }
+    // A proof loan protects the destination, but writers enter its
+    // old-value observation. The separation and the read name that point.
+    for (const result of ["value", "holder.tag"]) {
+        const take = result === "value" ? "if (skip) consume(move(holder));" : "";
+        const [event] = rows(`${take} value += 1; return ${result};`, body => {
+            const update = body.rows.statements.find(row => api.variantStatement(row.kind) === "Update");
+            const old = update.kind.value.old;
+            const cut = update.events[old.phase];
+            assert.deepEqual(cut.point, old);
+            assert.equal(cut.separations.length, result === "value" ? 2 : 3);
+            if (result !== "value") {
+                const sequence = api.textStatement(body, body.root).kind.value;
+                const use = api.textStatement(body, sequence.children.at(-1)).kind.value.value;
+                assert.deepEqual(use.separated.point, old);
+                assert.equal(use.separated.index, 0);
+            }
+        });
+        assert.equal(event.releaseFrom, result === "value" ? 0 : 1);
+    }
+    for (const refill of ["", "if (value < 7) holder = new Holder(alternate);"]) {
+        const events = rows(`
+            let seen: int32 = 0;
+            if (skip) {
+                consume(move(holder));
+                ${refill}
+            } else if (alternate === 1) {
+                value += 1;
+                seen = holder.data[0];
+            } else {
+                value += 2;
+                seen = holder.other[0];
+            }
+            value += 1;
+            return seen;
+        `);
+        assert.equal(events.length, 1, refill);
+        assert.equal(events[0].releaseFrom, 2);
+        assert.deepEqual(
+            events[0].separations.map(p => p.path[0].value.index),
             [2, 3],
         );
     }

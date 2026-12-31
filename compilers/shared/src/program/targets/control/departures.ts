@@ -150,6 +150,7 @@ import {
     lexical,
     proofOnly,
     replacementAt,
+    separationPoint,
     type Retained,
 } from "./exits.js";
 import {
@@ -1035,10 +1036,7 @@ function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uin
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
             const cut = code.cut(i);
-            if (
-                (cut.reads.count() === 0) !== (pass === 1) ||
-                !samePoint(code.body.structure().link(cut.boundary).point, at)
-            ) {
+            if ((cut.reads.count() === 0) !== (pass === 1) || !samePoint(separationPoint(code, cut.boundary), at)) {
                 continue;
             }
             let path = createList<Component>();

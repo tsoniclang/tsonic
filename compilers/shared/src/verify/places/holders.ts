@@ -21,7 +21,7 @@ import type { Ledger } from "./access.js";
 import { dutyNothing } from "../state/evidence.js";
 import { FieldSubject, type Subjects } from "../state/subjects.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, type Lists, OwnerStep } from "./lists.js";
-import { Departure, type Journal, Misuse, Replacement } from "./journal.js";
+import { Departure, Drain, type Journal, Misuse, Replacement } from "./journal.js";
 
 // A loan reached through an input right belongs to its backing storage.
 // Only an owned aggregate can give up a field at a boundary of this body.
@@ -56,8 +56,11 @@ class Access implements ImplicitlyCopyable {
 class EndPoint implements ImplicitlyCopyable {
     readonly point: uint32;
 
-    constructor(point: uint32) {
+    readonly installation: uint32 | null;
+
+    constructor(point: uint32, installation: uint32 | null) {
         this.point = point;
+        this.installation = installation;
     }
 }
 
@@ -128,6 +131,8 @@ function outer(points: Points, edge: uint32, stack: uint32, waits: mut<PairIndex
 // operation. Reaching it again from its own entry means a repeated cut.
 class Before {
     readonly operations: PairIndex;
+    // Entry is zero. Other sources name the installing operation plus one.
+    readonly origins: PairIndex;
     readonly escaped: boolean;
     readonly reached: boolean;
 
@@ -142,7 +147,7 @@ class Before {
         let pending = new PairIndex();
         let waits = new PairIndex();
         let seen = new PairIndex();
-        let escaped = false;
+        let origins = new PairIndex();
         let reached = false;
         if (is<EndPoint>(start)) {
             pending.insert(start.point, 0, 0);
@@ -159,7 +164,7 @@ class Before {
                 break;
             }
             if (points.phase(at) === enteringBody || count === 0) {
-                escaped = true;
+                origins.insert(0, 0, 0);
             }
             for (let j: uint32 = 0; j < count; j += 1) {
                 const edge = points.predecessor(at, j);
@@ -169,10 +174,15 @@ class Before {
                 }
                 const install = points.definition(edge);
                 if (install !== null && holder.installs(install)) {
-                    escaped = true;
+                    origins.insert(install.position + 1, 0, 0);
                     continue;
                 }
                 const from = points.from(edge);
+                // On a vacant route the release guard is false. An ordinary
+                // access, even the whole move itself, still sees this route.
+                if (is<EndPoint>(start) && holder.drained.lookup(from, 0) !== null) {
+                    continue;
+                }
                 if (points.phase(from) === beforeOperation) {
                     const op = points.site(from);
                     if (stop !== null && op === stop.position) {
@@ -186,7 +196,9 @@ class Before {
         }
         this.operations = move(seen);
         this.reached = reached;
-        this.escaped = escaped;
+        const installation = is<EndPoint>(start) ? start.installation : null;
+        this.escaped = installation === null ? origins.count() !== 0 : origins.lookup(installation, 0) !== null;
+        this.origins = move(origins);
     }
 
     dominates(): boolean {
@@ -198,6 +210,7 @@ class Holder {
     readonly points: borrow<Points, ledger>;
     readonly root: SlotId;
     readonly sites: PairIndex;
+    readonly drained: PairIndex;
     readonly conflicts: PairIndex;
     readonly reads: List<Access>;
     private readonly writes: PairIndex;
@@ -206,6 +219,16 @@ class Holder {
     constructor(ledger: Ledger, root: SlotId) {
         const points: borrow<Points> = ledger.records.points;
         this.points = points;
+        const journal: borrow<Journal> = ledger.records.journal;
+        const whole = ledger.records.subjects.slot(root);
+        let drained = new PairIndex();
+        for (let i: uint32 = 0; i < journal.count(); i += 1) {
+            const entry = journal.at(i);
+            if (is<Drain>(entry) && entry.subject.same(whole)) {
+                drained.insert(journal.pointAt(i), 0, 0);
+            }
+        }
+        this.drained = move(drained);
         this.root = root;
         let conflicts = new PairIndex();
         for (let i: uint32 = 0; i < ledger.brokenFields.count(); i += 1) {
@@ -294,7 +317,14 @@ class Query {
     readonly field: FieldStep;
     private readonly site: Span;
 
-    constructor(holder: Holder, access: OperationId | EndPoint, field: FieldStep, prior: Before, site: Span) {
+    constructor(
+        holder: Holder,
+        access: OperationId | EndPoint,
+        field: FieldStep,
+        prior: Before,
+        site: Span,
+        reports: mut<Reports>,
+    ) {
         this.holder = holder;
         this.access = access;
         this.field = field;
@@ -305,6 +335,15 @@ class Query {
             const by = holder.conflicts.leftAt(i);
             const broken = holder.conflicts.rightAt(i);
             if (broken !== field.position && prior.operations.lookup(by, 0) !== null) {
+                if (is<EndPoint>(access) && access.installation !== null) {
+                    const sources = new Before(holder, new Id<OperationRow>(by), null, reports, site);
+                    if (reports.stopped()) {
+                        break;
+                    }
+                    if (sources.origins.lookup(access.installation, 0) === null) {
+                        continue;
+                    }
+                }
                 conflicts.insert(by, 0, 0);
                 fields.insert(broken, 0, 0);
             }
@@ -485,26 +524,29 @@ function releaseFields(ledger: Ledger, holder: Holder, cuts: mut<Arena<FieldCut>
         if (parts.count() === 0) {
             continue;
         }
-        const end = new EndPoint(point);
-        const prior = new Before(holder, end, null, reports, site);
-        for (let j: uint32 = 0; j < fields && !reports.stopped(); j += 1) {
-            if (parts.lookup(0, 0) === null && parts.lookup(j + 1, 0) === null) {
-                continue;
-            }
-            const field = ledger.evidence.field(type, j);
-            if (
-                !field.content.owned() ||
-                ledger.evidence.duty(field.type).same(dutyNothing) ||
-                supplied(holder, cuts, end, j, reports, site)
-            ) {
-                continue;
-            }
-            const query = new Query(holder, end, new FieldStep(j, field.type), prior, site);
-            const by = query.first();
-            if (by !== null) {
-                const cut = query.choose(by, reports);
-                if (cut !== null) {
-                    cuts.add(move(cut));
+        const prior = new Before(holder, new EndPoint(point, null), null, reports, site);
+        for (let k: uint32 = 0; k < prior.origins.count() && !reports.stopped(); k += 1) {
+            const installation = prior.origins.count() === 1 ? null : prior.origins.leftAt(k);
+            const end = new EndPoint(point, installation);
+            for (let j: uint32 = 0; j < fields && !reports.stopped(); j += 1) {
+                if (parts.lookup(0, 0) === null && parts.lookup(j + 1, 0) === null) {
+                    continue;
+                }
+                const field = ledger.evidence.field(type, j);
+                if (
+                    !field.content.owned() ||
+                    ledger.evidence.duty(field.type).same(dutyNothing) ||
+                    supplied(holder, cuts, end, j, reports, site)
+                ) {
+                    continue;
+                }
+                const query = new Query(holder, end, new FieldStep(j, field.type), prior, site, reports);
+                const by = query.first();
+                if (by !== null) {
+                    const cut = query.choose(by, reports);
+                    if (cut !== null) {
+                        cuts.add(move(cut));
+                    }
                 }
             }
         }
@@ -527,7 +569,7 @@ function solve(
         }
         const site = ledger.evidence.place(ledger.body.row(read.at).origin);
         const prior = new Before(holder, read.at, null, reports, site);
-        const query = new Query(holder, read.at, part, prior, site);
+        const query = new Query(holder, read.at, part, prior, site, reports);
         if (reports.stopped()) {
             return false;
         }

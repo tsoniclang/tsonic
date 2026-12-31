@@ -57,6 +57,7 @@ import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
+import { separationPoint } from "./exits.js";
 import { type Access, Separation, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
 
 // A widened loan retains its backing. Compare storage with the type actually
@@ -781,12 +782,12 @@ export function separated(code: Verified, points: PointUses, ref: ExpressionRef)
                 refers = is<Id<OperationRow>>(site) && site.same(read) && is<Id<Place>>(subject) && subject.same(place);
             }
             if (refers) {
-                const at = tree.link(cut.boundary).point;
+                const at = separationPoint(code, cut.boundary);
                 let index: uint32 = 0;
                 for (let prior: uint32 = 0; prior < i; prior += 1) {
                     if (
                         code.cut(prior).reads.count() !== 0 &&
-                        samePoint(tree.link(code.cut(prior).boundary).point, at)
+                        samePoint(separationPoint(code, code.cut(prior).boundary), at)
                     ) {
                         index += 1;
                     }
