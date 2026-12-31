@@ -322,9 +322,9 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["ArmPath", words("type")],
-    ["Result", words("type mode origins")],
+    ["program/targets/control/bodies.Result", words("type mode origins")],
     [
-        "Storage",
+        "program/targets/control/bodies.Storage",
         words(`addressRequired replacesInput sharedCell captured changedAfterCapture conditional partial
         movesOutOfCapture suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
     ],
@@ -709,7 +709,7 @@ function checkMember(checker, node, expr, key, fail) {
         if (path.startsWith("base/") || path.startsWith("platform/")) {
             continue;
         }
-        const permitted = fields.get(name);
+        const permitted = fields.get(path + "." + name) ?? fields.get(name);
         const readable = modules.get(path)?.has(name)
             ? !permitted || permitted.has(key)
             : fieldTypes.get(path + "." + name)?.has(key);
