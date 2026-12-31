@@ -147,7 +147,6 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
 export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId, test: ExpressionId): ExpressionId {
     const zero = deviceZero(frame.link, type);
     const selected = frame.link.tree.addExpression(new Choice(test, value, zero));
-    const form = valueType(frame.link, type);
     return frame.temporary(selected, false);
 }
 

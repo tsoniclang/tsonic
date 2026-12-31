@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ExternalId } from "@core/storage/key";
+import type { ExternalId, InstanceId } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { mut, uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
@@ -14,6 +14,7 @@ import { movedOut } from "../slots/moved.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
+import type { Block } from "../../tree/block.js";
 import { Binding } from "../../tree/binding.js";
 import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
@@ -80,13 +81,23 @@ function perform(
     operation: TypeId,
     result: Id<Type>,
     id: ExternalId,
-    statements: mut<IdList<Statement>>,
-): void {
+    scopedWorker: InstanceId | null,
+): Block {
+    let statements = new IdList<Statement>();
     const place = field(link, "operation");
-    // The call of a function that is called once ends its captures itself.
-    const ends = link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    // A consuming call or a selected worker entry owns release, including on failure.
+    const ends =
+        scopedWorker === null && link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
     const action = ends ? takenField(link, operation, place, statements) : place;
-    const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
+    let call: ExpressionId;
+    if (scopedWorker !== null) {
+        const entry = link.instance(scopedWorker);
+        const callee = reference(link.tree, entry);
+        const job = movedOut(link, operation, action);
+        call = invoke1(link.tree, callee, job);
+    } else {
+        call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
+    }
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
     let body = new IdList<Statement>();
@@ -118,30 +129,35 @@ function perform(
     const handler = new Handler(failure, link.tree.block(catchBody));
     if (last === null) {
         add(link, statements, new Protect(block, handler, null));
-        return;
+        return link.tree.block(statements);
     }
     let protectedCall = new IdList<Statement>();
     add(link, protectedCall, new Protect(block, null, last));
     const guarded = link.tree.block(protectedCall);
     add(link, statements, new Protect(guarded, handler, null));
+    return link.tree.block(statements);
 }
 
-function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
-    let body = new IdList<Statement>();
-    if (link.layout.valueLooped(operation) && !link.layout.launched(operation)) {
+function runMethod(
+    link: mut<Link>,
+    operation: TypeId,
+    result: Id<Type>,
+    id: ExternalId,
+    scopedWorker: InstanceId | null,
+): Method {
+    if (scopedWorker === null && link.layout.valueLooped(operation) && !link.layout.launched(operation)) {
         throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
     const report = link.typeOf1(name, result);
-    perform(link, operation, report, id, body);
+    const block = perform(link, operation, report, id, scopedWorker);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
-    const block = link.tree.block(body);
     return new Method("run", conventionEnd, null, new Routine(empty, new Outcome(report, null), block, false, null));
 }
 
 // A scoped worker retains the origins of the selected callable. Its
 // borrowed referents stay live until the invoking body has joined it.
-function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
+function transfer(link: mut<Link>, id: ExternalId, operation: TypeId, scopedWorker: InstanceId | null): Id<Binding> {
     const result = link.program.types.resultType(operation);
     const inside = link.inside;
     link.inside = true;
@@ -159,13 +175,14 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("operation", action)));
     let methods = new IdList<Method>();
-    const run = runMethod(link, operation, answer, id);
+    const run = runMethod(link, operation, answer, id, scopedWorker);
     methods.append(link.tree.methods.add(run));
     const end = abandoned(link, operation);
     if (end !== null) {
         methods.append(link.tree.methods.add(end));
     }
-    const name = link.tree.bindings.add(new Binding(concat("Transfer_", decimal(id.position))));
+    const prefix = scopedWorker === null ? "Transfer_" : "ScopedTransfer_";
+    const name = link.tree.bindings.add(new Binding(concat(prefix, decimal(id.position))));
     const data = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(name, form, data, functions, null));
@@ -177,14 +194,19 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
 export function boundedWorker(
     link: mut<Link>,
     id: ExternalId,
-    operation: TypeId,
     value: ExpressionId,
     input: uint32,
+    scopedWorker: InstanceId | null,
 ): ExpressionId {
-    let position = link.localAdapters.lookup(id.position, input + 1);
+    // The single driver entry and the direct form can share an external and input.
+    const offset: uint32 = scopedWorker === null ? 0 : link.program.external(id).signature.inputs.count;
+    const key = input + 1 + offset;
+    let position = link.localAdapters.lookup(id.position, key);
     if (position === null) {
-        position = transfer(link, id, operation).position;
-        link.localAdapters.insert(id.position, input + 1, position);
+        const signature = link.program.external(id).signature;
+        const operation = link.program.input(link.program.at(signature.inputs, input)).type;
+        position = transfer(link, id, operation, scopedWorker).position;
+        link.localAdapters.insert(id.position, key, position);
     }
     const constructor = reference(link.tree, new Id<Binding>(position));
     return invoke1(link.tree, constructor, value);

@@ -180,7 +180,7 @@ export function writeEnd(
         } else {
             let values = new IdList<Expression>();
             values.append(place);
-            const call = foreignCall(frame.link, frame.loop, hook, values);
+            const call = foreignCall(frame.link, frame.loop, hook, values, null);
             if (frame.link.names.functions.translates(hook)) {
                 const at = frame.link.place(site);
                 translated(frame, null, call, at);

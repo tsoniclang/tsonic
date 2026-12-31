@@ -1,6 +1,56 @@
 {
   "rules": [
     {
+      "rule": "A known empty field still owns the optional until its replacement has succeeded",
+      "cases": [
+        {
+          "name": "live-empty-field",
+          "library": true,
+          "boundary": true,
+          "source": [
+            "import { record, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function create(fail: boolean): Token {",
+            "    if (fail) throw new Error(\"create\");",
+            "    return new Token(2);",
+            "}",
+            "class Holder {",
+            "    item: Token | null;",
+            "    constructor() { this.item = null; }",
+            "    fill(this: mut<Holder>, fail: boolean): void {",
+            "        if (this.item !== null) return;",
+            "        this.item = create(fail);",
+            "    }",
+            "}",
+            "function exercise(): void {",
+            "    let holder = new Holder();",
+            "    try { holder.fill(true); } catch { record(1); }",
+            "    holder.fill(false);",
+            "    holder.fill(false);",
+            "}",
+            "export function run(): int32[] { exercise(); return notes(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "the instance decides whether a result has to be finished",
       "cases": [
         {

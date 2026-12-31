@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Function and interface adapters over selected native alternatives.
+ * Supply a ref input to a native record by lending its place with heldRead. The executor, when present, precedes user inputs.
  * Excludes: Searching for possible calls among emitted bodies.
  */
 

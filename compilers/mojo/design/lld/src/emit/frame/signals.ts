@@ -9,7 +9,12 @@ import type { mut } from "@platform/core";
 import type { Frame } from "./frame.js";
 import type { Reading } from "./source.js";
 import type { Signal, Disposition } from "@program/targets/control/bodies";
-import type { Event, Outcome } from "@program/targets/control/events";
+import type { Departure, Event, Outcome } from "@program/targets/control/events";
+
+/** [lld] Read the terminal arrival of the selected departure. A failure through a finalizer leaves the routine only when its continuation ends at Finish. */
+export function leavesRoutine(exit: Departure): boolean {
+    design();
+}
 
 /** [lld] Record the named outcome on its checked row, or the one native group implemented by this instruction. An explicit active suspension uses its own index. An explicit native arm consumes only its group's representative. */
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {

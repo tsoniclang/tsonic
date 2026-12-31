@@ -713,6 +713,7 @@ function passClose(frame: mut<Frame>, name: Id<Binding> | null, surrounds: boole
 
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: CatchSuite | null): Block {
     const entered = frame.loud;
+    const first = frame.mark();
     const code = inside(reading, frame, body);
     const silent = frame.loud === entered;
     if (choice === null || !reading.body.statement(choice.body).reachable) {
@@ -720,7 +721,7 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     }
     const error = choice.error;
     const waits = pauses(frame, choice.body);
-    const surrounds = pauses(frame, body);
+    const surrounds = frame.mark() !== first;
     let name: Id<Binding> | null = null;
     if (surrounds && error === null) {
         name = frame.link.tree.bindings.add(new Binding(null));

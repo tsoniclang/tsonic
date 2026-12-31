@@ -5,16 +5,25 @@ import { programs, runInstalledCases } from "./programs.mjs";
 function storage(name, text) {
     if (name.startsWith("concurrency/waiting/optional-owners:")) {
         const type = name.split(":")[1].split("-")[1];
-        const slot = type === "text" || type === "position" ? "Keep" : "Space";
-        assert.ok(text.includes("var next: " + slot + "[Optional["), name);
+        const shapes = {
+            text: /^    var (\w+): Keep\[Optional\[String\]\]$/gm,
+            position: /^    var (\w+): Keep\[Optional\[Position\]\]$/gm,
+            shared: /^    var (\w+): KeepMaybe\[Arc_[a-f0-9]+\]$/gm,
+            list: /^    var (\w+): KeepMaybe\[List\[Token\]\]$/gm,
+        };
+        const frame = text.match(/^struct read_frame\(Suspended\):\n(?:[ \t].*\n|\n)+/m)?.[0];
+        assert.ok(frame, name);
+        const slots = [...frame.matchAll(shapes[type])];
+        assert.equal(slots.length, 1, name);
+        const slot = "self." + slots[0][1];
         const moves = type === "shared" || type === "list";
-        assert.equal(text.match(/takeoption\(frame\.next\.take\(\)\)/g)?.length ?? 0, moves ? 1 : 0, name);
-        assert.equal(text.match(/frame\.next\.at\(\)\.value\(/g)?.length ?? 0, moves ? 0 : 1, name);
+        assert.equal(frame.split("takeoption(" + slot + ".take())").length - 1, moves ? 1 : 0, name);
+        assert.equal(frame.split(slot + ".at().value(").length - 1, moves ? 0 : 1, name);
     }
     if (name.startsWith("ownership/transfers/spare-text:")) {
-        const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*this\.source\b/;
+        const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*self\.source\.copy\(\)/;
         if (name.endsWith(":unchanged-fields")) {
-            assert.equal([...text.matchAll(/\bthis\.source\b/g)].length, 4);
+            assert.equal([...text.matchAll(/\bmeasure\([^\n]*\bself\.source\b/g)].length, 4);
             assert.doesNotMatch(text, copy);
         } else {
             assert.match(text, copy);

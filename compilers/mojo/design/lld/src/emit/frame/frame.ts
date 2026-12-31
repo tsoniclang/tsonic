@@ -17,7 +17,6 @@ import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
-import type { Home } from "./bindings.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { PackedValue } from "../values/packed.js";
@@ -28,6 +27,30 @@ import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
+
+/** [lld] The physical representation chosen once for this binding. */
+export class Home {
+    /** [lld] Native storage type, absent for an elided name. */
+    readonly type: Id<Type> | null;
+    /** [lld] Field in the typed activation when storage crosses a pause. */
+    readonly field: uint32 | null;
+    /** [lld] This storage requires a consuming use at its projected end. */
+    readonly explicitEnd: boolean;
+    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
+    readonly guarded: boolean;
+    /** [lld] The arrow that this local names if every use of it is a direct call. The variable then holds the struct with the captures, or nothing. */
+    readonly arrow: ClosureId | null;
+    /** [lld] Record only native choices. The selected binding retains its own rights. */
+    constructor(
+        type: Id<Type> | null,
+        field: uint32 | null,
+        explicitEnd: boolean,
+        guarded: boolean,
+        arrow: ClosureId | null,
+    ) {
+        design();
+    }
+}
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
@@ -154,11 +177,11 @@ export class Frame {
     finishParts(this: mut<Frame>, first: uint32): void {
         design();
     }
-    /** [lld] Reserve native storage for an as yet unnamed local. Inputs, aliases, activation fields and previously allocated locals already have homes. */
-    reserve(this: mut<Frame>, id: BindingRef): boolean {
+    /** [lld] Reserve native storage for an as yet unnamed local. Record whether the outer declaration is a Keep or an ordinary native variable. Inputs, aliases, activation fields and previously allocated locals already have homes. */
+    reserve(this: mut<Frame>, id: BindingRef, kept: boolean): boolean {
         design();
     }
-    /** [lld] One check for Keep access, whether selected as guarded storage or already declared in the enclosing block for a branch result. A capture alias with Storage.movesOutOfCapture names the cell in the environment itself. Use the same at, take and fill as for other guarded owners. All other aliases are exposed native operands. */
+    /** [lld] One check for Keep access, whether selected as guarded storage or reserved as a Keep in the enclosing block. An ordinary reserved local uses assignment and keeps its native origin. A capture alias with Storage.movesOutOfCapture names the cell in the environment itself. Use the same at, take and fill as for other guarded owners. All other aliases are exposed native operands. */
     kept(id: BindingRef): boolean {
         design();
     }

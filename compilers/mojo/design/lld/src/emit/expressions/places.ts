@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Prepared Mojo lvalues and observations.
+ * Read an owned copy through the representation of the observed place.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
@@ -25,12 +26,23 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
+/** [lld] Copy the selected payload from a lent union. Other inputs use their native value copy. */
+export function copiedRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    type: TypeId,
+    value: ExpressionId,
+    lent: boolean,
+): ExpressionId {
+    design();
+}
+
 /** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. For a local initialized loan pointer use an inferred variable so Mojo tracks the initializer origin through projections and last use. A cell, conditional home, field or function signature supplies its own checked carrier type at the store or return. For a declared binding in a suspendable body reserve its lexical storage before the first write. A field, alias or existing reservation already has a home. Keep synthetic temporaries at the operation unless a selected guard or backing requires a wider home. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }
 
-/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }
@@ -55,7 +67,7 @@ export function lentConstant(reading: Reading, frame: Frame, use: Use, id: Bindi
     design();
 }
 
-/** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
+/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. For an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }

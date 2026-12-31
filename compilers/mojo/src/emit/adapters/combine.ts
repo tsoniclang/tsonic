@@ -58,7 +58,6 @@ export function combine(frame: mut<Frame>, call: Invocation, input: uint32, valu
         throw new Error("Expected a closed device callback");
     }
     const child = rowAt(suppliers, 0).invocation;
-    const device = frame.link.layout.selected.body(child, new Device());
     const signature = frame.link.program.external(id).signature;
     const type = frame.link.program.input(frame.link.program.at(signature.inputs, input)).type;
     const bound = frame.link.names.functions.deviceTrait(id, input);

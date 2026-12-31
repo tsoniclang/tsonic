@@ -67,6 +67,39 @@ export async function main(): Task<void> {
 );
 
 kernel(
+    "device-suppliers",
+    "a device helper receives a captured function and one made at the current index",
+    `import { Gpu } from "gpu:core";
+
+function apply(f: (value: uint32) => uint32, value: uint32): uint32 {
+    return f(value);
+}
+
+export async function main(): Task<void> {
+    const gpu = await Gpu.first();
+    if (gpu === null) throw new Error("This computer has no usable GPU");
+    const values = gpu.buffer<uint32>([1, 2, 3, 4]);
+    const offset: uint32 = 10;
+    const shift = (v: uint32): uint32 => v + offset;
+    gpu.each(values.len(), at => {
+        const cells = at.cells(values);
+        const n: uint32 = at.index + 1;
+        const scale = (v: uint32): uint32 => v * n;
+        const shifted = apply(shift, cells.load(at.index));
+        cells.store(at.index, apply(scale, shifted));
+    });
+    const result = await values.read();
+    if (result.len() !== 4 || result[0] !== 11 || result[1] !== 24 ||
+        result[2] !== 39 || result[3] !== 56) throw new Error("Device function layout");
+}
+`,
+    core => {
+        assert.match(core, /struct DeviceEnvironment/);
+        assert.match(core, /capture_0: UInt32/);
+    },
+);
+
+kernel(
     "join",
     "a wave combines values through static shared memory",
     `import { Gpu } from "gpu:core";

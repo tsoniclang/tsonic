@@ -23,36 +23,14 @@ import { frameField } from "../../selection/frames.js";
 import { scalar } from "../../layout/union.js";
 import type { Outcome } from "@program/targets/control/events";
 
-/** [lld] The physical representation chosen once for this binding. */
-export class Home {
-    /** [lld] Native storage type, absent for an elided name. */
-    readonly type: Id<Type> | null;
-    /** [lld] Field in the typed activation when storage crosses a pause. */
-    readonly field: uint32 | null;
-    /** [lld] This storage requires a consuming use at its projected end. */
-    readonly explicitEnd: boolean;
-    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
-    readonly guarded: boolean;
-    /** [lld] The arrow that this local names if every use of it is a direct call. The variable then holds the struct with the captures, or nothing. */
-    readonly arrow: ClosureId | null;
-    /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(
-        type: Id<Type> | null,
-        field: uint32 | null,
-        explicitEnd: boolean,
-        guarded: boolean,
-        arrow: ClosureId | null,
-    ) {
-        design();
-    }
-}
+import { Home } from "./frame.js";
 
 /** [lld] Use body.binding(id) for named and generated homes, preserving the owner stamp. */
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     design();
 }
 
-/** [lld] Use body.bindings in position order. Give a Keep only to a field of a frame and to an owner with a planned release whose end depends on the way. Every other owner is a variable that Mojo follows. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. A binding of `placeOnly` and a function value that nothing reads get no type and no field. */
+/** [lld] Use body.bindings in position order. A selected device supplier has a fixed layout by supplier.layout, including a parameter and a named local. It needs no host callable storage, direct arrow specialization or end. Give a Keep only to a field of a frame and to an owner with a planned release whose end depends on the way. Every other owner is a variable that Mojo follows. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. A binding of `placeOnly` and a function value that nothing reads get no type and no field. */
 export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<Home> {
     design();
 }

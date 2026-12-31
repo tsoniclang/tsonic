@@ -38,7 +38,7 @@ The selected body supplies canSuspend, initial and each Suspension. A pause name
 
 Bind the selected owner executor for close separately from the step input. An immediate task uses `NoneType` for its step but can return a task whose unread result needs the owner on close. A proven inline close takes `NoneType` even in a mixed program. Its dispatch includes only frames that can close without a loan. Use the same empty input for a synchronous producer and its visitor when no executor is required. Borrow the executor only for demanding steps, closes and request starts. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. Register a wait through the chosen task subscription. The common driver owns scheduling. Follow the active child links iteratively for delivery and cancellation. Close an unread result exactly once before the enclosing cleanup.
 
-Each typed record holds only needed control state, active request or offer, delivery, pending transfer and live fields. Transfer owned inputs once into their homes. A producer waits for its first request. A task begins immediately. Thread the selected implicit inputs according to Signature.
+Each typed record holds only needed control state, active request or offer, delivery, pending transfer and live fields. Transfer owned inputs once into their homes. A producer waits for its first request. A task begins immediately. A failure reaching the end of an immediate task, including one from cleanup, becomes the failed result of the task. This applies to both ordered and general cleanup. Thread the selected implicit inputs according to Signature.
 
 - **Storage.** Keep a frame local only where its selected lifetime permits that representation. Independent admission or a right needing stable backing uses a stable typed owner.
 - **Field selection.** Use Storage.suspended, support and the actual Resumption.live, support, outstanding and offer. Retain the precise live parts and their evaluated coordinates. One field can serve successive activations of one binding only when the previous occupant has left.
@@ -175,6 +175,8 @@ Use `Frame.close` on the owning thread. Close and resume are mutually exclusive.
 | Claimed offer | No item remains to end. Follow the rest of the closed route. |
 | Ended | Never repeat close. Dispose a still-owned result separately. |
 
+During close a failure passes the handlers enclosing the suspension. The resume labels emitted inside the protected body identify that boundary. A handler inside cleanup still receives its own failures. During ordinary advancement the same enclosing handler remains active.
+
 **A deep chain.** Drive child closes iteratively, preserving each parent continuation. A failed end uses the projected residual departure with closing active. Continue through the remaining work and propagate the last escaping failure.
 
 ## 7. Sequences
@@ -209,6 +211,17 @@ if needed. Keep the adapter and its loans until
 every registered worker joins, including on body failure. Use the first
 worker failure in registration order before resuming the body exit.
 Only the checked caller ends the scope body.
+
+For a receiver-bound job the shared selection names any private entry
+in `Invocation.scopedWorker`. Pass the original job and its origins to the
+receiver. The transfer for a selected entry consumes the job on the worker
+thread and passes it once to that entry. It owns invocation and release on
+success and failure. If the receiver refuses the job before entry, the
+unstarted transfer still owns its cleanup. With no selected entry use the
+direct, executor-free dispatch even when other jobs of that callable type
+need an executor. Keep both forms distinct in the module's transfer types.
+Do not retain a submitting executor, test demand again or change the
+receiver's native signature.
 
 Thread and process slots are package-owned. Preserve the selected native ownership and failure protocol. End the executor before retiring its thread. A pool job ending does not retire thread storage. At true thread exit reject new claims, consume initialized cells in reverse publication order and keep the last failure before handing the outcome to a joiner or reporting it. Retained process roots must remain live for detached readers.
 

@@ -1,19 +1,11 @@
 import { IdList } from "@base/identity/list";
-import type {
-    AppendRange,
-    Call,
-    ConstructionPart,
-    ExpressionKind,
-    FieldGroup,
-    Initializer,
-} from "@core/bodies/expressions";
-import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
+import type { BindingRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
-import type { borrow, uint32, mut } from "@platform/core";
+import type { uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
-import type { Invocation } from "@program/targets/control/bodies";
 import { MoveValue } from "@program/targets/control/events";
-import type { Suspension, Use } from "@program/targets/control/events";
+import type { Use } from "@program/targets/control/events";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
@@ -25,6 +17,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
+import { movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
@@ -32,7 +25,6 @@ import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { Assign, Evaluate } from "../../tree/statement.js";
-import { Cast, Construct, FunctionValue, Literal, Read } from "@core/bodies/expressions";
 
 export function installField(
     reading: Reading,
@@ -53,7 +45,6 @@ export function installField(
         const target = projectField(frame, type, field.position, base);
         frame.statement(new Assign(target, item));
     }
-    complete(reading, frame, field.install);
 }
 
 // The call that appends the elements of a spread.
@@ -115,64 +106,43 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
     }
 }
 
-export function recordField(
-    frame: mut<Frame>,
-    type: TypeId,
-    field: Initializer<Use>,
-    value: ExpressionId,
-    fields: mut<IdList<Expression>>,
-): void {
-    const row = fieldAt(frame.link.program, type, field.position);
-    const held = heldAs(frame.link, row.type, row.content);
-    const given = holding(frame.link, value, held);
-    fields.append(fieldInput(frame.link, type, field.position, given));
-}
-
-// Whether an operand can leave before its value is there.
-function leaves(reading: Reading, id: ExpressionRef): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(id).kind;
-    if (is<Read>(kind) || is<Literal>(kind) || is<FunctionValue<Use>>(kind)) {
+// A handwritten parameter name may be hidden by a module binding. A field name cannot be.
+function reordered(frame: Frame, type: TypeId, node: Construct<Use>): boolean {
+    if (frame.link.names.constructors.whole(type) === null) {
         return false;
     }
-    if (is<Cast<Use>>(kind)) {
-        return leaves(reading, kind.value.expression);
-    }
-    if (is<Call<Use, Invocation>>(kind)) {
-        if (kind.target.fails) {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part) || part.position !== i) {
             return true;
         }
-        const receiver: borrow<Use | null> = kind.receiver;
-        if (receiver !== null && leaves(reading, receiver.expression)) {
-            return true;
-        }
-        for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
-            if (leaves(reading, rowAt(kind.inputs, i).expression)) {
-                return true;
-            }
-        }
-        return kind.callee !== null;
     }
-    if (is<Construct<Use>>(kind)) {
-        for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
-            const part = rowAt(kind.parts, i);
-            const source = is<Initializer<Use>>(part)
-                ? part.value.expression
-                : is<FieldGroup<Use>>(part)
-                  ? part.source.expression
-                  : part.source.expression;
-            if (leaves(reading, source)) {
-                return true;
-            }
-        }
-        return false;
-    }
-    return true;
+    return false;
 }
 
-export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
-    return (
-        is<Initializer<Use>>(part) &&
-        frame.link.layout.releasing.requiresPlan(type) &&
-        leaves(reading, part.value.expression)
-    );
+export class RecordInputs {
+    readonly type: TypeId;
+    readonly reordered: boolean;
+
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+        this.type = type;
+        this.reordered = reordered(frame, type, node);
+    }
+
+    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+        const row = fieldAt(frame.link.program, this.type, field.position);
+        const held = heldAs(frame.link, row.type, row.content);
+        const given = holding(frame.link, value, held);
+        if (!this.reordered) {
+            fields.append(fieldInput(frame.link, this.type, field.position, given));
+            return;
+        }
+        const saved = frame.temporary(given, false);
+        const input = row.content.owned() ? movedOut(frame.link, row.type, saved) : saved;
+        // Each position is initialized exactly once before the completed object is used.
+        while (fields.count() <= field.position) {
+            fields.append(input);
+        }
+        fields.replace(field.position, input);
+    }
 }

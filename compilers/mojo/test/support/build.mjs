@@ -64,7 +64,9 @@ export function memoryCheck(...extra) {
             flags: ["-O1", ...extra, "--sanitize", "address", "-D", "TSONIC_SANITIZER_TEST"],
             leaks: false,
             // A module constant lives until the process ends.
-            env: { LSAN_OPTIONS: `suppressions=${join(import.meta.dirname, "constants.supp")}:print_suppressions=0` },
+            env: {
+                LSAN_OPTIONS: `suppressions=${join(import.meta.dirname, "../runtime/constants.supp")}:print_suppressions=0`,
+            },
         };
     }
     if (process.platform === "darwin") {

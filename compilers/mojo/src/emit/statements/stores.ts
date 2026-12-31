@@ -12,7 +12,7 @@ import { signalReplacement, writtenSignal, ConstructorBody } from "@program/targ
 import type { Form } from "@program/targets/control/bodies";
 import { StepRef, Guarded, Install } from "@program/targets/control/cleanup";
 import type { Work, Entry, InstallValue } from "@program/targets/control/cleanup";
-import { Deref } from "@program/targets/control/events";
+import { Deref, Guard } from "@program/targets/control/events";
 import type { Use, Location } from "@program/targets/control/events";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -36,6 +36,7 @@ import { partHome } from "../slots/split.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
+import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
 import {
     runtimeSkippedof,
@@ -124,6 +125,7 @@ function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update
     const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
     const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
     return (
+        !movable(frame.link.tree, place) &&
         !freshPlace(reading, root, installed.priorWrite) &&
         frame.packed(place) === null &&
         frame.link.layout.releasing.requiresPlan(type)
@@ -144,6 +146,7 @@ function replaceAt(
         const work: borrow<InstallValue | null> = rowAt(reading.cleanup.entries, entry.position).install;
         let given = value;
 
+        let optional: TypeId | null = null;
         let pointer: uint32 | null = null;
         if (work !== null) {
             const root = work.destination.root;
@@ -154,13 +157,23 @@ function replaceAt(
             ) {
                 pointer = root.position;
             }
+            const at = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
+            const target = reading.body.expression(at).type;
+            const owned = is<Store<Use>>(node) ? node.value.mode.owned() : true;
+            const occupied = work.occupied;
+            if (
+                owned &&
+                (is<Guard>(occupied) || occupied) &&
+                onlyArm(reading.program, target) !== null &&
+                frame.link.layout.releasing.requiresPlan(target) &&
+                frame.packed(place) === null
+            ) {
+                optional = target;
+            }
             const input = work.source;
             if (input === null) {
-                if (!immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
+                if (optional !== null || !immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
                     const named = frame.temporary(value, false);
-                    const at = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
-                    const target = reading.body.expression(at).type;
-                    const owned = is<Store<Use>>(node) ? node.value.mode.owned() : true;
                     given = owned ? movedOut(frame.link, target, named) : named;
                 }
             } else if (is<BindingRef>(input)) {
@@ -174,7 +187,7 @@ function replaceAt(
             }
         }
         const vacant = work !== null && unseenVacancy(reading, frame, node, place);
-        const installation = new Installation(place, given, pointer, vacant);
+        const installation = new Installation(place, given, pointer, vacant, optional);
         entryBlock(reading, frame, entry, installation, null);
         handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
@@ -201,7 +214,7 @@ function replaceAt(
         frame.statement(new Evaluate(fill, true));
         return false;
     }
-    if (!movable(frame.link.tree, place) && unseenVacancy(reading, frame, node, place)) {
+    if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
         frame.statement(new Evaluate(fill, true));
         return false;

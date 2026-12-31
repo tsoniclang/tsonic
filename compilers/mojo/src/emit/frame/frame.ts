@@ -13,7 +13,6 @@ import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
-import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
@@ -34,7 +33,28 @@ import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
 import { Assign, If, Stop, Variable, Inferred } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import { caught } from "../adapters/apply.js";
+
+export class Home {
+    readonly type: Id<Type> | null;
+    readonly field: uint32 | null;
+    readonly explicitEnd: boolean;
+    readonly guarded: boolean;
+    // The arrow of a local that is only called.
+    readonly arrow: ClosureId | null;
+    constructor(
+        type: Id<Type> | null,
+        field: uint32 | null,
+        explicitEnd: boolean,
+        guarded: boolean,
+        arrow: ClosureId | null,
+    ) {
+        this.arrow = arrow;
+        this.type = type;
+        this.field = field;
+        this.explicitEnd = explicitEnd;
+        this.guarded = guarded;
+    }
+}
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
@@ -184,7 +204,7 @@ export class Frame {
         this.unbuilt.truncate(first);
     }
 
-    reserve(this: mut<Frame>, id: BindingRef): boolean {
+    reserve(this: mut<Frame>, id: BindingRef, kept: boolean): boolean {
         const position = id.position;
         if (
             this.names.at(position) !== 0 ||
@@ -194,14 +214,15 @@ export class Frame {
         ) {
             return false;
         }
-        this.outer.replace(position, 1);
+        // A native backing needs a declaration outside the choice, but no Keep access.
+        this.outer.replace(position, kept ? 1 : 2);
         return true;
     }
     kept(id: BindingRef): boolean {
         if (this.aliases.at(id.position) !== 0) {
             return this.captured.at(id.position) !== 0;
         }
-        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
+        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) === 1;
     }
     // The arrow of a local that is only called.
     arrow(id: BindingRef): ClosureId | null {

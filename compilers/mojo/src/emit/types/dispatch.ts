@@ -85,7 +85,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, Return, Variable } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionRead, Outcome } from "../../tree/type.js";
+import { Parameter, conventionEnd, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
 import type { Convention, Type } from "../../tree/type.js";
 
 export const codeName = "code";
@@ -153,10 +153,16 @@ class Dispatch {
     }
 
     // The inputs of the function, for one that takes this many of them.
-    passes(this: mut<Dispatch>, inputs: mut<IdList<Expression>>, count: uint32): void {
+    passes(this: mut<Dispatch>, inputs: mut<IdList<Expression>>, count: uint32, incoming: boolean): void {
+        const first = this.parameters.count() - this.names.count();
         for (let position: uint32 = 0; position < count && position < this.names.count(); position += 1) {
             const name = reference(this.link.tree, this.names.at(position));
-            inputs.append(this.owned.at(position) === 0 ? name : take(this.link.tree, name));
+            const parameter = this.link.tree.parameters.at(this.parameters.at(first + position));
+            if (incoming && parameter.convention.same(conventionPlace)) {
+                inputs.append(holding(this.link, name, heldRead));
+            } else {
+                inputs.append(this.owned.at(position) === 0 ? name : take(this.link.tree, name));
+            }
         }
     }
 
@@ -219,7 +225,7 @@ class Dispatch {
             inputs.append(loop);
         }
         const count = this.names.count();
-        this.passes(inputs, count);
+        this.passes(inputs, count, true);
         const entry = member(this.link.tree, record, name);
         const call = invoke(this.link.tree, entry, inputs);
         if (!ends) {
@@ -439,7 +445,7 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
                 inputs.append(applied(dispatch.link, runtimeKnown, form, object));
             }
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.closure(target)));
-            dispatch.passes(inputs, count);
+            dispatch.passes(inputs, count, false);
             callee = dispatch.link.closure(target);
             if (environment !== null) {
                 const name = reference(dispatch.link.tree, callee);
@@ -455,12 +461,12 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
         } else if (is<Id<InstanceKey>>(target)) {
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(target)));
             const count = dispatch.link.program.instance(target).signature.inputs.count;
-            dispatch.passes(inputs, count);
+            dispatch.passes(inputs, count, false);
             callee = dispatch.link.instance(target);
         } else if (is<Id<ExternalKey>>(target)) {
             const count = dispatch.link.program.external(target).signature.inputs.count;
-            dispatch.passes(inputs, count);
-            const value = foreignCall(dispatch.link, dispatch.loop, target, inputs);
+            dispatch.passes(inputs, count, false);
+            const value = foreignCall(dispatch.link, dispatch.loop, target, inputs, null);
             dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
             continue;
         }
@@ -532,7 +538,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         inputs.append(
             count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete),
         );
-        dispatch.passes(inputs, own.inputs.count - 1);
+        dispatch.passes(inputs, own.inputs.count - 1, false);
         const callee = dispatch.link.instance(id);
         const name = reference(dispatch.link.tree, callee);
         const value = invoke(dispatch.link.tree, name, inputs);
@@ -615,7 +621,7 @@ function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: bo
     let inputs = new IdList<Expression>();
     const fn = dispatch.part("f");
     giveLoop(dispatch, inputs, dispatch.link.layout.valueLooped(type));
-    dispatch.passes(inputs, count);
+    dispatch.passes(inputs, count, false);
     const callee = member(
         dispatch.link.tree,
         fn,

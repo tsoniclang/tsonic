@@ -15,7 +15,7 @@ import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
-import { conventionRead, Outcome, Parameter } from "../tree/type.js";
+import { conventionOwn, conventionRead, Outcome, Parameter } from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
@@ -181,6 +181,18 @@ export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<P
 
 function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
     const row = reading.body.binding(id);
+    if (row.supplier !== null) {
+        const type = rowAt(frame.storage, id.position).type;
+        if (type === null) {
+            throw new Error("Missing fixed device parameter type");
+        }
+        const name = frame.name(id);
+        const mode = row.mode.owned() ? conventionOwn : conventionRead;
+        inputs.append(frame.link.tree.parameters.add(new Parameter(mode, name, type)));
+        const value = reference(frame.link.tree, name);
+        frame.bind(id, value);
+        return value;
+    }
     const form = inputForm(frame.link, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);

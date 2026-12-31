@@ -174,7 +174,17 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<MoveValue>(access)) {
         return takeOwner(reading, frame, use, value);
     }
-    if (lent) {
+    return copiedRead(reading, frame, type, value, lent);
+}
+
+export function copiedRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    type: TypeId,
+    value: ExpressionId,
+    lent: boolean,
+): ExpressionId {
+    if (lent && reading.program.types.kind(type).same(kindUnion)) {
         const form = loanForm(reading.program, type, false);
         if (!form.same(loanValue)) {
             return copiedArm(frame.link, type, form, value);
@@ -272,7 +282,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         const place = frame.home(id);
         const fill = method1(frame.link.tree, place, "fill", given);
         frame.statement(new Evaluate(fill, true));
-    } else if (field !== null) {
+    } else if (field !== null || frame.outer.at(id.position) !== 0) {
         const place = frame.home(id);
         frame.statement(new Assign(place, given));
     } else {
@@ -373,7 +383,14 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
         if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
             continue;
         }
-        reserveHome(frame, root);
+        const home = rowAt(frame.storage, root.position);
+        const type = home.type;
+        if (frame.body.canSuspend || rowCount(frame.catching) !== 0 || home.guarded || home.explicitEnd) {
+            reserveHome(frame, root);
+        } else if (type !== null && frame.reserve(root, false)) {
+            const name = frame.name(root);
+            frame.statement(new Variable(name, type, null));
+        }
     }
 }
 
@@ -499,7 +516,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const type = form.type;
     const guarded = form.guarded;
     const arrow = form.arrow;
-    if (type === null || !frame.reserve(root)) {
+    if (type === null || !frame.reserve(root, true)) {
         return;
     }
     const row = frame.body.binding(root);

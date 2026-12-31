@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: One projected cleanup per physical representation and its direct entry labels.
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
+ * For both an ordered suffix and a general action, record a terminal Finish on the whole selected failure departure, including its continuation even when Mojo can pass the failure through. The immediate task boundary catches it.
  * When an action has no failure edge, contain a possibly raising representation of its proven nonfailing end locally, independently of failures elsewhere in the routine. Such a guard adds no escaping raise.
  */
 
@@ -164,6 +165,7 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
 }
 
 /** [lld] Use the two evaluated native operands held for this entry. Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. Use native assignment to initialize or reinitialize a tracked place. For a whole owned destination wrapped in Keep, use fill even after an end emptied the home with take. Use fillplace only for a vacant indirect place. */
+/** [lld] Before direct installation consume the remaining empty optional when its original occupancy is true. A mixed start tests the sampled guard. An old end discharges the obligation on both exits. */
 export function install(
     reading: Reading,
     frame: mut<Frame>,

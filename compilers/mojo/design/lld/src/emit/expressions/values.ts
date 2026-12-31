@@ -65,7 +65,7 @@ export function scalarValue(
     design();
 }
 
-/** [lld] A function value from its written captures. A device has no function value with captures. */
+/** [lld] Use the written captures in order. In a device body, construct the selected Expression.deviceLayout with the prepared operands. The empty environment remains a false bit. Host functions retain their selected representation. */
 export function functionValue(
     reading: Reading,
     frame: mut<Frame>,

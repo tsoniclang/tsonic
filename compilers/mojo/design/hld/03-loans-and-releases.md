@@ -159,7 +159,7 @@ The shared compiler checks source loans. Mojo checks the represented origins and
 
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
-| G1 | A loan is made only by a selected Lend or a call that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/frame`, `emit/expressions/places`, `emit/expressions/calls`, `emit/operations/machine`. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
+| G1 | A loan is made only by a selected Lend or a call that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/held` represents the access and origin. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
 | G2 | Pass on equal or weaker access. Interior change needs the corresponding carrier instruction and caller proof of exclusion. | [part 10](10-machine.md) | inspect twice with no writer |
 | G3 | Respect the supplied observation and activation at each cut. Keep native claims on every intervening exit. | selected uses and cleanup actions | `a+b` before a later mutation |
 | G4 | Keep each granted right through its required interval. Bind the actual projections at the call. Never form new pairs of potential sources. | Use.access, support and activation | a branch exchanging two writers keeps the selected order |
@@ -240,6 +240,8 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 - In `try { x=f() } catch { read(x) }`, leave x intact if f fails. If ending the previous occupant fails after successful evaluation, complete the selected installation before entering the handler. A later arrival cannot install again.
 
 **Kept storage.** An owned variable or input whose type Mojo ends by itself is an ordinary `var`. This also holds when a branch, a loop or a `try` takes it or one of its fields and fills it again. Mojo follows the variable and each field of it on every way, and the checked program always fills a missing field before the variable is used or ends.
+
+An ordinary synchronous owner that backs a loan from a choice has its declaration before the choice. Initialize it only on the path that supplies it. This gives the loan the origin of the local itself. Projecting through an optional that is filled in just one arm would give the loan an interior origin invalidated at the join. The support selected by shared determines which owners need enclosing declarations.
 
 `Keep[T]` holds an owned variable for one of three reasons only:
 
@@ -377,7 +379,7 @@ For a Node, push its remaining fields before its hook. Take each child from its 
 
 | Proof | Group |
 | --- | --- |
-| Only the G1 paths may produce loans. Only the five files in G1 may refer to `runtimeLend`, `runtimeLendmut` or `runtimeLendstate`. Verify the actual origin and access on each ordinary projection. Reject a cast or untracked origin used as a loan, including through a renamed intrinsic. | structure |
+| Only the G1 paths may produce loans. Only the two files in G1 may refer to `runtimeLend`, `runtimeLendmut` or `runtimeLendstate`. Verify the actual origin and access on each ordinary projection. Reject a cast or untracked origin used as a loan, including through a renamed intrinsic. | structure |
 | called cases for loans in locals, results, fields and unions (sections 2 to 6), closures made in a round of a loop, the order of releases on every way out, errors of releases. Apply the [host memory check](08-tests.md#memory-checks) and require zero live blocks | cases: `loans`, `closures`, `failure`, `unions` |
 | a loan of a temporary that leaves its block, and a field that gets a value after its value was moved out | programs: `lent`, `holes` |
 | owners of a library in a local, a list and a class, whose last use is before the end of their scope | command |
@@ -506,15 +508,21 @@ Whether a field of a frame is occupied comes from Event.frameOccupancy and Insta
 
 ### The last use of a value and its replacement
 
+A distinct owned home initialized from a borrowed input stores a copy of the value. For a union, copy the selected payload from its read representation, including an optional payload. Apply this rule in the entry routine and when filling a suspended frame.
+
 A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
 
-An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once.
+An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once. A call that already writes its successful result into a temporary uses that name. Naming the value again would copy it.
 
-A list whose release is planned must have an end on every way. When its first element comes from a call that can fail, the element is evaluated first and the list is created after it.
+The leading individual elements of a list belong to one ArrayBuild. Evaluate them in order, leaving saved owners in their selected homes until all succeed. A failure releases the saved owners and a suspension resumes with them. Create the list at that shared installation point and transfer the elements in order. Each subsequent spread or append keeps its own installation point.
 
 An optional with a planned release must be consumed on every way, also when it is empty. The way on which it is empty ends it with `x^.deinit_assert_empty()`. This holds for the other way of a choice that moves the value out, and for the end of a traversal.
 
+For an ordinary replacement, use the occupancy supplied on the installation. A live empty optional still needs its native end if the selected cleanup path has not consumed it. Evaluate the incoming value first. On a mixed start, use the guard sampled before changes. A previous end on this path discharges that obligation even when the end failed. A vacant place needs no second move.
+
 A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
+
+A native move out of a tracked field leaves it uninitialised in Mojo. Both immediate and planned stores restore that field by assignment. A destructive take hidden from Mojo still requires explicit installation into vacant storage.
 
 A store into a place that may hold an old owner takes the old value first and ends it after the store: `var old = exchangeplace(place, next)` and then the end of `old`. `fillplace` forgets the old bytes, so it stands only where the shared compiler says `FrameVacant` or where the place was vacated on every way.
 

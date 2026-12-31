@@ -247,7 +247,7 @@ export function writeTarget(
     } else if (is<Device>(invocation.domain)) {
         result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
-        result = foreignCall(frame.link, frame.loop, chosen, values);
+        result = foreignCall(frame.link, frame.loop, chosen, values, invocation.scopedWorker);
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;

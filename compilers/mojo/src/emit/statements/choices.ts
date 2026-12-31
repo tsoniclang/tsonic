@@ -23,7 +23,6 @@ import { resumed } from "../suspension/resume.js";
 import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldChoice } from "../values/fields.js";
-import { test } from "../values/union.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm, armTag } from "../../layout/union.js";
