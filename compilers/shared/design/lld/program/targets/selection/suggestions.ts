@@ -53,7 +53,7 @@ export class Suggestion implements ImplicitlyCopyable {
 
 /** [lld] A purpose of a synthetic local, independent of which target needs it. */
 export class ValueRole implements ImplicitlyCopyable {
-    constructor(word: string) {
+    constructor(word: string, prefix: string | null) {
         design();
     }
     /** [lld] Use the related program word to qualify the role when available. Otherwise use just the role. */
@@ -62,25 +62,25 @@ export class ValueRole implements ImplicitlyCopyable {
     }
 }
 
-export const valueRole = new ValueRole("value");
-export const resultRole = new ValueRole("result");
-export const argumentRole = new ValueRole("argument");
-export const receiverRole = new ValueRole("receiver");
-export const savedReceiverRole = new ValueRole("savedReceiver");
-export const captureRole = new ValueRole("capture");
-export const capturedReceiverRole = new ValueRole("capturedReceiver");
-export const environmentRole = new ValueRole("environment");
-export const callbackRole = new ValueRole("callback");
-export const groupRole = new ValueRole("group");
-export const indexRole = new ValueRole("index");
-export const sequenceRole = new ValueRole("sequence");
-export const conditionRole = new ValueRole("condition");
-export const branchRole = new ValueRole("branch");
-export const previousRole = new ValueRole("previous");
-export const nextRole = new ValueRole("next");
-export const fieldRole = new ValueRole("field");
-export const errorRole = new ValueRole("error");
-export const liveRole = new ValueRole("live");
+export const valueRole = new ValueRole("value", null);
+export const resultRole = new ValueRole("result", null);
+export const argumentRole = new ValueRole("argument", null);
+export const receiverRole = new ValueRole("receiver", null);
+export const savedReceiverRole = new ValueRole("savedReceiver", "saved");
+export const captureRole = new ValueRole("capture", null);
+export const capturedReceiverRole = new ValueRole("capturedReceiver", "captured");
+export const environmentRole = new ValueRole("environment", null);
+export const callbackRole = new ValueRole("callback", null);
+export const groupRole = new ValueRole("group", null);
+export const indexRole = new ValueRole("index", null);
+export const sequenceRole = new ValueRole("sequence", null);
+export const conditionRole = new ValueRole("condition", null);
+export const branchRole = new ValueRole("branch", null);
+export const previousRole = new ValueRole("previous", "previous");
+export const nextRole = new ValueRole("next", "next");
+export const fieldRole = new ValueRole("field", null);
+export const errorRole = new ValueRole("error", null);
+export const liveRole = new ValueRole("live", null);
 
 /** [lld] Name the selected alternative by its closed type. For a sole present arm of an optional, keep the tested subject first. */
 export function armNames(program: Program, union: TypeId, arm: TypeId, subject: Suggestion | null): Suggestion {
