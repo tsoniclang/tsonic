@@ -83,6 +83,11 @@ export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: I
     design();
 }
 
+/** [lld] Enter two blocks by a choice that already stands in a variable at the start of the step, with the labels of the first block between `first` and `middle`. The end of a branch, and the form of a branch inside an expression, whose choice is made before its blocks are joined. */
+export function resumed(frame: mut<Frame>, first: uint32, middle: uint32, arms: If): void {
+    design();
+}
+
 /** [lld] At the head of a stepped or post-test loop, run the step on a fresh subsequent iteration or on resumption inside that step. The post-test belongs to this block. Skip it on entry and on resumption in a pre-test or the body. Seal it independently so a later wait cannot conceal its pending delivery. */
 export function advanceStep(frame: mut<Frame>, before: uint32, first: ExpressionId, next: Block): void {
     design();

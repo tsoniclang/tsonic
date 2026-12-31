@@ -92,6 +92,8 @@ Use Binding.mode and storage, the native type, Use.access, activation and suppor
 
 **An addressable place.** Keep a known reference as a reference, including a receiver. Project only from a retained backing with permission to reborrow. A saved selector remains the value from the earlier check, even after an intervening write to its source variable.
 
+**Two readings of one owner in one call.** Where an earlier input lends an owner and a later input saves its content, the save copies. A move would take the value from under the first loan.
+
 **Reading inputs.** CopyValue makes the requested value at observe. MoveValue takes the selected occupant. Lend keeps the grant. SelectOnly preserves coordinates without a load. Bind the reference at activation and use the selected conversion.
 
 **A local loan can have its own variable.** For example,
@@ -110,7 +112,7 @@ Bind a native reference after any preceding private check handler. Assign throug
 
 ### Local references
 
-A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
+A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. The declaration of a loan of a local, of an input or of an element follows the same rule: `ref p = xs[i]`. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. Only two mutable elements of one list that are lent to one call need a pointer without a tracked origin, and the call makes it. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
 ## 4. Loans that can be missing
 
 A loan for reading that can be missing is a loan of a union with `null`. Mojo needs a form for the loan of every union, so this section has them all.
@@ -126,6 +128,7 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 
 - **From a stored union**, read the tag and lend that arm in its own form. The tag cannot change while the read loan lives. A loan for change points at the whole union. Lending it for reading follows the same rule.
 - **The wildcard of an optional loan.** The loan of `V | null` can be made from an owned optional, from `null` or from another arm, and a function takes all of them with one type. Mojo 1.3.0 refuses to infer the origin of such an input from `None`. So `lendmaybe` and `lendmaybebox` give the wildcard at once, and every function names it. Mojo keeps the values that a wildcard can point at until the end of their scope. The shared compiler has proven that the owner outlives the loan.
+- **An optional loan that widens to a union with fields.** The loan of `V | null` has no tag. Build the tag of the wider union from the test for a value: the number of `V` where the optional is present, and the number of `null` otherwise. The optional itself becomes the item of the arm `V`, and every other item is absent. Name the loan first where it is not a place, because the test and the item both read it. A plain insertion of one arm would set the tag of a value that can be missing.
 - Widen a loan by the checked arm correspondence. Keep the original storage alive and preserve identity of every addressable arm.
 - **After a test for scalar arms**, the destination may store the number and tag by value even though the source is a loan. Read the selected typed payload with its original width and tag. For a scalar or function beside `null`, use the optional loan of the arm. Only an owned union or a loan already represented by its value has an `open` method.
 - A test compares the discriminator before projecting a field.

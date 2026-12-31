@@ -9,7 +9,8 @@ import type { Link } from "../frame/link.js";
 
 export const nativeCode: uint32 = 4294967295;
 
-export function borrowsExecutor(link: Link, type: TypeId, owned: boolean): boolean {
+/** [lld] Whether the struct of a function input of a native call has a field for the executor. A read loan needs it for the call alone, an owned function also for its end. The loan keeps a pointer to the executor of the caller, an owned function a counted handle of its own. */
+export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean {
     design();
 }
 

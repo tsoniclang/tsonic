@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -18,7 +18,7 @@ export function joinAccess(yes: Use, no: Use): PassingMode {
     design();
 }
 
-/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. A choice without a value has none. */
+/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. A choice without a value has none. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
 export function joinPlace(
     reading: Reading,
     frame: mut<Frame>,
@@ -31,9 +31,15 @@ export function joinPlace(
 /** [lld] The variable of one choice, its expression and the common mode of its arms. */
 export class Join {
     readonly target: ExpressionId | null;
+    /** [lld] Whether the target is a Keep. */
+    readonly kept: boolean;
     readonly expression: ExpressionRef;
     readonly access: PassingMode;
-    constructor(target: ExpressionId | null, expression: ExpressionRef, access: PassingMode) {
+    constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+        design();
+    }
+    /** [lld] The value behind the join: the variable, or the content that leaves the Keep. */
+    result(frame: mut<Frame>): ExpressionId | null {
         design();
     }
 }
@@ -45,5 +51,15 @@ export function afterEmpty(frame: mut<Frame>, value: ExpressionId, body: Block):
 
 /** [lld] Convert the value of one arm from its delivered type to the type of the whole expression and assign it to the variable. */
 export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use, value: ExpressionId): void {
+    design();
+}
+
+/** [lld] The local without a name of the source whose only arm this use moves out, also behind a cast. */
+export function movedArm(reading: Reading, use: Use): BindingRef | null {
+    design();
+}
+
+/** [lld] One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one first. Nothing changes for a local of the source, a loan or a Keep. */
+export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
     design();
 }

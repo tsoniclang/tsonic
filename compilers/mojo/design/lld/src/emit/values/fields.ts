@@ -59,6 +59,11 @@ export function insertField(
     design();
 }
 
+/** [lld] The loan of a union with one arm and `null`, as the loan of a union with fields. The tag follows the test for a value, the optional is the item of its arm, and every other item is absent. The caller has given the loan a name. */
+export function optionalFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] Repack a field read into another field read. Preserve the dynamic tag, match fields by arm identity in destination order and supply None for additional arms. The source view has already taken the declared input origins. Forward each matching Optional intact. Never unwrap an inactive field or cast away an origin. */
 export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();

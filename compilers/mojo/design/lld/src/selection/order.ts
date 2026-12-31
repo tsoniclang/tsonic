@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
 
 /** [lld] The reachable statements and uses of a body, numbered in the order of the source. */
 export class Order {
@@ -29,7 +29,15 @@ export class Order {
     jumps: Uint32Vector;
     /** [lld] Two entries for each move out of an owner or store into it: number and binding. */
     changes: Uint32Vector;
+    /** [lld] The number of waits so far. */
+    waits: uint32;
+    /** [lld] Two entries for each expression or switch with a wait in a branch: position, and one for an expression. */
+    paused: Uint32Vector;
     constructor(body: SelectedBody) {
+        design();
+    }
+    /** [lld] Whether a branch of this expression or of this switch waits: the right side of a short circuit, an arm of a conditional or a fallback, and a key or a guard behind the first key. */
+    pauses(id: ExpressionRef | StatementRef): boolean {
         design();
     }
     /** [lld] The next number. */

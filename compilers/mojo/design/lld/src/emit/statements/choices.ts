@@ -47,7 +47,12 @@ export function namesNull(reading: Reading, labels: List<ConstantId>): boolean {
     design();
 }
 
-/** [lld] The subject compared with each label by the native equality, joined by `or` in label order. `null` is `x is None`. Another label of an Optional is `x is not None and x.value()[] == key` until `null` is excluded, and `x.value()[] == key` afterwards. */
+/** [lld] Whether the switch is a native match: the subject is a value of a number, truth value or text, every arm but the last has one label, and the plan has decided no arm. */
+export function nativeMatch(reading: Reading, frame: Frame, node: Choose<Use>, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] The subject compared with each label by the native equality, joined by `or` in label order. `null` is `x is None`. A label of a union with fields or a native choice first tests the tag of its arm and then compares the value that is stored in it. Another label of an Optional is `x is not None and x.value()[] == key` until `null` is excluded, and `x.value()[] == key` afterwards. */
 export function labelTest(
     reading: Reading,
     frame: mut<Frame>,
