@@ -91,7 +91,8 @@ export function nextItem(
         const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
         stop(reading, frame, loop, finished, null);
         const value = frame.link.tree.addExpression(new Subscript(iterator, index));
-        deliver(reading, frame, loop, value);
+        const element = elementValue(reading, frame, loop.item, value);
+        deliver(reading, frame, loop, element);
         const one = integer(frame.link.tree, 1);
         const next = binary(frame.link.tree, operatorAdd, index, one);
         frame.statement(new Assign(index, next));
@@ -135,6 +136,16 @@ export function nextItem(
     return held;
 }
 
+// Both a native iteration variable and an indexed element name the stored representation.
+function elementValue(reading: Reading, frame: mut<Frame>, binding: BindingRef, item: ExpressionId): ExpressionId {
+    const target = reading.body.binding(binding);
+    if (target.mode.owned() || target.mode.mutable()) {
+        return item;
+    }
+    const form = loanForm(reading.program, target.type, false);
+    return lentValue(frame.link, target.type, form, item);
+}
+
 // Opens the loop of Mojo up to its item, and gives the name that Mojo binds.
 export function eachItem(
     reading: Reading,
@@ -142,14 +153,11 @@ export function eachItem(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     direct: boolean,
 ): Id<Binding> {
-    const itemType = reading.body.binding(loop.item).type;
     const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(temporary("item", 1));
     frame.begin();
     complete(reading, frame, loop.request);
     const item = reference(frame.link.tree, name);
-    const mode = reading.body.binding(loop.item).mode;
-    const form = loanForm(reading.program, itemType, false);
-    const element = mode.owned() || mode.mutable() ? item : lentValue(frame.link, itemType, form, item);
+    const element = elementValue(reading, frame, loop.item, item);
     if (direct) {
         frame.bind(loop.item, element);
         complete(reading, frame, loop.deliver.point);

@@ -1,3 +1,4 @@
+import { Run } from "./run.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 
 // Ownership depends on wanted, never on the spelling chosen for a save.
@@ -6,6 +7,7 @@ export class Binding implements ImplicitlyCopyable {
     fixed: boolean;
     suggestion: string;
     firstSuffix: uint32;
+    alternatives: Run<string>;
 
     // Mojo disallows backticks in a capture list.
     capture: boolean;
@@ -15,6 +17,7 @@ export class Binding implements ImplicitlyCopyable {
         this.fixed = false;
         this.suggestion = wanted === null ? "value" : wanted;
         this.firstSuffix = 1;
+        this.alternatives = new Run<string>(0, 0);
         this.capture = false;
     }
 }

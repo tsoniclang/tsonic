@@ -10,7 +10,6 @@ import { design } from "../../../design.js";
 import type { Destructure, Store, Update } from "@core/bodies/statements";
 import type { BindingRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
-import type { Entry } from "@program/targets/control/cleanup";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "../frame/expression.js";
@@ -47,11 +46,6 @@ export function splitOwner(
     owner: ExpressionId,
     skipped: BindingRef,
 ): void {
-    design();
-}
-
-/** [lld] True only for an entry starting with its own unguarded Install and no samples, changes or failure handler before that installation. Inspect the first selected action only. */
-function immediateInstall(reading: Reading, entry: Entry): boolean {
     design();
 }
 

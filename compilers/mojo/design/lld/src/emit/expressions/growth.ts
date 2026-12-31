@@ -68,7 +68,7 @@ export function grown(
     design();
 }
 
-/** [lld] Write the calls that wait for this store. False without any. */
+/** [lld] Write the calls that wait for this store. Grow in place when shared permits reuse and the replacement has no work beyond the store's own unconditional install at its completion point. False without any. */
 export function writeGrown(frame: mut<Frame>): boolean {
     design();
 }

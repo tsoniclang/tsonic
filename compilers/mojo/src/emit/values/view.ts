@@ -43,7 +43,8 @@ function viewAs(
         if (!slice) {
             requirePlace(frame.link, value);
         }
-        return readView(frame.link, target, number, value, slice);
+        const concrete = frame.link.program.delivery(delivery).concrete;
+        return readView(frame.link, target, number, value, concrete);
     }
     if (slice) {
         const object = runtimeCall(frame.link, runtimeViewobject, value);

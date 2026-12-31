@@ -27,12 +27,20 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { contentType, pointerTo, valueType } from "./typing.js";
+import type { Type } from "../../tree/type.js";
+import { changesLoans, contentType, pointerTo, readsLoans, valueType } from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
 function field(count: uint32, ordinal: uint32): string {
     return count === 1 ? "subject" : concat("subject_", decimal(ordinal));
+}
+
+function receiverType(link: mut<Link>, concrete: TypeId, optional: boolean): Id<Type> {
+    const slice = link.program.types.kind(concrete).same(kindSlice);
+    const item = slice ? contentType(link, concrete, readPassing) : valueType(link, concrete);
+    const view = slice ? item : pointerTo(link, item, false);
+    return optional ? link.typeOf1(intrinsicOptional, view) : view;
 }
 
 export function receiverFields(
@@ -55,10 +63,7 @@ export function receiverFields(
             throw new Error("An interface receiver needs a delivery");
         }
         const concrete = link.program.delivery(target).concrete;
-        const slice = link.program.types.kind(concrete).same(kindSlice);
-        const item = slice ? contentType(link, concrete, readPassing) : valueType(link, concrete);
-        const view = slice ? item : pointerTo(link, item, false);
-        const form = count === 1 ? view : link.typeOf1(intrinsicOptional, view);
+        const form = receiverType(link, concrete, count !== 1);
         fields.append(link.tree.fields.add(new StructField(field(count, row.number), form)));
     }
     link.inside = false;
@@ -69,21 +74,33 @@ export function readView(
     type: TypeId,
     number: uint32,
     value: ExpressionId,
-    slice: boolean,
+    concrete: TypeId,
 ): ExpressionId {
     const count = link.names.callables.receivers(type);
+    const slice = link.program.types.kind(concrete).same(kindSlice);
+    const nested = readsLoans(link, concrete) || changesLoans(link, concrete);
     let subject = slice ? value : holding(link, value, heldRead);
     const name = link.struct(type);
     let constructor = reference(link.tree, name);
+    if (nested) {
+        const form = valueType(link, type);
+        constructor = typeValue(link.tree, form);
+    }
     let fields = new IdList<Expression>();
     if (count !== 1) {
-        // The first field may be absent. Get the origin from the actual pointer or span at compile time.
-        const typeOf = link.tree.addExpression(intrinsicTypeOf);
-        const form = invoke1(link.tree, typeOf, subject);
-        const origin = member(link.tree, form, "origin");
-        constructor = link.tree.addExpression(new Subscript(constructor, origin));
-        const optional = link.tree.addExpression(intrinsicOptional);
-        subject = invoke1(link.tree, optional, subject);
+        if (nested) {
+            const slot = receiverType(link, concrete, true);
+            const optional = typeValue(link.tree, slot);
+            subject = invoke1(link.tree, optional, subject);
+        } else {
+            // The first field may be absent. Get the origin from the chosen pointer or span.
+            const typeOf = link.tree.addExpression(intrinsicTypeOf);
+            const form = invoke1(link.tree, typeOf, subject);
+            const origin = member(link.tree, form, "origin");
+            constructor = link.tree.addExpression(new Subscript(constructor, origin));
+            const optional = link.tree.addExpression(intrinsicOptional);
+            subject = invoke1(link.tree, optional, subject);
+        }
         fields.append(integer(link.tree, number));
     }
     const rows = link.names.callables.of(type);

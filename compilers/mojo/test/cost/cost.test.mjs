@@ -242,11 +242,19 @@ test("list growth stages completed reads and copies a prefix still read by the s
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/appendlist\(xs, /g)?.length, 2, text);
-    assert.match(text, /appendlist\(self\.data, /);
-    assert.match(text, /appendlist\(local, /);
-    assert.equal(text.match(/beginsuffix\(/g)?.length, 4, text);
-    assert.equal(text.match(/appendcopied\(/g)?.length, 8, text);
+    assert.match(text, /xs\.extend\(viewlist\(ys\)\)/);
+    assert.match(text, /var (\w+) = partof\(input, a, b, [^\n]+\n\s+appendcopied\(self\.data, \1\)/);
+    assert.match(text, /(\w+)\.extend\(viewlist\(xs\)\)\s+appendcopied\(\1, view\)\s+xs = \1\^/);
+    assert.match(text, /(\w+)\.extend\(viewlist\(xs\)\)\s+\1\.extend\(viewlist\(xs\)\)\s+xs = \1\^/);
+    assert.match(
+        text,
+        /(\w+)\.extend\(viewlist\(xs\)\)\s+appendcopied\(\1, partfrom\(viewlist\(xs\), [^\n]+\s+xs = \1\^/,
+    );
+    assert.match(
+        text,
+        /(\w+)\.extend\(viewlist\(local\)\)\s+appendcopied\(\1, partfrom\(held\.data, [^\n]+\s+local = \1\^/,
+    );
+    assert.doesNotMatch(text, /(?:xs|local)\.extend\(viewlist\((?:xs|local)\)\)|appendcopied\((?:xs|local),/);
 });
 
 test("the suffix can be a different owned field of the same receiver", () => {
@@ -262,11 +270,8 @@ test("the suffix can be a different owned field of the same receiver", () => {
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /self\.output \+= self\.unit/);
-    assert.match(
-        text,
-        /beginsuffix\((\w+), 0, \w+\)\s+var (\w+): .* = viewlist\(self\.ys\)\s+appendcopied\(\1, 0, \2\)\s+appendlist\(self\.xs, \1\^\)/,
-    );
+    assert.match(text, /self\.output\.write\(self\.unit\)/);
+    assert.match(text, /self\.xs\.extend\(viewlist\(self\.ys\)\)/);
     assert.doesNotMatch(text, /\bjoin\(/);
 });
 

@@ -5,7 +5,7 @@ import { Intrinsic, intrinsicInt32, intrinsicRange, intrinsicUInt32 } from "../.
 import { IntegerLiteral } from "../../tree/literal.js";
 import { operatorAdd, operatorLess } from "../../tree/operator.js";
 import { Assign, For, type Variable } from "../../tree/statement.js";
-import { type ExpressionId, invoke2 } from "../frame/expression.js";
+import { type ExpressionId, invoke1, invoke2 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
 // Keep the exact checked initializer and bound. The exclusive upper bound
@@ -47,7 +47,13 @@ export function counted(frame: mut<Frame>, initial: Variable, test: ExpressionId
         return false;
     }
     const callee = frame.link.tree.addExpression(intrinsicRange);
-    const view = invoke2(frame.link.tree, callee, start, comparison.right);
+    const literal = frame.link.tree.contextual(start, type.name);
+    const lower = frame.link.tree.expressions.at(literal);
+    const zero = is<IntegerLiteral>(lower) && lower.high === 0 && lower.low === 0;
+    const view =
+        zero && !frame.link.tree.form(comparison.right).literal
+            ? invoke1(frame.link.tree, callee, comparison.right)
+            : invoke2(frame.link.tree, callee, start, comparison.right);
     frame.statement(new For(initial.binding, view, new Block(body.first, body.count - 1)));
     return true;
 }

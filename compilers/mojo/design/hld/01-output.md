@@ -47,6 +47,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           use.ts                 The observation, save and transfer of a written value
           values.ts              The value of an expression whose operands are written
         frame/                the state of the writer for one body
+          comments.ts          Source remarks at the first and last native rows of a selected construct
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           ends.ts                Whether native control can reach the end of a written block
           events.ts              Direct phase and context reads in the current activation
@@ -158,6 +159,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         constructors.ts        Naming selected constructors by the declared receiver and instance
         exports.ts             Entry selection and stable ordering of reached declarations
         order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
+        spelling.ts            target spelling for generated type and value names
         splits.ts              the statements before which a record is taken apart
         frames.ts              Names for selected producer and resumable layouts
         kernels.ts             The native module of a selected kernel binding
@@ -172,6 +174,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         taken.ts              the names that are taken in several places
       tree/                   Mojo as data
         binding.ts            bindings: a wanted name, or none
+        comments.ts           source lines at typed row identities
         block.ts              the statements of a block
         expression.ts         expressions
         intrinsic.ts          names of Mojo and its library that generated code uses
@@ -379,7 +382,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
@@ -389,8 +392,8 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
-| `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `spelling.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
+| `src/tree` | `binding.ts`, `block.ts`, `comments.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |
 | --- | --- |
@@ -485,7 +488,7 @@ Use the input or expression itself when its only use can stay in place. Keep sto
 
 - The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. An input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) is written with its convention, because Mojo reads these words as the convention also in backticks: ``imm `read`: T``. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
 - Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
-- Use `generated` as the preferred name of an unnamed private definition. Number private collisions (`value_1`). Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
+- Preserve a shared stem for synthesized definitions. Only a definition without any stem falls back to `generated`. Try all supplied names before numbering private collisions. Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
 - `main` is taken in every module except the start file. Mojo sees the start of a program in it wherever it stands, and does not let it raise a `Failure`.
 - Alias any hidden prelude name actually used. Include `UInt`, `StringSpan` and `TrivialRegisterPassable`. For source `main` and a function already named like its generated alias, allocate a fresh symbol once. Test both entry orders.
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
@@ -591,11 +594,11 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 
     def count(limit: Int32) -> Int32:
         var total: Int32 = 0
-        for i in range(Int32(0), limit):
+        for i in range(limit):
             total += i
         return total
 
-Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
+A typed upper bound supplies the domain of a zero-based range. For a literal upper bound with no type preserve the typed start. Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
 
 Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
 
@@ -617,3 +620,21 @@ A reference has a real origin, the storage that remains live for its use. A save
 | Ownership transfer | Compiler for an owned last use | `consume(x^)` |
 
 Before changing the native tree, read the closed type and selected binding. Copy a field number, count, binding or operation out of a table before calling code that mutates that table. Hold the checked body on loan while reading it. Transfer each local mutable table to its sole owner once complete. For a signed value up to 32 bits, extend the declared sign bit before decimal printing.
+
+## Source comments
+
+    # Count completed entries.
+    def count(rows: List[Row]) -> Int32:
+        # Only the final entry may be unfinished.
+        return rows.size  # Includes the header.
+
+Shared selects comments for each source site and removes directives. The writer carries their lines on the corresponding declaration, method, field or statement. The first emitted statement receives leading lines and the last receives trailing lines. If a construct emits nothing it has no place for a comment. Reusing a statement reuses its identity and its comments. The printer writes Mojo comment markers at the indentation of the destination. Both ordinary and documentation comments stay outside the executable expressions. A statement with comments keeps its own line when a single-line conditional would hide its comments.
+
+## Name choices within a scope
+
+    var currentRow: Row = readRow()
+    var row = readRow()
+    var read_row_result = readRow()
+    var entry: RecordCostItem = makeEntry()
+
+Keep authored identifiers unchanged. Assign them before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. A source type stem remains unchanged when adding generic arguments. An anonymous record gets its field words from the shared stem.
