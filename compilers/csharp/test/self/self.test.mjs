@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
@@ -27,6 +27,13 @@ test(
             }
             if (!entry.isFile()) {
                 continue;
+            }
+            if (entry.parentPath === join(root, "native")) {
+                const original = await readFile(join(entry.parentPath, entry.name));
+                for (const round of [1, 2, 3]) {
+                    const image = join(destination, "install-" + round, "bin", entry.name);
+                    assert.ok(original.equals(await readFile(image)), image);
+                }
             }
             files += 1;
             bytes += (await stat(join(entry.parentPath, entry.name))).size;

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFile, cp, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { root } from "./command-package.mjs";
 import { assemble, runtimeSources } from "./target.mjs";
 
@@ -30,8 +30,11 @@ function compare(expected, actual) {
     }
 }
 
-async function publish(cwd, install, runtime) {
+async function publish(cwd, install, runtime, generatedFiles) {
     const args = ["publish", "Command.csproj", "-c", "Release", "--no-restore", "-o", join(cwd, "publish")];
+    if (generatedFiles.has("Tsonic.targets")) {
+        args.push("-p:CustomAfterMicrosoftCommonTargets=" + join(cwd, "out/csharp/Tsonic.targets"));
+    }
     execFileSync("dotnet", args, { cwd, stdio: "inherit" });
     const bin = join(install, "bin"),
         share = join(install, "share/tsonic-csharp");
@@ -39,6 +42,13 @@ async function publish(cwd, install, runtime) {
     await mkdir(share, { recursive: true });
     const executable = join(bin, "tsonic-csharp");
     await copyFile(join(cwd, "publish/tsonic-csharp"), executable);
+    // The generated imports resolve the SDK's published images beside the command.
+    for (const name of generatedFiles.keys()) {
+        if (dirname(name) === "native") {
+            const image = basename(name);
+            await copyFile(join(cwd, "publish", image), join(bin, image));
+        }
+    }
     await cp(runtime, join(share, "runtime"), { recursive: true });
     const info = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     await writeFile(join(share, "version"), info.version + "\n");
@@ -68,7 +78,7 @@ async function build(bootstrap, provider, destination) {
             expected = actual;
         }
         const install = join(destination, "install-" + round);
-        command = [await publish(cwd, install, runtime)];
+        command = [await publish(cwd, install, runtime, actual)];
     }
     console.log(command[0]);
 }
