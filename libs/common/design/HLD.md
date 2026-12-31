@@ -27,7 +27,9 @@ Common code validates positions and chooses the search algorithm. A single
 native unit has no nonempty proper prefix. Forward search can locate that
 unit directly in the borrowed text and return its absolute offset. The
 selected platform can provide this unit operation when it preserves the
-native coordinate system. Only common code constructs a position.
+native coordinate system. Start at the validated boundary on every target.
+Advancing a search through a text must never rescan an earlier prefix.
+Only common code constructs a position.
 
 ### Incremental hashes
 

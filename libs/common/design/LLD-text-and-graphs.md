@@ -20,14 +20,14 @@ and index. Read error.message directly. Import exchange separately from common:o
   Retain the existing Unicode 17 tables and the context for final sigma.
 * Forward find validates the starting position even for an empty needle
   or a start at the end. An empty needle returns the supplied position.
-  For one native unit, text/scan finds its first occurrence from the
-  inclusive offset. The portable scan reads the needle scalar once and
-  visits the text scalars once, advancing a native offset by unitWidth.
-  Compare only at or past the start. C# uses the corresponding platform
-  unit scan. An absent match returns null.
-  Rebuild a hit with Position.fromUnit on the searched text.
-* For wider needles and for last, split and replace, keep prefix links
-  for the needle and two advancing positions.
+  Pass the nonempty search to text/scan. Its ordinary implementation
+  uses the same Needle search from the supplied position, including
+  during evaluation. On C# alone, a one-unit needle uses findUnit on
+  the suffix from that position. Return null on a miss. Rebuild a hit
+  with Position.fromUnit on the original text. Wider needles continue
+  through the ordinary search. Never scan from zero to recover an offset.
+* text/needle owns Hit, the prefix links and the two advancing positions
+  shared by ordinary forward search, last, split and replace.
   A hit is a half-open span. Split reuses the needle, accepts adjacent
   hits and keeps the empty ends. Join consumes the parts in order.
   Pattern and text overloads share the same declaration module.
