@@ -6,7 +6,7 @@ import type { Body } from "../../core/bodies/body.js";
 import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { type InputSink, type SlotInput, visitInputs } from "../../core/bodies/inputs.js";
 import { Call } from "../../core/operations/call.js";
-import { below, Bound, Compare } from "../../core/operations/compute.js";
+import { Arithmetic, below, Bound, Compare } from "../../core/operations/compute.js";
 import { Advance, Choose, Element } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
@@ -27,7 +27,7 @@ import {
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { kindArray, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
-import { relationLess } from "../../types/domains/operators.js";
+import { maskedIndex, relationLess } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { equalStep } from "../../verify/places/prefixes.js";
 import { Outline } from "../rows/outline.js";
@@ -133,6 +133,17 @@ class ProjectionChecks implements InputSink {
                 return false;
             }
             const op = this.fillers.only(index);
+            if (
+                fixed &&
+                is<Arithmetic>(op) &&
+                op.result.same(index) &&
+                program.types.kind(this.body.slot(index).type).same(kindUInt32)
+            ) {
+                const size = program.types.size(program.types.extent(type));
+                const left = is<Id<Constant>>(op.left) ? unsignedConstant(program, op.left) : null;
+                const right = is<Id<Constant>>(op.right) ? unsignedConstant(program, op.right) : null;
+                return size !== null && maskedIndex(op.operator, op.domain, left, right, size);
+            }
             const root = place.root;
             return (
                 is<Advance>(op) &&
@@ -262,7 +273,7 @@ class ProjectionChecks implements InputSink {
                 }
             } else if (is<Id<Slot>>(index)) {
                 const source = this.fillers.source(index);
-                if (source !== null && is<Advance>(this.body.row(source).operation) && !this.before(source, this.use)) {
+                if (source === null || !this.before(source, this.use)) {
                     this.valid = false;
                 }
             } else {

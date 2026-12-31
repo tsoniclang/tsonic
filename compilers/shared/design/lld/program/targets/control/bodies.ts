@@ -436,6 +436,8 @@ export class Expression {
     readonly suggestion: string;
     /** [lld] Start numbering only when names actually conflict. */
     readonly firstSuffix: uint32;
+    /** [lld] Authored spellings and generated words in preference order. */
+    readonly names: Suggestion;
     /** [lld] Original location even after substitution. */
     readonly site: SourceSite;
     /** [lld] Closed result type. */
@@ -704,6 +706,8 @@ export class Binding {
     readonly suggestion: string;
     /** [lld] Start numbering only when names actually conflict. */
     readonly firstSuffix: uint32;
+    /** [lld] Authored spellings and generated words in preference order. */
+    readonly names: Suggestion;
     /** [lld] Declaration or requesting site. */
     readonly site: SourceSite;
     /** [lld] Declaring child when one exists. */

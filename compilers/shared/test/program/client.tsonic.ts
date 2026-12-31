@@ -29,7 +29,7 @@ import {
     Update,
 } from "../../src/core/bodies/statements.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
-import { appendRow, createList, rowCount } from "../../src/platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../src/platform/list.js";
 import type { Assembly } from "../../src/program/rows/program.js";
 import {
     Host,
@@ -209,4 +209,22 @@ export function decided(event: Event): boolean {
 
 export function isExpression(point: Point): boolean {
     return is<ExpressionRef>(point.node);
+}
+
+export function candidateNames(row: Expression): List<string> {
+    let parts = createList<string>();
+    for (let i: uint32 = 0; i < row.names.count(); i += 1) {
+        const exact = row.names.authored(i);
+        if (exact !== null) {
+            appendRow(parts, "=");
+            appendRow(parts, exact);
+        } else {
+            appendRow(parts, "+");
+            const words = row.names.words(i);
+            for (let j: uint32 = 0; j < rowCount(words); j += 1) {
+                appendRow(parts, rowAt(words, j));
+            }
+        }
+    }
+    return move(parts);
 }
