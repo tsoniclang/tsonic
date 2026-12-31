@@ -7,7 +7,7 @@
     ["runtime/async/Background.cs", 93, "605b67aa1a444098b8c94251995c9787c03276d7cfb8a02fb07d137746b54c03", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
     ["runtime/async/Outcome.cs", 138, "93ad9e970e985ff56ec39f242cfd9ab7b5261ad6b717141063e11b054981f5ea", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
     ["runtime/async/Task.cs", 69, "2f84db6a7f00817fd16b8ba421c8d6a0cd2794b04fbe0ada5b5f4b840b26a53c", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer. Set removed, B-2857."],
-    ["test/runtime/Services.cs", 339, "12d85487d27c6943f8fe010a971f4cf7443400d4f9bd2d6710b524b1b3339590", "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant."],
+    ["test/runtime/Services.cs", 340, "c96a418fd04ccb4987892962f64bd6e58ab1e86c89eb9bab2d0698cd81d74070", "Lena and Noor, 31 December 2026, Lena 008. Compare borrowed spans with the CLR ordinal hash."],
     ["test/cost/waits/Hand.cs", 181, "86dd4a76179b20214b110cdb076e6f48f620f11cb8c55577f0d0d84a47a5fd39", "Claude, 29 December 2026, test driver, 504 and 511"],
     ["runtime/collections/Items.cs", 35, "69ee360ec2e8c674e96a31227c008c490f6d7fe39cc14db46bdf97be08708278", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/collections/List.cs", 375, "33863a049366821de5b3115ce8ab4b9c79fd689e21d820346acae9f652487b7b", "Noor and Ada, 31 December 2026, e983c4b87b. Empty storage and geometric bulk growth."],

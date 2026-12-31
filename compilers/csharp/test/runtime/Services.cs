@@ -312,15 +312,16 @@ internal static class Services
         catch (ObjectDisposedException) { }
     }
 
-    private static void TextWords()
+    private static void TextHash()
     {
-        const string units = "A\uD83D\uDE00";
-        Check(Hash.unitWord(units, 0) == 0xD83D0041U);
-        Check(Hash.unitWord(units, 1) == 0xDE00D83DU);
-        Check(Hash.unitWord(units, 2) == 0xDE00U);
-        Check(Hash.unitWord(units, 3) == 0);
-        Check(Hash.unitWord(units, uint.MaxValue) == 0);
-        Check(Hash.unitWord("", 0) == 0);
+        const string units = "A\uD83D\uDE00\0B";
+        for (int first = 0; first <= units.Length; first++)
+        {
+            var part = units.AsSpan(first);
+            uint expected = unchecked((uint)StringComparer.Ordinal.GetHashCode(units[first..]));
+            Check(Hash.textHash(part) == expected);
+            Check(Hash.textHash(part.ToArray()) == expected);
+        }
     }
 
     internal static void Run()
@@ -334,6 +335,6 @@ internal static class Services
         Faults();
         UnixFolders();
         Leases();
-        TextWords();
+        TextHash();
     }
 }

@@ -1807,8 +1807,10 @@ spelling and a privileged version of a public operation play no role.
   to NonNull. All required operations also accept nullable values.
   collections/hash.ts mixes integer limbs and selects text hashing with
   collections/seed.ts. Use the fixed seed and scalar pass in evaluation.
-  Native seed selections supply collections/blocks.ts. Read unitLength
-  once and mix four UTF-8 bytes or two UTF-16 units per step through
+  In C# select platform:hash.textHash on a borrowed UTF-16 span. The
+  CLR owns the process key. In Rust and Mojo collections/blocks.ts
+  reads the platform's stable process key and unitLength once per text
+  hash. Mix four UTF-8 bytes per step through
   platform:hash.unitWord(text, offset). First unit low, pad the last
   word with zero and mix the length to distinguish trailing zeroes.
   collections/mixer.ts holds the common state. Never allocate a copy
@@ -1822,10 +1824,9 @@ spelling and a privileged version of a public operation play no role.
   `borrow<K | null, source>`. A same-named method input makes that
   origin ambiguous. The JavaScript
   file collections/buckets.js.ts uses platform:buckets for key lookup.
-  collections/seed.ts supplies the evaluation seed. The three native
-  target files select the process seed from platform:hash. Each index
-  keeps its initial seed. No platform
-  owns the lifetime or order of a library payload.
+  The text hash provider owns process state. An index holds no second
+  copy of the key and does not request randomness for numeric keys.
+  No platform owns the lifetime or order of a library payload.
 * wrapping.ts is the ordinary public module common:wrapping. Re-export
   wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate and
   wrappingPower from lang:arithmetic as add, subtract, multiply, negate
@@ -2029,7 +2030,7 @@ of the cross-target launch result.
 | `fs/source.ts` forwards watch creation and polling. | `fs/source.rust.ts` owns the notification file, subscriptions, paths and pending removals. The Rust provider returns individual inotify or kqueue events. Track reused identifiers, scan changed directories and translate events to relative names under the watch lock. |
 | `os/host.ts` calls the three matching `platform:os` functions for VM, CPU and interface samples. Rust supplies the result types but builds the samples in the Rust owner. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
 | `process/host.ts` defines three functions. Each calls the matching operation in `platform:process` for mask access, signal subscription or release. Rust lacks those three exports. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. Keep the signal slots and raw files in the native-only owner in `process/subscriptions.ts`. Keep the slots alive across handler restoration. Only the service imports its descriptor operation. Keep the native file private to the registration owner. Return the endpoint after adoption to local callers. |
-| `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
+| `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` selects the shared UTF-8 block reader, which uses the Rust process key. Evaluation has no host randomness. |
 | `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. The function `usesUtf16()` reports the offset unit of the selected implementation. An exported constant would have to agree across targets. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
 
 For process masks and signals, machine samples, child processes and

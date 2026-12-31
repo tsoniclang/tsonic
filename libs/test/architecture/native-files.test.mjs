@@ -25,9 +25,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Hash.cs",
-        21,
-        "7c7dadcf5077738c11e0ec664664d928a83057e03bc504e38b8c9b14d63c2626",
-        "Ada and Juno, 31 December 2026, 16c1b668e5. Read the two hash units from the borrowed text range.",
+        8,
+        "cfefd826feb22f028ebfa9bd0a55a8f3fd37a8faf896ca2e416c06f7df851386",
+        "Lena and Noor, 31 December 2026, Lena 008. Hash the entire borrowed range with the CLR process key.",
     ],
     [
         "platform/csharp/src/native/Interop.cs",
@@ -623,11 +623,17 @@ checkTargetFiles(root, [
             "The engine holds only keys and indices. Common owns values and insertion order. Common LLD, Collections.",
         tests: "test/contracts/classes/map/use.ts and test/contracts/classes/set/use.ts",
     },
-    ...["csharp", "mojo", "rust"].map(target => ({
+    {
+        path: "common/src/collections/seed.csharp.ts",
+        decision: "Claude, 31 December 2026, Lena 008. Use the CLR ordinal hash on the borrowed text.",
+        measurements:
+            "countedWords fell from 11.6800 to 3.3990 times handwritten under load with the CLR process hash.",
+        tests: "test/contracts/classes/map/use.ts and compilers/csharp/test/runtime/services.test.mjs",
+    },
+    ...["mojo", "rust"].map(target => ({
         path: `common/src/collections/seed.${target}.ts`,
         decision: "Claude and Ada, 29 December 2026, A-2851. Select the process seed and common block reader.",
-        measurements:
-            "One seed per process, fixed seed in evaluation. Mix four UTF-8 bytes or two UTF-16 units per step.",
+        measurements: "One seed per process, fixed seed in evaluation. Mix four UTF-8 bytes per step.",
         tests: "test/contracts/classes/map/use.ts and test/contracts/classes/set/use.ts",
     })),
     {

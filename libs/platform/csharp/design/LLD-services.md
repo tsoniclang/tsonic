@@ -113,13 +113,11 @@ travels by move and is disposed in place without interface conversion.
   above every BMP scalar. Matching high surrogates leave two low units
   whose order is the scalar order. Otherwise compare the two different
   units directly. Return −1, 0 or 1 without allocating or normalizing.
-* Hash.cs publishes one process key from RandomNumberGenerator through
-  CLR type initialization. The map owns hashing and collision policy.
-  Inline unitWord aggressively. Read at most two UTF-16 code units by
-  indexing the nonretained ReadOnlySpan<char>. The first occupies bits 0 through 15 and the
-  second bits 16 through 31. An out-of-range unit contributes zero.
-  Check the unsigned offset against length before narrowing or adding.
-  Never decode scalars, copy a slice, or depend on host byte order.
+* Hash.cs uses string.GetHashCode(ReadOnlySpan<char>) for the entire
+  borrowed range. Preserve all 32 bits as uint32. The CLR selects one
+  randomized process key. Do not retain the span, materialize a string,
+  normalize, or visit the text again. The common map compares the full
+  key after a hash match and owns collision handling and insertion order.
 
 Only a complete header with the necessary ownership and effect evidence
 can switch to its new companion. Keep the existing service paths until
