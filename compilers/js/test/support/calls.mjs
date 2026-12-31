@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 export function counted(cwd, action) {
     const folder = mkdtempSync(join(cwd, "calls-"));
     action({ NODE_V8_COVERAGE: folder });
-    const modules = pathToFileURL(join(realpathSync(join(cwd, "out")), "module")).href;
+    const modules = pathToFileURL(join(realpathSync(join(cwd, "out")), "project") + "/").href;
     const functions = readdirSync(folder)
         .flatMap(file => JSON.parse(readFileSync(join(folder, file), "utf8")).result)
         .filter(unit => unit.url.startsWith(modules))

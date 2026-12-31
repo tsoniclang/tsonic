@@ -12,7 +12,7 @@ function name(state, binding) {
 }
 
 function label(state, own) {
-    return own === null ? null : once(state.labels, own, () => state.api.newLabel(state.b));
+    return own === null ? null : once(state.labels, own, () => state.api.newLabel(state.b, own.wanted ?? null));
 }
 
 function maybe(state, row) {

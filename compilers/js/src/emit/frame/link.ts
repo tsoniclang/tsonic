@@ -1,3 +1,6 @@
+import type { TypeNames } from "@program/types/public-names";
+import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { appendScalar, appendText, createText, finishText } from "@platform/unicode";
 import type { Stored } from "./address.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -143,6 +146,7 @@ export function annotate(tree: mut<Tree>, program: Program, site: SourceSite, pl
 export class Link {
     tree: Tree;
     readonly links: borrow<Links, links>;
+    private readonly names: borrow<TypeNames, names>;
     private readonly id: ModuleId;
     private readonly module: Module;
     private imports: List<Import>;
@@ -181,7 +185,8 @@ export class Link {
     private problem: string | null;
     private problemAt: ItemId | null;
 
-    constructor(program: Program, links: Links, file: uint32) {
+    constructor(program: Program, links: Links, file: uint32, names: TypeNames) {
+        this.names = names;
         this.links = links;
         this.id = links.modules.at(file).module;
         this.module = program.module(links.modules.at(file).module);
@@ -503,13 +508,27 @@ export class Link {
         return this.tree.addExpression(new Reference(binding));
     }
 
+    private helper(operation: string, type: TypeId): string {
+        const name = this.names.type(type);
+        const first = scalarAt(name, 0);
+        if (first === null || first < 97 || first > 122) {
+            return concat(operation, name);
+        }
+        let text = createText();
+        appendText(text, operation);
+        appendScalar(text, first - 32);
+        appendText(text, sliceUnits(name, 1, unitLength(name)) ?? "");
+        return finishText(text);
+    }
+
     // The function that copies a value of the type. `emit/helper` writes it, and everything below.
     copy(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.copies.at(type.position);
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("copy", 1);
+        const name = this.helper("copy", type);
+        const binding = this.declare(name, 1);
         this.copies.request(type.position, binding, this.current);
         return binding;
     }
@@ -520,7 +539,8 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("release", 1);
+        const name = this.helper("release", type);
+        const binding = this.declare(name, 1);
         this.releases.request(type.position, binding, this.current);
         return binding;
     }
@@ -531,7 +551,8 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const binding = this.declare("step", 1);
+        const name = this.helper("step", type);
+        const binding = this.declare(name, 1);
         this.steps.request(type.position, binding, this.current);
         return binding;
     }

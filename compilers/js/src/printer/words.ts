@@ -6,58 +6,153 @@ import type { Tree } from "../tree/tree.js";
 import { afterNote } from "../tree/mark.js";
 import type { Writer } from "./writer.js";
 
-// Strict module code reserves these as names of bindings. All of them can name a member.
-function reserved(text: string): boolean {
-    return (
-        text === "arguments" ||
-        text === "await" ||
-        text === "break" ||
-        text === "case" ||
-        text === "catch" ||
-        text === "class" ||
-        text === "const" ||
-        text === "continue" ||
-        text === "debugger" ||
-        text === "default" ||
-        text === "delete" ||
-        text === "do" ||
-        text === "else" ||
-        text === "enum" ||
-        text === "eval" ||
-        text === "export" ||
-        text === "extends" ||
-        text === "false" ||
-        text === "finally" ||
-        text === "for" ||
-        text === "function" ||
-        text === "if" ||
-        text === "implements" ||
-        text === "import" ||
-        text === "in" ||
-        text === "instanceof" ||
-        text === "interface" ||
-        text === "let" ||
-        text === "new" ||
-        text === "null" ||
-        text === "package" ||
-        text === "private" ||
-        text === "protected" ||
-        text === "public" ||
-        text === "return" ||
-        text === "static" ||
-        text === "super" ||
-        text === "switch" ||
-        text === "this" ||
-        text === "throw" ||
-        text === "true" ||
-        text === "try" ||
-        text === "typeof" ||
-        text === "var" ||
-        text === "void" ||
-        text === "while" ||
-        text === "with" ||
-        text === "yield"
-    );
+// ECMAScript §§12.7.2, 13.1.1 and 14.1.1. A Unicode escape cannot make a reserved binding legal.
+export function escaped(text: string): string | null {
+    if (text === "arguments") {
+        return "_arguments";
+    }
+    if (text === "await") {
+        return "_await";
+    }
+    if (text === "break") {
+        return "_break";
+    }
+    if (text === "case") {
+        return "_case";
+    }
+    if (text === "catch") {
+        return "_catch";
+    }
+    if (text === "class") {
+        return "_class";
+    }
+    if (text === "const") {
+        return "_const";
+    }
+    if (text === "continue") {
+        return "_continue";
+    }
+    if (text === "debugger") {
+        return "_debugger";
+    }
+    if (text === "default") {
+        return "_default";
+    }
+    if (text === "delete") {
+        return "_delete";
+    }
+    if (text === "do") {
+        return "_do";
+    }
+    if (text === "else") {
+        return "_else";
+    }
+    if (text === "enum") {
+        return "_enum";
+    }
+    if (text === "eval") {
+        return "_eval";
+    }
+    if (text === "export") {
+        return "_export";
+    }
+    if (text === "extends") {
+        return "_extends";
+    }
+    if (text === "false") {
+        return "_false";
+    }
+    if (text === "finally") {
+        return "_finally";
+    }
+    if (text === "for") {
+        return "_for";
+    }
+    if (text === "function") {
+        return "_function";
+    }
+    if (text === "if") {
+        return "_if";
+    }
+    if (text === "implements") {
+        return "_implements";
+    }
+    if (text === "import") {
+        return "_import";
+    }
+    if (text === "in") {
+        return "_in";
+    }
+    if (text === "instanceof") {
+        return "_instanceof";
+    }
+    if (text === "interface") {
+        return "_interface";
+    }
+    if (text === "let") {
+        return "_let";
+    }
+    if (text === "new") {
+        return "_new";
+    }
+    if (text === "null") {
+        return "_null";
+    }
+    if (text === "package") {
+        return "_package";
+    }
+    if (text === "private") {
+        return "_private";
+    }
+    if (text === "protected") {
+        return "_protected";
+    }
+    if (text === "public") {
+        return "_public";
+    }
+    if (text === "return") {
+        return "_return";
+    }
+    if (text === "static") {
+        return "_static";
+    }
+    if (text === "super") {
+        return "_super";
+    }
+    if (text === "switch") {
+        return "_switch";
+    }
+    if (text === "this") {
+        return "_this";
+    }
+    if (text === "throw") {
+        return "_throw";
+    }
+    if (text === "true") {
+        return "_true";
+    }
+    if (text === "try") {
+        return "_try";
+    }
+    if (text === "typeof") {
+        return "_typeof";
+    }
+    if (text === "var") {
+        return "_var";
+    }
+    if (text === "void") {
+        return "_void";
+    }
+    if (text === "while") {
+        return "_while";
+    }
+    if (text === "with") {
+        return "_with";
+    }
+    if (text === "yield") {
+        return "_yield";
+    }
+    return null;
 }
 
 // An IdentifierName of ECMAScript.
@@ -79,32 +174,67 @@ export function memberName(text: string): boolean {
 }
 
 export function bindingName(text: string): boolean {
-    return memberName(text) && !reserved(text);
+    return memberName(text) && escaped(text) === null;
 }
 
-// An exported alias also needs to parse as a type reference. Some contextual words start
-// a type operator, and primitive type names cannot be rebound. Keep globalThis for built-ins.
-export function aliasName(text: string): boolean {
-    return (
-        bindingName(text) &&
-        text !== "as" &&
-        text !== "infer" &&
-        text !== "keyof" &&
-        text !== "readonly" &&
-        text !== "unique" &&
-        text !== "intrinsic" &&
-        text !== "any" &&
-        text !== "bigint" &&
-        text !== "boolean" &&
-        text !== "never" &&
-        text !== "number" &&
-        text !== "object" &&
-        text !== "string" &&
-        text !== "symbol" &&
-        text !== "undefined" &&
-        text !== "unknown" &&
-        text !== "globalThis"
-    );
+export function labelEscape(text: string): string | null {
+    return text === "eval" || text === "arguments" ? null : escaped(text);
+}
+
+// Type names used in the TypeScript declaration module.
+export function aliasEscape(text: string): string | null {
+    if (text === "as") {
+        return "_as";
+    }
+    if (text === "infer") {
+        return "_infer";
+    }
+    if (text === "keyof") {
+        return "_keyof";
+    }
+    if (text === "readonly") {
+        return "_readonly";
+    }
+    if (text === "unique") {
+        return "_unique";
+    }
+    if (text === "intrinsic") {
+        return "_intrinsic";
+    }
+    if (text === "any") {
+        return "_any";
+    }
+    if (text === "bigint") {
+        return "_bigint";
+    }
+    if (text === "boolean") {
+        return "_boolean";
+    }
+    if (text === "never") {
+        return "_never";
+    }
+    if (text === "number") {
+        return "_number";
+    }
+    if (text === "object") {
+        return "_object";
+    }
+    if (text === "string") {
+        return "_string";
+    }
+    if (text === "symbol") {
+        return "_symbol";
+    }
+    if (text === "undefined") {
+        return "_undefined";
+    }
+    if (text === "unknown") {
+        return "_unknown";
+    }
+    if (text === "globalThis") {
+        return "_globalThis";
+    }
+    return escaped(text);
 }
 
 function digit(value: uint32): string {

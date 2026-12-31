@@ -3,7 +3,8 @@ import { Closed } from "../frame/closed.js";
 import { Binding } from "../../tree/binding.js";
 import { Routine } from "../../tree/routine.js";
 import type { Id } from "@base/identity/id";
-import { runtimeAbandon, runtimeReturnIterator } from "../../runtime/catalog.js";
+import { carrierBlock } from "@types/rows/carrier";
+import { machineFree, runtimeAbandon, runtimeReturnIterator } from "../../runtime/catalog.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
@@ -12,7 +13,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type uint32, Error, is, move, type mut } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import { ResourceShape } from "../../layout/model/shape.js";
+import { ObjectShape, ResourceShape } from "../../layout/model/shape.js";
 import { Arrow, type Expression } from "../../tree/expression.js";
 import { Finalized, Protect, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -118,7 +119,38 @@ export function endAction(link: mut<Link>, types: Closed, type: TypeId): Express
     return link.tree.addExpression(new Arrow(routine, false, false));
 }
 
-export function released(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+export function released(link: mut<Link>, types: Closed, start: TypeId, input: ExpressionId): ExpressionId {
+    let type = start;
+    let value = input;
+    while (types.layout.releasing.group(type) === null) {
+        const object = types.layout.shapes.at(type);
+        if (!is<ObjectShape>(object)) {
+            break;
+        }
+        const plan = types.program.cleanup(type);
+        if (!is<Cleanup>(plan) || plan.hook !== null) {
+            break;
+        }
+        let field: FieldPart | null = null;
+        for (let i: uint32 = 0; i < plan.parts.count; i += 1) {
+            const part = types.program.part(types.program.at(plan.parts, i));
+            if (!is<FieldPart>(part)) {
+                return endCall(link, types, type, value);
+            }
+            if (types.layout.releasing.has(part.type)) {
+                if (field !== null) {
+                    return endCall(link, types, type, value);
+                }
+                field = part;
+            }
+        }
+        if (field === null) {
+            break;
+        }
+        const selected = types.program.field(types.program.at(object.fields, field.position));
+        value = member(link.tree, value, selected.name);
+        type = field.type;
+    }
     const shape = types.layout.shapes.at(type);
     if (is<ResourceShape>(shape)) {
         if (shape.library.same(librarySequence)) {
@@ -160,7 +192,8 @@ export function releaser(link: mut<Link>, program: Program, layout: Layout, type
     if (!layout.releasing.has(type)) {
         return nothing(link.tree);
     }
-    const own = link.release(type);
+    const carrier = program.types.carrier(type);
+    const own = carrier !== null && carrierBlock.same(carrier.kind) ? link.runtime(machineFree) : link.release(type);
     return reference(link.tree, own);
 }
 

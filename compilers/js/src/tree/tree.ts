@@ -1,3 +1,5 @@
+import { TextIndex } from "@base/text/text-index";
+import type { Intrinsic } from "./intrinsic.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import {
     operatorAdd,
@@ -65,6 +67,8 @@ export class Tree {
     current: uint32;
     routine: uint32 | null;
     captures: PairIndex;
+    private roots: TextIndex;
+    private rootUses: PairIndex;
     private ofExpressions: RowMarks;
     private ofStatements: RowMarks;
 
@@ -94,8 +98,23 @@ export class Tree {
         this.current = 0;
         this.routine = null;
         this.captures = new PairIndex();
+        this.roots = new TextIndex(0xffff_ffff);
+        this.rootUses = new PairIndex();
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
+    }
+
+    requireRoot(this: mut<Tree>, name: string): void {
+        const root = this.roots.intern(name);
+        const routine = this.routine;
+        if (root !== null && routine !== null) {
+            this.rootUses.insert(routine, root, 1);
+        }
+    }
+
+    needsRoot(name: string, routine: uint32 | null): boolean {
+        const root = this.roots.lookup(name);
+        return root !== null && (routine === null || this.rootUses.lookup(routine, root) !== null);
     }
 
     settle(this: mut<Tree>, binding: Id<Binding>): void {
@@ -158,6 +177,8 @@ export class Tree {
             if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
                 flags |= repeatBit;
             }
+        } else if (is<Intrinsic>(expression)) {
+            this.requireRoot(expression.root);
         } else if (
             is<Keyword>(expression) ||
             is<IntegerLiteral>(expression) ||
