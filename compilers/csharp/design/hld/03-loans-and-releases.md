@@ -301,6 +301,13 @@ does. `retained(homes)` contributes only those physical duties to
 `body.cleanup`. Never prune the resulting semantic work or reconstruct
 ends by following fields. The collector does not call language hooks.
 
+A whole-value release policy clears its receiver after the selected ends,
+before propagating a collected failure. For an inline record with no
+independent storage duty, this clear completes the release if all stored
+children already have a selected end. Never walk those fields again.
+Retain the physical end when the container has storage of its own or any
+stored field still requires it.
+
 Use an in-flight exception for simple propagation, and a typed catch
 binding only when supplied. A vacated field can be cleared to avoid
 retaining a graph when its old value has transferred. Mark a transferred
