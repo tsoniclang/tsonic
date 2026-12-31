@@ -154,7 +154,7 @@ export class Compare<U> {
 }
 
 export class Prefix<U> {
-    readonly effects: List<U>;
+    readonly effects: origins<List<U>, effects>;
     readonly result: origins<U, result>;
 
     constructor(effects: owned<List<U>>, result: owned<U>) {
@@ -245,7 +245,7 @@ export class AppendRange<U> {
 export class FieldGroup<U> {
     readonly source: origins<U, source>;
     readonly binding: BindingRef;
-    readonly fields: List<Initializer<U>>;
+    readonly fields: origins<List<Initializer<U>>, fields>;
     readonly parts: List<BindingRef>;
 
     constructor(
@@ -265,7 +265,7 @@ export type ConstructionPart<U> = Initializer<U> | AppendRange<U> | FieldGroup<U
 
 export class Construct<U> {
     readonly receiver: BindingRef;
-    readonly parts: List<ConstructionPart<U>>;
+    readonly parts: origins<List<ConstructionPart<U>>, parts>;
     readonly complete: Point;
 
     constructor(receiver: BindingRef, parts: owned<List<ConstructionPart<U>>>, complete: Point) {
@@ -287,7 +287,7 @@ export class Interpolate<U> {
 
 export class FunctionValue<U> {
     readonly functionId: BodyId | ExternalId;
-    readonly captures: List<U>;
+    readonly captures: origins<List<U>, captures>;
 
     readonly complete: Point;
     constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>, complete: Point) {
@@ -313,7 +313,7 @@ export class Call<U, C> {
     readonly target: origins<C, target>;
     readonly callee: origins<U | null, callee>;
     readonly receiver: origins<U | null, receiver>;
-    readonly inputs: List<U>;
+    readonly inputs: origins<List<U>, inputs>;
     readonly handoff: Point;
     readonly invoke: Point;
     readonly bounds: Point | null;

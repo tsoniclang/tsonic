@@ -25,6 +25,7 @@ export const standalone = ["platform/catalog.ts"];
 export const selfBuild = [
     "platform/self/format.ts",
     "platform/self/ieee.ts",
+    "platform/self/list.ts",
     "platform/self/strings.ts",
     "platform/self/units8.ts",
     "platform/self/units16.ts",
