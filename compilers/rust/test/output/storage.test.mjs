@@ -633,3 +633,62 @@ fn main() {
 }`,
     );
 });
+
+test("a constructor that always fails evaluates unread initializers without partial scalar storage", () => {
+    const { project, diagnostic } = emit(`
+function checked(n: int32): int32 {
+    if (n < 0) throw new Error("negative");
+    return n;
+}
+class Pair {
+    a: int32;
+    b: int32;
+    constructor(n: int32) {
+        this.a = checked(n);
+        throw new Error("unfinished");
+        this.b = n;
+    }
+}
+export function run(n: int32): void { new Pair(n); }
+`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /::checked\(n\)\?/);
+    assert.doesNotMatch(text, /let (?:mut )?part\d+: i32/);
+});
+
+test("a shared call borrows the current closure without constraining a prior capture", () => {
+    const { project, diagnostic } = emit(`
+function invoke(k: () => void): void { k(); }
+export function run(): int32 {
+    let n = 1;
+    let k = (): void => { n = 2; };
+    k = (): void => {};
+    invoke(k);
+    return n;
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /fn invoke\(k: &\s*crate::tsonic_types::Function_\d+<'_>\)/);
+});
+
+test("an owned input may be refilled with a different source lifetime", () => {
+    const { project, diagnostic } = emit(`
+class View {
+    readonly source: borrow<string, s>;
+    constructor(s: string) { this.source = s; }
+}
+function use(v: owned<View>): void {}
+function twice(a: owned<View>, b: owned<View>): void {
+    use(move(a));
+    a = move(b);
+    use(move(a));
+}
+export function run(s: string, t: string): void {
+    twice(new View(s), new View(t));
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /let mut a: [^;]*View<'_> = a;/);
+    checkClient(project, 'library::run(&Text::literal("first"), &Text::literal("second"));');
+});

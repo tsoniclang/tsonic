@@ -125,7 +125,12 @@ export class Tree {
 
     // A use of a captured binding reads the environment which holds it.
     private enters(this: mut<Tree>, slot: Id<Binding>): void {
-        const capture = this.bindings.at(slot).capture;
+        const target = this.bindings.at(slot);
+        const wanted = target.wanted;
+        if (wanted !== null && wanted === "part") {
+            this.retainPart(slot);
+        }
+        const capture = target.capture;
         if (capture !== null) {
             this.observed.insert(capture.receiver.position, 0, 1);
         }
@@ -231,6 +236,15 @@ export class Tree {
 
     unreadStart(id: Id<Binding>): boolean {
         return this.unreadStarts.lookup(id.position, 0) !== null;
+    }
+
+    retainPart(this: mut<Tree>, id: Id<Binding>): void {
+        this.observed.insert(id.position, 0, 1);
+    }
+
+    unusedPart(id: Id<Binding>): boolean {
+        const wanted = this.bindings.at(id).wanted;
+        return wanted !== null && wanted === "part" && !this.mixed(id) && !this.observedName(id);
     }
 
     observedName(id: Id<Binding>): boolean {

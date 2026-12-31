@@ -151,7 +151,8 @@ function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string
 
 function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Lending | null, index: uint32): Type {
     let type = frame.type(page, id);
-    type.permanent = page.layout.selection.independentInput(page.body.number, index);
+    type.permanent =
+        !page.body.binding(id).mode.read() && page.layout.selection.independentInput(page.body.number, index);
     return lending === null ? type : lentType(frame.tree, type, lending, lending.input(index));
 }
 

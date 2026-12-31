@@ -56,6 +56,14 @@ export function replace(
         frame.tree.markWrite(name);
     }
     const field = frame.tree.expressionAt(place);
+    if (
+        is<Part>(field) &&
+        (!is<WrittenStore<Use>>(node) ||
+            node.previous !== null ||
+            !page.layout.bitwise(page.body.expression(node.place.expression).type))
+    ) {
+        frame.tree.retainPart(field.local);
+    }
     if (is<Part>(field) && !field.whole && eventAt(page.body, installation).priorWrite) {
         frame.tree.markWrite(field.local);
     }

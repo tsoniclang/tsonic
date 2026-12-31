@@ -52,7 +52,14 @@ export function homes(
         }
         const optional = member === null ? store.conditional && explicitEnd : store.movesOutOfCapture;
         let target = new Name(null, name, optional, member);
-        target.rebound = !optional && store.replacesInput && row.mode.owned() && layout.lifetime(row.type);
+        target.rebound =
+            !optional &&
+            member === null &&
+            name !== null &&
+            name.input &&
+            row.mutable &&
+            row.mode.owned() &&
+            layout.lifetime(row.type);
         const home = tree.bindings.add(target);
         if (layout.pointer(row.type, row.mode)) {
             tree.markReference(home);

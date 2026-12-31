@@ -217,7 +217,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 }
 
 function declare(out: mut<Writer>, tree: Tree, row: Declare): void {
-    if (tree.inlined(row.variable.name)) {
+    if (tree.inlined(row.variable.name) || tree.unusedPart(row.variable.name)) {
         return;
     }
     bindingAttributes(out, tree, row.variable.name);
@@ -323,7 +323,14 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Attempt>(row)) {
         collecting(out, tree, row);
     } else if (is<Installed>(row)) {
-        install(out, tree, row);
+        if (!row.part.whole && tree.unusedPart(row.part.local)) {
+            if (tree.quiet(row.value)) {
+                return;
+            }
+            evaluate(out, tree, new Evaluate(row.value));
+        } else {
+            install(out, tree, row);
+        }
     } else if (is<Decompose>(row)) {
         decompose(out, tree, row);
     } else if (is<Storage | Destroy | Initialize>(row)) {

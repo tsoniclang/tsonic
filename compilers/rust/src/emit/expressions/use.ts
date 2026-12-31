@@ -41,7 +41,18 @@ import { converts, readStored } from "../values/storage.js";
 import { storedView, convertUnion } from "../values/union.js";
 import { identity } from "../../layout/class.js";
 import { absence, nullable } from "../../layout/union.js";
-import { Cloned, Extract, Field, Global, Load, Method, ObjectValue, Optional, Payload } from "../../tree/expression.js";
+import {
+    Cloned,
+    Extract,
+    Field,
+    Global,
+    Load,
+    Method,
+    ObjectValue,
+    Optional,
+    Part,
+    Payload,
+} from "../../tree/expression.js";
 import { Hold, Evaluate } from "../../tree/statement.js";
 
 // Whether the use reads a field that holds a changing loan. Such a loan does not copy.
@@ -177,6 +188,10 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
     const used: borrow<Location | null> = use.place;
+    const part = frame.tree.expressionAt(value);
+    if (is<Part>(part) && (!is<SelectOnly>(use.access) || (used !== null && rowCount(used.path) > 1))) {
+        frame.tree.retainPart(part.local);
+    }
     if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
         throw new Error("A separated field has no name at this use");
     }
