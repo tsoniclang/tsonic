@@ -236,7 +236,7 @@ function copied(fields: StepList): StepList {
 
 // No loan is in a value of this type, or none is known yet.
 function bare(types: Types, type: TypeId, open: boolean): boolean {
-    const kind = types.kind(type);
+    const kind = types.storageKind(type);
     if (kind.library()) {
         return insideAt(kind) === null;
     }

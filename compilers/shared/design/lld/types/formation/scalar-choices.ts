@@ -11,9 +11,15 @@
  */
 
 import { design } from "../../design.js";
+import type { TypeId } from "../rows/type-rows.js";
 import type { Types } from "./formation.js";
 import type { Subject } from "./bounds.js";
 import type { ScalarSet } from "../builtins/open-numbers.js";
+
+/** [lld] Use the scalar domain of the written base before forming a refinement. */
+export function scalarBase(types: Types, type: TypeId): boolean {
+    design();
+}
 
 export function scalarChoices(types: Types, subject: Subject): ScalarSet | null {
     design();

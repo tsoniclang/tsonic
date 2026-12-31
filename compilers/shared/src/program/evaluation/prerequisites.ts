@@ -926,7 +926,7 @@ export class Order {
     }
 
     headers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
-        const count = tasks.taskCount();
+        const pending = tasks.needsEvaluation();
         if (!this.further(bindings, tasks, 0, reports)) {
             return false;
         }
@@ -960,7 +960,7 @@ export class Order {
                 }
             }
         }
-        return this.drain(bindings, tasks, reports) && (count === 0 || tasks.validate(bindings, reports));
+        return this.drain(bindings, tasks, reports) && (!pending || tasks.validate(bindings, reports));
     }
 
     // The headers from this task on, all or those of a group of texts of `code`.

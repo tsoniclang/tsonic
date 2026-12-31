@@ -5,6 +5,7 @@
  * subject of one stable place. It contains no global strengthening of the declaration domain.
  */
 
+import type { Kind } from "../../types/domains/domains.js";
 import type { SubjectId } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
@@ -347,6 +348,13 @@ export class ScalarView implements ImplicitlyCopyable {
     readonly required: TypeId | SuccessfulGuard | null;
 
     constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
+        design();
+    }
+
+    /** [lld] Demand and lowering call the checked body only for a dynamic construction.
+     * A known result, a successful guard and a read of the base require no call.
+     */
+    requiresCheck(result: Kind): boolean {
         design();
     }
 }

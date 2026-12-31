@@ -1,4 +1,3 @@
-import { kindRefined } from "../../types/domains/domains.js";
 import { Clones, copyKey, requestedCopy } from "./clones.js";
 import { Range } from "../../typing/context/requests.js";
 import { Answers } from "../projection/answers.js";
@@ -633,10 +632,7 @@ export class Demand {
                 }
             }
             const site = this.span(row.node);
-            const converting =
-                is<ScalarView>(meaning) &&
-                meaning.required === null &&
-                headers.types().kind(row.type).same(kindRefined);
+            const converting = is<ScalarView>(meaning) && meaning.requiresCheck(headers.types().kind(row.type));
             const copy = converting ? row.type : requestedCopy(headers, row);
             if (copy !== null && !this.copy(headers, copy, converting, row.node, reports)) {
                 return false;

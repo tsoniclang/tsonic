@@ -1,10 +1,11 @@
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
-import { floating, kindBoolean, numeric } from "@types/domains/domains";
+import { floating, kindBoolean, kindChar, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeTextof16, runtimeTextof32, runtimeTextof64 } from "../../runtime/catalog.js";
 import { Choice, type Expression, Take } from "../../tree/expression.js";
-import { intrinsicString } from "../../tree/intrinsic.js";
+import { intrinsicChr, intrinsicInt, intrinsicString } from "../../tree/intrinsic.js";
 import { invoke, typeValue, text, type ExpressionId } from "../frame/expression.js";
+import { plainInvoke } from "../adapters/view.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { typed } from "./number.js";
 import { is, move, type mut, type uint32 } from "@platform/core";
@@ -30,6 +31,10 @@ export function readParts(frame: mut<Frame>, given: IdList<Expression>): IdList<
 
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {
     const kind = frame.link.program.types.storageKind(type);
+    if (kind.same(kindChar)) {
+        const scalar = frame.link.tree.form(given).literal ? given : plainInvoke(frame.link, intrinsicInt, given);
+        return plainInvoke(frame.link, intrinsicChr, scalar);
+    }
     if (kind.same(kindBoolean)) {
         const yes = text(frame.link.tree, "true");
         const no = text(frame.link.tree, "false");

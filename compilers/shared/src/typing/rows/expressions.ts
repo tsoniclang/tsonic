@@ -1,3 +1,4 @@
+import { type Kind, kindRefined } from "../../types/domains/domains.js";
 import type { SubjectId } from "../../types/formation/bounds.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
@@ -418,6 +419,10 @@ export class ScalarView implements ImplicitlyCopyable {
     constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
         this.operand = operand;
         this.required = required;
+    }
+
+    requiresCheck(result: Kind): boolean {
+        return this.required === null && result.same(kindRefined);
     }
 }
 
