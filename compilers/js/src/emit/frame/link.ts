@@ -221,7 +221,9 @@ export class Link {
     }
 
     private declare(this: mut<Link>, name: string, firstSuffix: uint32 | null): Id<Binding> {
-        const binding = this.tree.bindings.add(new Binding(name, firstSuffix));
+        let declaration = new Binding(name, firstSuffix);
+        declaration.module = true;
+        const binding = this.tree.bindings.add(declaration);
         this.tree.settle(binding);
         return binding;
     }

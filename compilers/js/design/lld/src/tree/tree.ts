@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -34,6 +35,10 @@ export class Tree {
     methods: Rows<Method>;
     items: Rows<ModuleItem>;
     current: uint32;
+    /** [lld] Body number of the enclosing definition while emitting it and all nested closures. */
+    routine: uint32 | null;
+    /** [lld] Every module binding used by a source routine, indexed by routine number and binding position. */
+    captures: PairIndex;
 
     constructor(home: string) {
         design();

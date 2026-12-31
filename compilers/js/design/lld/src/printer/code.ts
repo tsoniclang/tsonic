@@ -15,6 +15,7 @@ export class Code {
     names: Names;
     out: Writer;
 
+    /** [lld] Reserve authored label spellings before selecting a free loop name for each active generated label. */
     constructor(tree: Tree) {
         design();
     }

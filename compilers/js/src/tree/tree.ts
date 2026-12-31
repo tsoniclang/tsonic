@@ -63,6 +63,8 @@ export class Tree {
     private marks: Arena<Mark>;
     // The number for what is added now.
     current: uint32;
+    routine: uint32 | null;
+    captures: PairIndex;
     private ofExpressions: RowMarks;
     private ofStatements: RowMarks;
 
@@ -90,6 +92,8 @@ export class Tree {
         this.items = new Rows<ModuleItem>();
         this.marks = new Arena<Mark>();
         this.current = 0;
+        this.routine = null;
+        this.captures = new PairIndex();
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
     }
@@ -146,6 +150,10 @@ export class Tree {
         let flags: uint32 = 0;
         if (is<Reference>(expression)) {
             const index = expression.binding.position;
+            const routine = this.routine;
+            if (routine !== null && this.bindings.at(expression.binding).module) {
+                this.captures.insert(routine, index, 1);
+            }
             flags = referenceBit | inertBit | readBit;
             if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
                 flags |= repeatBit;

@@ -64,11 +64,13 @@ function closures(link: mut<Link>, program: Program, layout: Layout): void {
 function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
     const body: borrow<SelectedBody> = source.body;
+    link.tree.routine = body.number;
     const written = writeBody(link, source);
     const binding = link.host(program, body.number);
     functionNote(link.tree, program, id, binding);
     annotate(link.tree, program, itemSite(program, id), declarationNote, binding.position);
     closures(link, program, source.layout);
+    link.tree.routine = null;
     return new FunctionItem(binding, written.form, written.routine);
 }
 

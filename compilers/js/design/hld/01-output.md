@@ -211,7 +211,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 
 The exits of `Protect` are types of their own, so an empty one cannot be expressed.
 
-**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope.
+**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope. A labelled loop keeps its source label even if no jump refers to it. The printer keeps generated labels clear of all authored labels, and chooses the target of each jump by identity.
 
 ## 5. Printer
 
@@ -265,6 +265,7 @@ values and upper camel case for types. If two generated values both need the
 same name, try later choices before numbering the first choice. For storage introduced
 only by JavaScript use its role, such as `key`, `result` or `error`. Before printing
 a scope, collect its declarations, including later declarations captured by a closure.
+The emitter records which module bindings each source routine references. A routine includes its nested closures. An authored local may shadow a module binding unused by that routine. When the routine uses both, give a generated import an alias before renaming the local. Distinct local bindings within one routine still obey the open lexical scopes, including forward captures.
 The emitter stores native spellings in the tree. The printer has no dependency
 on the program. Reserve legal authored names first, then distinct first choices.
 On conflict, try each later spelling before numbering. Recheck first choices

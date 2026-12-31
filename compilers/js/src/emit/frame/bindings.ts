@@ -43,7 +43,9 @@ function spelling(names: Suggestion, choice: uint32): string {
 
 export function fromOrigin(link: mut<Link>, authored: string | null, names: Suggestion): Native {
     if (authored !== null) {
-        return new Native(authored, null);
+        let local = new Native(authored, null);
+        local.routine = link.tree.routine;
+        return local;
     }
     let result = new Native(spelling(names, 0), names.authored(0) === null ? 1 : 2);
     if (names.count() > 1) {

@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -12,12 +13,13 @@ import { bindingName, memberName } from "./words.js";
 // Names of the bindings in the open scopes. A name is free again when its scope closes.
 export class Names {
     private words: TextIndex;
-    // By word: is the name taken, and the next number to add to it.
+    // By word: active binding plus one and the next number to add to it.
     private taken: Uint32Vector;
     private next: Uint32Vector;
     private counts: Uint32Vector;
     // By binding: its word plus one, or zero outside its scope.
     private given: Uint32Vector;
+    private hidden: Uint32Vector;
     private open: IdList<Binding>;
     private bases: Uint32Vector;
     private numbers: Uint32Vector;
@@ -28,6 +30,7 @@ export class Names {
         this.next = new Uint32Vector(0xffff_ffff);
         this.counts = new Uint32Vector(0xffff_ffff);
         this.given = zeros(bindings);
+        this.hidden = zeros(bindings);
         this.open = new IdList<Binding>();
         this.bases = new Uint32Vector(0xffff_ffff);
         this.numbers = new Uint32Vector(0xffff_ffff);
@@ -40,7 +43,7 @@ export class Names {
     leave(this: mut<Names>, mark: uint32): void {
         while (this.open.count() > mark) {
             const binding = this.open.pop();
-            this.taken.replace(this.given.at(binding.position) - 1, 0);
+            this.taken.replace(this.given.at(binding.position) - 1, this.hidden.at(binding.position));
             this.given.replace(binding.position, 0);
             this.next.replace(this.bases.pop(), this.numbers.pop());
         }
@@ -64,7 +67,8 @@ export class Names {
     }
 
     private reserve(this: mut<Names>, id: Id<Binding>, word: uint32): void {
-        this.taken.replace(word, 1);
+        this.hidden.replace(id.position, this.taken.at(word));
+        this.taken.replace(word, id.position + 1);
         this.given.replace(id.position, word + 1);
     }
 
@@ -83,9 +87,50 @@ export class Names {
         return true;
     }
 
+    // Account for a local competing with an import only if both are used together.
+    private conflicts(this: mut<Names>, tree: Tree): void {
+        if (tree.captures.count() === 0) {
+            return;
+        }
+        let locals = new PairIndex();
+        for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
+            const binding = tree.bindings.row(i);
+            const routine = binding.routine;
+            if (routine !== null) {
+                const word = this.word(binding.wanted);
+                locals.insert(routine, word, 1);
+            }
+        }
+        for (let i: uint32 = 0; i < tree.captures.count(); i += 1) {
+            const binding = tree.bindings.row(tree.captures.rightAt(i));
+            if (binding.firstSuffix !== null) {
+                const word = this.word(binding.wanted);
+                if (locals.lookup(tree.captures.leftAt(i), word) !== null) {
+                    this.counts.replace(word, 1);
+                }
+            }
+        }
+    }
+
+    private available(tree: Tree, binding: Binding, word: uint32): boolean {
+        const enclosing = this.taken.at(word);
+        if (enclosing === 0) {
+            return true;
+        }
+        const routine = binding.routine;
+        return (
+            routine !== null &&
+            tree.bindings.row(enclosing - 1).module &&
+            tree.captures.lookup(routine, enclosing - 1) === null
+        );
+    }
+
     // Reserve the whole group before allocating suffixes. In particular an earlier save
     // cannot take a later declaration's name, including an authored name ending in _2.
     assign(this: mut<Names>, mark: uint32, tree: Tree): void {
+        if (mark === 0) {
+            this.conflicts(tree);
+        }
         const end = this.open.count();
         for (let i = mark; i < end; i += 1) {
             const id = this.open.at(i);
@@ -98,7 +143,7 @@ export class Names {
             this.counts.replace(base, count + 1);
             if (
                 row.firstSuffix === null &&
-                this.taken.at(base) === 0 &&
+                this.available(tree, row, base) &&
                 bindingName(wanted) &&
                 !intrinsicRoot(wanted)
             ) {

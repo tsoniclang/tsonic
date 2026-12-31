@@ -14,7 +14,7 @@ export function checkAttributes(program: Program, attributes: List<uint32>): Ref
     design();
 }
 
-/** [lld] Schedule all selected host numbers, including hooks and generated instances. Drain Link.nextClosure through writeBody and complete the corresponding native expressions before printing. Keep class notes on the class or the free constructor function, separate from constructor notes. Omit device-only definitions. */
+/** [lld] Schedule all selected host numbers, including hooks and generated instances. Record module references under the enclosing body number through all nested closure emission. Drain Link.nextClosure through writeBody and complete the corresponding native expressions before printing. Keep class notes on the class or the free constructor function, separate from constructor notes. Omit device-only definitions. */
 export function emitModule(
     program: Program,
     layout: Layout,

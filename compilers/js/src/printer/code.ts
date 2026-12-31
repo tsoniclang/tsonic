@@ -1,4 +1,6 @@
 import type { Id } from "@base/identity/id";
+import { numberedName } from "@base/text/digits";
+import { TextIndex } from "@base/text/text-index";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
@@ -66,7 +68,7 @@ import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
 import { afterNote, beforeNote, classNote, declarationNote, fieldNote } from "../tree/mark.js";
-import { comments, deprecation, memberName, quote } from "./words.js";
+import { bindingName, comments, deprecation, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
 
 // Expressions, statements and functions contain each other, so one class prints them.
@@ -78,6 +80,7 @@ export class Code {
     private spine: IdList<Expression>;
     private wrapped: Uint32Vector;
     private labels: IdList<Label>;
+    private authored: TextIndex;
 
     constructor(tree: Tree) {
         this.tree = tree;
@@ -86,6 +89,13 @@ export class Code {
         this.spine = new IdList<Expression>();
         this.wrapped = new Uint32Vector(0xffff_ffff);
         this.labels = new IdList<Label>();
+        this.authored = new TextIndex(0xffff_ffff);
+        for (let i: uint32 = 0; i < tree.labels.count(); i += 1) {
+            const wanted = tree.labels.row(i).wanted;
+            if (wanted !== null && bindingName(wanted)) {
+                this.authored.intern(wanted);
+            }
+        }
     }
 
     declare(this: mut<Code>, binding: Id<Binding>): void {
@@ -689,15 +699,25 @@ export class Code {
     }
 
     private label(this: mut<Code>, label: Id<Label>): void {
-        this.out.text("loop");
+        let number: uint32 = 1;
         for (let i: uint32 = 0; i < this.labels.count(); i += 1) {
-            if (this.labels.at(i).position === label.position) {
-                if (i !== 0) {
-                    this.out.text("_");
-                    this.out.text(decimal(i + 1));
+            const active = this.labels.at(i);
+            const wanted = this.tree.labels.at(active).wanted;
+            if (wanted !== null && bindingName(wanted)) {
+                if (active.position === label.position) {
+                    return this.out.text(wanted);
                 }
-                return;
+                continue;
             }
+            let name = number === 1 ? "loop" : numberedName("loop", number);
+            while (this.authored.lookup(name) !== null) {
+                number += 1;
+                name = numberedName("loop", number);
+            }
+            if (active.position === label.position) {
+                return this.out.text(name);
+            }
+            number += 1;
         }
         throw new Error("Jump outside its labelled loop");
     }

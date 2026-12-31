@@ -22,7 +22,7 @@ export class Names {
         design();
     }
 
-    /** [lld] Reserve authored names from mark first. Try the shared spellings in order. Assign free suffixes of the first choice only after other options conflict. Undo reservations on leave. */
+    /** [lld] Alias generated imports used by a routine with a competing authored local. Permit an authored local to hide an unreferenced module binding, restoring that binding when the local scope closes. Reserve authored names from mark first. Try the shared spellings in order. Assign free suffixes of the first choice only after other options conflict. Undo reservations on leave. */
     assign(this: mut<Names>, mark: uint32, tree: Tree): void {
         design();
     }

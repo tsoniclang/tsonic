@@ -596,7 +596,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     }
     const items = frame.leave();
     const code = frame.link.tree.block(items);
-    const loop = usedLabel(frame, id, false);
+    const loop = usedLabel(frame, id, false, node.label);
     if (node.testAfterBody && condition !== null) {
         frame.statement(new DoWhile(loop, code, condition));
     } else {
@@ -665,8 +665,9 @@ export function writeTraversal(
     loopBody(frame, source, id, node.body, node.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
-    const exit = usedLabel(frame, id, false);
-    const separate = !heading.controlled && exit !== null && exhaustionWork(frame, source, node);
+    const jumped = frame.labels.lookup(id.position, 0) !== null;
+    const exit = usedLabel(frame, id, false, node.label);
+    const separate = !heading.controlled && jumped && exhaustionWork(frame, source, node);
     if (separate) {
         frame.enter();
     }
@@ -938,7 +939,7 @@ export function loopBody(
     writeStatement(frame, source, body);
     complete(frame, source, onContinue);
     const items = frame.leave();
-    const step = usedLabel(frame, id, true);
+    const step = usedLabel(frame, id, true, null);
     if (step !== null) {
         const code = frame.link.tree.block(items);
         frame.statement(new Group(step, code));
