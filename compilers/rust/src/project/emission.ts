@@ -1,3 +1,4 @@
+import { Statements } from "../printer/statement.js";
 import type { Assembly, Program } from "@program/rows/program";
 import { driverCalls } from "../emit/adapters/driver.js";
 import type { OutputStructs } from "../selection/structs.js";
@@ -242,8 +243,9 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
+    const statements = new Statements();
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
-        let writer = new Writer();
+        let writer = new Writer(statements);
         writer.surface = true;
         printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
         appendRow(row.types, writer.finish());

@@ -1,112 +1,25 @@
-import { convertUnion, deliverUnion } from "../values/union.js";
-import { ArmSource } from "../values/arm.js";
-import { proceed } from "../statements/exits.js";
-import type { Source } from "../frame/source.js";
-import { ConstructorBody, type Invocation } from "@program/targets/control/bodies";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
-import { coercedItem } from "./places.js";
-import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
-import { kindArray, kindList, kindNever, kindUnion } from "@types/domains/domains";
+import { Initializer as FieldInput } from "@core/bodies/expressions";
+import type { AppendRange, FieldGroup, Initializer, Construct, ConstructionPart } from "@core/bodies/expressions";
+import type { BindingRef } from "@core/bodies/structure";
+import { is } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { type Expression, Field, Initializer as Named, ObjectValue, Variable } from "../../tree/expression.js";
-import { Assign, Declare, Grow, Hold, PushItem, ReserveList } from "../../tree/statement.js";
-import { Parameter } from "../../tree/type.js";
-import { Forms, contentType, valueType } from "../types/typing.js";
-import { fieldPath } from "../../layout/packed.js";
-import { identity } from "../../layout/class.js";
+import { ConstructorBody } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import { kindArray, kindList, kindNever } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { proceed } from "../cleanup/entries.js";
+import { coercedItem } from "./places.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { BindingRef } from "@core/bodies/structure";
-import type {
-    AppendRange,
-    FieldGroup,
-    Initializer,
-    Construct,
-    ConstructionPart,
-    ExpressionKind,
-} from "@core/bodies/expressions";
-import type { Suspension, Use } from "@program/targets/control/events";
-import { Field as Member, Initializer as FieldInput, Projection } from "@core/bodies/expressions";
-
-export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
-    const type = page.body.binding(receiver).type;
-    const kind = page.program.types.kind(type);
-    if (kind.same(kindList)) {
-        return frame.local(receiver);
-    }
-    if (kind.same(kindArray)) {
-        let elements = new IdList<Expression>();
-        const length = page.program.types.size(page.program.types.extent(type));
-        if (length === null) {
-            throw new Error("Missing closed Rust array length");
-        }
-        for (let i: uint32 = 0; i < length; i += 1) {
-            const part = frame.part(receiver, i);
-            elements.append(frame.tree.read(part));
-        }
-        return array(frame, page, type, elements);
-    }
-    const fields = page.program.fieldsOf(type);
-    let initializers = new IdList<Named>();
-    if (fields !== null) {
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const part = frame.part(receiver, i);
-            const value = frame.tree.receiverUse(part, true, false);
-            const name = fieldPath(page.program, page.layout.fields, type, i);
-            initializers.append(frame.tree.initializers.add(new Named(name, value)));
-        }
-    }
-    const values = frame.tree.initializers.run(initializers);
-    const path = page.layout.structs.path(type);
-    frame.tree.usage.name(path);
-    return frame.expression(new ObjectValue(path, values, identity(page.program, type)));
-}
-// A class without a field and without an end is its own name in Rust, so a constructor needs no variable for it.
-function emptyReceiver(page: Source, type: TypeId): boolean {
-    const fields = page.program.fieldsOf(type);
-    return (
-        fields !== null &&
-        fields.count === 0 &&
-        !identity(page.program, type) &&
-        !page.layout.carriesLoan(type) &&
-        !page.layout.releasing.has(type)
-    );
-}
-
-// The receiver and its separate fields become options: a way reaches this place with only some of them.
-export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
-    const whole = frame.name(receiver);
-    frame.tree.markMixed(whole);
-    const fields = page.program.fieldsOf(page.body.binding(receiver).type);
-    if (fields !== null) {
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const part = frame.part(receiver, i);
-            frame.tree.markMixed(part);
-        }
-    }
-}
-
-export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
-    const form = page.body.form;
-    if (!is<ConstructorBody>(form)) {
-        throw new Error("Receiver completion outside a constructor");
-    }
-    const target = frame.name(form.receiver);
-    if (emptyReceiver(page, page.body.binding(form.receiver).type)) {
-        frame.assembled = true;
-        return;
-    }
-    if (conditional) {
-        markReceiver(frame, page, form.receiver);
-    }
-    const value = completeReceiver(frame, page, form.receiver);
-    let assignment = new Assign(target, value);
-    assignment.assembly = true;
-    frame.statement(assignment);
-    frame.assembled = true;
-}
+import type { Source } from "../frame/source.js";
+import { Forms, valueType } from "../types/typing.js";
+import { deliverUnion } from "../values/union.js";
+import { fieldPath } from "../../layout/packed.js";
+import { Field, Variable } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { Grow, Hold, PushItem, ReserveList } from "../../tree/statement.js";
 
 // An item of a list literal waits in a name until all items are there.
 export function heldItem(frame: mut<Frame>, page: Source, element: TypeId, value: ExpressionId): ExpressionId {
@@ -225,32 +138,6 @@ export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<
         const part = frame.expression(new Field(source, path));
         const home = frame.name(rowAt(group.parts, i));
         frame.statement(new Hold(home, part));
-    }
-}
-
-export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
-    const name = frame.name(receiver);
-    const owner = page.body.binding(receiver).type;
-    if (emptyReceiver(page, owner)) {
-        const whole = completeReceiver(frame, page, receiver);
-        frame.tree.substitute(name, whole);
-        return;
-    }
-    const whole = frame.type(page, receiver);
-    frame.statement(new Declare(new Parameter(name, whole)));
-    const fields = page.program.fieldsOf(owner);
-    if (fields === null) {
-        return;
-    }
-    const forms = new Forms(page.program, page.layout);
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = page.program.field(page.program.at(fields, i));
-        const type = contentType(frame.tree, forms, field.type, field.content, false);
-        if (type === null) {
-            throw new Error("Missing Rust constructor field type");
-        }
-        const slot = frame.part(receiver, i);
-        frame.statement(new Declare(new Parameter(slot, type)));
     }
 }
 

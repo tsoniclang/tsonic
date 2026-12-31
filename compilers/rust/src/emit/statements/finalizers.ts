@@ -15,7 +15,7 @@ import type { Frame } from "../frame/frame.js";
 import { ReturnValue, Sequence, type StatementKind } from "@core/bodies/statements";
 import type { Source } from "../frame/source.js";
 import { Point, type StatementRef } from "@core/bodies/structure";
-import { continues, unchanged } from "./exits.js";
+import { continues, unchanged } from "../cleanup/route.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt, written } from "../frame/events.js";
 import { rowAt, rowCount } from "@platform/list";

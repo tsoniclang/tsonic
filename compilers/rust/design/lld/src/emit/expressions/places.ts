@@ -4,15 +4,15 @@
  */
 
 import { design } from "../../../design.js";
-import { type TypeId } from "@types/rows/type-rows";
-import { type Location, type Use } from "@program/targets/control/events";
-import type { Source } from "../frame/source.js";
-import { type borrow, type mut, type uint32 } from "@platform/core";
-import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Id } from "@base/identity/id";
-import type { Binding } from "../../tree/binding.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { ModuleConstantKey } from "@core/storage/key";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { Location, Use } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Binding } from "../../tree/binding.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -57,6 +57,7 @@ export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, w
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     design();
 }
+
 /** [lld] Address the evaluated root and path with their original saved selectors. Use a writable arm or element for a store or change loan. Do not activate a later right. */
 export function selectPlace(
     frame: mut<Frame>,
@@ -109,11 +110,6 @@ export function markPlace(frame: mut<Frame>, page: Source, place: Location, whol
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep an owned save intact until delivery. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
-export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    design();
-}
-
 /** [lld] Construct one let. Supply the native binding type where the initializer requires coercion or lacks a type. */
 export function bindValue(
     frame: mut<Frame>,
@@ -127,5 +123,10 @@ export function bindValue(
 
 /** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. */
 export function save(frame: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Whether the value is a bare read of the place itself. Its installation is still recorded. */
+export function sameHome(frame: Frame, place: ExpressionId, value: ExpressionId): boolean {
     design();
 }

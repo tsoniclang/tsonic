@@ -1,4 +1,4 @@
-import { type CleanupInput, RangeCall } from "./entries.js";
+import { type CleanupInput, RangeCall } from "./input.js";
 import { Sequence, type StatementKind } from "@core/bodies/statements";
 import {
     type Change,
@@ -8,7 +8,7 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import { ConstructorBody } from "@program/targets/control/bodies";
-import { assembleReceiver } from "../expressions/construction.js";
+import { assembleReceiver } from "../expressions/receiver.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
 import { Part, PendingPart } from "../../tree/expression.js";
 import {

@@ -14,20 +14,11 @@ import { nullable } from "../../layout/union.js";
 import { Point, StatementRef, samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { arithmetic, checked, logicalRight } from "../values/number.js";
-import {
-    chainStart,
-    completes,
-    continues,
-    depart,
-    excludesMiss,
-    inlineInput,
-    leave,
-    payloadCount,
-    proceed,
-    splitSignal,
-    unchanged,
-    writeChain,
-} from "./exits.js";
+import { leave, payloadCount } from "./exits.js";
+import { splitSignal } from "../cleanup/entries.js";
+import { chainStart, inlineInput, writeChain } from "./chain.js";
+import { completes, continues, excludesMiss, unchanged } from "../cleanup/route.js";
+import { depart, proceed } from "../cleanup/entries.js";
 import { Call, type ExpressionKind, FunctionValue, Literal, Read, Wait } from "@core/bodies/expressions";
 import {
     Absurd,
@@ -47,7 +38,7 @@ import {
 import { split } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
-import { rawCall } from "../expressions/calls.js";
+import { rawCall } from "../expressions/expression.js";
 import {
     BindingPattern,
     Cases,
@@ -132,9 +123,10 @@ import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
-import { assembleReceiver } from "../expressions/construction.js";
-import { enterRegion } from "../cleanup/entries.js";
-import { suspend, terminalAwait } from "../suspension/resume.js";
+import { assembleReceiver } from "../expressions/receiver.js";
+import { enterRegion } from "../cleanup/input.js";
+import { suspend } from "../suspension/resume.js";
+import { terminalAwait } from "../suspension/terminal.js";
 import { bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";

@@ -4,14 +4,12 @@
  */
 
 import { design } from "../../../design.js";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
-import { type mut } from "@platform/core";
-import { Prepared } from "../cleanup/entries.js";
-import { type InstallValue } from "@program/targets/control/cleanup";
-import type { Source } from "../frame/source.js";
 import type { StatementKind, Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
-import type { Grown } from "../../tree/expression.js";
+import type { mut } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Grown } from "../../tree/expression.js";
 
 /** [lld] Whether parts of the statement run on some paths only: a branch, a choice, a loop, a traversal or a protected body. */
 export function divides(node: StatementKind<Use, Suspension, ItemDelivery>): boolean {
@@ -38,10 +36,5 @@ export function extendPlace(
     place: ExpressionId,
     value: Grown,
 ): void {
-    design();
-}
-
-/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once even if the native source already occupies the destination. */
-export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
     design();
 }

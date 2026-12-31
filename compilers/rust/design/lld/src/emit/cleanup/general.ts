@@ -3,26 +3,31 @@
  * Excludes: Expanding paths into copies or shipping an action interpreter.
  */
 
-import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
+import type { StepRef } from "@program/targets/control/cleanup";
+import type { BindingRef } from "@core/bodies/structure";
+import type { EndValue } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
-import type { Prepared } from "./entries.js";
+import type { Prepared } from "./input.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { StepRef } from "@program/targets/control/cleanup";
 
-/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Read Entry.install on that action without entering the entry again. End both arms before Guarded.join and write the join once, preserving the enclosing exclusive stop. */
-export function writeStep(
-    frame: mut<Frame>,
-    page: Source,
-    at: StepRef,
-    input: CleanupInput,
-    stop: StepRef | null,
-): void {
+/** [lld] Whether the end takes the whole old value of a place that a reference reaches, so that an exchange with the new value has to give it. */
+export function displaced(frame: Frame, end: EndValue, input: Prepared): boolean {
     design();
 }
 
-/** [lld] Use the prepared replacement pair once at a common installation and return the displaced owner. A borrowed destination must stay occupied. An input with a separate vacant slot keeps its slot protocol. */
-function exchange(frame: mut<Frame>, input: Prepared): ExpressionId {
+/** [lld] Whether this side of a choice ends a separate field of the receiver before the join. */
+export function endsPart(page: Source, receiver: BindingRef, from: StepRef | null, stop: StepRef | null): boolean {
+    design();
+}
+
+/** [lld] Whether the installation follows before the join of the enclosing choice. */
+export function installs(page: Source, from: StepRef | null, stop: StepRef | null): boolean {
+    design();
+}
+
+/** [lld] `std::mem::replace` of the prepared place with the prepared value. The result is the old value. */
+export function exchange(frame: mut<Frame>, input: Prepared): ExpressionId {
     design();
 }

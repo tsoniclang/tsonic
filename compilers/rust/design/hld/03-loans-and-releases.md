@@ -132,6 +132,12 @@ callable, and the checked release of an element taken out of a block.
 The selected region decides whether an end runs. An inactive condition skips all its changes. At an active end disarm before invocation. EndValue consumes the indicated location, EndRange detaches the range then ends it high to low, EndOffer takes only the unclaimed item, and ReleaseStorage completes physical destruction. An end without observable work and without a `Drop` of the type writes nothing. Rust frees such a value with its scope, and a statement about it would only prolong the loans that it holds. A hook never selects its own caller's continuation.
 Both the hook and the log end can fail through cleanup.
 
+A finalizer is written once, also where several ways enter it. Each event in it is recorded for every one of these ways. If each way goes on with the next text, nothing more is written. If the ways end different values or arrive at different places, one match on the way that is waiting selects between them:
+
+    try { …; return; } finally { …; yield 74; }
+
+The wait at `yield` is left by a normal arrival or by a close, and the two ways into the finalizer own different values at a close. So the wait is recorded for both ways, and the match stands only on the edge of the close. At each arm the offered value has the binding of that way.
+
     class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }
 
     impl Tx {

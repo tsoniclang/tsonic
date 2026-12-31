@@ -1,62 +1,45 @@
-import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
-import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
+import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
-import { Call, type ExpressionKind, Field as Member, Projection, Read } from "@core/bodies/expressions";
-import { Callable, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
-import {
-    ArmPath,
-    CopyValue,
-    Deref,
-    FieldPath,
-    Immediate,
-    Lend,
-    type Location,
-    MoveValue,
-    SavedIndex,
-    SelectOnly,
-    type Suspension,
-    type Use,
-} from "@program/targets/control/events";
+import type { ModuleConstantKey } from "@core/storage/key";
+import { Error, is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Callable, ConstructorBody } from "@program/targets/control/bodies";
+import type { Invocation } from "@program/targets/control/bodies";
+import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
+import type { Location, Suspension, Use } from "@program/targets/control/events";
+import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
+import { readPassing } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { Forms } from "../types/typing.js";
+import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
+import { constant } from "../values/constant.js";
+import { fieldPlace } from "../values/storage.js";
+import { resultPassing } from "../../layout/loan.js";
+import { fieldPath } from "../../layout/packed.js";
+import { absence } from "../../layout/union.js";
+import { concat, decimal } from "../../platform/format.js";
+import type { Binding } from "../../tree/binding.js";
 import {
     Address,
-    Cloned,
     Element,
-    Extract,
-    Field,
     Filled,
     Global,
     IfValue,
     Load,
     Method,
     FunctionValue as NativeFunction,
-    ObjectValue,
     Optional,
     Part,
-    Payload,
     Variable,
     Vector,
 } from "../../tree/expression.js";
-import { fieldPath } from "../../layout/packed.js";
-import { absence } from "../../layout/union.js";
-import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
-import { storedView } from "../values/union.js";
-import { resultPassing } from "../../layout/loan.js";
-import type { Source } from "../frame/source.js";
-import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { identity } from "../../layout/class.js";
-import type { Binding } from "../../tree/binding.js";
 import { Hold } from "../../tree/statement.js";
-import { Forms } from "../types/typing.js";
-import { constant } from "../values/constant.js";
-import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
-import { eventAt } from "../frame/events.js";
-import type { ExpressionId, Frame } from "../frame/frame.js";
-import { BindingRef } from "@core/bodies/structure";
-import { converts, fieldPlace, readStored } from "../values/storage.js";
-import type { ModuleConstantKey } from "@core/storage/key";
-import { concat, decimal } from "../../platform/format.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -123,6 +106,7 @@ export function location(frame: mut<Frame>, page: Source, place: Location): Expr
     const value = is<BindingRef>(root) ? frame.local(root) : moduleConstant(frame, page, root);
     return selectPlace(frame, page, place, value, false);
 }
+
 export function selectPlace(
     frame: mut<Frame>,
     page: Source,
@@ -235,19 +219,6 @@ export function coercedItem(page: Source, type: TypeId): boolean {
     return kind.same(kindInterface) || kind.same(kindCallable);
 }
 
-// Whether the use reads a field that holds a changing loan. Such a loan does not copy.
-function changingField(page: Source, use: Use): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
-    if (!is<Projection<Use>>(kind) || !is<Member>(kind.part)) {
-        return false;
-    }
-    const fields = page.program.fieldsOf(page.body.expression(kind.base.expression).type);
-    if (fields === null) {
-        return false;
-    }
-    return page.program.field(page.program.at(fields, kind.part.position)).content.mutable();
-}
-
 // A union has no pointer form. A place of it that is only read stays a place.
 export function readsUnion(page: Source, use: Use): boolean {
     const type = page.body.expression(use.expression).type;
@@ -326,237 +297,6 @@ export function markPlace(frame: mut<Frame>, page: Source, place: Location, whol
     }
 }
 
-// The arms that the path selects belong to one owner. Taking them takes the owner.
-function armsOnly(place: Location): boolean {
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        if (!is<ArmPath>(rowAt(place.path, i))) {
-            return false;
-        }
-    }
-    return rowCount(place.path) !== 0;
-}
-
-// Whether the place that holds the arms has an end of its own, such as a field of a finisher's receiver.
-function ownerEnds(page: Source, place: Location): boolean {
-    let type: TypeId | null = null;
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        const part = rowAt(place.path, i);
-        if (!is<ArmPath>(part)) {
-            type = is<FieldPath>(part) ? part.type : is<SavedIndex>(part) ? part.type : null;
-        }
-    }
-    return type !== null && page.layout.ends(type);
-}
-
-// A moved arm leaves its owner. An owner with an end of its own stays usable for that end,
-// so an optional place gives up its contents and an occupied home gives up itself.
-function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const place: borrow<Location | null> = use.place;
-    let owner = value;
-    let takes = false;
-    if (place !== null && is<BindingRef>(place.root) && page.body.binding(place.root).mode.owned()) {
-        const root = place.root;
-        const manual = frame.tree.bindings.at(frame.name(root)).manual || frame.guardedSave(root);
-        if (manual && armsOnly(place)) {
-            const home = ownerValue(frame, root, true, false);
-            owner = selectPlace(frame, page, place, home, false);
-        } else {
-            takes = !manual && (rowAt(frame.storage, root.position).explicitEnd || ownerEnds(page, place));
-        }
-        const optional = frame.tree.expressionAt(owner);
-        takes = takes && (is<Payload>(optional) || (is<Extract>(optional) && optional.tag.optional));
-        if (takes) {
-            const name = frame.name(root);
-            frame.tree.markWrite(name);
-        }
-    }
-    const selected = frame.tree.expressionAt(owner);
-    if (is<Payload>(selected)) {
-        const held = takes ? frame.expression(new Method(selected.owner, "take")) : selected.owner;
-        const content = frame.expression(new Method(held, "unwrap"));
-        return selected.boxed ? frame.expression(new Method(content, "into_inner")) : content;
-    }
-    if (is<Extract>(selected)) {
-        const held = takes ? frame.expression(new Method(selected.value, "take")) : selected.value;
-        return frame.expression(new Extract(held, selected.tag, false, true, selected.boxed));
-    }
-    return value;
-}
-
-// The place that a store or a mutable loan reaches, with the write marked at its root.
-function changedPlace(
-    frame: mut<Frame>,
-    page: Source,
-    use: Use,
-    value: ExpressionId,
-    selected: ExpressionId,
-): ExpressionId {
-    const place: borrow<Location | null> = projectionPlace(page, use);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
-    let selectedPlace = selected;
-    const backing: borrow<Location | null> = use.wholeBacking;
-    if (place === null && use.mode.mutable() && is<Read>(kind) && backing !== null) {
-        const root = backing.root;
-        if (is<BindingRef>(root)) {
-            const owner = frame.name(root);
-            frame.tree.markWrite(owner);
-        }
-    }
-    if (place !== null && (is<SelectOnly>(use.access) || use.mode.mutable())) {
-        const root = place.root;
-        if (is<BindingRef>(root)) {
-            const form = page.body.form;
-            const split = !frame.assembled && is<ConstructorBody>(form) && form.receiver.position === root.position;
-            if (!split) {
-                // The store marks its own place, and only when it is reached.
-                if (!is<SelectOnly>(use.access)) {
-                    markPlace(frame, page, place, true);
-                }
-            } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
-                const head = rowAt(place.path, 0);
-                if (is<FieldPath>(head)) {
-                    const part = frame.part(root, head.index);
-                    frame.tree.markWrite(part);
-                }
-            }
-            if (rowCount(place.path) !== 0 && is<Read | Projection<Use>>(kind)) {
-                const base =
-                    separatedHome(frame, place) === null ? ownerValue(frame, root, false, true) : frame.local(root);
-                selectedPlace = selectPlace(frame, page, place, base, true);
-            } else if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
-                selectedPlace = frame.tree.dereference(value);
-            }
-        }
-    }
-    return selectedPlace;
-}
-
-// The local whose value stands in storage that the writer fills and empties itself, or the object of a constructor.
-function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
-    const name = read.root;
-    if (!is<BindingRef>(name)) {
-        return null;
-    }
-    const form = page.body.form;
-    const built = is<ConstructorBody>(form) && form.receiver.position === name.position;
-    return built || frame.tree.bindings.at(frame.name(name)).manual ? name : null;
-}
-
-export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const observation = eventAt(page.body, use.observe);
-    proceed(frame, page, observation.point);
-    const place: borrow<Location | null> = projectionPlace(page, use);
-    const used: borrow<Location | null> = use.place;
-    if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
-        throw new Error("A separated field has no name at this use");
-    }
-    const expression = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
-    if (converts(frame.tree, value) && !use.mode.mutable()) {
-        const stored = readStored(frame.tree, value);
-        return page.layout.pointer(expression.type, use.mode) && !is<SelectOnly>(use.access)
-            ? borrowPlace(frame, page, use, stored, true)
-            : stored;
-    }
-    let selectedPlace = value;
-    const slot = is<Read>(kind) ? manualSlot(frame, page, kind) : null;
-    if (slot !== null) {
-        if (is<MoveValue>(use.access)) {
-            return ownerValue(frame, slot, true, false);
-        }
-        if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
-            selectedPlace = ownerValue(frame, slot, false, true);
-        }
-    }
-    selectedPlace = changedPlace(frame, page, use, value, selectedPlace);
-    if (is<SelectOnly>(use.access)) {
-        return selectedPlace;
-    }
-    if (is<Lend>(use.access)) {
-        const saved = use.save;
-        if (saved !== null && page.body.binding(saved).mode.owned()) {
-            return selectedPlace;
-        }
-        if (!is<Immediate>(use.activation)) {
-            return selectedPlace;
-        }
-        if (readAddress(frame, page, use, selectedPlace)) {
-            if (
-                use.mode.read() &&
-                !page.layout.pointer(expression.type, use.mode) &&
-                page.layout.bitwise(expression.type)
-            ) {
-                // A loan of a scalar is the value itself.
-                return frame.tree.dereference(selectedPlace);
-            }
-            // A local that takes the changing loan of a field would move it out of its owner.
-            // So would a reading loan. A direct argument is lent again by Rust itself.
-            const direct = saved === null && use.mode.mutable();
-            if (direct || !is<Field>(frame.tree.expressionAt(selectedPlace)) || !changingField(page, use)) {
-                return selectedPlace;
-            }
-            const content = frame.tree.dereference(selectedPlace);
-            return borrowPlace(frame, page, use, content, true);
-        }
-        if (!page.layout.pointer(expression.type, use.mode)) {
-            return selectedPlace;
-        }
-        // A reference-class literal must have a distinct address even when
-        // Rust could promote its constant fields into a single static.
-        if (is<ObjectValue>(frame.tree.expressionAt(selectedPlace)) && identity(page.program, expression.type)) {
-            const home = frame.fresh();
-            frame.statement(new Hold(home, selectedPlace));
-            selectedPlace = frame.tree.read(home);
-        }
-        return borrowPlace(frame, page, use, selectedPlace, true);
-    }
-    if (is<MoveValue>(use.access)) {
-        const selected = frame.tree.expressionAt(value);
-        if (is<Payload | Extract>(selected)) {
-            return takeArm(frame, page, use, value);
-        }
-    }
-    if (
-        is<CopyValue>(use.access) &&
-        use.mode.read() &&
-        use.save === null &&
-        page.layout.pointer(page.body.expression(use.expression).type, use.mode)
-    ) {
-        if (readAddress(frame, page, use, value)) {
-            return value;
-        }
-        const selected = frame.tree.expressionAt(value);
-        if (is<Load>(selected) && selected.safe) {
-            return selected.pointer;
-        }
-        return borrowPlace(frame, page, use, value, true);
-    }
-    if (
-        is<CopyValue>(use.access) &&
-        page.program.types.kind(expression.type).same(kindUnion) &&
-        storedView(page, use)
-    ) {
-        // The payload is copied at conversion to the owner. The read enum
-        // carries only loans and scalars.
-        return value;
-    }
-    const loan = is<CopyValue>(use.access) && readAddress(frame, page, use, value);
-    const observed = loan ? frame.tree.dereference(value) : value;
-    if (is<CopyValue>(use.access) && readsUnion(page, use)) {
-        // The read enum lends each arm out of this place.
-        return observed;
-    }
-    if (
-        is<CopyValue>(use.access) &&
-        (loan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
-        !page.layout.bitwise(page.body.expression(use.expression).type) &&
-        (use.place !== null || loan)
-    ) {
-        return frame.expression(new Cloned(observed));
-    }
-    return observed;
-}
-
 export function bindValue(
     frame: mut<Frame>,
     page: Source,
@@ -592,4 +332,16 @@ export function bindValue(
 export function save(frame: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): ExpressionId {
     bindValue(frame, page, id, value, false);
     return frame.local(id);
+}
+
+// A bare same-home transfer has no native store. Its installation
+// event is still consumed, including when it belongs to a general plan.
+export function sameHome(frame: Frame, place: ExpressionId, value: ExpressionId): boolean {
+    const left = frame.tree.expressionAt(place);
+    const right = frame.tree.expressionAt(value);
+    if (!is<Variable>(left) || !is<Variable>(right) || left.name.position !== right.name.position) {
+        return false;
+    }
+    const binding = frame.tree.bindings.at(left.name);
+    return !binding.manual && binding.capture === null && !right.take && !right.write;
 }

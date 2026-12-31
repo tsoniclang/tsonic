@@ -33,7 +33,7 @@ import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { Type } from "../../tree/type.js";
-import { onlyInstalls } from "../cleanup/entries.js";
+import { onlyInstalls } from "../cleanup/input.js";
 import { Invocation } from "@program/targets/control/bodies";
 
 export const growsNot: uint32 = 0;

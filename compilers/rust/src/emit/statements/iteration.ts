@@ -1,13 +1,9 @@
 import { contextIndex, eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { tested } from "../expressions/separate.js";
-import {
-    nativeSignal,
-    signalCompleted,
-    signalExhausted,
-    signalFailed,
-    signalLeft,
-} from "@program/targets/control/bodies";
-import { continues, depart, excludesMiss, proceed, splitSignal, unchanged } from "./exits.js";
+import { nativeSignal, signalExhausted, signalFailed, signalLeft } from "@program/targets/control/bodies";
+import { splitSignal } from "../cleanup/entries.js";
+import { continues, excludesMiss, unchanged } from "../cleanup/route.js";
+import { depart, proceed } from "../cleanup/entries.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import {
     Branch,
@@ -173,12 +169,7 @@ export function request(
 }
 
 export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
-    const event = eventAt(page.body, loop.deliver.point);
-    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
-    written(frame, page, event, signalCompleted, outcome);
-    if (is<Path>(outcome)) {
-        depart(frame, page, outcome.transfer, null, null);
-    }
+    proceed(frame, page, loop.deliver.point);
 }
 
 export function exhaust(
@@ -192,9 +183,14 @@ export function exhaust(
         eventAt(page.body, loop.request),
         frame.context,
     ).exhausted;
-    written(frame, page, eventAt(page.body, loop.request), signalExhausted, result);
+    const split = is<Path>(result) && splitSignal(frame, page, eventAt(page.body, loop.request), signalExhausted, null);
+    if (!split) {
+        written(frame, page, eventAt(page.body, loop.request), signalExhausted, result);
+    }
     if (is<Path>(result)) {
-        depart(frame, page, result.transfer, null, null);
+        if (!split) {
+            depart(frame, page, result.transfer, null, null);
+        }
         if (!is<Point>(result.transfer.arrival)) {
             return;
         }

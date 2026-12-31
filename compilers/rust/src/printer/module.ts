@@ -31,7 +31,7 @@ import {
 import { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, threadImplementation, trait } from "./struct.js";
-import { block, routineBlock, sequence } from "./statement.js";
+import { Statements, block, routineBlock, sequence } from "./statement.js";
 import type { Block } from "../tree/block.js";
 import { Writer } from "./writer.js";
 import type { Type } from "../tree/type.js";
@@ -381,7 +381,8 @@ export function requiresBoundary(tree: Tree): boolean {
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
     let variants = createList<RustVariant>();
     let statics = createList<string>();
-    let out = new Writer();
+    const statements = new Statements();
+    let out = new Writer(statements);
     if (!requiresBoundary(tree)) {
         out.text("#![forbid(unsafe_code)]");
         out.line();
@@ -431,7 +432,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             const arms = is<Enumeration>(item) ? item.arms : item.arms;
             for (let j: uint32 = 0; j < arms.count; j += 1) {
                 const arm = tree.variants.at(tree.variants.item(arms, j));
-                let payload = new Writer();
+                let payload = new Writer(statements);
                 printType(payload, tree, arm.type);
                 appendRow(variants, new RustVariant(owner, arm.name, payload.finish()));
             }
@@ -466,7 +467,8 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
 // The implementations that classes promise stand apart from their structs,
 // so every other file keeps the lint against unsafe code.
 export function printThreads(tree: Tree, path: string): RustFile | null {
-    let out = new Writer();
+    const statements = new Statements();
+    let out = new Writer(statements);
     let any = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);

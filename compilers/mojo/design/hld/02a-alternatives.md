@@ -163,4 +163,6 @@ One rule decides each step between an owned union, its read and one of its arms.
 
 A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier test excludes the absent arm, the tag is tested first.
 
+A label test reads a named subject by its name. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
+
 A union whose arms hold no loan has a read without a place of its own to name, so `lent` answers it with `ImmUnsafeAnyOrigin` and not with an origin parameter that the owned type does not have.

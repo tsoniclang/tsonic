@@ -6,7 +6,7 @@ import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import type { OutputModule } from "../selection/modules.js";
 import { Tree } from "../tree/tree.js";
-import { routine } from "./routine.js";
+import { routine } from "./body.js";
 
 export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
     let tree = new Tree();
