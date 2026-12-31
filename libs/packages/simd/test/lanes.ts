@@ -185,6 +185,16 @@ export function main(): void {
     if (saturatingSubtract<int8, 2>(signed, negative).get(1) !== 127) {
         throw new Error("overflow");
     }
+    const minimum = new Vector<int8, 2>(-128);
+    const difference = saturatingSubtract<int8, 2>(signed, minimum);
+    if (difference.get(0) !== 0 || difference.get(1) !== 127) {
+        throw new Error("subtract signed minimum");
+    }
+    const empty = new Vector<uint8, 1>(0);
+    const one = new Vector<uint8, 1>(1);
+    if (saturatingSubtract<uint8, 1>(empty, one).get(0) !== 0 || (empty - one).get(0) !== 255) {
+        throw new Error("unsigned subtraction");
+    }
     if (shiftRightUnsigned<int8, 2>(negative, 1).get(0) !== 127) {
         throw new Error("logical shift");
     }

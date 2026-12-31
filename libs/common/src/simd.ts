@@ -4,6 +4,7 @@ import { attr, native } from "lang:attributes";
 import { bfloat16 } from "lang:numbers";
 import { Copy, Plain } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
+import { add as wrapAdd, subtract as wrapSubtract, multiply as wrapMultiply } from "./wrapping";
 import { unsafe } from "lang:unsafe";
 import { comptime, code } from "lang:comptime";
 
@@ -119,6 +120,16 @@ function conversion(t: TypeAst): { text: string; types: TypeReference[] } {
         throw new Error("Expected a numeric lane type");
     }
     return { text: "x => " + t.name + "(x)", types: [] };
+}
+
+// Choose once for the closed lane type, before the loop over values.
+function arithmetic(t: TypeAst, operator: string, whole: string): { text: string; types: TypeReference[] } {
+    if (!is<BasicType>(t)) {
+        throw new Error("Expected a numeric lane type");
+    }
+    const floating = t.name === "float16" || t.name === "bfloat16" || t.name === "float32" || t.name === "float64";
+    const expression = floating ? "x " + operator + " y" : whole + "(x, y)";
+    return { text: "(x, y) => " + expression, types: [] };
 }
 
 export class Mask<N extends comptime<uint32>> implements Plain, Copy {
@@ -315,8 +326,9 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
+        const apply = code<(x: U, y: U) => U>(arithmetic(ast<U>(), "+", "wrapAdd"));
         for (let i: uint32 = 0; i < M; i += 1) {
-            a[i] += b[i];
+            a[i] = apply(a[i], b[i]);
         }
         return new Vector<U, M>(a);
     }
@@ -327,8 +339,9 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
+        const apply = code<(x: U, y: U) => U>(arithmetic(ast<U>(), "-", "wrapSubtract"));
         for (let i: uint32 = 0; i < M; i += 1) {
-            a[i] -= b[i];
+            a[i] = apply(a[i], b[i]);
         }
         return new Vector<U, M>(a);
     }
@@ -339,8 +352,9 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
+        const apply = code<(x: U, y: U) => U>(arithmetic(ast<U>(), "*", "wrapMultiply"));
         for (let i: uint32 = 0; i < M; i += 1) {
-            a[i] *= b[i];
+            a[i] = apply(a[i], b[i]);
         }
         return new Vector<U, M>(a);
     }
@@ -363,9 +377,10 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
 
     sum(): T {
         const values = this.lanes();
+        const add = code<(x: T, y: T) => T>(arithmetic(ast<T>(), "+", "wrapAdd"));
         let result: T = 0;
         for (let i: uint32 = 0; i < N; i += 1) {
-            result += values[i];
+            result = add(result, values[i]);
         }
         return result;
     }
