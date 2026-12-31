@@ -17,7 +17,9 @@ import type { Reading } from "../frame/source.js";
 import { constantOperand } from "../values/constant.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import { fieldChoice } from "../values/fields.js";
-import { kindString } from "@types/domains/domains";
+import { kindString, floating } from "@types/domains/domains";
+import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
+import { widthOf } from "@types/domains/numbers";
 
 export function constantChoice(node: Choose<Use>): boolean {
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
@@ -89,6 +91,12 @@ function labelArm(reading: Reading, type: TypeId, label: ConstantId): TypeId {
 
 // `x.tag == 5 and x.item_5.value() == 1`
 function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: ExpressionId): ExpressionId {
+    if (nativeChoice(frame.link, subject.type)) {
+        const held = testChoice(frame.link, subject.type, subject.value, arm);
+        const value = readChoice(frame.link, subject.type, subject.value, arm);
+        const equal = binary(frame.link.tree, operatorEqual, value, key);
+        return binary(frame.link.tree, operatorAnd, held, equal);
+    }
     const tag = member(frame.link.tree, subject.value, "tag");
     const number = integer(frame.link.tree, armTag(frame.link.program, arm));
     const there = binary(frame.link.tree, operatorEqual, tag, number);
@@ -102,7 +110,7 @@ function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: 
 function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, label: ConstantId): ExpressionId {
     const key = constantOperand(frame.link, reading.program, label);
     const arm = onlyArm(reading.program, subject.type);
-    if (arm === null && fieldChoice(frame.link, subject.type) && !is<AbsentConstant>(reading.program.value(label))) {
+    if (storedArms(reading, frame, subject) && !is<AbsentConstant>(reading.program.value(label))) {
         const held = labelArm(reading, subject.type, label);
         return fieldLabel(frame, subject, held, key);
     }
@@ -120,6 +128,33 @@ function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, la
     const none = frame.link.tree.addExpression(absent);
     const there = binary(frame.link.tree, operatorIsNot, subject.value, none);
     return binary(frame.link.tree, operatorAnd, there, same);
+}
+
+// Whether the label has to be compared with one stored arm of the union.
+export function storedArms(reading: Reading, frame: Frame, subject: LabelSubject): boolean {
+    return fieldChoice(frame.link, subject.type) || nativeChoice(frame.link, subject.type);
+}
+
+export function nativeMatch(reading: Reading, frame: Frame, node: Choose<Use>, type: TypeId): boolean {
+    const kind = reading.program.types.kind(type);
+    const domain = kind.domain();
+    const whole = domain !== null && !floating(domain) && widthOf(domain) <= 64;
+    if (frame.body.canSuspend || (!whole && !kind.same(kindString))) {
+        return false;
+    }
+    let cases: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        const labels: borrow<List<ConstantId> | null> = arm.constants;
+        if (labels === null) {
+            break;
+        }
+        if (rowCount(labels) !== 1 || settled(reading, frame, lastDecision(arm)) !== null) {
+            return false;
+        }
+        cases += 1;
+    }
+    return cases > 1;
 }
 
 // subject == 1 or subject == 2

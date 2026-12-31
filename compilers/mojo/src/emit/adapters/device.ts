@@ -8,7 +8,7 @@ import { encodedField } from "../../selection/native.js";
 import { kindCallable } from "@types/domains/domains";
 import { CountName, type Type } from "../../tree/type.js";
 import { type Expression, Member } from "../../tree/expression.js";
-import { type ExpressionId, invoke, member, reference, truth } from "../frame/expression.js";
+import { type ExpressionId, invoke, member, reference, truth, invoke0 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { converted, nativeCallee } from "./foreign.js";
 import { combine } from "./combine.js";
@@ -42,8 +42,14 @@ function native(
 ): ExpressionId {
     const external = frame.link.program.external(target);
     const effect = external.rules.effects.device;
-    if (effect === null || !frame.link.inDevice()) {
-        throw new Error("A host operation in device code");
+    if (!frame.link.inDevice()) {
+        throw new Error("A device operation outside device code");
+    }
+    if (effect === null) {
+        // Two contradictory tests stand around the call, so no device comes here.
+        const abort = frame.link.library("std.os", "abort");
+        const callee = reference(frame.link.tree, abort);
+        return invoke0(frame.link.tree, callee);
     }
     const role = effect.role ?? "";
     const placed = effect.place;

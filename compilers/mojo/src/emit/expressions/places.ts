@@ -64,7 +64,6 @@ import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { relation } from "../values/number.js";
 import { storageType } from "../frame/bindings.js";
-import type { Order } from "../../selection/order.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
     const root = place.root;
@@ -124,10 +123,6 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
 // Whether the original serves instead of the copy. Shared has proved that nothing changes it before the call is over.
 export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean {
     const type = reading.body.expression(use.expression).type;
-    const order: borrow<Order | null> = frame.order;
-    if (order !== null && order.leaves(use.expression)) {
-        return false;
-    }
     return (
         use.sourceUnchanged &&
         use.save === null &&

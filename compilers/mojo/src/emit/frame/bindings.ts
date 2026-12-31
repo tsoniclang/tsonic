@@ -8,6 +8,7 @@ import {
     type Step,
     type StepRef,
     type Work,
+    OrderedStart,
 } from "@program/targets/control/cleanup";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindUnion } from "@types/domains/domains";
@@ -17,18 +18,29 @@ import { markJumps, type Order } from "../../selection/order.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
-import type { Loose } from "../../selection/splits.js";
+import { is, move, type borrow, type mut, type uint32, Error } from "@platform/core";
+import { Loose } from "../../selection/splits.js";
 import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
-import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
+import { BindingRef, type Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 import type { ClosureId } from "@core/storage/key";
 import { captureCount, endsPlanned, environmentType } from "../types/environment.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
-import { FieldPath, type Outcome, Outcomes, Path } from "@program/targets/control/events";
+import {
+    FieldPath,
+    type Outcome,
+    Outcomes,
+    Path,
+    EntryKey,
+    type ItemDelivery,
+    Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { eventAt, outcomesAt } from "./events.js";
+import { Sequence } from "@core/bodies/statements";
+import type { StatementKind } from "@core/bodies/statements";
 
 export class Home {
     readonly type: Id<Type> | null;
@@ -243,6 +255,82 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, st
         }
     }
     guard(link, body, marks, storage);
+}
+
+export function guardFinalizers(
+    link: mut<Link>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    order: Order,
+    storage: mut<List<Home>>,
+): void {
+    if (body.canSuspend) {
+        return;
+    }
+    let guarded = zeros(rowCount(storage));
+    for (let i: uint32 = 0; i < order.finalizers.count(); i += 1) {
+        const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(
+            new StatementRef(body.owner, order.finalizers.at(i)),
+        ).kind;
+        if (!is<Sequence>(suite)) {
+            throw new Error("Expected a lexical finalizer sequence");
+        }
+        const event = eventAt(body, suite.fallthrough);
+        if (!event.reachable) {
+            continue;
+        }
+        const groups = cleanup.nativeGroups(event);
+        const count = rowCount(groups);
+        let ended = zeros(rowCount(storage));
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const row = event.at(rowAt(groups, j).representative);
+            const way: borrow<Outcome | null> = row.left === null ? row.completed : row.left;
+            if (way === null || !is<Path>(way)) {
+                continue;
+            }
+            let marks = zeros(rowCount(storage));
+            markEntries(cleanup, way.transfer.entry, marks);
+            for (let k: uint32 = 0; k < marks.count(); k += 1) {
+                const sum = ended.at(k) + marks.at(k);
+                ended.replace(k, sum);
+            }
+        }
+        for (let k: uint32 = 0; k < ended.count(); k += 1) {
+            if (ended.at(k) !== 0 && ended.at(k) !== count) {
+                guarded.replace(k, 1);
+            }
+        }
+    }
+    guard(link, body, guarded, storage);
+}
+
+function markEntries(cleanup: Cleanup, first: EntryKey, marks: mut<Uint32Vector>): void {
+    let at = first.position;
+    let unused = new Loose();
+    while (true) {
+        const entry = rowAt(cleanup.entries, at);
+        const start = entry.start;
+        const scope = entry.scope;
+        if (is<StepRef>(start)) {
+            const steps: borrow<List<Step>> = rowAt(cleanup.generals, start.plan.position).steps;
+            markArm(steps, start, null, marks, unused);
+        } else if (is<OrderedStart>(start) && scope !== null) {
+            const region: borrow<Region | null> = rowAt(cleanup.regions, scope.position);
+            if (region !== null) {
+                const form: borrow<Ordered | GeneralRef> = region.form;
+                if (is<Ordered>(form)) {
+                    for (let i = start.index; i < rowCount(form.ends); i += 1) {
+                        markEnd(rowAt(form.ends, i).work, marks, unused);
+                    }
+                }
+            }
+        }
+        const next = entry.success;
+        if (!is<EntryKey>(next)) {
+            return;
+        }
+        at = next.position;
+    }
 }
 
 function guard(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage: mut<List<Home>>): void {

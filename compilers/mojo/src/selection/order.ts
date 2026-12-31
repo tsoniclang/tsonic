@@ -80,8 +80,6 @@ export class Order {
     // The waits so far, and position and one for an expression of each choice with a wait in a branch.
     waits: uint32;
     paused: Uint32Vector;
-    // The inputs of calls whose owner a later input of the same call takes.
-    taken: Uint32Vector;
     // The reachable finalizers.
     finalizers: Uint32Vector;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
@@ -108,7 +106,6 @@ export class Order {
         this.changes = new Uint32Vector(0xffff_ffff);
         this.waits = 0;
         this.paused = new Uint32Vector(0xffff_ffff);
-        this.taken = new Uint32Vector(0xffff_ffff);
         this.finalizers = new Uint32Vector(0xffff_ffff);
     }
     pauses(id: ExpressionRef | StatementRef): boolean {
@@ -116,14 +113,6 @@ export class Order {
         const side: uint32 = is<ExpressionRef>(id) ? 1 : 0;
         for (let i: uint32 = 0; i < this.paused.count(); i += 2) {
             if (this.paused.at(i) === position && this.paused.at(i + 1) === side) {
-                return true;
-            }
-        }
-        return false;
-    }
-    leaves(id: ExpressionRef): boolean {
-        for (let i: uint32 = 0; i < this.taken.count(); i += 1) {
-            if (this.taken.at(i) === id.position) {
                 return true;
             }
         }
@@ -428,28 +417,6 @@ function all(body: SelectedBody, walk: mut<Order>, inputs: List<Use>): void {
     }
 }
 
-function callInputs(body: SelectedBody, walk: mut<Order>, inputs: List<Use>): void {
-    let starts = new Uint32Vector(0xffff_ffff);
-    for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
-        use(body, walk, rowAt(inputs, i));
-        starts.append(walk.changes.count());
-    }
-    for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
-        const input = rowAt(inputs, i);
-        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(input.expression).kind;
-        if (input.mode.owned() || !is<Read>(node) || !is<BindingRef>(node.root)) {
-            continue;
-        }
-        let found = false;
-        for (let j = starts.at(i); j < walk.changes.count() && !found; j += 2) {
-            found = walk.changes.at(j + 1) === node.root.position;
-        }
-        if (found) {
-            walk.taken.append(input.expression.position);
-        }
-    }
-}
-
 function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const row = body.expression(input.expression);
     if (!row.reachable) {
@@ -538,7 +505,7 @@ function operands(
     } else if (is<Call<Use, Invocation>>(node)) {
         optional(body, walk, node.callee);
         optional(body, walk, node.receiver);
-        callInputs(body, walk, node.inputs);
+        all(body, walk, node.inputs);
     } else if (is<Start<Use>>(node)) {
         use(body, walk, node.task);
     } else if (is<Wait<Use, Suspension>>(node)) {

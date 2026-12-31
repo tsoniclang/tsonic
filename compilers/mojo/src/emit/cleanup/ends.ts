@@ -30,7 +30,7 @@ import { ending, hooked } from "../releases/ending.js";
 import { constantOperand } from "../values/constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
-import { endEnvironment, endsPlanned } from "../types/environment.js";
+import { endEnvironment, endsPlanned, endsThrowing } from "../types/environment.js";
 import { protectProved, translated } from "../statements/exits.js";
 import { concreteBase } from "../frame/frame.js";
 
@@ -62,6 +62,11 @@ function endArrow(frame: mut<Frame>, local: BindingRef, arrow: ClosureId): void 
 // Whether Mojo sees a release that can raise.
 export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
     const releasing: borrow<Releasing> = frame.link.layout.releasing;
+    const local = is<ReleaseStorage>(end) ? end.binding : is<EndValue>(end) ? wholeLocal(end.value) : null;
+    const arrow = local === null ? null : rowAt(frame.storage, local.position).arrow;
+    if (arrow !== null) {
+        return endsThrowing(frame.link, arrow);
+    }
     if (is<ReleaseStorage>(end)) {
         return (
             rowAt(frame.storage, end.binding.position).explicitEnd &&

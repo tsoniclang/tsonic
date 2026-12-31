@@ -14,7 +14,7 @@ import {
 } from "../values/guard.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeFailure } from "../../runtime/catalog.js";
-import { take, reference, integer, binary, truth, negated, method0 } from "../frame/expression.js";
+import { take, reference, integer, binary, truth, negated, method0, type ExpressionId } from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -64,6 +64,8 @@ import {
     Protect,
     type Statement,
     jumpBreak,
+    Match,
+    MatchCase,
 } from "../../tree/statement.js";
 import { ActiveRow, FinalRoute, type Frame, CatchBoundary, ReturnSlot } from "../frame/frame.js";
 import {
@@ -102,7 +104,17 @@ import {
     writeContinueLoop,
     writeCloseBody,
 } from "./leaving.js";
-import { constantChoice, discard, LabelSubject, labelTest, lastDecision, namesNull, settled } from "./choices.js";
+import {
+    constantChoice,
+    discard,
+    LabelSubject,
+    labelTest,
+    lastDecision,
+    namesNull,
+    settled,
+    nativeMatch,
+    storedArms,
+} from "./choices.js";
 import { IdList } from "@base/identity/list";
 import { movedOut, still } from "../slots/moved.js";
 import { splitRecords } from "../slots/split.js";
@@ -110,7 +122,9 @@ import { declareArrow } from "./arrows.js";
 import { guardTest } from "../frame/bindings.js";
 import type { Order } from "../../selection/order.js";
 import { absent } from "../../tree/literal.js";
-import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicInt } from "../../tree/intrinsic.js";
+import { constantOperand } from "../values/constant.js";
+import { signals } from "../frame/ends.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -356,6 +370,9 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         }
         complete(reading, frame, node.subject.observe);
         complete(reading, frame, node.subject.handoff);
+        if (nativeMatch(reading, frame, node, type)) {
+            return writeMatch(reading, frame, id, node, name);
+        }
         const subject = new LabelSubject(type, name, false);
         labelChain(reading, frame, id, subject, 0);
         return;
@@ -367,10 +384,10 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         labelChain(reading, frame, id, subject, 0);
         return;
     }
-    runtimeChain(reading, frame, node, 0);
+    runtimeChain(reading, frame, node, new LabelSubject(type, value, false), 0);
 }
 
-function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
+function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: LabelSubject, at: uint32): void {
     if (at === rowCount(node.arms)) {
         if (node.miss !== null) {
             writeStatement(reading, frame, node.miss);
@@ -395,7 +412,11 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
             return;
         }
         decision = key.decision;
-        hit = required(reading, frame, key);
+        const labels: borrow<List<ConstantId> | null> = arm.constants;
+        hit =
+            labels !== null && storedArms(reading, frame, subject)
+                ? labelTest(reading, frame, subject, labels)
+                : required(reading, frame, key);
     } else if (count !== 0) {
         hit = writeKeys(reading, frame, arm.keys, 0, null);
     }
@@ -411,7 +432,7 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
             complete(reading, frame, decision);
         }
         if (!known) {
-            runtimeChain(reading, frame, node, at + 1);
+            runtimeChain(reading, frame, node, subject, at + 1);
         }
         return;
     }
@@ -434,7 +455,7 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     const yes = inside(reading, frame, arm.body);
     const middle = frame.mark();
     frame.begin();
-    runtimeChain(reading, frame, node, at + 1);
+    runtimeChain(reading, frame, node, subject, at + 1);
     const no = frame.end();
     branch(frame, first, middle, new If(accept, yes, no));
     if (guard !== null && guard.decision !== null) {
@@ -734,6 +755,36 @@ function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     return frame.end();
 }
 
+function writeMatch(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: StatementRef,
+    node: Choose<Use>,
+    subject: ExpressionId,
+): void {
+    let cases = new IdList<MatchCase>();
+    let rest: StatementRef | null = node.miss;
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        const labels: borrow<List<ConstantId> | null> = arm.constants;
+        if (labels === null) {
+            rest = arm.body;
+            break;
+        }
+        frame.emission.labels(reading.body, reading.cleanup, id, i);
+        const key = constantOperand(frame.link, reading.program, rowAt(labels, 0));
+        const body = inside(reading, frame, arm.body);
+        cases.append(frame.link.tree.cases.add(new MatchCase(key, body)));
+    }
+    frame.begin();
+    if (rest !== null) {
+        writeStatement(reading, frame, rest);
+    }
+    const otherwise = frame.end();
+    const run = frame.link.tree.cases.run(cases);
+    frame.statement(new Match(subject, run, otherwise));
+}
+
 function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: LabelSubject, at: uint32): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Choose<Use>>(node)) {
@@ -857,6 +908,10 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
     const outer = frame.context;
     frame.begin();
     for (let i: uint32 = 0; i < count; i += 1) {
+        const entered = enter.at(i);
+        if (entered.completed === null && entered.left === null && entered.failed === null) {
+            continue;
+        }
         const before = frame.mark();
         frame.context = new ActiveRow(sequence.enter, i);
         frame.begin();
@@ -916,8 +971,6 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const final = frame.end();
         frame.statement(new Protect(code, null, final));
     } else {
-        const zero = integer(frame.link.tree, 0);
-        frame.statement(new Inferred(tag, zero, false));
         const outer = frame.route;
         frame.route = route;
         frame.begin();
@@ -927,6 +980,14 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         finishLoop(frame);
         frame.route = outer;
         const guarded = frame.end();
+        // Mojo reports a first value that nothing reads.
+        if (before === last && signals(frame.link, code, tag)) {
+            const type = frame.link.plain(intrinsicInt);
+            frame.statement(new Variable(tag, type, null));
+        } else {
+            const zero = integer(frame.link.tree, 0);
+            frame.statement(new Inferred(tag, zero, false));
+        }
         if (before !== last) {
             const resuming = returning(frame, before, last);
             const start = negated(frame.link.tree, resuming);

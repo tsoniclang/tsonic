@@ -323,14 +323,24 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     }
 }
 
-export function leaving(
-    reading: Reading,
-    frame: mut<Frame>,
-    leave: Point,
-    installation: Point | null,
-    value: ExpressionId | null,
-): boolean {
-    const event = eventAt(reading.body, leave);
+export class Leave implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly install: Point | null;
+    readonly value: ExpressionId | null;
+    readonly constant: boolean;
+
+    constructor(point: Point, install: Point | null, value: ExpressionId | null, constant: boolean) {
+        this.point = point;
+        this.install = install;
+        this.value = value;
+        this.constant = constant;
+    }
+}
+
+export function leaving(reading: Reading, frame: mut<Frame>, leave: Leave): boolean {
+    const value = leave.value;
+    const installation = leave.install;
+    const event = eventAt(reading.body, leave.point);
     if (!event.reachable) {
         return true;
     }
@@ -356,7 +366,7 @@ export function leaving(
                 settle(reading, frame, payload, value);
             } else {
                 const mode = transfer.transfer.pending.mode;
-                if (direct) {
+                if (direct || leave.constant) {
                     frame.bind(payload, value);
                 } else if (mode.owned()) {
                     const name = frame.link.tree.bindings.add(new Binding(null));
@@ -469,6 +479,17 @@ export function translated(
 
 // The type of a function value says that a call can fail, and the plan has proved that this one does not. Mojo knows the type
 // alone, so a function that does not raise catches what cannot come.
+// Whether Mojo asks for the end of an owner of this body on every way that it sees.
+function holdsPlanned(frame: Frame): boolean {
+    for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
+        const home = rowAt(frame.storage, i);
+        if (home.explicitEnd && !home.guarded) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether the callee is an arrow that is called by its name and whose function has no `raises`.
 function quietArrow(reading: Reading, frame: Frame, call: Call<Use, Invocation>): boolean {
     const arrow = directCallee(reading, frame, call);
@@ -479,7 +500,10 @@ function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>,
     const callee: borrow<Use | null> = call.callee;
     const target: borrow<Target> = call.target.target;
     // A direct arrow is its native function, which says itself whether it raises.
-    if (reading.body.signature.fails || callee === null || !is<Callable>(target) || quietArrow(reading, frame, call)) {
+    if (callee === null || !is<Callable>(target) || quietArrow(reading, frame, call)) {
+        return false;
+    }
+    if (reading.body.signature.fails && !holdsPlanned(frame)) {
         return false;
     }
     const type = reading.body.expression(callee.expression).type;

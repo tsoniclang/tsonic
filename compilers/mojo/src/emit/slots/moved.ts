@@ -10,6 +10,7 @@ import { runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, method0, take, temporaryName } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { AbsentLiteral } from "../../tree/literal.js";
+import { kindVoid } from "@types/domains/domains";
 
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
 export function followed(tree: Tree, value: ExpressionId): boolean {
@@ -24,7 +25,7 @@ export function movable(tree: Tree, value: ExpressionId): boolean {
 
 // A type whose values Mojo copies like numbers, so that it knows no move of them.
 export function still(program: Program, type: TypeId): boolean {
-    return plainType(program, type);
+    return plainType(program, type) || program.types.kind(type).same(kindVoid);
 }
 
 // `x^`, or the value out of a place that Mojo does not follow. The moves of a few types are not written.

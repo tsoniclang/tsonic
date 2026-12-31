@@ -1,4 +1,4 @@
-import { follow, leaving, loopJump, complete } from "./exits.js";
+import { follow, leaving, loopJump, complete, Leave } from "./exits.js";
 import { type Point, type StatementRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
 import { signalLeft, Ordinary } from "@program/targets/control/bodies";
@@ -16,16 +16,7 @@ import {
 import { type Outcome, Path, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { readInput, deliveredType } from "../expressions/places.js";
 import type { Block } from "../../tree/block.js";
-import {
-    Evaluate as Discard,
-    If,
-    Jump,
-    Raise,
-    Return,
-    type Statement,
-    Variable,
-    jumpBreak,
-} from "../../tree/statement.js";
+import { Evaluate as Discard, If, Jump, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
 import { ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
 import { finishStep } from "../suspension/resume.js";
 import { typedInput } from "../values/union.js";
@@ -37,6 +28,7 @@ import { outcomesAt, eventAt } from "../frame/events.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { Reading } from "../frame/source.js";
 import { needsFrame } from "../../selection/frames.js";
+import { Literal } from "@core/bodies/expressions";
 
 // The test of a loop with its exit. With `condition` a test that needs no statement is given back for `while test:`.
 export function testLoop(
@@ -129,7 +121,9 @@ export function returnSlot(
 export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
     const result: borrow<Use | null> = node.value;
     let value: ExpressionId | null = null;
+    let constant = false;
     if (result !== null) {
+        constant = is<Literal>(reading.body.expression(result.expression).kind);
         const kind = reading.program.types.kind(reading.body.expression(result.expression).type);
         if (kind.same(kindNever) || kind.same(kindVoid)) {
             const returned = writeUse(reading, frame, result);
@@ -156,7 +150,7 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
             value = holding(frame.link, given, held);
         }
     }
-    if (!leaving(reading, frame, node.leave, node.install, value)) {
+    if (!leaving(reading, frame, new Leave(node.leave, node.install, value, constant))) {
         if (needsFrame(reading.body)) {
             finishStep(frame, value, false);
         } else {
@@ -167,26 +161,26 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
 
 export function writeThrowValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ThrowValue<Use>): void {
     const failure = required(reading, frame, node.error);
-    if (!leaving(reading, frame, node.leave, null, failure)) {
+    if (!leaving(reading, frame, new Leave(node.leave, null, failure, false))) {
         frame.loud += 1;
         frame.statement(new Raise(failure));
     }
 }
 
 export function writeBreakLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: BreakLoop): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
+    if (!leaving(reading, frame, new Leave(node.leave, null, null, false))) {
         loopJump(frame, node.loop, false);
     }
 }
 
 export function writeContinueLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ContinueLoop): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
+    if (!leaving(reading, frame, new Leave(node.leave, null, null, false))) {
         loopJump(frame, node.loop, true);
     }
 }
 
 export function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, node: CloseBody): void {
-    if (!leaving(reading, frame, node.leave, null, null)) {
+    if (!leaving(reading, frame, new Leave(node.leave, null, null, false))) {
         if (needsFrame(reading.body)) {
             finishStep(frame, null, true);
         } else {
