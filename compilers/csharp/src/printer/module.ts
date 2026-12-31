@@ -13,6 +13,37 @@ import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { control, unopened } from "./control.js";
 
+function constructorStorage(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    row: Routine,
+    receiver: uint32,
+    type: string,
+): void {
+    if (row.explicitReceiver) {
+        const storage = row.variables[receiver].type;
+        const initial = storage.indirect
+            ? `${symbols.support("Owner")}.Create<${storage.keyword}>()`
+            : storage.separate
+              ? `new ${storage.keyword}()`
+              : "default";
+        const cell = row.variables[receiver].backing;
+        lines.push(
+            cell.isEmpty()
+                ? `        ${type} ${symbols.slots[receiver]} = ${initial};`
+                : `        var ${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${initial}));`,
+        );
+    }
+    const owner = row.variables[receiver].type.keyword;
+    const cells: borrow<Set<uint32> | null> = symbols.cellFields.get(owner);
+    if (cells !== null) {
+        for (const field of cells) {
+            const name = symbols.physicalField(owner, field);
+            lines.push(`        ${symbols.slots[receiver]}.${name} = new(default!);`);
+        }
+    }
+}
+
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     let args: string[] = [];
     let names: string[] = [];
@@ -106,29 +137,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const access = slot.mode === "in " ? "ref readonly" : "ref";
         lines.push(`        ${access} var ${symbols.slots[id]} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
-    if (row.constructs && row.explicitReceiver && receiver !== null) {
-        const storage = row.variables[receiver].type;
-        const initial = storage.indirect
-            ? `${symbols.support("Owner")}.Create<${storage.keyword}>()`
-            : storage.separate
-              ? `new ${storage.keyword}()`
-              : "default";
-        const cell = row.variables[receiver].backing;
-        lines.push(
-            cell.isEmpty()
-                ? `        ${type} ${symbols.slots[receiver]} = ${initial};`
-                : `        var ${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${initial}));`,
-        );
-    }
     if (row.constructs && receiver !== null) {
-        const owner = row.variables[receiver].type.keyword;
-        const cells: borrow<Set<uint32> | null> = symbols.cellFields.get(owner);
-        if (cells !== null) {
-            for (const field of cells) {
-                const name = symbols.physicalField(owner, field);
-                lines.push(`        ${symbols.slots[receiver]}.${name} = new(default!);`);
-            }
-        }
+        constructorStorage(symbols, lines, row, receiver, type);
     }
     control(symbols, lines, row, "        ", tree);
     if (row.constructs && row.explicitReceiver && receiver !== null) {

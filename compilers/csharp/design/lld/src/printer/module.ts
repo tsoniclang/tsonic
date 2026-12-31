@@ -21,7 +21,6 @@ export class Part {
     }
 }
 
-// In a constructor allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed.
 /** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
     design();
@@ -29,6 +28,17 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean):
 
 /** [lld] Write a local async function when the runtime execution suffices and no reference will cross a wait. */
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
+    design();
+}
+
+/** [lld] Establish explicit receiver storage and allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed. */
+function constructorStorage(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    row: Routine,
+    receiver: uint32,
+    type: string,
+): void {
     design();
 }
 
