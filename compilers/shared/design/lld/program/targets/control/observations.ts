@@ -218,7 +218,8 @@ export class Observations {
      * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one
      * temporary read loan to a synchronous call. Require localInput,
      * no later retention, and stableRead up to and including the handoff.
-     * Suppress the proof if any obligation still requires a save.
+     * Consult Homes.delayed at the original acquisition. Suppress the proof
+     * if any obligation still requires a save.
      * When the parent widens a child before lending it, use the verified
      * whole backing of that argument at the conversion, never a sibling
      * or the newly issued loan. A loan of an existing place introduces no such save.

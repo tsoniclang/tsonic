@@ -22,7 +22,7 @@ import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Support } from "../../../core/bodies/release.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { Suggestion } from "../selection/suggestions.js";
-import type { Transfers } from "../selection/transfers.js";
+import type { DelayedReads, Transfers } from "../selection/transfers.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { Verified, Use } from "../../../core/bodies/verified.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
@@ -136,8 +136,8 @@ export class SlotState {
 
 /** [lld] Preserve the order of structure bindings followed by proof-only slots. */
 export class Homes {
-    /** [lld] One-based source place for each declaration loan. Zero for a binding with no loan. */
-    readonly lent: Uint32Vector | null;
+    /** [lld] Both kinds of extended read are known before a move can be selected. */
+    readonly delayed: DelayedReads;
     /** [lld] Proof slot of each non-synthetic binding. */
     readonly slots: Uint32Vector;
     /** [lld] One-based scope reference for each proof scope. */

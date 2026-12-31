@@ -152,7 +152,69 @@ function arrayReads(api) {
     }
 }
 
+function projectedReads(api) {
+    const header = `
+        class Item implements Copy {
+            text: string;
+            constructor(text: string) { this.text = text; }
+            set(this: mut<Item>, old: string): boolean { this.text = "b"; return old === "a"; }
+        }
+        class Row { item: Item; constructor(s: string) { this.item = new Item(s); } }
+        function check(x: string, y: string): boolean { return x === y; }
+        function replace(x: mut<Item>): string { x.text = "b"; return x.text; }
+    `;
+    const cases = [
+        ["field", "row: Row", "const item: borrow<Item> = row.item;", "check(item.text, item.text)", [true, true]],
+        [
+            "array",
+            "rows: Item[], i: uint32",
+            "const item: borrow<Item> = rows[i];",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        [
+            "parent",
+            "row: Row",
+            "const ref: borrow<Row> = row; const item: borrow<Item> = ref.item;",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        ["receiver", "row: mut<Row>", "const item: borrow<Item> = row.item;", "row.item.set(item.text)", [false]],
+        [
+            "later",
+            "row: mut<Row>",
+            "const item: borrow<Item> = row.item;",
+            "check(item.text, replace(row.item))",
+            [false, false],
+        ],
+    ];
+    for (const [name, parameters, declarations, result, expected] of cases) {
+        const source = header + `export function run(${parameters}): boolean { ${declarations} return ${result}; }`;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const calls = body.rows.expressions.filter(
+            e => api.variantExpression(e.kind) === "Call" && e.kind.value.inputs.length === expected.length,
+        );
+        assert.equal(calls.length, 1, name);
+        const args = calls[0].kind.value.inputs;
+        assert.deepEqual(
+            args.map(arg => arg.sourceUnchanged),
+            expected,
+            name,
+        );
+        if (expected[0]) {
+            assert.ok(
+                args.every(arg => arg.save === null),
+                name,
+            );
+        } else {
+            assert.ok(args[0].save, name);
+        }
+    }
+}
+
 export function readInputs(api) {
+    projectedReads(api);
     argumentNames(api);
     arrayReads(api);
     stableSources(api);

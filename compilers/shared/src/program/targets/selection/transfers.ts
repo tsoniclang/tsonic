@@ -56,7 +56,15 @@ import {
     constantSlot,
     SlotUse,
 } from "../../../core/storage/slot.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
 import { type Outline, Spot } from "../../rows/outline.js";
@@ -243,17 +251,23 @@ class Requirement implements ImplicitlyCopyable {
     }
 }
 
+export class DelayedReads {
+    readonly declarations: Uint32Vector | null;
+    readonly handoffs: Uint32Vector | null;
+
+    constructor(declarations: owned<Uint32Vector | null>, handoffs: owned<Uint32Vector | null>) {
+        this.declarations = move(declarations);
+        this.handoffs = move(handoffs);
+    }
+}
+
 class Requirements {
     private heads: Uint32Vector;
     private rows: List<Requirement>;
 
-    constructor(
-        code: Verified,
-        graph: Continuations,
-        points: PointUses,
-        handoffs: Uint32Vector,
-        lent: Uint32Vector | null,
-    ) {
+    constructor(code: Verified, graph: Continuations, points: PointUses, direct: Uint32Vector, reads: DelayedReads) {
+        const lent: borrow<Uint32Vector | null> = reads.declarations;
+        const handoffs: borrow<Uint32Vector | null> = reads.handoffs;
         this.heads = zeros(code.body.slotCount());
         this.rows = createList<Requirement>();
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
@@ -312,10 +326,26 @@ class Requirements {
             }
         }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const through = handoffs.at(id.position);
+            const through = direct.at(id.position);
+            const delayed: uint32 = handoffs === null ? 0 : handoffs.at(id.position);
             const op = code.body.row(id).operation;
-            if (through !== 0 && is<Copy>(op)) {
-                this.place(code, op.place, through - 1);
+            if (is<Copy>(op) && (through !== 0 || delayed !== 0)) {
+                if (through !== 0) {
+                    this.place(code, op.place, through - 1);
+                }
+                const end = (delayed !== 0 ? delayed : through) - 1;
+                const uses = code.uses(id);
+                for (let i: uint32 = 0; i < uses.count; i += 1) {
+                    const key = code.at(uses, i);
+                    const read = code.use(key);
+                    if (read.support.count === 0 || !read.action.same(useRead)) {
+                        continue;
+                    }
+                    const needed = points.supporting(key);
+                    for (let j: uint32 = 0; j < needed.count(); j += 1) {
+                        this.add(needed.at(j), end, null, false);
+                    }
+                }
             }
             const live = code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
@@ -580,7 +610,7 @@ export class Transfers {
     private readonly moved: Uint32Vector;
     private readonly through: Uint32Vector;
 
-    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, lent: Uint32Vector | null) {
+    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, delayed: DelayedReads) {
         this.code = code;
         const allOperations = code.body.operationCount();
         let moved = zeros(allOperations);
@@ -596,6 +626,7 @@ export class Transfers {
         }
         if (candidates.count() !== 0) {
             const sites = readers(code);
+            const lent: borrow<Uint32Vector | null> = delayed.declarations;
             let heads = zeros(code.body.slotCount());
             let links = zeros(allOperations);
             let slots = new Uint32Vector(code.body.slotCount());
@@ -609,7 +640,7 @@ export class Transfers {
                 if (
                     handoff !== 0 &&
                     isTemporary(code.body.slot(op.result)) &&
-                    stableRead(code, outline, id, new Id<OperationRow>(handoff - 1))
+                    stableRead(code, outline, id, new Id<OperationRow>(handoff - 1), points)
                 ) {
                     through.replace(id.position, handoff);
                     continue;
@@ -632,7 +663,7 @@ export class Transfers {
             }
             if (slots.count() !== 0) {
                 const graph = new Continuations(code, outline);
-                const needs = new Requirements(code, graph, points, through, lent);
+                const needs = new Requirements(code, graph, points, through, delayed);
                 let demand = new Demand(graph.size());
                 for (let i: uint32 = 0; i < slots.count(); i += 1) {
                     let first = heads.at(slots.at(i));
@@ -697,13 +728,13 @@ function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
     return true;
 }
 
-// Return the place whose continued availability protects this read.
+// Return the checked read for a dependent loan, otherwise its direct place.
 // A named read loan has its own slot as well as the granted backing.
-function protectedRoot(code: Verified, from: OperationId, place: PlaceId): PlaceId | null {
+function protectedRoot(code: Verified, from: OperationId, place: PlaceId): PlaceId | Id<Use> | null {
     const view = code.body.place(place);
     const root = view.root;
     const inputs = code.uses(from);
-    let local: PlaceId | null = null;
+    let local: Id<Use> | null = null;
     let supported = false;
     let read = false;
     for (let j: uint32 = 0; j < inputs.count; j += 1) {
@@ -719,7 +750,7 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
         }
         for (let k: uint32 = 0; k < use.support.count; k += 1) {
             const right = code.support(code.at(use.support, k));
-            if (!right.at.same(place) || right.parent !== null || right.needsParent || right.through.count !== 0) {
+            if (!right.at.same(place)) {
                 return null;
             }
             const baseSlot = wholeSlot(code.body, right.backing);
@@ -727,35 +758,36 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
                 const slot = code.body.slot(root);
                 const grant = right.grant;
                 if (
+                    !is<Id<Slot>>(code.body.place(right.backing).root) ||
                     supported ||
                     use.support.count !== 1 ||
                     !right.access.read() ||
                     !is<SlotUse>(slot.role) ||
                     !slot.role.same(constantSlot) ||
                     !slot.content.read() ||
-                    view.steps.count !== 1 ||
+                    view.steps.count === 0 ||
                     !is<TargetStep>(code.body.step(code.body.at(view.steps, 0))) ||
                     grant === null ||
                     !code.reached(grant)
                 ) {
                     return null;
                 }
+                for (let n: uint32 = 1; n < view.steps.count; n += 1) {
+                    if (!is<FieldStep | ArmStep>(code.body.step(code.body.at(view.steps, n)))) {
+                        return null;
+                    }
+                }
                 const loan = code.body.row(grant).operation;
-                const backing = code.body.place(right.backing).root;
-                if (
-                    !is<Borrow>(loan) ||
-                    !loan.access.read() ||
-                    !loan.place.same(right.backing) ||
-                    !is<Id<Slot>>(backing) ||
-                    is<CaptureSlot>(code.body.slot(backing).role) ||
-                    !code.body.slot(backing).content.owned()
-                ) {
+                if (!is<Borrow>(loan) || !loan.access.read() || !loan.place.same(right.backing)) {
                     return null;
                 }
-                // The limit on this read belongs to the original grant. Its
-                // other reads do not extend the life of the copy handed off.
-                local = right.backing;
+                // Later reads of this grant do not retain the call's copy.
+                // The interval protects every owner and selector of the grant.
+                local = code.at(inputs, j);
                 continue;
+            }
+            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
+                return null;
             }
             if (use.until.count !== 0) {
                 return null;
@@ -813,7 +845,13 @@ function placePreserved(code: Verified, place: PlaceId, by: OperationId): boolea
 
 // Include the handoff itself. A sibling can have obtained a mutable
 // right earlier and activate it only when the call begins.
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
+export function stableRead(
+    code: Verified,
+    outline: Outline,
+    source: OperationId,
+    handoff: OperationId,
+    points: PointUses,
+): boolean {
     const row = code.body.row(source);
     const copy = row.operation;
     if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
@@ -822,6 +860,14 @@ export function stableRead(code: Verified, outline: Outline, source: OperationId
     const backing = protectedRoot(code, source, copy.place);
     if (backing === null) {
         return false;
+    }
+    if (is<Id<Use>>(backing)) {
+        const needed = points.supporting(backing);
+        for (let j: uint32 = 0; j < needed.count(); j += 1) {
+            if (is<CaptureSlot>(code.body.slot(needed.at(j)).role)) {
+                return false;
+            }
+        }
     }
     const first = outline.spot(source);
     const last = outline.spot(handoff);
@@ -837,10 +883,14 @@ export function stableRead(code: Verified, outline: Outline, source: OperationId
         if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {
             return false;
         }
-        if (
-            !placePreserved(code, copy.place, by) ||
-            (!backing.same(copy.place) && !placePreserved(code, backing, by))
-        ) {
+        if (is<Id<Use>>(backing)) {
+            const needed = points.supporting(backing);
+            for (let j: uint32 = 0; j < needed.count(); j += 1) {
+                if (!preserved(code, needed.at(j), by)) {
+                    return false;
+                }
+            }
+        } else if (!placePreserved(code, copy.place, by)) {
             return false;
         }
     }

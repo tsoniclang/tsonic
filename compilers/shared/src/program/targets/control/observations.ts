@@ -1,5 +1,5 @@
 import { bindingName, Suggestion } from "../selection/suggestions.js";
-import { stableRead, Transfers } from "../selection/transfers.js";
+import { Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -229,7 +229,7 @@ export class Observations {
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
-        const transfers = new Transfers(program, code, homes.outline, points, homes.lent);
+        const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
@@ -696,7 +696,8 @@ export class Observations {
         if (use.access.read() && is<Call>(this.code.body.row(site).operation)) {
             const source = borrowedCopy(this.code, this.makers, this.homes.consumers(), maker);
             if (source !== null) {
-                if (use.until.count === 0 && stableRead(this.code, this.homes.outline, source, site)) {
+                const handoffs: borrow<Uint32Vector | null> = this.homes.delayed.handoffs;
+                if (handoffs !== null && handoffs.at(source.position) === site.position + 1) {
                     return this.homes.localInput(this.program, this.selected, this.code, source, site)
                         ? new StableInput()
                         : null;

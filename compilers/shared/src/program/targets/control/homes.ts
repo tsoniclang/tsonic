@@ -1,6 +1,6 @@
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { Suggestion } from "../selection/suggestions.js";
-import type { Transfers } from "../selection/transfers.js";
+import { DelayedReads, type Transfers } from "../selection/transfers.js";
 import { Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -90,7 +90,7 @@ import { compareIdentity, compareExternal, PlainSubject } from "../../../types/d
 import type { Program, SourceSite } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
-import { endedSlot, initialSource, requiresSave } from "./storage.js";
+import { endedSlot, initialSource, readHandoffs, requiresSave } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
     lendInitial: boolean;
@@ -765,7 +765,7 @@ function initialLoans(code: Verified, states: List<SlotState>): Uint32Vector | n
 // Bind the checked slots once. Some homes belong to the verifier and
 // have no source declaration. Keep these after the source bindings.
 export class Homes {
-    readonly lent: Uint32Vector | null;
+    readonly delayed: DelayedReads;
     readonly slots: Uint32Vector;
     readonly scopes: Uint32Vector;
     readonly initial: Initializations;
@@ -863,7 +863,10 @@ export class Homes {
             }
         }
         supplies(code, storage.counts, storage.states, marks);
-        this.lent = initialLoans(code, storage.states);
+        this.delayed = new DelayedReads(
+            initialLoans(code, storage.states),
+            readHandoffs(code, outline, points, makers, storage.counts),
+        );
         this.slots = move(slots);
         this.positions = move(positions);
         this.scopes = move(scopes);
@@ -988,7 +991,8 @@ export class Homes {
     }
 
     lendInitial(slot: SlotId): boolean {
-        return this.lent !== null && this.lent.at(slot.position) !== 0;
+        const lent: borrow<Uint32Vector | null> = this.delayed.declarations;
+        return lent !== null && lent.at(slot.position) !== 0;
     }
 
     state(slot: SlotId): borrow<SlotState, this> {

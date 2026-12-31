@@ -198,7 +198,7 @@ class InputProof {
             throw new Error("Invalid proof operand index");
         }
         const homes = new Homes(program, facts, number, points, makers);
-        this.transfers = new Transfers(program, code, homes.outline, points, homes.lent);
+        this.transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.points = move(points);
         this.makers = move(makers);
     }

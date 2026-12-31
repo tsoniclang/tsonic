@@ -10,9 +10,20 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
-import type { borrow } from "../../../platform/core.js";
+import type { borrow, owned } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
+
+/** [lld] Storage that must outlive an immediate acquisition. Both maps are absent when empty. */
+export class DelayedReads {
+    /** [lld] One-based source place for each declaration loan. Zero if absent. */
+    readonly declarations: Uint32Vector | null;
+    /** [lld] One-based verified call handoff for each implicit copy. Zero if absent. */
+    readonly handoffs: Uint32Vector | null;
+    constructor(declarations: owned<Uint32Vector | null>, handoffs: owned<Uint32Vector | null>) {
+        design();
+    }
+}
 
 /** [lld]
  * Keep the original acquisition point. For an implicit copy of a non-scalar
@@ -41,13 +52,16 @@ import type { Program } from "../../rows/program.js";
  * Require the old occupant at reads, takes, observable ends and through the
  * extent of dependent loans, captures, selectors, backing and saved places.
  * A plain end imposes no read. A read supplied by a stable loan keeps its
- * source through handoff. Never transfer a place used by such an observation.
+ * source through handoff. For a call reading a temporary loan of a copy,
+ * charge every supporting slot of the original read at the recorded handoff.
+ * The value itself keeps its chosen acquisition. Never take an owner out
+ * from under the grant, including an intervening effective transfer.
  * Compute once for the body and use the same decisions for access and homes.
  * Preserve a proven declaration loan. Its reads may lend or copy, never move.
  */
 export class Transfers {
     readonly code: borrow<Verified, code>;
-    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, lent: Uint32Vector | null) {
+    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, delayed: DelayedReads) {
         design();
     }
 
@@ -70,12 +84,19 @@ export class Transfers {
  * Permit the original input through handoff only for an implicit copy whose
  * checked backing, selectors and loans remain stable. Include changes made
  * by simultaneous arguments and their parent rights. For a single local
- * read loan with a direct grant into owned storage, protect both the
- * loan and the original backing, including its selectors. Later reads of
+ * read loan of a named place, use PointUses.supporting at acquisition.
+ * Protect the loan, its owners, selectors and required parent grants.
+ * Preserve every dependent slot through and including the call. Later reads of
  * that grant do not retain the new copy. The consumer must still be unique
  * and must not retain its input after the handoff. An explicit clone,
  * a crossing suspension or uncertain protection requires a saved value.
  */
-export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
+export function stableRead(
+    code: Verified,
+    outline: Outline,
+    source: OperationId,
+    handoff: OperationId,
+    points: PointUses,
+): boolean {
     design();
 }

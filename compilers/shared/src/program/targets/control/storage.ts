@@ -729,6 +729,46 @@ export function borrowedCopy(
     return null;
 }
 
+// Charge an indirect read at the call before selecting moves. The copy is
+// still an independent acquisition, even when the call can use its source.
+export function readHandoffs(
+    code: Verified,
+    outline: Outline,
+    points: PointUses,
+    makers: Fillers,
+    counts: Uint32Vector,
+): Uint32Vector | null {
+    let result: Uint32Vector | null = null;
+    if (!points.valid) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const slot = use.subject;
+        const site = use.site;
+        if (
+            !use.action.same(useTake) ||
+            !use.access.read() ||
+            use.until.count !== 0 ||
+            !is<Id<Slot>>(slot) ||
+            !is<Id<OperationRow>>(site) ||
+            !code.reached(site) ||
+            !is<Call>(code.body.row(site).operation)
+        ) {
+            continue;
+        }
+        const maker = makers.source(slot);
+        const source = maker === null ? null : borrowedCopy(code, makers, counts, maker);
+        if (source !== null && stableRead(code, outline, source, site, points)) {
+            if (result === null) {
+                result = zeros(code.body.operationCount());
+            }
+            result.replace(source.position, site.position + 1);
+        }
+    }
+    return move(result);
+}
+
 // Find the immediate child containing this operation. A call nested in a
 // later argument belongs to that argument, not to the enclosing call.
 function containingChild(points: PointUses, owner: ExpressionRef, at: ExpressionRef): ExpressionRef | null {
@@ -873,7 +913,11 @@ export function requiresSave(
     }
     // Strict ordering fixes when a child runs. A read still needs its old
     // value if a later argument can change the place through a loan.
-    return crossed && is<Copy>(code.body.row(maker).operation) && !stableRead(code, outline, maker, site);
+    return (
+        crossed &&
+        is<Copy>(code.body.row(maker).operation) &&
+        (operands === null || !stableRead(code, outline, maker, site, operands))
+    );
 }
 
 // The operation that observes the place can belong to the child's own

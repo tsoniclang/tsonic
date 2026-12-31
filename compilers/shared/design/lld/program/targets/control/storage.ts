@@ -84,6 +84,21 @@ export function endedSlot(code: Verified, id: ActionId): SlotId | null {
     design();
 }
 
+/** [lld]
+ * Index each unique temporary loan of an implicit copy at its sole read call.
+ * Record the one-based operation only after proving stability and no retention.
+ * Share this interval with transfer selection and publication. It grants no move.
+ */
+export function readHandoffs(
+    code: Verified,
+    outline: Outline,
+    points: PointUses,
+    makers: Fillers,
+    counts: Uint32Vector,
+): Uint32Vector | null {
+    design();
+}
+
 /** [lld] Follow a sole read loan and its widening conversions to the copied source, never through a named slot. */
 export function borrowedCopy(
     code: Verified,
