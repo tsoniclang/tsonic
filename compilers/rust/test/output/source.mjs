@@ -12,7 +12,9 @@ export function emit(text, application = false, testBuild = false, imports = [],
     const checked = api.checkSource(source);
     assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
     options.test = testBuild;
-    if (!styleNames) options.styleNames = false;
+    if (!styleNames) {
+        options.styleNames = false;
+    }
     if (!application) {
         api.programEntries(checked.assembly.program).forEach((_, index) => api.selectEntry(options, index));
     }

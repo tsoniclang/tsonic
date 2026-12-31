@@ -764,7 +764,9 @@ test("Rust styles the consumer alias, paths, entry and named static together unl
     assert.ok(assembly, JSON.stringify(diagnostics));
     for (const styled of [true, false]) {
         const options = api.createOptions();
-        if (!styled) options.styleNames = false;
+        if (!styled) {
+            options.styleNames = false;
+        }
         api.selectEntry(options, 0);
         const { project, diagnostic } = api.emitRust(assembly, options);
         assert.equal(diagnostic, null);
