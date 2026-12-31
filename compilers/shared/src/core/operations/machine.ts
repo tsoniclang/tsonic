@@ -138,11 +138,42 @@ export function successOrder(action: Load | Store | Exchange | CompareExchange |
     return action.order;
 }
 
+function order(a: OrderArgument, b: OrderArgument): boolean {
+    if (is<MemoryOrder>(a)) {
+        return is<MemoryOrder>(b) && a.same(b);
+    }
+    return !is<MemoryOrder>(b) && a.same(b);
+}
+
+function atomic(a: AtomicKind, b: AtomicKind): boolean {
+    if (is<Init>(a)) {
+        return is<Init>(b);
+    }
+    if (is<Load>(a)) {
+        return is<Load>(b) && order(a.order, b.order);
+    }
+    if (is<Store>(a)) {
+        return is<Store>(b) && order(a.order, b.order);
+    }
+    if (is<Exchange>(a)) {
+        return is<Exchange>(b) && order(a.order, b.order);
+    }
+    if (is<CompareExchange>(a)) {
+        return is<CompareExchange>(b) && order(a.order, b.order) && order(a.failure, b.failure);
+    }
+    const add: FetchAdd = a;
+    return is<FetchAdd>(b) && order(add.order, b.order);
+}
+
 export class Atomic implements ImplicitlyCopyable {
     readonly action: AtomicKind;
 
     constructor(action: AtomicKind) {
         this.action = action;
+    }
+
+    same(other: Atomic): boolean {
+        return atomic(this.action, other.action);
     }
 }
 

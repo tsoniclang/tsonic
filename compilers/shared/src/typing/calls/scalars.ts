@@ -247,7 +247,7 @@ function sameConstructor(types: Types, first: TypeId, other: TypeId): boolean {
 }
 
 function form(types: mut<Types>, first: TypeId, items: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
-    let result: TypeId | null = null;
+    let result: TypeId | null;
     if (types.kind(first).same(kindCallable)) {
         let parameters = new ParameterList();
         const count = types.parameterCount(first);

@@ -434,7 +434,7 @@ export class Items {
             return false;
         }
         const owner = entry.owner;
-        let first: uint32 | null = null;
+        let first: uint32 | null;
         if (owner === null) {
             if (!entry.kind.same(bindingFunction) && (!entry.kind.same(bindingClass) || entry.arity !== 0)) {
                 return false;

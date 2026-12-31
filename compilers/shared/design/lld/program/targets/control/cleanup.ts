@@ -574,7 +574,7 @@ export function points(a: Point | null, b: Point | null): boolean {
 export function location(a: Location | null, b: Location | null): boolean {
     design();
 }
-/** [lld] Compare region positions, direct installations, guard-free exits and failure destinations. Decline end work and chains of actions. */
+/** [lld] Compare region positions, direct installations, guard-free exits and failure destinations. Match storage release at the same local binding after its storage and type correspondence has been required. Decline resource hooks, range and offer ends and chains of actions. */
 export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
     design();
 }

@@ -228,7 +228,7 @@ export class Inference {
             const span = context.bindings.syntax().span(site);
             const source = this.slots.at(index).site;
             let work = new Equations(site);
-            let ok = true;
+            let ok: boolean;
             if (source === null) {
                 ok = work.proposeHead(context, this.slots, equation, reports);
                 if (this.slots.at(index).site === null) {

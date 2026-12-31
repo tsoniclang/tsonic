@@ -291,6 +291,7 @@ export const portable = [
     "program/targets/comparison.ts",
     "program/targets/definitions.ts",
     "program/targets/equivalence.ts",
+    "program/targets/statements.ts",
     "program/assembly/packed-layouts.ts",
     "program/assembly/packed-addresses.ts",
     "program/assembly/compile.ts",

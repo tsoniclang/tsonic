@@ -24,7 +24,7 @@ import {
 } from "../../core/bodies/structure.js";
 import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
-import type { Fault } from "../../types/domains/operators.js";
+import type { Fault, NumericOperation } from "../../types/domains/operators.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { sameSite, points, location, components } from "./control/cleanup.js";
 import type { SourceSite } from "../rows/program.js";
@@ -33,6 +33,9 @@ import {
     type Activation,
     AlwaysCheck,
     BoundCheck,
+    BreakTo,
+    ContinueAt,
+    CatchAt,
     type Departure,
     ContinueHere,
     CopyValue,
@@ -61,7 +64,7 @@ import {
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
 
-function binding(a: BindingRef | null, b: BindingRef | null): boolean {
+export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
     return a === null ? b === null : b !== null && a.position === b.position;
 }
 
@@ -106,7 +109,7 @@ function activation(a: Activation | null, b: Activation | null): boolean {
     return true;
 }
 
-function access(a: Access, b: Access): boolean {
+export function access(a: Access, b: Access): boolean {
     return (
         (is<CopyValue>(a) && is<CopyValue>(b)) ||
         (is<MoveValue>(a) && is<MoveValue>(b)) ||
@@ -147,6 +150,22 @@ export function uses(a: Use | null, b: Use | null): boolean {
         points(a.decision, b.decision) &&
         points(a.convert, b.convert)
     );
+}
+
+export function operands(a: List<Use>, b: List<Use>): boolean {
+    if (rowCount(a) !== rowCount(b)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
+        if (!uses(rowAt(a, i), rowAt(b, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function arithmetic(a: NumericOperation, b: NumericOperation): boolean {
+    return a.operator.same(b.operator) && a.domain.same(b.domain) && a.policy.same(b.policy);
 }
 
 function site(a: SourceSite | null, b: SourceSite | null): boolean {
@@ -195,10 +214,17 @@ function outcome(a: Outcome | null, b: Outcome | null): boolean {
     return (
         ((is<Normal>(u) && is<Normal>(v)) ||
             (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
-            (is<Raise>(u) && is<Raise>(v))) &&
+            (is<Raise>(u) && is<Raise>(v)) ||
+            (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
+            (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
         binding(x.pending.payload, y.pending.payload) &&
         x.pending.mode.same(y.pending.mode) &&
-        ((is<Finish>(end) && is<Finish>(other)) || (is<Point>(end) && is<Point>(other) && points(end, other)))
+        ((is<Finish>(end) && is<Finish>(other)) ||
+            (is<CatchAt>(end) &&
+                is<CatchAt>(other) &&
+                end.handler.position === other.handler.position &&
+                binding(end.error, other.error)) ||
+            (is<Point>(end) && is<Point>(other) && points(end, other)))
     );
 }
 

@@ -1,3 +1,28 @@
+import {
+    type Suggestion,
+    fieldNames,
+    elementNames,
+    armNames,
+    valueRole,
+    resultRole,
+    argumentRole,
+    receiverRole,
+    captureRole,
+    environmentRole,
+    callbackRole,
+    groupRole,
+    sequenceRole,
+    conditionRole,
+    fieldRole,
+    errorRole,
+    liveRole,
+    savedReceiverRole,
+    capturedReceiverRole,
+    previousRole,
+    nextRole,
+    indexRole,
+    branchRole,
+} from "../../src/program/targets/selection/suggestions.js";
 import { Id } from "../../src/base/identity/id.js";
 import { BindingRef, ExpressionRef, StatementRef, type Point } from "../../src/core/bodies/structure.js";
 import {
@@ -6,6 +31,12 @@ import {
     Conditional,
     Construct,
     Projection,
+    Field,
+    ArmValue,
+    Element,
+    type SharedField,
+    type ThroughLoan,
+    type ExpressionKind,
     Read,
     Scalar,
     Wait,
@@ -211,16 +242,65 @@ export function isExpression(point: Point): boolean {
     return is<ExpressionRef>(point.node);
 }
 
+export function associatedNames(row: Expression): List<string> {
+    let names = createList<string>();
+    appendRow(names, savedReceiverRole.names(row.names).stem);
+    appendRow(names, capturedReceiverRole.names(row.names).stem);
+    appendRow(names, previousRole.names(row.names).stem);
+    appendRow(names, nextRole.names(row.names).stem);
+    appendRow(names, indexRole.names(row.names).stem);
+    appendRow(names, branchRole.names(null).stem);
+    appendRow(names, valueRole.names(row.names).stem);
+    appendRow(names, resultRole.names(row.names).stem);
+    appendRow(names, argumentRole.names(row.names).stem);
+    appendRow(names, receiverRole.names(row.names).stem);
+    appendRow(names, captureRole.names(row.names).stem);
+    appendRow(names, environmentRole.names(row.names).stem);
+    appendRow(names, callbackRole.names(row.names).stem);
+    appendRow(names, groupRole.names(row.names).stem);
+    appendRow(names, sequenceRole.names(row.names).stem);
+    appendRow(names, conditionRole.names(row.names).stem);
+    appendRow(names, fieldRole.names(row.names).stem);
+    appendRow(names, errorRole.names(row.names).stem);
+    appendRow(names, liveRole.names(row.names).stem);
+    return move(names);
+}
+
+// A writer synthesizing a local for a projection should obtain the same
+// candidates as the selected value without reaching through to the producer.
+export function projectedNames(assembly: Assembly, rows: Sample, value: Expression): List<string> {
+    const op: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
+    if (!is<Projection<Use>>(op)) {
+        throw new Error("Expected a projection");
+    }
+    const owner = observed(rows, op.base);
+    const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = op.part;
+    if (is<Field>(part)) {
+        return alternatives(fieldNames(assembly.program, owner.type, part.position, owner.names));
+    }
+    if (is<Element<Use>>(part)) {
+        return alternatives(elementNames(assembly.program, value.type, owner.names, null));
+    }
+    if (is<ArmValue>(part)) {
+        return alternatives(armNames(assembly.program, owner.type, part.type, owner.names));
+    }
+    throw new Error("Expected an element, field or arm");
+}
+
 export function candidateNames(row: Expression): List<string> {
+    return alternatives(row.names);
+}
+
+function alternatives(names: Suggestion): List<string> {
     let parts = createList<string>();
-    for (let i: uint32 = 0; i < row.names.count(); i += 1) {
-        const exact = row.names.authored(i);
+    for (let i: uint32 = 0; i < names.count(); i += 1) {
+        const exact = names.authored(i);
         if (exact !== null) {
             appendRow(parts, "=");
             appendRow(parts, exact);
         } else {
             appendRow(parts, "+");
-            const words = row.names.words(i);
+            const words = names.words(i);
             for (let j: uint32 = 0; j < rowCount(words); j += 1) {
                 appendRow(parts, rowAt(words, j));
             }
