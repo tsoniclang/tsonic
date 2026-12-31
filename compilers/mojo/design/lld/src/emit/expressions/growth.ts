@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: An existing list or text that takes over the parts of its own replacement.
+ * Data and work: Evaluate every added part before exchanging or mutating the previous list. A final call can
+ *   still read that list or fail.
  * Excludes: The permission, which `Event.giveTo` gives, the evaluation of the parts and the replacement of the place.
  */
 

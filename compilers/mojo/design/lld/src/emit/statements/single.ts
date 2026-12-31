@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Statements that contain no other statement.
  * Excludes: The statements with a body.
+ * An evaluated saved value with automatic destruction and no further use is explicitly discarded. Leave planned ends to their actions.
  */
 
 import { design } from "../../../design.js";

@@ -8,7 +8,7 @@ import { kindCallable, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicPointer, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import {
@@ -22,7 +22,6 @@ import {
     typeValue,
     load,
     member,
-    named,
     reference,
     shown,
 } from "../frame/expression.js";
@@ -73,12 +72,7 @@ export function readView(
     slice: boolean,
 ): ExpressionId {
     const count = link.names.callables.receivers(type);
-    let subject = value;
-    if (!slice) {
-        const pointer = link.tree.addExpression(intrinsicPointer);
-        const place = named(link.tree, "to", value);
-        subject = invoke1(link.tree, pointer, place);
-    }
+    let subject = slice ? value : holding(link, value, heldRead);
     const name = link.struct(type);
     let constructor = reference(link.tree, name);
     let fields = new IdList<Expression>();

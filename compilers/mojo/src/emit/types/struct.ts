@@ -7,11 +7,11 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
+import { fieldAt, fieldRun, fieldName, identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicTuple } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicTuple } from "../../tree/intrinsic.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
@@ -28,7 +28,7 @@ import {
 } from "../../tree/type.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
-import { type ExpressionId, invoke, member, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, member, reference, typeValue, truth } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { packedInput, storage, storedField, PackedValue } from "../values/packed.js";
 import { pendingFields } from "../releases/pending.js";
@@ -36,10 +36,33 @@ import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichType } from "./typing.js";
 
+// Pointer comparison needs nonempty, addressable storage for every owner.
+function emptyReference(link: Link, type: TypeId): boolean {
+    return identity(link.program, type) && fieldRun(link.program, type).count === 0;
+}
+
+function withIdentity(link: mut<Link>, routine: Routine): Routine {
+    let statements = new IdList<Statement>();
+    const self = link.tree.addExpression(receiver);
+    const place = member(link.tree, self, "identity_byte");
+    const value = truth(link.tree, false);
+    statements.append(link.tree.addStatement(new Assign(place, value)));
+    for (let i: uint32 = 0; i < routine.body.count; i += 1) {
+        const statement = link.tree.statement(routine.body, i);
+        statements.append(link.tree.addStatement(statement));
+    }
+    const body = link.tree.block(statements);
+    return new Routine(routine.parameters, routine.outcome, body, routine.inlined, routine.labels);
+}
+
 // The fields in the order of the program.
 function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>): IdList<StructField> {
     const count = fieldRun(link.program, type).count;
     let rows = new IdList<StructField>();
+    if (emptyReference(link, type)) {
+        const byte = link.plain(intrinsicBool);
+        rows.append(link.tree.fields.add(new StructField("identity_byte", byte)));
+    }
     link.inside = true;
     for (let position: uint32 = 0; position < count; position += 1) {
         const plan = link.program.packed(type);
@@ -112,7 +135,8 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     const loans = readsLoans(link, type) || changesLoans(link, type);
     const self: Id<Type> | null = loans ? valueType(link, type) : null;
-    return new Method("__init__", conventionMake, self, routine);
+    const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
+    return new Method("__init__", conventionMake, self, initialized);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
@@ -140,12 +164,9 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     }
     const body = link.tree.block(statements);
     const parameters = link.tree.parameters.run(inputs);
-    return new Method(
-        "__init__",
-        conventionMake,
-        self,
-        new Routine(parameters, new Outcome(null, null), body, false, null),
-    );
+    const routine = new Routine(parameters, new Outcome(null, null), body, false, null);
+    const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
+    return new Method("__init__", conventionMake, self, initialized);
 }
 
 // §36.1. Move every nontrivial field from the consuming receiver, in order.
@@ -193,6 +214,13 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     let methods = new IdList<Method>();
     for (let next = link.names.constructors.first(type); next !== null; next = link.names.constructors.after(next)) {
         const method = making(link, program, layout, next, type);
+        methods.append(link.tree.methods.add(method));
+    }
+    if (methods.count() === 0 && emptyReference(link, type)) {
+        const parameters = link.tree.parameters.run(new IdList<Parameter>());
+        const body = link.tree.block(new IdList<Statement>());
+        const routine = new Routine(parameters, new Outcome(null, null), body, false, null);
+        const method = new Method("__init__", conventionMake, null, withIdentity(link, routine));
         methods.append(link.tree.methods.add(method));
     }
     const transfer = link.names.methods.transfer(type);

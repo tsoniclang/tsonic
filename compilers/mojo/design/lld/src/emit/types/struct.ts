@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Type declarations, consuming methods and requested structural initializers.
+ * Data and work: Give an empty reference owner an addressable byte. Initialize the byte in every constructor.
+ *   It is not a source field and carries no release.
  * Excludes: Analyzing constructions through proof slots.
  */
 

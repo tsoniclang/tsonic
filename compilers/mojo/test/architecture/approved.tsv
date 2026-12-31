@@ -32,6 +32,6 @@ test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5
 test/runtime/subscription.mojo	74	652c665adefc5be63338ac6ce265088fc6c2ca139df25f1ebb2060d202c17f2a	Claude and Ada, 29 December 2026, part-213 and A-2866. First delivery, cancellation and late outcomes.
 test/runtime/text.mojo	71	4ed20952fe93c0c8247c32a79dc347a16ea3e48e59b78e4379ca456f32a930de	Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Variadic String cases.
 test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
-test/support/boundary/callbacks.mojo	119	4c31bcd48755be3c6c19eeec23634fbc665ac150bb82e69b13f66e99e51f354f	Claude, 29 December 2026, Milo part-241 and reply 506. Owned native callback delivery and the saved callback lifetime.
-test/support/boundary/operations.mojo	206	1e48ad7a1e873312f0e4e667c83a09730238689aa6bc698ad4b0632299024502	Claude, 29 December 2026, Milo part-241 and reply 506. Per-case accounting and the test native signatures.
+test/support/boundary/callbacks.mojo	122	39d1b08e69c1dd414e3dabca0954728f1cd47ef86d5921295a0db5d4079e09f1	Claude, 31 December 2026, Ada and reply 2949. Separate the saved callback failure from the native storage error.
+test/support/boundary/operations.mojo	210	5e78aeef0d9a30a329380dd29863b491fbc72aad5e8303147d4480bde2d8c8d0	Claude, 31 December 2026, Ada and reply 2951. Lend the interface and return the first input.
 test/support/frames.mojo	244	0a9e5c4772a7acb564d8c4918a431629486dbfc5b1a1440554f9d24eda3ba8c4	Claude, 31 December 2026, test code, 05-tasks-and-threads. The callback owner holds its executor, so invoke and end take none.

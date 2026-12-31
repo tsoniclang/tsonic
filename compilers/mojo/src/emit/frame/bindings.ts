@@ -91,7 +91,10 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
         const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
         const absentArm =
-            release && row.name !== null && captureIndex(body.signature, position) === null && union(link, row.type);
+            release &&
+            (row.name !== null || order.saved.at(position) !== 0) &&
+            captureIndex(body.signature, position) === null &&
+            union(link, row.type);
         // Mojo follows a variable that it ends by itself on every way. It cannot follow a field of a frame.
         const stored =
             field !== null &&

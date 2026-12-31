@@ -14,6 +14,14 @@ const { checkForms } = await load("evidence/check.mjs");
 test("the output of every shared case gives the results of its calls", async context => {
     const every = await calledCases();
     const warnings = new Map([
+        // The source overwrites both initial functions before calling the replacements.
+        [
+            "records/part-calls:an-assignment",
+            [
+                "app/entry.mojo:6:9: warning: assignment to 'a' was never used; assign to '_' instead?",
+                "app/entry.mojo:7:9: warning: assignment to 'b' was never used; assign to '_' instead?",
+            ],
+        ],
         ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:12: warning: Try double"]],
         [
             "modules/attributes/places:members-and-constructor",

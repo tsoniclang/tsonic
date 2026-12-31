@@ -236,7 +236,7 @@ export function arrive(
         } else {
             frame.statement(new Return(given));
         }
-    } else if (is<Raise>(reason)) {
+    } else if (is<Raise>(reason) || (is<Closing>(reason) && (payload !== null || failure !== null))) {
         // Only the current native handler owns the implicit exception.
         // A nested cleanup can reuse the logical payload with another name.
         let error = failure;

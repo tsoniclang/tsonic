@@ -216,8 +216,8 @@ function writeAction(
     const failure: borrow<Departure | null> = step.failure;
     const work: borrow<Work> = step.work;
     // The type can fail at its end, and the plan has proved that this value does not.
-    const proved =
-        failure === null && !reading.body.signature.fails && !is<Install>(work) && endRaises(reading, frame, work);
+    const loud = frame.loud;
+    const proved = failure === null && !is<Install>(work) && endRaises(reading, frame, work);
     if (proved || (failure !== null && !passThrough(reading, frame, failure))) {
         frame.begin();
     }
@@ -245,6 +245,7 @@ function writeAction(
     if (proved) {
         const body = frame.end();
         protectProved(frame, body);
+        frame.loud = loud;
     }
     return remaining;
 }

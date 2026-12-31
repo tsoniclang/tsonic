@@ -418,11 +418,11 @@ export function main(): void {
     const single = packFloat(codec, -0.0, true);
     const negative = unpackFloat(codec, single, true);
     const both = packFloat(codec, negative, false);
-    if (single.low !== 2147483648 || both.high !== 2147483648 || both.low !== 0) throw new Error("sign");
+    if (single.word3 !== 2147483648 || both.word2 !== 2147483648 || both.word3 !== 0) throw new Error("sign");
     const fraction = packFloat(codec, 0.1, false);
-    if (fraction.high !== 1069128089 || fraction.low !== 2576980378) throw new Error("words");
+    if (fraction.word2 !== 1069128089 || fraction.word3 !== 2576980378) throw new Error("words");
     if (binaryDigits(0, 1036831949, true) !== "0.10000000149011612") throw new Error("widen");
-    if (binaryDigits(fraction.high, fraction.low, false) !== "0.1") throw new Error("double");
+    if (binaryDigits(fraction.word2, fraction.word3, false) !== "0.1") throw new Error("double");
     if (concat("-", decimal(4294967295)) !== "-4294967295") throw new Error("decimal");
     if (integerDigits(4294967295, 4294967295, true) !== "-1") throw new Error("signed");
     if (integerDigits(4294967295, 4294967295, false) !== "18446744073709551615") throw new Error("unsigned");
@@ -528,8 +528,8 @@ export function main(): void {
     truncated(0.00001, "0");
     truncated(1e100, "${BigInt(1e100)}");
     let codec = createFloatCodec();
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146435072, 0), false)) !== null) throw new Error("infinite");
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146959360, 0), false)) !== null) throw new Error("nan");
+    if (truncateWide(unpackFloat(codec, new NumericBits(0, 0, 2146435072, 0), false)) !== null) throw new Error("infinite");
+    if (truncateWide(unpackFloat(codec, new NumericBits(0, 0, 2146959360, 0), false)) !== null) throw new Error("nan");
     try { const value = quotientWide(wideWord(1), wideWord(0)); }
     catch (e) { return; }
     throw new Error("zero divisor");

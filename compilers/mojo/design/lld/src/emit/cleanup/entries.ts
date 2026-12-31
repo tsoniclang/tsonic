@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: One projected cleanup per physical representation and its direct entry labels.
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
+ * When an action has no failure edge, contain a possibly raising representation of its proven nonfailing end locally, independently of failures elsewhere in the routine. Such a guard adds no escaping raise.
  */
 
 import { design } from "../../../design.js";

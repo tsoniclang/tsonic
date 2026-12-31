@@ -79,8 +79,12 @@ function headField(frame: mut<Frame>, field: string): ExpressionId {
     return member(frame.link.tree, head, field);
 }
 
+export function closingFrame(frame: mut<Frame>): ExpressionId {
+    return headField(frame, "closing");
+}
+
 export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspension): void {
-    const closing = headField(frame, "closing");
+    const closing = closingFrame(frame);
     frame.begin();
     closeUnopened(reading, frame, initial);
     const close = frame.end();
@@ -93,7 +97,7 @@ function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, acti
     const state = headField(frame, "state");
     const zero = integer(frame.link.tree, 0);
     frame.statement(new Assign(state, zero));
-    const closing = headField(frame, "closing");
+    const closing = closingFrame(frame);
     frame.begin();
     closePaused(reading, frame, wait, active);
     const close = frame.end();

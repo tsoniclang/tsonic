@@ -44,7 +44,7 @@ import { deliveredType, reserveHome } from "../expressions/places.js";
 import { guardTest } from "../frame/bindings.js";
 import { signals } from "../frame/ends.js";
 import { outcomesAt, eventAt } from "../frame/events.js";
-import { reference, integer, binary, truth, negated } from "../frame/expression.js";
+import { reference, integer, binary, truth, negated, take } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { ActiveRow, FinalRoute, CatchBoundary, ReturnSlot } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
@@ -78,7 +78,16 @@ import {
 import { answers, continued, catchBoundary, oneWay, receiveError, comes } from "./protected.js";
 import { writeDeclare, writeEvaluate, writeOffer } from "./single.js";
 import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
-import { advanceStep, branch, childBlock, returning, atEntry, freshPrefix, resumed } from "../suspension/resume.js";
+import {
+    advanceStep,
+    branch,
+    childBlock,
+    returning,
+    atEntry,
+    freshPrefix,
+    resumed,
+    closingFrame,
+} from "../suspension/resume.js";
 import { constantOperand } from "../values/constant.js";
 import {
     holdsResult,
@@ -97,6 +106,7 @@ import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import {
     Inferred,
+    Raise,
     Assign,
     If,
     While,
@@ -562,7 +572,9 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
         const error = choice.error;
         const name = error === null ? null : frame.name(error);
         const body = inside(reading, frame, choice.body);
-        if (!silent) {
+        if (silent) {
+            frame.loud = loud;
+        } else {
             const handler = new Handler(name, body);
             frame.begin();
             frame.statement(new Protect(code, handler, null));
@@ -684,14 +696,35 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
     branch(frame, first, middle, new If(test, yes, no));
 }
 
+// The handler around a suspended body does not handle an error of closing it.
+function passClose(frame: mut<Frame>, name: Id<Binding> | null, surrounds: boolean): void {
+    if (!surrounds || name === null) {
+        return;
+    }
+    const closing = closingFrame(frame);
+    frame.begin();
+    const error = reference(frame.link.tree, name);
+    const failure = take(frame.link.tree, error);
+    frame.statement(new Raise(failure));
+    const pass = frame.end();
+    frame.statement(new If(closing, pass, null));
+    frame.loud += 1;
+}
+
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: CatchSuite | null): Block {
+    const entered = frame.loud;
     const code = inside(reading, frame, body);
+    const silent = frame.loud === entered;
     if (choice === null || !reading.body.statement(choice.body).reachable) {
         return code;
     }
     const error = choice.error;
     const waits = pauses(frame, choice.body);
+    const surrounds = pauses(frame, body);
     let name: Id<Binding> | null = null;
+    if (surrounds && error === null) {
+        name = frame.link.tree.bindings.add(new Binding(null));
+    }
     let received = false;
     if (error !== null) {
         const home = rowAt(frame.storage, error.position);
@@ -706,6 +739,7 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     const before = frame.mark();
     if (!waits) {
         frame.begin();
+        passClose(frame, name, surrounds);
         if (received) {
             receiveError(reading, frame, error, name);
         }
@@ -713,6 +747,10 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
         const handler = frame.end();
         if (frame.mark() !== before) {
             throw new Error("Expected a handler without a wait");
+        }
+        if (silent) {
+            frame.loud = entered;
+            return code;
         }
         frame.begin();
         frame.statement(new Protect(code, new Handler(name, handler), null));
@@ -728,6 +766,7 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     const handling = frame.temporary(resumes, false);
     const protecting = negated(frame.link.tree, handling);
     frame.begin();
+    passClose(frame, name, surrounds);
     receiveError(reading, frame, error, name);
     const yes = truth(frame.link.tree, true);
     frame.statement(new Assign(handling, yes));

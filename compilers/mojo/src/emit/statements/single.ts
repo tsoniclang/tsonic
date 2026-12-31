@@ -64,7 +64,13 @@ export function writeEvaluate(reading: Reading, frame: mut<Frame>, id: Statement
     const saved = node.value.save;
     // A literal has no effect, so it is no statement.
     const literal = is<Literal>(reading.body.expression(node.value.expression).kind);
-    if (value !== null && !literal && (saved === null || rowAt(frame.storage, saved.position).type === null)) {
+    if (
+        value !== null &&
+        !literal &&
+        (saved === null ||
+            !rowAt(frame.storage, saved.position).explicitEnd ||
+            rowAt(frame.storage, saved.position).type === null)
+    ) {
         frame.statement(new Discard(value, false));
     }
     complete(reading, frame, node.value.handoff);

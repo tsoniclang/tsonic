@@ -95,7 +95,7 @@ export function holdsResult(reading: Reading, frame: Frame, target: StatementRef
         if (
             payload !== null &&
             is<ReturnResult>(pending.reason) &&
-            rowAt(frame.storage, payload.position).explicitEnd
+            (count > 1 || rowCount(context.waiting) > 1 || rowAt(frame.storage, payload.position).explicitEnd)
         ) {
             return true;
         }

@@ -887,12 +887,10 @@ function extendPlace(
             } else {
                 const source = deliveredType(reading, part.value);
                 const item = typedInput(frame, source, element, true, value);
-                items.append(item);
+                // Even the last operand may fail or read the original list.
+                const held = heldPart(frame, item);
+                items.append(frame.link.tree.form(held).literal ? held : movedOut(frame.link, element, held));
                 complete(reading, frame, part.install);
-                if (!final) {
-                    const held = heldPart(frame, items.pop());
-                    items.append(movedOut(frame.link, element, held));
-                }
             }
         } else if (is<AppendRange<Use>>(part)) {
             const value = writeUse(reading, frame, part.source);
@@ -900,7 +898,10 @@ function extendPlace(
                 return null;
             }
             if (final && !collected) {
-                last = value;
+                const held = heldPart(frame, value);
+                last = is<MoveValue>(part.source.access)
+                    ? movedOut(frame.link, deliveredType(reading, part.source), held)
+                    : held;
                 complete(reading, frame, part.install);
             } else {
                 if (!collected) {

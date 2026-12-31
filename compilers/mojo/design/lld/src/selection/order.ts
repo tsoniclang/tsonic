@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: One walk over a routine in the order of its source: where owners are declared, used, moved and written, its loops and its jumps.
  * Excludes: The native storage and the native forms that follow from these answers.
+ * Count a move from a field through its selected arm as a move from the field. Selection consumes the union container on that path.
  */
 
 import { design } from "../../design.js";

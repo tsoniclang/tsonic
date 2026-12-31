@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Taking a record apart before one of its fields leaves for good, and the variables of the fields that are there on some ways only.
  * Excludes: The place of the split, which `selection/splits` decides, and pattern declarations.
+ * A consuming receiver with independently guarded fields can also be unpacked. After its last whole use the plan ends the fields separately.
  */
 
 import { design } from "../../../design.js";
@@ -12,7 +13,7 @@ import type { StatementRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] Write `var a, b = record^.unpack()` for each record of this statement that Mojo follows, that has the consuming method and no planned release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
+/** [lld] Write `var a, b = record^.unpack()` for each record of this statement that Mojo follows, that has the consuming method and no planned whole release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
     design();
 }

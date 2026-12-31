@@ -166,7 +166,7 @@ for (const [title, path, change, wanted] of [
         "another type",
         "src/clock.mojo",
         text => text.replace("ms: UInt32", "ms: UInt64").replace("return ms", "return UInt32(ms)"),
-        /src\/clock\.ts:41:.* MOJO_LINK .*another delay\. The declaration needs delay\(UInt32\) -> UInt32/,
+        /src\/main\.ts:71:23 MOJO_LINK .*another delay\. The declaration needs delay\(UInt32\) -> UInt32/,
     ],
     [
         "another convention",
