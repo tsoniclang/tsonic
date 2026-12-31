@@ -197,6 +197,15 @@ test("a selected host closure has an environment and a closure from another entr
     assert.throws(() => api.environmentWidth(project, 1), /Closure environment was not selected/);
 });
 
+test("a named function keeps its unique identity through a stored kernel argument", () => {
+    const project = deviceProject(`function visit(i: uint32): void {}
+        export function run(): void {
+            const saved: (i: uint32) => void = visit;
+            each(saved);
+        }`);
+    assert.equal(api.kernels(project), "launch ");
+});
+
 test("a kernel helper invoked with different environments publishes both launches", () => {
     const project = deviceProject(`function relay(f: (n: uint32) => void): void { each(f); }
         export function run(): void { relay(i => {}); relay(i => {}); }`);

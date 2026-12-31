@@ -5,7 +5,6 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Graph } from "../../base/order/graph.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { Fillers } from "../../core/bodies/fillers.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
@@ -29,7 +28,8 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Demand } from "../applications/demand.js";
 import type { Pending } from "../applications/pending.js";
 import type { Entry } from "../rows/boundary.js";
-import { argument, buildAt, functionSource } from "../rows/function-source.js";
+import { functionSources } from "./function-sources.js";
+import { argument, buildAt, type FunctionSource } from "../rows/function-source.js";
 import type { ProgramRows } from "../rows/program.js";
 import type { Bonds } from "../templates/bonds.js";
 
@@ -374,30 +374,39 @@ export class Workers {
         if (is<Id<Slot>>(value) && qualified(value)) {
             return true;
         }
-        const fillers = new Fillers(body);
-        const source = functionSource(rows, body, fillers, value, qualified);
-        if (is<Id<InstanceKey>>(source)) {
-            if (this.functions.insert(source.position, 0, 0) === null) {
-                this.bonds.worker(supply.transfer, source);
-            }
-            return true;
+        const sources = functionSources(rows, body, value, qualified);
+        if (sources === null) {
+            return this.refuse(supply.transfer, null);
         }
-        if (is<Id<OperationRow>>(source)) {
-            return this.closure(rows, syntax, supply, body, buildAt(body, source));
+        if (is<Id<OperationRow>>(sources)) {
+            return this.refuse(supply.transfer, syntax.span(body.operations.at(sources).origin.node));
         }
-        if (is<Id<Slot>>(source)) {
-            if (qualified(source)) {
-                return true;
-            }
-            const role = body.slots.at(source).role;
-            if (is<InputSlot>(role)) {
-                return this.forward(pending, callers, supply, role.position);
-            }
-            if (is<CaptureSlot>(role)) {
-                return this.captured(pending, callers, supply, role.position);
+        for (let i: uint32 = 0; i < rowCount(sources); i += 1) {
+            const source: FunctionSource = rowAt(sources, i);
+            if (is<Id<InstanceKey>>(source)) {
+                if (this.functions.insert(source.position, 0, 0) === null) {
+                    this.bonds.worker(supply.transfer, source);
+                }
+            } else if (is<Id<OperationRow>>(source)) {
+                if (!this.closure(rows, syntax, supply, body, buildAt(body, source))) {
+                    return false;
+                }
+            } else if (!this.headers.types().threadQualified(body.slots.at(source).type, capability)) {
+                const role = body.slots.at(source).role;
+                if (is<InputSlot>(role)) {
+                    if (!this.forward(pending, callers, supply, role.position)) {
+                        return false;
+                    }
+                } else if (is<CaptureSlot>(role)) {
+                    if (!this.captured(pending, callers, supply, role.position)) {
+                        return false;
+                    }
+                } else {
+                    return this.refuse(supply.transfer, null);
+                }
             }
         }
-        return this.refuse(supply.transfer, null);
+        return true;
     }
 
     private needed(rows: ProgramRows): boolean {

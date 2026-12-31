@@ -120,7 +120,7 @@ class Demands {
         origin: Origin,
     ): boolean {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
-        const source = functionSource(here.source.program.rows, rows, here.fillers, value, null);
+        const source = functionSource(here.source.program.rows, rows, here.fillers, value);
         if (is<Id<InstanceKey>>(source)) {
             return true;
         }

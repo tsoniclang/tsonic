@@ -175,6 +175,7 @@ test("even a declared operand reader cannot receive a private body", () => {
     for (const path of [
         "core/bodies/body",
         "program/rows/function-source",
+        "program/search/function-sources",
         "program/rows/operands",
         "program/reads/slot-access",
     ]) {
