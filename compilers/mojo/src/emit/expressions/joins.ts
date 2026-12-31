@@ -148,8 +148,12 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
 }
 
 export function inlineResult(reading: Reading, join: Join): boolean {
-    const kind = reading.program.types.kind(reading.body.expression(join.expression).type);
-    return !join.kept && (scalar(kind) || (kind.same(kindString) && join.access.owned()));
+    const type = reading.body.expression(join.expression).type;
+    const kind = reading.program.types.kind(type);
+    return (
+        !join.kept &&
+        (scalar(kind) || (join.access.owned() && (kind.same(kindString) || onlyArm(reading.program, type) !== null)))
+    );
 }
 
 export function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {

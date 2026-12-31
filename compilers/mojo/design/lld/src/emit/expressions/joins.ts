@@ -84,7 +84,7 @@ export function completePresent(reading: Reading, frame: mut<Frame>, node: Coale
     design();
 }
 
-/** [lld] Only an immediate scalar or an owned string can replace the result variable here. A borrowed string still needs a place and a suspended result has a Keep. Each arm must also pass simpleArm. */
+/** [lld] Use a native conditional for an immediate scalar, owned text or owned Optional. Both arms must assign only the result through simpleArm. A loan needs its place, a suspended result its Keep, and an arm with cleanup its own block. */
 export function inlineResult(reading: Reading, join: Join): boolean {
     design();
 }

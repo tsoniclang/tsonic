@@ -222,3 +222,40 @@ test("an independent method keeps its type parameter distinct from its owner's f
     );
     assert.equal(runOutput(files, "method-parameters"), "");
 });
+
+test("a simple owned optional choice preserves the selected call without an intermediate result", () => {
+    const source = `
+        import { mut } from "lang:ownership";
+        class Child {
+            readonly first: uint32;
+            constructor(first: uint32) { this.first = first; }
+        }
+        class Events {
+            calls: uint32;
+            constructor() { this.calls = 0; }
+            next(this: mut<this>): Child {
+                this.calls += 1;
+                return new Child(this.calls);
+            }
+        }
+        function choose(events: mut<Events>, selected: boolean): uint32 {
+            const result = selected ? events.next() : null;
+            return result === null ? 0 : result.first;
+        }
+        function reverse(events: mut<Events>, absent: boolean): Child | null {
+            return absent ? null : events.next();
+        }
+        export function main(): void {
+            let events = new Events();
+            if (choose(events, false) !== 0 || choose(events, true) !== 1) throw new Error("choice");
+            if (reverse(events, true) !== null || events.calls !== 1) throw new Error("eager");
+            const item = reverse(events, false);
+            if (item === null || item.first !== 2 || events.calls !== 2) throw new Error("reverse");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /var result: Optional\[Child\] = events\.next\(\) if selected else None/);
+    assert.match(code, /return None if absent else events\.next\(\)/);
+    assert.equal(runOutput(files, "optional-choice"), "");
+});
