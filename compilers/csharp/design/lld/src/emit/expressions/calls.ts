@@ -58,12 +58,17 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     design();
 }
 
+/** [lld] For an independent check at a handoff or projection, obey its selected policy and evaluate a measured length only when required. */
+function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {
+    design();
+}
+
 /** [lld] All contexts of this event must allow immediate native execution of the selected outcome, with no replacement or pending cleanup. */
 function nativeBound(source: Source, event: Event, failure: boolean): boolean {
     design();
 }
 
-/** [lld] Combine the private measurement and bounds event with a confined list or slice element ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Bind a writable ref at the check before any later computation. */
+/** [lld] Apply the separate bound unless a check is needed and can combine the private measurement and bounds event with a confined list, slice or span element ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Bind a writable ref at the check before any later computation. */
 export function checkedElement(
     frame: mut<Frame>,
     source: Source,
@@ -80,7 +85,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
 }
 
 /** [lld] A fused At reads its own live count. For separate checks save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
-export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
     design();
 }
 

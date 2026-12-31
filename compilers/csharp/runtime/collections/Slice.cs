@@ -74,6 +74,16 @@ internal static class BorrowedRange
 {
     internal static uint Count<T>(this ReadOnlySpan<T> value) => (uint)value.Length;
     internal static uint Count<T>(this Span<T> value) => (uint)value.Length;
+    internal static ref readonly T At<T>(this ReadOnlySpan<T> value, uint index, string? site = null)
+    {
+        Bounds.Below(index, value.Count(), site);
+        return ref value.Element(index);
+    }
+    internal static ref T At<T>(this Span<T> value, uint index, string? site = null)
+    {
+        Bounds.Below(index, value.Count(), site);
+        return ref value.Element(index);
+    }
     internal static ref readonly T Element<T>(this ReadOnlySpan<T> value, uint index) => ref value[(int)index];
     internal static ref T Element<T>(this Span<T> value, uint index) => ref value[(int)index];
     internal static ReadOnlySpan<T> ReadOnlySpan<T>(this ReadOnlySpan<T> value) => value;

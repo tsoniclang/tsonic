@@ -47,21 +47,11 @@ import {
     AppendRange,
     Initializer,
 } from "@core/bodies/expressions";
-import {
-    type Use,
-    type Suspension,
-    BoundCheck,
-    Proven,
-    TestOnly,
-    MeasuredLength,
-    Lend,
-    SelectOnly,
-} from "@program/targets/control/events";
+import { type Use, type Suspension, Lend, SelectOnly } from "@program/targets/control/events";
 import {
     type Invocation,
     Forward,
     type Submissions,
-    signalFailed,
     signalCompleted,
     type Target,
     Callable,
@@ -72,8 +62,6 @@ import { completeAt } from "../cleanup/entries.js";
 import {
     finishValue,
     finishObservation,
-    measured,
-    checkBound,
     checkedElement,
     protectedValue,
     handoff,
@@ -90,8 +78,7 @@ import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct } from "../../layout/union.js";
 import { bindUnionLocal, deliverValue, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
-import { type Fault } from "@types/domains/operators";
-import { extentOf, elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
+import { elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
@@ -277,18 +264,9 @@ export function writeProjection(
         callOnly(frame, receiver);
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
-        const check: borrow<Fault | BoundCheck | null> = event.check;
-        if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
-            const checked = checkedElement(frame, source, event, receiver, index);
-            if (checked !== null) {
-                return writable ? frame.hold(checked, "ref ", frame.names) : checked;
-            }
-            const length = is<MeasuredLength>(check.length)
-                ? measured(frame, source, check.length, receiver)
-                : extentOf(frame, receiver);
-            checkBound(frame, source, event, index, length);
-        } else {
-            nativeAt(frame, source, event, signalFailed);
+        const checked = checkedElement(frame, source, event, receiver, index);
+        if (checked !== null) {
+            return writable ? frame.hold(checked, "ref ", frame.names) : checked;
         }
         return elementOf(frame, receiver, index, false, writable);
     }

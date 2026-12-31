@@ -32,10 +32,10 @@ location, even if an outer reference is subsequently replaced. A loan
 stored in a field of a view retains its own backing. Ending a view can
 run its hook but never ends a borrowed source.
 
-On a list block or slice, fuse a required exclusive upper bound and
+On a list block, slice or native span, fuse a required exclusive upper bound and
 its immediate projection as `At(index, site)`. Evaluate the receiver
 and index once, before any later operand can fail or change the place.
-The returned ref identifies the checked element. The hot path tests
+The returned ref identifies the checked element. A read-only span returns a read-only ref. The hot path tests
 the live count and the out-of-line throw keeps the source site.
 Use `Element` for an already checked or proven place. A later use of a
 saved path must never repeat a bound. Keep separate checks where the

@@ -68,15 +68,7 @@ export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invoc
     const bounds = call.bounds;
     if (bounds !== null) {
         const event = eventAt(source.body, bounds);
-        const check: borrow<BoundCheck | Fault | null> = event.check;
-        if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
-            const length = is<MeasuredLength>(check.length)
-                ? measured(frame, source, check.length, values[0])
-                : extentOf(frame, values[0]);
-            checkBound(frame, source, event, values[1], length);
-        } else {
-            nativeAt(frame, source, event, signalFailed);
-        }
+        separateBound(frame, source, event, values[0], values[1]);
     }
     completeAt(frame, source, call.handoff);
 }
@@ -551,6 +543,18 @@ export function argumentBody(source: Source, node: Call<Use, Invocation>): uint3
     return null;
 }
 
+function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {
+    const check: borrow<BoundCheck | Fault | null> = event.check;
+    if (is<BoundCheck>(check) && !is<Proven>(check.policy) && (source.layout.test || !is<TestOnly>(check.policy))) {
+        const length = is<MeasuredLength>(check.length)
+            ? measured(frame, source, check.length, receiver)
+            : extentOf(frame, receiver);
+        checkBound(frame, source, event, index, length);
+    } else {
+        nativeAt(frame, source, event, signalFailed);
+    }
+}
+
 function nativeBound(source: Source, event: Event, failure: boolean): boolean {
     const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
@@ -577,6 +581,8 @@ export function checkedElement(
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (
         !is<BoundCheck>(check) ||
+        is<Proven>(check.policy) ||
+        (!source.layout.test && is<TestOnly>(check.policy)) ||
         check.inclusive ||
         !is<MeasuredLength>(check.length) ||
         !event.reachable ||
@@ -587,11 +593,13 @@ export function checkedElement(
         !type.inlineStorage.isEmpty() ||
         !type.listForm.isEmpty()
     ) {
+        separateBound(frame, source, event, receiver, index);
         return null;
     }
     const length = check.length;
     const measurement = eventAt(source.body, length.at);
     if (!nativeBound(source, measurement, false) || !nativeBound(source, event, true)) {
+        separateBound(frame, source, event, receiver, index);
         return null;
     }
     completeAt(frame, source, length.at);
@@ -636,7 +644,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
     frame.emit(new If(condition, fault, null));
 }
 
-export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
     const home = frame.homes.local(length.binding);
     const value = extentOf(frame, receiver);
     frame.emit(new Declare(home, value, false));
