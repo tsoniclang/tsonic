@@ -678,7 +678,7 @@ test("the answers for every program of the corpus are those of a second calculat
 
 test("an external keeps the source position of its overload including unused declarations", () => {
     const types = ["boolean", "int32", "string"];
-    const declarations = prefix => types.map(t => `${prefix}tag(x: ${t}): int32;`).join("\n");
+    const declarations = prefix => types.map((t, i) => `${prefix}tag(input${i}: ${t}): int32;`).join("\n");
     const native = `${declarations("export declare function ")}
 export declare class C { ${declarations("static ")} }`;
     const named = [{ name: "C", id: "owner", facts: { category: "owner", release: "platform" } }];
@@ -701,9 +701,74 @@ export function f(): int32 { return tag("x") + C.tag("x"); }`,
         [null, "C"],
     );
     assert.deepEqual(
+        range(2).map(i => api.nativeParameterName(program, i, 0)),
+        ["input2", "input2"],
+    );
+    assert.deepEqual(
         range(2).map(i => api.externalOverload(program, i)),
         [2, 2],
     );
+});
+
+test("external parameter names count the receiver but never invent a constructor input", () => {
+    const native = "export declare class File { constructor(path: string); read(offset: int32, count: int32): int32; }";
+    const input = { keeps: false, escapes: "no" };
+    const named = [
+        { name: "File", id: "owner", facts: { category: "owner", release: "platform" } },
+        { name: "File.constructor", id: "open", facts: { ...free, reenters: false, inputs: [input] } },
+        {
+            name: "File.read",
+            id: "read",
+            facts: { ...free, reenters: false, receiver: { escapes: "no" }, inputs: [input, input] },
+        },
+    ];
+    const program = compile(
+        'import { File } from "./native.js"; export function read(): int32 { const f = new File("x"); return f.read(0, 1); }',
+        { native, named, library: true },
+    );
+    assert.equal(api.nativeParameterName(program, 0, 0), "path");
+    assert.deepEqual(
+        range(3).map(i => api.nativeParameterName(program, 1, i)),
+        [null, "offset", "count"],
+    );
+});
+
+test("only a written alias supplies a name when an omitted input has the same spelling", () => {
+    const project = projectOf({
+        source: 'import { size } from "files"; type Omitted_0_0 = int32 | null; export function f(): Omitted_0_0 { return size("x"); }',
+        maps: [["app", "files", ["sys", "files"]]],
+        library: true,
+        libraries: [
+            {
+                instance: "sys",
+                module: "files",
+                native: "Files",
+                content: "1",
+                items: [
+                    {
+                        id: "files.size",
+                        name: "size",
+                        text: "export declare function size(path: string): int32;",
+                        facts: { ...free, inputs: [{}] },
+                    },
+                ],
+                omitted: [
+                    {
+                        id: "files.open",
+                        name: "open",
+                        count: 1,
+                        reason: "no form",
+                        inputs: [{ at: 0, type: "string | null" }],
+                    },
+                ],
+            },
+        ],
+    });
+    const result = api.checkSource(build(api, project));
+    assert.ok(result.assembly?.program, JSON.stringify(result.diagnostics));
+    const program = result.assembly.program;
+    assert.equal(api.aliasesNamed(program, "Omitted_0_0"), 1);
+    assert.equal(api.nativeParameterName(program, 0, 0), "path");
 });
 
 test("static native members retain their declaring classes without any class layout", () => {

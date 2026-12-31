@@ -51,6 +51,15 @@ export function spelling(syntax: Syntax, node: NodeId): string {
     return syntax.spelling(node, data);
 }
 
+// The type of an omitted input is bound without a name in the described module.
+export function omittedAlias(syntax: Syntax, definition: NodeId): boolean {
+    return (
+        is<TypeAlias>(syntax.production(definition)) &&
+        syntax.items.placed(definition.position) === null &&
+        syntax.fileOf(definition).parsed.unit().described()
+    );
+}
+
 // How a message names a declaration: as its library does, if it is one of a library.
 export function libraryName(syntax: Syntax, definition: NodeId, name: NodeId): string {
     const item = syntax.items.placed(definition.position);
