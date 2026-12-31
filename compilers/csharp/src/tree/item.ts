@@ -82,8 +82,9 @@ export function available(stem: string, start: uint32, taken: mut<Set<string>>):
     if (start === 0 && taken.insert(stem)) {
         return stem;
     }
+    const key = identifierKey(stem);
     for (let n: uint32 = start === 0 ? 2 : start; ; n += 1) {
-        const next = numberedName(stem, n);
+        const next = numberedName(key, n);
         if (taken.insert(next)) {
             return next;
         }

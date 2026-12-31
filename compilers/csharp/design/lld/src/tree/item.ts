@@ -60,7 +60,7 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
     design();
 }
 
-/** [lld] Reserve the unsuffixed name if requested and free. Otherwise begin at the requested suffix, skipping every reserved sibling. Share this operation with distinct. */
+/** [lld] Reserve the unsuffixed name if requested and free. Otherwise begin at the requested suffix, skipping every reserved sibling. Build numbered candidates from the identifier without its verbatim marker. A numbered identifier is never a keyword. Share this operation with distinct. */
 export function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
     design();
 }

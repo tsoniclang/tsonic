@@ -342,6 +342,11 @@ export function main(): void {
     const kept = weak.upgrade();
     const counter = new Atomic<int32>(0);
     const mutex = new Mutex<int32>(3);
+    const ready = new Mutex<boolean>(true);
+    {
+        let guard = ready.lock();
+        if (!guard.value) throw new Error("second lock specialization");
+    }
     {
         let guard = mutex.lock();
         guard.value = 5;
