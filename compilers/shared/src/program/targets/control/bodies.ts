@@ -345,10 +345,12 @@ export class Expression {
     readonly events: List<Event>;
     readonly reachable: boolean;
     readonly kernel: Forward | Submissions | null;
+    readonly deviceLayout: uint32 | null;
 
     constructor(
         source: owned<ExpressionSite>,
         kernel: owned<Forward | Submissions | null>,
+        deviceLayout: uint32 | null,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
@@ -358,6 +360,7 @@ export class Expression {
         this.place = move(source.place);
         source.place = null;
         this.kernel = move(kernel);
+        this.deviceLayout = deviceLayout;
         this.kind = move(kind);
         this.events = move(events);
     }

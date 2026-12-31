@@ -1,4 +1,6 @@
 import { PairIndex } from "../../../base/identity/pair-index.js";
+import { Begin } from "../../../core/operations/build.js";
+import type { ClassLayout } from "../../../core/storage/layout.js";
 import { zeros } from "../../../base/identity/uint32-vector.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { optionalPayload } from "../../types/type-contents.js";
@@ -11,7 +13,7 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { argument, buildAt } from "../../rows/function-source.js";
 import type { Taken } from "../../../core/storage/place.js";
-import { storedType } from "../../../core/storage/constant.js";
+import { AggregateConstant, type Constant, storedType } from "../../../core/storage/constant.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
@@ -106,6 +108,15 @@ export class Suppliers {
     independent(program: Program, selection: Facts): PairIndex {
         let result = new PairIndex();
         let fields = zeros(program.rows.fields.count());
+        // Ordinary class values originate at Begin, in a constant or outside.
+        // Copies can only preserve a previously installed frozen field.
+        let built = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
+            const value = program.value(new Id<Constant>(i));
+            if (is<AggregateConstant>(value)) {
+                built.replace(value.type.position, 2);
+            }
+        }
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) {
                 continue;
@@ -123,11 +134,14 @@ export class Suppliers {
             }
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const write = owner.row(id).operation;
+                if (is<Begin>(write) && built.at(write.type.position) === 0) {
+                    built.replace(write.type.position, 1);
+                }
                 if (!is<Write>(write) || !callable(program, owner.place(write.place).type)) {
                     continue;
                 }
                 const field = selection.loans.terminalField(program, body, owner.rows, write.place);
-                if (field === null || !program.field(field.field).frozen || selection.outside.gives(field.owner)) {
+                if (field === null || !program.field(field.field).frozen) {
                     continue;
                 }
                 const index = field.field.position;
@@ -137,9 +151,28 @@ export class Suppliers {
                 }
             }
         }
-        for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (fields.at(i) === 1) {
-                result.insert(0, i, 1);
+        for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
+            const layout = program.rows.classes.at(new Id<ClassLayout>(i));
+            const sources = built.at(layout.type.position);
+            if (
+                sources === 2 ||
+                layout.form.category !== null ||
+                layout.form.external !== null ||
+                program.types.open(layout.type) ||
+                selection.outside.supplies(layout.type)
+            ) {
+                continue;
+            }
+            for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
+                const id = program.at(layout.fields, j);
+                const state = fields.at(id.position);
+                if (state === 2 || (state === 0 && sources !== 0)) {
+                    continue;
+                }
+                const field = program.field(id);
+                if (field.frozen && field.content.owned() && callable(program, field.type)) {
+                    result.insert(0, id.position, 1);
+                }
             }
         }
         return move(result);

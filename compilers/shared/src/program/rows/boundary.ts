@@ -1,3 +1,4 @@
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { Application } from "../../core/bodies/function.js";
@@ -10,14 +11,21 @@ import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
 
 // The selected operation and its optional implementation on the device.
-export class Overload implements ImplicitlyCopyable {
+export class Overload {
     readonly declaringClass: DeclarationId | null;
     readonly position: uint32;
 
     readonly deviceBody: InstanceId | null;
+    opaque: Uint32Vector;
 
-    constructor(declaringClass: DeclarationId | null, position: uint32, deviceBody: InstanceId | null) {
+    constructor(
+        declaringClass: DeclarationId | null,
+        position: uint32,
+        deviceBody: InstanceId | null,
+        opaque: owned<Uint32Vector>,
+    ) {
         this.deviceBody = deviceBody;
+        this.opaque = move(opaque);
         this.declaringClass = declaringClass;
         this.position = position;
     }
@@ -33,11 +41,12 @@ export class External {
     readonly application: Application;
     readonly signature: CallSignature;
     readonly deviceBody: InstanceId | null;
+    readonly opaque: Uint32Vector;
     readonly rules: ExternalRules;
 
     constructor(
         definition: Definition,
-        overload: Overload,
+        overload: owned<Overload>,
         application: Application,
         signature: CallSignature,
         rules: owned<ExternalRules>,
@@ -50,6 +59,9 @@ export class External {
         this.application = application;
         this.signature = signature;
         this.deviceBody = overload.deviceBody;
+        const empty = zeros(0);
+        this.opaque = move(overload.opaque);
+        overload.opaque = move(empty);
         this.rules = move(rules);
     }
 
