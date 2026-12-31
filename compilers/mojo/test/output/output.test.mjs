@@ -31,6 +31,31 @@ const routine = (wanted, parameters, result, body) => ({
     body,
 });
 
+test("only unreferenced empty locals disappear across a loop exit", () => {
+    const live = { wanted: "answer" },
+        unused = { wanted: "unused" };
+    const target = { kind: "reference", binding: live };
+    const items = [
+        routine("run", [], "Int32", [
+            { kind: "variable", type: "Int32", value: null, binding: live },
+            {
+                kind: "while",
+                test: null,
+                body: [
+                    { kind: "assign", target, value: integer(42) },
+                    { kind: "jump", out: true },
+                ],
+            },
+            { kind: "variable", type: "Int32", value: null, binding: unused },
+            { kind: "return", value: target },
+        ]),
+    ];
+    const text = print(api, items);
+    assert.match(text, /var answer: Int32\n[\s\S]*answer = 42\n[\s\S]*break\n[\s\S]*return answer/);
+    assert.doesNotMatch(text, /unused/);
+    assert.deepEqual(parsed([text])[0], expected(items));
+});
+
 test("generated modules keep their structure and their names", () => {
     const modules = Array.from({ length: 10000 }, (_, seed) => generate(seed + 1));
     const texts = modules.map(items => print(api, items));
