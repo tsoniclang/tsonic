@@ -259,7 +259,7 @@ export function prepareShapes(
                 if (!is<ClassType>(shape)) {
                     throw new Error("Expected a class declaration for a generic product");
                 }
-                const name = program.rows.nameOfDeclaration(shape.declaration);
+                const name = program.name(shape.declaration);
                 names.set(primary, productName(title(name, styleNames), used));
             }
             const stem = names[primary];
