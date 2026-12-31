@@ -230,6 +230,7 @@ export const sources = [
     "program/targets/control/growth.ts",
     "program/targets/control/homes.ts",
     "program/targets/control/invocations.ts",
+    "program/targets/control/narrowing.ts",
     "program/targets/control/observations.ts",
     "program/targets/control/plans.ts",
     "program/targets/control/order.ts",

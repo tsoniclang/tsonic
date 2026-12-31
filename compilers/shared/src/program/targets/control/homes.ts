@@ -47,6 +47,7 @@ import {
     Use,
     slotOf,
     useEnd,
+    useChange,
     useLend,
     usePut,
     useRead,
@@ -290,6 +291,7 @@ export class SlotState {
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
+    stable: boolean;
     written: boolean;
     rights: List<ProofSupport>;
     demands: uint32;
@@ -305,6 +307,7 @@ export class SlotState {
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
+        this.stable = true;
         this.written = false;
         this.rights = createList<ProofSupport>();
         this.demands = 0;
@@ -452,6 +455,7 @@ class StorageFacts {
             state.conditional = code.conditionalAtFinalizer(slot);
             state.suspended = selected.lifetimes.suspended(node);
             state.written = selected.loans.changed(node) || selected.loans.replaced(node);
+            state.stable = points.valid && !state.written;
             appendRow(states, move(state));
         }
         for (let i: uint32 = 0; i < code.body.inputs.count; i += 1) {
@@ -501,6 +505,9 @@ class StorageFacts {
                     const slot = needed.at(k);
                     let state: mut<SlotState> = editRow(states, slot.position);
                     state.demands += 1;
+                    if (use.action.same(useChange) || use.access.mutable()) {
+                        state.stable = false;
+                    }
                     if (state.readOnlyInput && !observation(program, selected, number, makers, use)) {
                         // A transfer of an independent scalar field value does
                         // not transfer its containing input or any loan of it.
@@ -570,6 +577,19 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
         const target = slotOf(code, op.place);
         if (target !== null) {
             let state: mut<SlotState> = editRow(states, target.position);
+            const tree = code.body.structure();
+            const node = tree.link(id).point.node;
+            if (is<StatementRef>(node)) {
+                const item = rowAt(tree.statements, node.position);
+                if (
+                    !is<Declare<Child>>(item.kind) ||
+                    !rowAt(tree.bindings, item.kind.binding.position).slot.same(target)
+                ) {
+                    state.stable = false;
+                }
+            } else {
+                state.stable = false;
+            }
             state.written = true;
             state.readOnlyInput = false;
             if (state.captured) {
