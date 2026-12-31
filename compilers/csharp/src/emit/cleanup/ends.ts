@@ -6,7 +6,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowCount, type List, rowAt } from "@platform/list";
 import { carrierWord, carrierBlock } from "@types/rows/carrier";
 import { location } from "../expressions/places.js";
-import { Syntax, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Syntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
 import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
 import { Cleanup } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
@@ -85,7 +85,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
                         cell = frame.routine.variables[home].backing;
                     }
                     receiver = cell.isEmpty()
-                        ? frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]))
+                        ? frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]))
                         : frame.add(new Syntax([cell], []));
                     frame.requests.runtime.addresses = true;
                 }
@@ -148,9 +148,8 @@ function endOwner(frame: mut<Frame>, source: Source, type: TypeId, value: uint32
         (kind.same(kindCallable) || kind.same(kindInterface)) &&
         source.layout.shapes.selected.facts.needsExecutorRelease(type)
     ) {
-        const run =
-            "global::Tsonic.Runtime.Work<global::Tsonic.Runtime.Binding>.Run(" + frame.routine.caller + ", ref ";
-        return frame.add(new Syntax([run, ")"], [value]));
+        const run = ".Run(" + frame.routine.caller + ", ref ";
+        return frame.add(runtimeCall("Work<global::Tsonic.Runtime.Binding>", [run, ")"], [value]));
     }
     return frame.add(new Syntax(["", release], [value]));
 }

@@ -11,6 +11,7 @@ import {
     Literal,
     TextLiteral,
     Syntax,
+    runtimeCall,
     readUnion,
     ArmTest,
     Child,
@@ -181,7 +182,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
         const item: borrow<Expression> = frame.routine.expressions[value];
         if (native.address) {
             const prefix = whole ? "From(" : `Of(${tag}U, `;
-            result = frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan." + prefix, ")"], [value]));
+            result = frame.add(runtimeCall("UnionLoan", ["." + prefix, ")"], [value]));
         } else if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
             let descriptor = new Reference(item.slot);
             descriptor.constant = item.constant;
@@ -192,10 +193,10 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
             }
             result = frame.add(move(descriptor));
         } else if (whole) {
-            result = frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan.Snapshot(", ")"], [value]));
+            result = frame.add(runtimeCall("UnionLoan", [".Snapshot(", ")"], [value]));
         } else {
-            const text = `global::Tsonic.Runtime.UnionLoan.Of(${tag}U, global::Tsonic.Runtime.Loan.Snapshot(`;
-            result = frame.add(new Syntax([text, "))"], [value]));
+            const loan = frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]));
+            result = frame.add(runtimeCall("UnionLoan", [`.Of(${tag}U, `, ")"], [loan]));
         }
     }
     frame.type = outer;

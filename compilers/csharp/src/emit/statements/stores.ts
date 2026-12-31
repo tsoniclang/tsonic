@@ -13,7 +13,7 @@ import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If }
 import type { Point } from "@core/bodies/structure";
 import { writeTarget, writeUse } from "../expressions/expression.js";
 import { requireLocation } from "../expressions/places.js";
-import { type Expression, Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import { type Expression, Reference, Syntax, runtimeCall, FieldAccess } from "../../tree/expression.js";
 import { extentOf, elementOf } from "../values/array.js";
 import { collectTail, appendTail } from "./iteration.js";
 import { growList, onlyInstalls } from "../values/growth.js";
@@ -94,9 +94,7 @@ export function replace(
                 frame.requests.runtime.place = true;
                 const outer = frame.type;
                 frame.type = frame.routine.expressionTypes[prepared];
-                const swap = frame.add(
-                    new Syntax(["global::Tsonic.Runtime.Place.Exchange(ref ", ", ", ")"], [location, prepared]),
-                );
+                const swap = frame.add(runtimeCall("Place", [".Exchange(ref ", ", ", ")"], [location, prepared]));
                 const old = frame.keep(swap);
                 frame.type = outer;
                 completeAt(frame, source, node.install);

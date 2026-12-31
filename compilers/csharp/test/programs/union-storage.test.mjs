@@ -75,7 +75,8 @@ export async function main(): Task<void> {
         code,
         /(global::Tsonic\.Generated\.UnionTag\.Ticket) => Of\(\1, Loan\.Snapshot\(source\.Data\.ticket\)\)/,
     );
-    assert.doesNotMatch(code, /UnionLoan\.From\(global::Tsonic\.Runtime\.Loan\.Snapshot\(/);
+    assert.doesNotMatch(code, /UnionLoan\.From\((?:global::Tsonic\.Runtime\.|(?:Tsonic)?Runtime\.)?Loan\.Snapshot\(/);
+    assert.doesNotMatch(code, /global::Tsonic\.Runtime\.(?:Loan|UnionLoan)\.(?:Snapshot|Of|Index|Field)\(/);
 });
 
 test("confined union element loans use the checked index once and retained reads keep their descriptor", () => {

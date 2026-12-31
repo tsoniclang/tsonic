@@ -170,8 +170,9 @@ ${checks}
 }`,
         },
     );
-    assert.match(code, /catch \(global::Tsonic\.Runtime\.Fault\b/);
-    assert.match(code, /global::Tsonic\.Runtime\.Text\.Literal/);
+    assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
+    assert.match(code, /catch \(TsonicRuntime\.Fault\b/);
+    assert.match(code, /TsonicRuntime\.Text\.Literal/);
     for (const name of all) {
         assert.ok(code.includes("struct " + name), name);
     }

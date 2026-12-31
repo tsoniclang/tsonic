@@ -1,4 +1,4 @@
-import { Invoke, Reference, Aggregate, type Operand } from "../tree/expression.js";
+import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
 import {
@@ -411,6 +411,9 @@ export class Symbols {
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
+                if (is<Syntax>(expression) && !expression.qualifier.isEmpty()) {
+                    importType(files[id], this.modules, expression.qualifier);
+                }
                 if (is<Aggregate>(expression) && expression.armIndex !== null && expression.armIndex === 0) {
                     this.absent.insert(expression.type.keyword);
                 }

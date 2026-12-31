@@ -233,6 +233,12 @@ export class Syntax {
     }
 }
 
+export function runtimeCall(owner: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    let call = new Syntax(move(parts), move(children));
+    call.qualifier = "global::Tsonic.Runtime." + owner;
+    return move(call);
+}
+
 export function readUnion(keyword: string, source: uint32): Syntax {
     let value = new Syntax([".Read(", ")"], [source]);
     value.qualifier = keyword;

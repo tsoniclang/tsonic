@@ -1,24 +1,21 @@
-import { siteArgument } from "../types.js";
+import { siteArgument, type Symbols } from "../types.js";
 // LLD 11. Inputs are already evaluated. A retained result keeps the original place.
-import type { ExecutorInputs } from "../runtime/executor.js";
 import type { MachineUnit } from "../../tree/expression.js";
 import { wordCall } from "./word.js";
 
-const runtime = "global::Tsonic.Runtime.";
-
-function storage(executor: ExecutorInputs, row: MachineUnit, args: string[], kept: boolean): string {
+function storage(symbols: Symbols, row: MachineUnit, args: string[], kept: boolean): string {
     const name = row.method.name;
     const block = args[0];
     if (name === "Create") {
-        return "new " + row.owner + "(" + block + ", " + (row.instrument ? "true" : "false") + ")";
+        return "new " + symbols.spelling(row.owner) + "(" + block + ", " + (row.instrument ? "true" : "false") + ")";
     }
     if (name === "Element" && kept) {
         return (
-            runtime +
-            "Loan.Index<" +
-            row.owner +
+            symbols.support("Loan") +
+            ".Index<" +
+            symbols.spelling(row.owner) +
             ", " +
-            row.element +
+            symbols.spelling(row.element) +
             ">(" +
             block +
             ", " +
@@ -31,7 +28,7 @@ function storage(executor: ExecutorInputs, row: MachineUnit, args: string[], kep
         if (release === null) {
             return block + ".Take(" + args[1] + ")";
         }
-        return block + ".End(" + args[1] + ", " + executor.delegate(release) + ")";
+        return block + ".End(" + args[1] + ", " + symbols.executor.delegate(release) + ")";
     }
     let actuals = "";
     for (let i: uint32 = 1; i < args.len(); i += 1) {
@@ -43,12 +40,12 @@ function storage(executor: ExecutorInputs, row: MachineUnit, args: string[], kep
     return block + "." + name + "(" + actuals + ")";
 }
 
-function interior(row: MachineUnit, value: string): string {
+function interior(symbols: Symbols, row: MachineUnit, value: string): string {
     if (row.method.name === "Create") {
-        return "new " + row.owner + "(" + value + ")";
+        return "new " + symbols.spelling(row.owner) + "(" + value + ")";
     }
     if (row.method.name === "Open") {
-        return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
+        return symbols.support("Place") + ".Exchange(ref " + value + ".Value, default!)";
     }
     if (row.method.name === "Value") {
         return value + ".Value";
@@ -56,23 +53,17 @@ function interior(row: MachineUnit, value: string): string {
     throw new Error("Expected an interior field projection");
 }
 
-export function machineCall(
-    executor: ExecutorInputs,
-    row: MachineUnit,
-    args: string[],
-    site: string,
-    kept: boolean,
-): string {
+export function machineCall(symbols: Symbols, row: MachineUnit, args: string[], site: string, kept: boolean): string {
     const owner = row.method.owner;
     const name = row.method.name;
     if (owner === "Place") {
-        return runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
+        return symbols.support("Place") + ".Exchange(ref " + args[0] + ", " + args[1] + ")";
     }
     if (owner === "Block") {
-        return storage(executor, row, args, kept);
+        return storage(symbols, row, args, kept);
     }
     if (owner === "Interior") {
-        return interior(row, args[0]);
+        return interior(symbols, args[0]);
     }
     if (owner === "Word") {
         return wordCall(row, args);
@@ -81,5 +72,5 @@ export function machineCall(
         return args[0];
     }
     const tail = owner === "Scalar" || name === "Import" ? siteArgument(site) : "";
-    return runtime + owner + "." + name + "(" + args[0] + tail + ")";
+    return symbols.support(owner) + "." + name + "(" + args[0] + tail + ")";
 }

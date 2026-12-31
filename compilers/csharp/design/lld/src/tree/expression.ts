@@ -363,3 +363,8 @@ export class TaskStart {
 
 /** [lld] A bounds failure at the supplied expression site, before the invalid access. */
 export class BoundFailure {}
+
+/** [lld] Attach a runtime type to a static operation, keeping its receiver out of the syntax fragments. The first fragment begins with the member separator. */
+export function runtimeCall(owner: string, parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    design();
+}

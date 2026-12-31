@@ -383,7 +383,11 @@ without an advance switch. The printer consumes native blocks directly.
 
 When a source name hides a runtime type, import the runtime namespace
 as Runtime, or TsonicRuntime when the first name is already visible.
-Use a suffix only on collision with both names.
+Use a suffix only on collision with both names. Carry the owner of a
+runtime call separately from the member syntax until file names and local
+scopes are known. Nested calls preserve separate owner nodes. The printer
+uses the same lookup for these calls, loan projections, machine operations
+and type positions. Only a real ambiguity requires a longer spelling.
 
 Before writing methods, reserve the selected main, library entries,
 callable suppliers and interface implementations with explicit receivers

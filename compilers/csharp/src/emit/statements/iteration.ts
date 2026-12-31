@@ -18,7 +18,7 @@ import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
 import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { type Expression, Syntax, Reference } from "../../tree/expression.js";
+import { type Expression, Syntax, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
@@ -159,14 +159,10 @@ export function traversalElement(
     // Project it from the indexed owner before the next iteration.
     frame.type.address = !union;
     const part = type.listForm === "array" ? "a[(int)i]" : "a.Element(i)";
-    const prefix = union ? "global::Tsonic.Runtime.UnionLoan.From(" : "";
-    const suffix = union ? "))" : ")";
-    return frame.add(
-        new Syntax(
-            [prefix + "global::Tsonic.Runtime.Loan.Index(", ", (uint)", `, static (a, i) => ref ${part}${suffix}`],
-            [collection, index],
-        ),
+    const loan = frame.add(
+        runtimeCall("Loan", [".Index(", ", (uint)", `, static (a, i) => ref ${part})`], [collection, index]),
     );
+    return union ? frame.add(runtimeCall("UnionLoan", [".From(", ")"], [loan])) : loan;
 }
 
 export function traversalSource(

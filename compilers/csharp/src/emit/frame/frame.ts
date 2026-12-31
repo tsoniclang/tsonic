@@ -20,6 +20,7 @@ import {
     CollectionCall,
     placeStep,
     Syntax,
+    runtimeCall,
 } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
 import { internal } from "../../selection/diagnostic.js";
@@ -391,7 +392,7 @@ export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
     frame.type = type;
     frame.type.cell = false;
     frame.requests.runtime.addresses = true;
-    const loan = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [value]));
+    const loan = frame.add(runtimeCall("Loan", [".Of(", ")"], [value]));
     frame.type = outer;
     return loan;
 }

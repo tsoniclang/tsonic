@@ -373,7 +373,8 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     if (!plain && !row.executor.isEmpty()) {
         parameters.push(row.executor + " executor");
     }
-    parameters.push("global::Tsonic.Runtime.Binding target");
+    const binding = symbols.support("Binding");
+    parameters.push(binding + " target");
     let native: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
@@ -392,7 +393,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         const caller = !row.executor.isEmpty() && native.len() !== 0;
         const invoke = `InvokeDelegate${row.id}(${withCaller(symbols.executor.caller, caller, "target" + tail)});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
-        lines.push(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
+        lines.push(`        if (target.Key == ${binding}.DelegateTag) { ${action} }`);
     }
     const single = !plain && row.targets.len() + row.adapters.len() === 1;
     if (!single) {
@@ -406,11 +407,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         const passed = withCaller(symbols.executor.caller, symbols.executor.adapters.contains(id), native.join(", "));
         const call = `N${id}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
-        lines.push(
-            single
-                ? `        ${action}`
-                : `            case global::Tsonic.Runtime.Binding.NativeTag | ${id}U: ${action}`,
-        );
+        lines.push(single ? `        ${action}` : `            case ${binding}.NativeTag | ${id}U: ${action}`);
     }
     for (let i: uint32 = 0; i < row.targets.len(); i += 1) {
         const method = row.targets[i];

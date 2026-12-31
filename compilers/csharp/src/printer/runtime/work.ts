@@ -6,9 +6,9 @@ import { typeName, type Symbols } from "../types.js";
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     const action = environment ? `partial struct E${row.method}` : `readonly struct Unwind${row.authored}`;
-    lines.push(`    internal ${action} : global::Tsonic.Runtime.PendingAction`);
+    lines.push(`    internal ${action} : ${symbols.support("PendingAction")}`);
     lines.push("    {");
-    lines.push("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
+    lines.push(`    public static void Step(ref ${symbols.support("Pending")} pending)`);
     lines.push("    {");
     body(symbols, lines, row);
     lines.push("    }");
@@ -19,11 +19,11 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     if (!row.executor.isEmpty()) {
         lines.push(`        var executor = pending.Caller<${row.executor}>();`);
     }
-    lines.push(`        ref var value = ref pending.Data<${typeName(row.result)}>();`);
+    lines.push(`        ref var value = ref pending.Data<${symbols.spelling(typeName(row.result))}>();`);
     const element = row.element;
     if (element !== null) {
         const action = row.elementBinding
-            ? "global::Tsonic.Runtime.Binding"
+            ? symbols.support("Binding")
             : `CompilerServices.Unwind${symbols.executor.endNames[element]}`;
         lines.push(`        if (value.Count() != 0) Work<${action}>.Push(ref pending, ref value.DetachLast());`);
         lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
@@ -62,7 +62,7 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     lines.push(`        public static void End(${input}ref ${type} value)`);
     lines.push("        {");
     if (row.collecting) {
-        lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");
+        lines.push(`            ${symbols.support("Fault")}? releaseError = null;`);
     }
     control(symbols, lines, row, "            ", null);
     lines.push("            value = default;");

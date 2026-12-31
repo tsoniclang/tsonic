@@ -284,7 +284,7 @@ export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site
     for (const arg of value.arguments) {
         args.push(operand(symbols, row, arg));
     }
-    return machineCall(symbols.executor, value, args, site, kept);
+    return machineCall(symbols, value, args, site, kept);
 }
 
 export function directCode(symbols: Symbols, row: Routine, index: uint32): string {

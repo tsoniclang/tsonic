@@ -19,6 +19,7 @@ import {
     Child,
     placeStep,
     Syntax,
+    runtimeCall,
     FieldAccess,
     Conditional,
 } from "../../tree/expression.js";
@@ -313,7 +314,7 @@ export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
         frame.type.cell = false;
         frame.type.address = true;
         frame.requests.runtime.addresses = true;
-        const descriptor = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [cell]));
+        const descriptor = frame.add(runtimeCall("Loan", [".Of(", ")"], [cell]));
         frame.type = outer;
         return descriptor;
     }
@@ -331,14 +332,9 @@ export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     if (index !== null) {
         const owner = origin.loan ? ".Source, (uint)(" : ", (uint)(";
         return frame.add(
-            new Syntax(
-                ["global::Tsonic.Runtime.Loan.Index(", owner, "), static (place, at) => ref ", ")"],
-                [origin.value, index, part],
-            ),
+            runtimeCall("Loan", [".Index(", owner, "), static (place, at) => ref ", ")"], [origin.value, index, part]),
         );
     }
     const form = origin.loan ? "Field(" : "From(";
-    return frame.add(
-        new Syntax(["global::Tsonic.Runtime.Loan." + form, ", static place => ref ", ")"], [origin.value, part]),
-    );
+    return frame.add(runtimeCall("Loan", ["." + form, ", static place => ref ", ")"], [origin.value, part]));
 }

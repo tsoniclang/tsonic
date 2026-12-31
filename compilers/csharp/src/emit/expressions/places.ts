@@ -30,6 +30,7 @@ import {
     Conditional as NativeConditional,
     Aggregate,
     Syntax,
+    runtimeCall,
     readUnion,
     type Expression,
     Invoke,
@@ -428,8 +429,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
                 ? lent
                 : !home.isEmpty()
                   ? frame.add(new Syntax([home], []))
-                  : (partLoan(frame, initial) ??
-                    frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial])));
+                  : (partLoan(frame, initial) ?? frame.add(runtimeCall("Loan", [".Of(() => ref ", ")"], [initial])));
         retainLocal(frame, index, descriptor);
     } else {
         frame.emit(move(declaration));
@@ -624,7 +624,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         is<CopyValue>(use.access) ||
         (whole === null && !named && (temporary || choice))
     ) {
-        const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
+        const initial = frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;
     }
@@ -685,7 +685,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     }
     // Nothing can write behind this read loan while it lives, so a copy of the value is the same loan.
     const form = fixed ? "Snapshot(" : "Of(() => ref ";
-    const result = frame.add(new Syntax(["global::Tsonic.Runtime.Loan." + form, ")"], [selected]));
+    const result = frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
     frame.type = outer;
     return result;
 }

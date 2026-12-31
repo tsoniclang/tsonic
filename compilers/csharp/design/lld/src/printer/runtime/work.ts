@@ -12,7 +12,7 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     design();
 }
 
-/** [lld] Print pending actions without lexical function ownership. */
+/** [lld] Print pending actions without lexical function ownership. Resolve support types in the declaration file. */
 function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     design();
 }
