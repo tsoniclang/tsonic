@@ -121,6 +121,41 @@ function* programs() {
     yield paths(false);
     yield paths(true);
     yield {
+        name: "a return from try or catch crosses one shared finalizer before fallible cleanup",
+        boundary: true,
+        source: `${prelude}
+function read(n: int32): int32 {
+    record(1);
+    if (n === 0) throw new Error("read");
+    return n;
+}
+function choose(n: int32): int32 {
+    try { return read(n); }
+    catch { return 7; }
+    finally { record(2); }
+}
+function work(n: int32, fail: boolean): int32 {
+    try {
+        record(3);
+        return choose(n);
+    } finally {
+        record(4);
+        if (fail) throw new Error("cleanup");
+    }
+}
+export function run(n: int32, fail: int32): int32[] {
+    try { record(work(n, fail !== 0)); }
+    catch (e) { record(e.message === "cleanup" ? 9 : 0); }
+    return notes();
+}`,
+        calls: [
+            { call: "run", with: [5, 0], gives: [3, 1, 2, 4, 5] },
+            { call: "run", with: [0, 0], gives: [3, 1, 2, 4, 7] },
+            { call: "run", with: [5, 1], gives: [3, 1, 2, 4, 9] },
+            { call: "run", with: [0, 1], gives: [3, 1, 2, 4, 9] },
+        ],
+    };
+    yield {
         name: "local jumps and function return during cleanup",
         boundary: true,
         source: `${prelude}

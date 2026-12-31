@@ -63,12 +63,11 @@ function* items(): Sequence<int32> {
 test("an error in task cleanup reaches the closer unless caught locally", () => {
     const task = `
 async function tick(): Task<void> {}
-async function pending(): Task<void> {
+export async function pending(): Task<void> {
     try { await tick(); } finally { try { throw new Error("end"); } catch (e) { throw move(e); } }
-}
-export function run(): void { const task = pending(); }`;
-    assert.equal(observed(task), "fails");
-    assert.equal(observed(task.replace("catch (e) { throw move(e); }", "catch {}")), "quiet");
+}`;
+    assert.equal(observed(task, api.cleanupThrows), "rethrown");
+    assert.equal(observed(task.replace("catch (e) { throw move(e); }", "catch {}"), api.cleanupThrows), "caught");
 });
 
 test("sharing the inner finalizer emits one unconditional end per local value and exit", () => {

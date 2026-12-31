@@ -543,10 +543,14 @@ test("finally cannot offer or delegate items, regardless of reachability or susp
             refusedStatement(`export ${signature} { ${body} }`, "yield 7;", "FINALLY02", message);
         }
     }
-    refusedStatement(
-        "export function* f(): Sequence<int32> { try {} finally { yield* f(); } }",
-        "yield* f();",
-        "FINALLY02",
-        message,
-    );
+    for (const signature of ["function* f(): Sequence<int32>", "async function* f(): AsyncSequence<int32>"]) {
+        for (const prefix of ["", "if (false) "]) {
+            refusedStatement(
+                `export ${signature} { try {} finally { ${prefix}yield* f(); } }`,
+                "yield* f();",
+                "FINALLY02",
+                message,
+            );
+        }
+    }
 });
