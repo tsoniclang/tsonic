@@ -56,7 +56,7 @@ function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Bi
     design();
 }
 
-/** [lld] Leave an unsaved read, copy or immediate reborrow in the call only when no preceding deferred operand needs the same native base. Require a selected place for a changing reborrow. A non-lazy static is always separate from a changing place. Retain computed inputs and selected conversions, separations and loan backing at their preparation point. */
+/** [lld] Leave an unsaved read, copy or immediate reborrow in the call only when no preceding deferred operand needs the same native base. A MoveValue sent to a read input is eligible only as an address already formed with Use.sourceUnchanged. Keep the same independent base test. Require a selected place for a changing reborrow. A non-lazy static is always separate from a changing place. Retain computed inputs and selected conversions, separations and loan backing at their preparation point. */
 export function directInput(
     frame: Frame,
     call: Call<Use, Invocation>,

@@ -765,6 +765,9 @@ the call, as a value or the selected reference. Follow the order of the
 callee, receiver and inputs. A deferred mutable borrow can conflict with a
 later read of that same native place. A literal with no retained loan and
 a direct read of a separate local or its fields need no extra binding.
+This includes the address of a final read when shared proves the source
+unchanged. Apply the same place and overlap test to that address. The
+last use alone does not authorize a loan.
 A direct immediate reborrow of a different local stays in its argument.
 Keep the reborrow itself when the input is a changing reference, so that
 the caller can still use it after the call. Do not defer a simultaneous
