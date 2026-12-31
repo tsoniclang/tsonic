@@ -126,6 +126,12 @@ export function receiverReplacement(api) {
     const box = selection(api, { library: true, source: generic }, "f");
     assert.deepEqual(installationMarks(api, api.textMethod(box, "constructor", null)), [[false], [true]]);
 
+    for (const incoming of ["started(pending(false))", "b ? started(pending(false)) : started(pending(true))"]) {
+        checkPendingReplacement(api, incoming);
+    }
+}
+
+function checkPendingReplacement(api, incoming) {
     const source = `import { started } from "./boundary";
         function* pending(fail: owned<boolean>): Sequence<int32> {
             try { yield 1; } finally { if (fail) { throw new Error("old"); } }
@@ -135,7 +141,7 @@ export function receiverReplacement(api) {
             constructor(b: boolean) {
                 this.n = 0;
                 if (b) { this.d = started(pending(b)); }
-                this.d = started(pending(false));
+                this.d = ${incoming};
             }
         }
         export function f(b: boolean): A { return new A(b); }

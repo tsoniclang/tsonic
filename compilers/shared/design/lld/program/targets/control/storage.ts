@@ -87,6 +87,14 @@ export function endedSlot(code: Verified, id: ActionId): SlotId | null {
 }
 
 /** [lld]
+ * Require only direct field selections from first to the end of the checked
+ * path. A module constant starts at zero. An arm proof starts after the arm.
+ */
+export function plainFields(code: Verified, place: PlaceId, first: uint32): boolean {
+    design();
+}
+
+/** [lld]
  * Index each unique temporary loan of an implicit copy at its sole read call.
  * Record the one-based operation only after proving stability and no retention.
  * Share this interval with transfer selection and publication. It grants no move.
@@ -178,7 +186,8 @@ export function directRights(code: Verified, maker: OperationId, use: Use, right
  * actual use. Apply the same test to early reads, handoffs and updates.
  * Keep a snapshot across a block boundary or suspension. Ignore unreachable
  * work. Infallible copies and borrows that preserve the observation may
- * intervene. Never delay an observation across an effect, failure or end.
+ * intervene. Unpin ends only a verifier reservation and emits no work.
+ * Never delay an observation across an effect, failure or value end.
  *
  * Distinguish delaying a read from evaluating a child in its original
  * position. A strict later sibling in the same evaluation does not delay
@@ -188,6 +197,10 @@ export function directRights(code: Verified, maker: OperationId, use: Use, right
  * Apply beforeSavedOperand in that case for early reads and handoffs alike.
  * Do not apply the strict sibling exemption to work outside those siblings,
  * a repeated or conditional use, or a value needed on a sibling's exit.
+ * A later sibling may itself choose between arms. For an implicit copy
+ * observed by a comparison or text join, require stableRead across every
+ * reached arm before omitting the early snapshot. The earlier operand
+ * itself must still be unconditional. A changing arm keeps the snapshot.
  * A single direct use does not guarantee a stable place. For a copy
  * crossing work by later siblings, require stableRead through the
  * consumer. Otherwise supply Use.save at the original observation.

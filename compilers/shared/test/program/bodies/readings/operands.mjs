@@ -26,7 +26,31 @@ function result(api, body) {
     return api.textExpression(body, returned.expression).kind;
 }
 
+function choiceAfterRead(api) {
+    for (const [operator, form] of [
+        ["===", "Compare"],
+        ["+", "Interpolate"],
+    ]) {
+        for (const change of [false, true]) {
+            const right = change ? "replace(x)" : '"a"';
+            const source = `
+                type Info = { name: string };
+                function replace(x: mut<Info>): string { x.name = "new"; return x.name; }
+                export function run(x: ${change ? "mut<Info>" : "Info"}, flag: boolean): ${operator === "+" ? "string" : "boolean"} {
+                    return x.name ${operator} (flag ? ${right} : "b");
+                }
+            `;
+            const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+            const expression = body.rows.expressions.find(row => api.variantExpression(row.kind) === form).kind.value;
+            const operand = form === "Compare" ? expression.left : expression.parts[0];
+            assert.equal(api.variantAccess(operand.access), change ? "CopyValue" : "Lend", source);
+            assert.equal(operand.save !== null, change, source);
+        }
+    }
+}
+
 export function directOperands(api) {
+    choiceAfterRead(api);
     const source = `
         class Box {
             n: int32;
@@ -43,6 +67,43 @@ export function directOperands(api) {
     const selected = selection(api, { library: true, source }, "run");
     immediateStore(api, api.textBody(selected, "run", null), 1);
     immediateStore(api, api.textMethod(selected, "constructor", null), 0);
+    const fields = `
+        function increase(i: int32): int32 { return i + 1; }
+        class Counter {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            update(this: mut<Counter>, i: int32, b: boolean): void {
+                this.n = i + 1;
+                this.n = increase(i);
+                this.n = b ? i : 0;
+            }
+        }
+        export function write(counter: mut<Counter>, i: int32, b: boolean): void {
+            counter.n = increase(i);
+            counter.update(i, b);
+        }
+    `;
+    const counters = selection(api, { library: true, source: fields }, "write");
+    immediateStore(api, api.textBody(counters, "write", null), 0);
+    const update = api.textMethod(counters, "update", null);
+    for (let i = 0; i < 3; i++) {
+        immediateStore(api, update, i);
+    }
+    const choices = `
+        export function choose(a: boolean, b: boolean, c: boolean, value: boolean | null): boolean {
+            let saved = a;
+            saved = saved || b;
+            saved = saved && (b || c);
+            saved = a ? b : c;
+            saved = value ?? c;
+            return saved;
+        }
+    `;
+    const program = selection(api, { library: true, source: choices }, "choose");
+    const choose = api.textBody(program, "choose", null);
+    for (let i = 1; i <= 4; i++) {
+        immediateStore(api, choose, i);
+    }
     const body = api.textMethod(selected, "sum", null);
     const sum = result(api, body);
     assert.equal(api.variantExpression(sum), "Scalar");

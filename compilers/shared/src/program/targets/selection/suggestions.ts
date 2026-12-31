@@ -40,7 +40,7 @@ import { ClassType, InterfaceType, type TypeId } from "../../../types/rows/type-
 import type { Child, Pause, OpenQuotation, OpenScalar } from "../../../core/bodies/links.js";
 import { BindingRef, ExpressionRef, StatementRef, type Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { SlotTarget, type Target } from "../../../core/operations/call.js";
+import { Call as Invoke, SlotTarget, type Target } from "../../../core/operations/call.js";
 import { ListAction, listLen, MachineTarget, SliceAction, ErrorAction } from "../../../core/operations/machine.js";
 import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { InputSlot, CaptureSlot, isLoop, isResult, type Slot, type SlotId } from "../../../core/storage/slot.js";
@@ -830,7 +830,20 @@ export class BodyNames {
                 }
             } else {
                 const row = rowAt(tree.expressions, node.position);
-                if (is<Call<Child, Target>>(row.kind) && is<Borrow>(code.body.row(source).operation)) {
+                const maker = code.body.row(source).operation;
+                if (is<Invoke>(maker) && is<MachineTarget>(maker.target)) {
+                    const op = maker.target.operation;
+                    if (
+                        is<ListAction>(op) &&
+                        listLen.same(op.action) &&
+                        (is<Projection<Child>>(row.kind) ||
+                            (is<Call<Child, Target>>(row.kind) &&
+                                tree.link(source).point.phase < row.kind.invoke.phase))
+                    ) {
+                        return Suggestion.result(null, "count", "length", "size");
+                    }
+                }
+                if (is<Call<Child, Target>>(row.kind) && is<Borrow>(maker)) {
                     const receiver = row.kind.receiver;
                     if (receiver !== null && suppliedBy(code, points, receiver, slot)) {
                         const subject = this.expression(points, receiver.expression);
