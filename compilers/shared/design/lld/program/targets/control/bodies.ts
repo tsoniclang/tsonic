@@ -406,8 +406,20 @@ export class Submissions {
     }
 }
 
+/** [lld] The controlling test and its outcome as written, in this selected body. */
+export class Narrowing implements ImplicitlyCopyable {
+    readonly decision: Point;
+    readonly taken: boolean;
+
+    constructor(decision: Point, taken: boolean) {
+        design();
+    }
+}
+
 /** [lld] The source and selected result before attaching executable children. */
 export class ExpressionSite {
+    /** [lld] Filled before sealing a reachable arm projection. */
+    narrowing: Narrowing | null;
     /** [lld] Supply Expression.site including the original module and range. */
     readonly site: SourceSite;
     /** [lld] Supply Expression.type after closing its arguments. */
@@ -432,6 +444,8 @@ export class ExpressionSite {
 
 /** [lld] One selected evaluation with its result and owned phases. */
 export class Expression {
+    /** [lld] Only a selected arm projection can reuse the tested payload. This does not change its access. */
+    readonly narrowing: Narrowing | null;
     /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
     readonly suggestion: string;
     /** [lld] Start numbering only when names actually conflict. */
