@@ -123,6 +123,8 @@ export const kindVariable = new Kind(new Builtin(15));
 export const kindApplication = new Kind(new Builtin(16));
 export const kindCondition = new Kind(new Builtin(17));
 export const kindBoundEntry = new Kind(new Builtin(18));
+export const kindRefined = new Kind(new Builtin(19));
+export const kindBaseProjection = new Kind(new Builtin(20));
 
 export function numeric(kind: Kind): NumericDomain | null {
     return kind.domain();
@@ -192,6 +194,12 @@ export function labelOf(kind: Kind): TypeKind {
     }
     if (kind.same(kindBoundEntry)) {
         return "BoundEntry";
+    }
+    if (kind.same(kindRefined)) {
+        return "Refined";
+    }
+    if (kind.same(kindBaseProjection)) {
+        return "BaseProjection";
     }
     throw new Error("Expected a type");
 }

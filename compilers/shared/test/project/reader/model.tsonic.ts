@@ -2,6 +2,7 @@ export {
     TypeReference,
     type TypeAst,
     BasicType,
+    RefinedType,
     ListType,
     ArrayType,
     UnionType,

@@ -689,6 +689,29 @@ export class SignatureFormation {
             }
             const slot = types.variable(formal).position;
             const domain = types.bounds.domain(id, slot);
+            for (let i: uint32 = 0; i < boundCount(syntax, binder); i += 1) {
+                const bound = boundAt(syntax, binder, i);
+                const end = syntax.subtreeEnd(bound);
+                for (let pos = bound.position; pos < end; ) {
+                    const atom = conjunct(syntax, pos);
+                    pos = syntax.subtreeEnd(atom);
+                    const role = bindings.coreType(headOf(syntax, atom));
+                    if (role === null || !role.isWhere()) {
+                        continue;
+                    }
+                    for (let j: uint32 = 2; j < syntax.childCount(atom); j += 1) {
+                        const input = syntax.child(atom, j);
+                        if (!bindings.pointed(input) || !bindings.isAst(bindings.value(input))) {
+                            continue;
+                        }
+                        const range = new WrittenRange(input.position, syntax.subtreeEnd(input), self, null, null);
+                        let reader = this.reader();
+                        if (!reader.resolveRange(bindings, types, range, reports)) {
+                            return false;
+                        }
+                    }
+                }
+            }
             if (is<ConstructorInput>(domain)) {
                 const bound = boundAt(syntax, binder, 0);
                 if (!is<ConditionInput>(domain.result) && syntax.childCount(bound) === 3) {

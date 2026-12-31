@@ -1,6 +1,6 @@
 import { type StaticAtom, staticTrueArgument, staticFalseArgument } from "../../syntax/tokens/leaves.js";
 import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.js";
-import { TypeBinder, ConstantValue } from "../../names/declarations/symbol.js";
+import { Family, TypeBinder, ConstantValue } from "../../names/declarations/symbol.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
@@ -43,6 +43,7 @@ import {
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindString, kindBoolean, kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import type { CallableHeader } from "../../signatures/types/publication.js";
 import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
@@ -358,6 +359,18 @@ class Spine {
         const known = this.calls.typed(node);
         if (known !== null) {
             this.calls.stack.results.append(known);
+        } else if (context.asked && context.bindings.checkInput(node) && context.bindings.pointed(node)) {
+            const family = context.bindings.value(node);
+            const subject = context.headers.typeAt(node);
+            const header = is<Family>(family) ? context.headers.at(family.first) : null;
+            if (subject === null || !is<CallableHeader>(header)) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+                return;
+            }
+            // The input has TypeAst at the call. Its term identifies the subject.
+            const result = context.headers.types().resultType(header.signature);
+            this.calls.stack.results.append(rows.expression(node, result, new StaticRead(subject, node)));
         } else if (context.asked && context.bindings.checkInput(node) && !is<TypeApplication>(data)) {
             const source = context.bindings.sourceType(node);
             const constant = context.bindings.inputSource(node);

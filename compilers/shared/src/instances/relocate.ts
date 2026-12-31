@@ -395,7 +395,7 @@ export class Relocation {
                 throw new Error("Unresolved static operand");
             }
             const value = types.staticValue(term);
-            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
+            return is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);

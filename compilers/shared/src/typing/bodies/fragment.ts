@@ -8,7 +8,7 @@ import { IdList } from "../../base/identity/list.js";
 import { issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
+import { Family, BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { staticKind, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -297,11 +297,34 @@ function checkedCall(
         const operand = context.headers.types().argument(shape.operands, i);
         const value = context.headers.types().calculations.answer(operand) ?? operand;
         const type = context.headers.types().staticDomain(value);
-        if (type === null || !is<StaticValue>(context.headers.types().at(value).shape)) {
-            return null;
-        }
         const site = syntax.child(node, i + 2);
-        inputs.append(rows.expression(site, type, context.headers.types().staticValue(value)));
+        if (type === null) {
+            const family = context.bindings.pointed(site) ? context.bindings.value(site) : null;
+            if (!is<Family>(family) || !context.bindings.isAst(family)) {
+                return null;
+            }
+            const signature = context.headers.at(family.first);
+            if (!is<CallableHeader>(signature)) {
+                return null;
+            }
+            let subjects = new IdList<TypeRow>();
+            subjects.append(value);
+            const query = context.headers.editTypes().environment(family.first, subjects, null);
+            const completed = new Specialization(null, query, null).signature(
+                context.bindings, context.headers, signature, syntax.span(site), reports,
+            );
+            if (completed === null) {
+                return null;
+            }
+            const operation = new Selected(family.first, null, query.actuals, completed, null);
+            const description = rows.call(operation, null, new IdList<TypedExpression>(), null, false);
+            inputs.append(rows.expression(site, context.headers.types().resultType(completed.signature), description));
+        } else {
+            if (!is<StaticValue>(context.headers.types().at(value).shape)) {
+                return null;
+            }
+            inputs.append(rows.expression(site, type, context.headers.types().staticValue(value)));
+        }
     }
     const target = new Selected(operation.target, operation.self, operation.actuals, applied, null);
     const call = rows.call(target, null, inputs, null, false);

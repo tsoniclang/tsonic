@@ -22,6 +22,7 @@ import {
     kindList,
     kindNominal,
     kindRecord,
+    kindRefined,
     kindString,
     kindUnion,
     numeric,
@@ -405,6 +406,11 @@ function shown(
     }
     if (kind.same(kindList) || kind.same(kindArray)) {
         return sequence(machine, source, account, result, subject);
+    }
+    if (kind.same(kindRefined)) {
+        const refined = arm(machine, source, account, result, "RefinedType");
+        const base = source.types().representation(subject);
+        return refined !== null && refined.reference(machine, source, account, "base", base) ? move(refined) : null;
     }
     const node = arm(machine, source, account, result, "BasicType");
     return node !== null && node.text(machine, source, account, "name", basicName(kind)) ? move(node) : null;

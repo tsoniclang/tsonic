@@ -69,6 +69,7 @@ import { VisibleNames, ungroup, variableName, type Resolution } from "../modules
 import { modeName, takesQuotes } from "../bindings/quoted.js";
 import {
     BinderValue,
+    TypeBinder,
     ClassValue,
     ConstantValue,
     DeclaredType,
@@ -101,6 +102,7 @@ export class Resolver {
     private scopes: TypeScopes;
     private arrows: NodeList;
     private deferred: List<DeferredName>;
+    private checkInputs: NodeList;
     private next: uint32;
     private pendingArrow: NodeId | null;
     private inlineCall: NodeId | null;
@@ -120,6 +122,7 @@ export class Resolver {
         this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
         this.deferred = createList<DeferredName>();
+        this.checkInputs = new IdList<Node>();
         this.next = 0;
         this.pendingArrow = null;
         this.inlineCall = null;
@@ -285,6 +288,7 @@ export class Resolver {
                         this.names.rows.inputs.markHole(argument);
                     } else {
                         this.candidate(owner, argument, null);
+                        this.checkInputs.append(argument);
                     }
                 }
                 return true;
@@ -836,6 +840,23 @@ export class Resolver {
         // An import or re-export can carry ast without requesting its graph.
         // Only a use supplies a home for the embedded signatures.
         if (!this.nodes(0, end) || this.names.rows.missingGraph) {
+            return false;
+        }
+        // All binder domains are now visible, even those written after the check.
+        for (let i: uint32 = 0; i < this.checkInputs.count(); i += 1) {
+            const argument = this.checkInputs.at(i);
+            const syntax = this.names.syntax;
+            const form = syntax.production(argument);
+            const head = is<TypeApplication>(form) ? form.head.of(argument) : argument;
+            const type = this.names.rows.inputs.types.at(head);
+            if (is<TypeBinder>(type) && this.names.rows.inputs.staticBound(syntax, type.declaration.site) !== null) {
+                continue;
+            }
+            if (type !== null && this.names.rows.inputs.source(syntax, argument) === null) {
+                this.names.description(argument);
+            }
+        }
+        if (this.names.rows.missingGraph) {
             return false;
         }
         const place = this.names.rows.language;

@@ -206,7 +206,7 @@ class Storing {
             return true;
         }
         if (is<TextValue>(value)) {
-            this.done.append(rows.addConstant(new TextConstant(value.text)));
+            this.done.append(rows.addConstant(new TextConstant(visit.type, value.text)));
             return true;
         }
         return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);

@@ -203,10 +203,10 @@ export function constantGraph(change: string): boolean {
         if (change === "cycle") {
             rows.constants.add(new AggregateConstant(type, rows.pool.single(first)));
         } else {
-            rows.constants.add(new TextConstant("leaf"));
+            rows.constants.add(new TextConstant(type, "leaf"));
         }
     } else {
-        rows.constants.add(new TextConstant("leaf"));
+        rows.constants.add(new TextConstant(type, "leaf"));
         if (change === "dag" || change === "deep" || change === "bad child") {
             let children = new IdList<Constant>();
             children.append(first);

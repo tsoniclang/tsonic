@@ -33,6 +33,7 @@ function mentions(files: List<ParsedFile>, names: List<string>): boolean {
 export function needsAst(files: List<ParsedFile>): boolean {
     let names = createList<string>();
     appendRow(names, codeName);
+    appendRow(names, "where");
     appendRow(names, astName);
     return mentions(files, names);
 }

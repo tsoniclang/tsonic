@@ -22,7 +22,6 @@ import {
     kindUnion,
     kindAbsence,
     kindSlice,
-    kindString,
     kindVoid,
     fallibleEnd,
     hasSeparateElements,
@@ -487,7 +486,7 @@ export class TypeContents {
     }
 }
 
-// A union constant stores one component. Text constants have no stored type id.
+// A union constant stores one component with the semantic type of its active arm.
 export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
     const types: borrow<Types> = program.types;
     const wrapped = program.value(value);
@@ -504,8 +503,7 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
     const count: uint32 = union ? types.alternativeCount(type) : 1;
     for (let i: uint32 = 0; i < count; i += 1) {
         const arm = union ? types.alternative(type, i) : type;
-        const matches = stored === null ? types.kind(arm).same(kindString) : arm.same(stored);
-        if (!matches) {
+        if (!arm.same(stored)) {
             continue;
         }
         if (found !== null) {

@@ -242,7 +242,7 @@ class Schema {
     }
 
     data(this: mut<Schema>, result: TypeId): boolean {
-        if (!this.types.kind(result).same(kindUnion) || this.types.alternativeCount(result) !== 7) {
+        if (!this.types.kind(result).same(kindUnion) || this.types.alternativeCount(result) !== 8) {
             return false;
         }
         const reference = this.reference;
@@ -251,6 +251,7 @@ class Schema {
             return false;
         }
         const basic = this.arm(result, "BasicType");
+        const refined = this.arm(result, "RefinedType");
         const list = this.arm(result, "ListType");
         const array = this.arm(result, "ArrayType");
         const union = this.arm(result, "UnionType");
@@ -259,6 +260,7 @@ class Schema {
         const later = this.arm(result, "LaterType");
         if (
             basic === null ||
+            refined === null ||
             list === null ||
             array === null ||
             union === null ||
@@ -271,6 +273,8 @@ class Schema {
         return (
             this.node(basic, "BasicType", 1, "") &&
             this.matches(basic, "name", this.types.existingPrimitive(kindString)) &&
+            this.node(refined, "RefinedType", 1, "") &&
+            this.matches(refined, "base", reference) &&
             this.node(list, "ListType", 1, "") &&
             this.matches(list, "element", reference) &&
             this.node(array, "ArrayType", 2, "") &&

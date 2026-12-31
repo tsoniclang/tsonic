@@ -11,7 +11,7 @@ import {
 } from "../../../src/core/storage/constant.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { ModuleConstant } from "../../../src/program/rows/boundary.js";
-import { Kind, kindAbsence, kindBoolean } from "../../../src/types/domains/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindString } from "../../../src/types/domains/domains.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { Scalar } from "../../../src/types/domains/value.js";
 import type { mut, uint32 } from "../../../src/platform/core.js";
@@ -30,7 +30,7 @@ export function truthValue(builder: mut<Builder>, value: boolean): uint32 {
     return builder.rows.constants.add(new ScalarConstant(type, Scalar.logical(value))).position;
 }
 export function textValue(builder: mut<Builder>, value: string): uint32 {
-    return builder.rows.constants.add(new TextConstant(value)).position;
+    return builder.rows.constants.add(new TextConstant(builder.types.primitive(kindString), value)).position;
 }
 export function absentValue(builder: mut<Builder>): uint32 {
     const type = builder.types.primitive(kindAbsence);

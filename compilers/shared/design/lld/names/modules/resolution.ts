@@ -123,6 +123,11 @@ export class VisibleNames {
         design();
     }
 
+    /** [lld] Give a description operand the same visible graph and ast family as an explicit call. */
+    description(this: mut<VisibleNames>, site: NodeId): void {
+        design();
+    }
+
     asks(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, value: CoreDeclaration): void {
         design();
     }

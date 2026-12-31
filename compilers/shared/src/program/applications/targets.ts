@@ -52,7 +52,7 @@ export class ResolvedTargets implements Targets {
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) {
             const value = this.headers.types().staticValue(term);
-            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
+            return is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
         }
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }

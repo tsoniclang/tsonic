@@ -14,6 +14,7 @@ import {
     kindNominal,
     kindRecord,
     kindString,
+    kindRefined,
     kindUnion,
     kindVoid,
 } from "../domains/domains.js";
@@ -123,6 +124,9 @@ function direct(types: Types, type: TypeId, right: StorageRight): boolean {
         return is<CopyRequirement>(right)
             ? grantsTransfer(types.nominalCapability(type), right.grant)
             : types.bounds.plainClass(types.nominalOwner(type));
+    }
+    if (kind.same(kindRefined)) {
+        return is<CopyRequirement>(right);
     }
     if (kind.numeric()) {
         return true;

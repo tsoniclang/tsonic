@@ -1,3 +1,4 @@
+import { astName } from "../declarations/language.js";
 import { Id } from "../../base/identity/id.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { localConst, unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
@@ -330,20 +331,25 @@ export class VisibleNames {
     }
 
     // Notes that the declaration needs an answer while the compiler runs.
+    /** [lld] Give a description operand the same visible graph and ast family as an explicit call. */
+    description(this: mut<VisibleNames>, site: NodeId): void {
+        this.quote(site);
+        const file = this.syntax.language();
+        const name = file === null ? null : this.syntax.file(file).findName(astName);
+        const family = name === null ? null : this.declared.heads.value(name, true);
+        if (!is<Family>(family)) {
+            throw new Error("Missing ast signatures");
+        }
+        this.rows.behind(site, family);
+    }
+
     asks(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, value: CoreDeclaration): void {
         // The computed-text check reports forbidden requests at the written name.
         if (this.syntax.computed(site)) {
             return;
         }
         if (value.isQuotedAccess()) {
-            this.quote(site);
-            const file = this.syntax.language();
-            const name = file === null ? null : this.syntax.file(file).findName(value.name);
-            const family = name === null ? null : this.declared.heads.value(name, true);
-            if (!is<Family>(family)) {
-                throw new Error("Missing ast signatures");
-            }
-            this.rows.values.exchange(site, family);
+            this.description(site);
             return;
         }
         if (!value.isComptimeOperation() && !value.isCodeOperation()) {
