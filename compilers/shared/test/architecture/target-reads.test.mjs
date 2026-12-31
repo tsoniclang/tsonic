@@ -15,10 +15,8 @@ function check(text, dependencies = []) {
 
 test("the bootstrap includes every shared source that a target may import", () => {
     const roots = new Set(sources);
-    assert.deepEqual(
-        targetSources().filter(path => !roots.has(path)),
-        [],
-    );
+    const missing = targetSources().filter(path => !roots.has(path));
+    assert.deepEqual(missing, []);
 });
 
 test("writers can split a definition family without reading its proof rows", () => {
@@ -65,11 +63,12 @@ test("writers can read the rename flag and style the selected local spelling", (
 test("writers can number collisions without importing the producer of suggestions", () => {
     check('import { numberedName } from "@base/text/digits";');
     const read = `
-        import type { Suggestion } from "@program/targets/selection/suggestions";
-        function read(name: Suggestion) {
+        import { type Suggestion, type ValueRole, indexRole, armNames, fieldNames, elementNames } from "@program/targets/selection/suggestions";
+        function read(name: Suggestion, role: ValueRole) { role.names(name); indexRole.names(name);
             if (name.count() !== 0) return name.authored(0) ?? name.words(0);
         }`;
     check(read);
+    assert.throws(() => check(read.replace("role.names(name)", "role.word")), /unlisted member/);
     assert.throws(() => check(read.replace("name.count()", "name.firstSuffix")), /unlisted member/);
     assert.throws(() => check('import { bindingName } from "@program/targets/selection/suggestions";'), /unlisted/);
 });

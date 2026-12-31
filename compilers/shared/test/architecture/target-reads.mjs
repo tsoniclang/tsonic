@@ -259,7 +259,13 @@ allow(
 allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");
 allow("program/loans/place", "LentField");
 allow("program/targets/selection/counting", "CountedLoop");
-allow("program/targets/selection/suggestions", "Suggestion");
+allow(
+    "program/targets/selection/suggestions",
+    `Suggestion ValueRole armNames fieldNames elementNames
+    valueRole resultRole argumentRole receiverRole savedReceiverRole captureRole capturedReceiverRole
+    environmentRole callbackRole groupRole indexRole sequenceRole conditionRole branchRole previousRole
+    nextRole fieldRole errorRole liveRole`,
+);
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/dispatch", "Dispatch CallableLink");
 allow("program/targets/supply", "Supply");
@@ -314,6 +320,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["ValueRole", words("names")],
     ["Suggestion", words("count authored words")],
     ["NativeSlots", words("explicitReceiver")],
     ["Driver", words("start install frame report executor host claim")],
