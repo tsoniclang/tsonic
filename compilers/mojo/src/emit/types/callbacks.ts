@@ -8,7 +8,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { copyNever, type Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Evaluate, type Statement, Variable } from "../../tree/statement.js";
-import { conventionRead, MethodType, SignatureInput } from "../../tree/type.js";
+import { conventionPlace, conventionRead, MethodType, Parameter, SignatureInput } from "../../tree/type.js";
 import { applied } from "../adapters/apply.js";
 import { type ExpressionId, invoke, load, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -23,7 +23,7 @@ export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean
     return link.layout.valueLooped(type) || (owned && link.layout.releaseLooped(type));
 }
 
-// The public record and its uses take the exact signature of each dispatch method.
+// A stored function has a concrete signature. A ref parameter would leave its origin generic.
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
     const nothing = link.plain(intrinsicNoneType);
     const pointer = pointerTo(link, nothing, false);
@@ -36,7 +36,24 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
     for (let i: uint32 = 0; i < methods.count(); i += 1) {
         const row = link.tree.methods.at(methods.at(i));
         const name = row.name;
-        const signature = new MethodType(receiver, row.routine.parameters, row.routine.outcome, true);
+        const inputs = row.routine.parameters;
+        const outcome = row.routine.outcome;
+        let parameters = new IdList<Parameter>();
+        for (let j: uint32 = 0; j < inputs.count; j += 1) {
+            const id = link.tree.parameters.item(inputs, j);
+            const input = link.tree.parameters.at(id);
+            if (input.convention.same(conventionPlace)) {
+                const binding = input.binding;
+                const type = input.type;
+                const address = pointerTo(link, type, false);
+                const parameter = new Parameter(conventionRead, binding, address);
+                parameters.append(link.tree.parameters.add(parameter));
+            } else {
+                parameters.append(id);
+            }
+        }
+        const argumentsOfEntry = link.tree.parameters.run(parameters);
+        const signature = new MethodType(receiver, argumentsOfEntry, outcome, true);
         const form = link.plain(signature);
         fields.append(link.tree.fields.add(new StructField(name, form)));
     }

@@ -1,6 +1,40 @@
 {
   "rules": [
     {
+      "rule": "Each successful initializer is released once when the last list element fails",
+      "cases": [
+        {
+          "name": "last-element-fails",
+          "boundary": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void { note(this.n); }",
+            "}",
+            "function item(n: int32, fail: boolean): Mark {",
+            "    if (fail) { note(3); throw new Error(\"last\"); }",
+            "    return new Mark(n);",
+            "}",
+            "export function run(stop: boolean): int32[] {",
+            "    try {",
+            "        const items: Mark[] = [item(1, false), item(2, false), item(3, stop)];",
+            "        if (items.len() === 3) note(5);",
+            "    } catch (e) { if (e.message === \"last\") note(4); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": [3, 2, 1, 4] },
+            { "call": "run", "with": [false], "gives": [5, 3, 2, 1] }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "Cleanup visits each owner in order and resumes a suspended release after a nested failure",
       "cases": [
         {

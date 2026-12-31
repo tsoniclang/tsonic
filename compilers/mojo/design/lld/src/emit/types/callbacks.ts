@@ -14,6 +14,7 @@ export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean
     design();
 }
 
+/** [lld] Instantiate the native record with closed thin signatures. Replace a dispatch ref input by its immutable pointer type. Preserve all other parameters and the outcome. */
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
     design();
 }
