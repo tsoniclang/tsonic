@@ -4,6 +4,7 @@
  * Excludes: Choosing the public platform facade
  */
 
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Input } from "../../../core/storage/signature.js";
 import type { ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
@@ -208,5 +209,10 @@ export class Facts {
 
 /** [lld] Resolve each application or library entry once in request order, rejecting ambiguity and repeats. */
 export function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
+    design();
+}
+
+/** [lld] Return one mark per loan node, one for the outside node, each entry input and every field provided by outside code. */
+export function loanBoundaries(program: Program, selected: Facts): Uint32Vector {
     design();
 }

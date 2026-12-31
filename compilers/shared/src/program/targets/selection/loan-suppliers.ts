@@ -1,17 +1,15 @@
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import type { Body, BodyRows } from "../../../core/bodies/body.js";
-import type { LoanNodes } from "../../loans/nodes.js";
+import type { BodyRows } from "../../../core/bodies/body.js";
 import type { LentField, LoanFlow } from "../../loans/flow.js";
-import type { InstanceKey, ModuleConstantId } from "../../../core/storage/key.js";
+import type { ModuleConstantId } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import type { TypeRow } from "../../../types/rows/type-rows.js";
 import type { LoanEdge } from "../../loans/table.js";
 import type { Program } from "../../rows/program.js";
-import type { Facts } from "./facts.js";
+import { type Facts, loanBoundaries } from "./facts.js";
 
 export class LentSlot implements ImplicitlyCopyable {
     readonly body: uint32;
@@ -35,35 +33,6 @@ export class FieldSuppliers {
         this.projected = false;
         this.unresolved = false;
     }
-}
-
-// A node can have both callers in the program and callers that supply an unknown loan.
-export function loanBoundaries(program: Program, selected: Facts): Uint32Vector {
-    const nodes: borrow<LoanNodes> = selected.loans.nodes;
-    let result = zeros(nodes.count());
-    result.replace(nodes.outside, 1);
-    for (let i: uint32 = 0; i < selected.bodies.instances; i += 1) {
-        if (!selected.index.entry(new Id<InstanceKey>(i))) {
-            continue;
-        }
-        const body: borrow<Body> = selected.bodies.code(program, i).body;
-        for (let j: uint32 = 0; j < body.inputs.count; j += 1) {
-            result.replace(nodes.slot(i, body.at(body.inputs, j)), 1);
-        }
-    }
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (program.types.open(type) || !selected.outside.gives(type)) {
-            continue;
-        }
-        const fields = program.fieldsOf(type);
-        if (fields !== null) {
-            for (let j: uint32 = 0; j < fields.count; j += 1) {
-                result.replace(nodes.field(program.at(fields, j)), 1);
-            }
-        }
-    }
-    return move(result);
 }
 
 // The path following the last dereference is empty for an exact reborrow.

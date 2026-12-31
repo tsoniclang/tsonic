@@ -3,7 +3,6 @@
  * Use the selected loan graph. A target owns the physical representation.
  */
 import { design } from "../../../design.js";
-import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { ModuleConstantId } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
@@ -48,10 +47,5 @@ export class FieldSuppliers {
  * a projected part, or missing evidence. A cycle alone proves nothing.
  */
 export function fieldSuppliers(program: Program, selected: Facts, fields: List<Id<Field>>): List<FieldSuppliers> {
-    design();
-}
-
-/** [lld] Return one mark per loan node, one for the outside node, each entry input and every field provided by outside code. */
-export function loanBoundaries(program: Program, selected: Facts): Uint32Vector {
     design();
 }

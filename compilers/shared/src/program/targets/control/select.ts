@@ -19,7 +19,7 @@ import {
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Assembly, type Program } from "../../rows/program.js";
-import { type Choice, entriesOf, Facts, SelectionIssue } from "../selection/facts.js";
+import { type Choice, entriesOf, Facts, loanBoundaries, SelectionIssue } from "../selection/facts.js";
 import type { DeviceEnvironment } from "../selection/demand.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
@@ -35,7 +35,6 @@ import { Copy } from "../../../core/operations/transfer.js";
 import { isTemporary, type Slot } from "../../../core/storage/slot.js";
 import { kindUnion } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import { loanBoundaries } from "../selection/loan-suppliers.js";
 import { CopyValue, Lend, MoveValue, type Use, type Suspension, type ItemDelivery } from "./events.js";
 import { Frames } from "./frames.js";
 import { Observations } from "./observations.js";
