@@ -10,7 +10,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
     design();
 }
 
-/** [lld] Construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
+/** [lld] Forward a borrowed union descriptor unchanged across a change of the visible union arms. Its tag identifies the arm across layouts, and testing it must work even for a payload that cannot be copied. For a value conversion construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }
