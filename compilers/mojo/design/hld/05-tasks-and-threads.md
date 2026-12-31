@@ -104,6 +104,23 @@ Only the waiting chain may then poll the task. Every child was taken
 over before it was linked. A registration left on any member of the
 detached chain is an internal fault and aborts before cleanup.
 
+A task returned by a producer can still belong to the caller while
+the producer ends. A typical handoff looks like this.
+
+```mojo
+var pending = invoke(loop)
+try:
+    producer^.release(loop)
+except failure:
+    pending^.release(loop, closeframes)
+    raise failure^
+```
+
+Before attaching a child, any cleanup at observation or handoff uses
+the ordinary saved operand. Both an exceptional end and the successful
+attach consume that same home. Only a direct handoff with no intervening
+cleanup can use the child link as the sole storage.
+
 When one answer lets the waiter take over another task, a poll
 continues down the new branch before it can report a pending leaf.
 
