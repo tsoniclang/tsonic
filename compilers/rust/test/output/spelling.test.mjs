@@ -413,7 +413,7 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
         "project/main.rs",
         "project/match.rs",
         "project/piece_2.rs",
-        "project/std.rs",
+        "project/stdModule.rs",
     ]);
     assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "stdModule"]);
     for (const folder of ["left", "right"]) {
@@ -422,7 +422,9 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     assert.equal(root.match(/#\[path = "piece.rs"\] pub\(crate\) mod piece;/g)?.length, 2);
     for (const path of Object.keys(modules)) {
         assert.ok(
-            project.files.some(file => file.path === "project/" + path.replace(/\.ts$/, ".rs")),
+            project.files.some(
+                file => file.path === "project/" + path.replace(/^std\.ts$/, "stdModule.ts").replace(/\.ts$/, ".rs"),
+            ),
             path,
         );
     }

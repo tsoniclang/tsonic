@@ -711,12 +711,17 @@ test("a native client can use two public roots with the same dashed leaf", () =>
     }
     const { assembly, diagnostics } = api.checkSource(input);
     assert.ok(assembly, JSON.stringify(diagnostics));
-    const { project, diagnostic } = emitClient(assembly, api.createOptions());
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(diagnostic, null);
     assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
         "left::pair_index::read",
         "right::pair_index::read",
     ]);
+    for (const parent of ["left", "right"]) {
+        assert.ok(project.manifest.files.includes(`project/${parent}/pair_index.rs`));
+    }
     runClient(
         project,
         `fn main() {
@@ -734,7 +739,9 @@ test("different public roots cannot silently share a normalized Rust module path
     }
     const { assembly, diagnostics } = api.checkSource(input);
     assert.ok(assembly, JSON.stringify(diagnostics));
-    const { project, diagnostic } = emitClient(assembly, api.createOptions());
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_LINK");
     assert.match(diagnostic.message, /pair-index/);

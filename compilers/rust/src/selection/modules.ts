@@ -15,7 +15,6 @@ import { concat } from "../platform/format.js";
 
 import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
 import { TextIndex } from "@base/text/text-index";
-import { numberedName } from "@base/text/digits";
 
 export class OutputModule {
     readonly id: ModuleId;
@@ -113,6 +112,32 @@ function leaf(path: string): string {
     }
 }
 
+// Crate-relative identifiers already carry the collision decision. Strip
+// Rust syntax and the embedding prefix when mapping them to file components.
+function physical(path: string, start: uint32, name: string, prefix: string): string {
+    let result = "";
+    let at: uint32 = 0;
+    while (at < start) {
+        const slash = findUnits(path, "/", at);
+        if (slash === null) {
+            throw new Error("Missing Rust package directory");
+        }
+        result = concat(result, concat(moduleWord(sliceUnits(path, at, slash) ?? path), "/"));
+        at = slash + 1;
+    }
+    at = 0;
+    for (;;) {
+        const end = findUnits(name, "::", at);
+        const skip: uint32 = startsAt(name, at, "r#") ? 2 : unitLength(prefix);
+        result = concat(result, sliceUnits(name, at + skip, end ?? unitLength(name)) ?? name);
+        if (end === null) {
+            return result;
+        }
+        result = concat(result, "/");
+        at = end + 2;
+    }
+}
+
 // Only a path with a child occupies a module. A free function lives in the value namespace.
 function occupyRoot(words: mut<RustNames>, path: string | null): void {
     if (path === null) {
@@ -156,7 +181,7 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
-    readonly scopes: TextIndex;
+    scopes: TextIndex;
     files: List<OutputModule>;
     private positions: Uint32Vector;
 
@@ -169,8 +194,6 @@ export class OutputModules {
     ) {
         this.files = createList<OutputModule>();
         this.scopes = new TextIndex(0xffff_fff0);
-        this.scopes.intern("crate::tsonic_types");
-        this.scopes.intern("crate::tsonic_threads");
         this.positions = zeros(program.modules());
         let words = move(roots);
         for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
@@ -197,13 +220,15 @@ export class OutputModules {
         }
         let folders = new Folders();
         const root = entryPackage(program, selection);
-        let paths = new TextIndex(0xffff_fff0);
-        let taken = new TextIndex(0xffff_fff0);
+        let starts = zeros(rowCount(this.files));
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
             const file = rowAt(this.files, i);
-            paths.intern(file.path);
             let start: uint32 = 0;
-            if (program.module(file.id).packageInstance === root && !program.module(file.id).language()) {
+            if (
+                root !== null &&
+                program.module(file.id).packageInstance === root &&
+                !program.module(file.id).language()
+            ) {
                 const length = unitLength(program.module(file.id).name);
                 const suffix: uint32 = length >= 3 && startsAt(program.module(file.id).name, length - 3, ".ts") ? 3 : 0;
                 const relative = length - suffix;
@@ -211,18 +236,20 @@ export class OutputModules {
                     start = unitLength(file.path) - relative;
                 }
             }
+            starts.replace(i, start);
             folders.reserve(editRow(this.files, i), start, words, prefix);
         }
+        let taken = new TextIndex(0xffff_fff0);
+        this.scopes.intern("crate::tsonic_types");
+        this.scopes.intern("crate::tsonic_threads");
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
             const scope = rowAt(this.files, i).name;
             const stem = rowAt(this.files, i).path;
             const name = child(scope, words.moduleName(scope, leaf(stem), false, prefix));
             this.scopes.intern(concat("crate::", name));
-            let path = stem;
-            let suffix: uint32 = 2;
-            while (taken.lookup(path) !== null || (suffix > 2 && paths.lookup(path) !== null)) {
-                path = numberedName(stem, suffix);
-                suffix += 1;
+            let path = physical(stem, starts.at(i), name, prefix);
+            while (taken.lookup(path) !== null) {
+                path = concat(path, "Module");
             }
             taken.intern(path);
             editRow(this.files, i).path = concat(path, ".rs");

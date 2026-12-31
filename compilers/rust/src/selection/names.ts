@@ -199,7 +199,10 @@ export class RustNames {
         if (this.used.lookup(concat(prefix, name)) !== null) {
             const suffix = directory ? "Directory" : "Module";
             name = concat(name, suffix);
-            while (this.reserved.lookup(concat(prefix, name)) !== null || this.used.lookup(concat(prefix, name)) !== null) {
+            while (
+                this.reserved.lookup(concat(prefix, name)) !== null ||
+                this.used.lookup(concat(prefix, name)) !== null
+            ) {
                 name = concat(name, suffix);
             }
         }

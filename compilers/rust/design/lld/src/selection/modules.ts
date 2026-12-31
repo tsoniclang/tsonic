@@ -41,8 +41,8 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
-    /** [lld] Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
-    readonly scopes: TextIndex;
+    /** [lld] The Rust components after collision resolution determine relative physical paths, inline scopes and the manifest. Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
+    scopes: TextIndex;
     files: List<OutputModule>;
 
     constructor(
