@@ -72,7 +72,12 @@ export function schedule(
         } else {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(
-                tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor), 0),
+                tree.addStatement(
+                    fails
+                        ? new Attempt(value, false, executor)
+                        : new Destroy(value, layout.nativeEnd(field.type), executor),
+                    0,
+                ),
             );
         }
     }

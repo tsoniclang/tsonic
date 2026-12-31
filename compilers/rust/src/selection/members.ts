@@ -202,6 +202,15 @@ function nameUnions(
     return move(output);
 }
 
+function contractWord(program: Program, families: Families, i: uint32, style: boolean): string {
+    const key = rowAt(families.bounds.witnesses, i).requirement;
+    const head = program.types.at(key.contract).shape;
+    if (!is<InterfaceType>(head)) {
+        throw new Error("Missing Rust contract head");
+    }
+    return typeWord(program.name(head.declaration), style);
+}
+
 export function structNames(
     program: Program,
     selected: Selected | null,
@@ -241,6 +250,11 @@ export function structNames(
             }
         }
         return move(names);
+    }
+    for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
+        if (families.bounds.group(i) === i) {
+            reserveType(words, "tsonic_types", contractWord(program, families, i, style));
+        }
     }
     const stems: borrow<TypeNames> = selected.selection.facts.names;
     let plain = new RustNames();
@@ -300,12 +314,7 @@ export function structNames(
             appendRow(names.contracts, prior);
             continue;
         }
-        const key = rowAt(families.bounds.witnesses, i).requirement;
-        const head = program.types.at(key.contract).shape;
-        if (!is<InterfaceType>(head)) {
-            throw new Error("Missing Rust contract head");
-        }
-        const word = typeWord(program.name(head.declaration), style);
+        const word = contractWord(program, families, i, style);
         appendRow(names.contracts, words.claim("tsonic_types", word));
     }
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {

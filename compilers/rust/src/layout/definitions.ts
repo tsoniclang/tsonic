@@ -300,6 +300,57 @@ function variation(program: Program, groups: Representatives): PairIndex {
     return move(positions);
 }
 
+// Native drop needs no static bound. Shared compares the ordered actions,
+// including paths through fields that carry the actual arguments.
+function selectedPaths(program: Program, ends: EndPlan, source: Definitions): Uint32Vector {
+    let operations = zeros(program.types.count());
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type)) {
+            operations.replace(i, ends.operation(type));
+        }
+    }
+    return source.releasePaths(operations);
+}
+
+// Each argument extends the preceding key. Keep disjoint spaces for a
+// concrete exception and a shared implementation.
+function extend(keys: mut<PairIndex>, prefix: uint32, path: uint32): uint32 {
+    const next = keys.count() + 1;
+    return keys.insert(prefix, path, next) ?? next;
+}
+
+function layoutKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>, type: TypeId): uint32 {
+    let key = extend(keys, 0, paths.at(type.position));
+    if (!tagged(program, type)) {
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const item = program.types.argument(type, i);
+            key = extend(keys, key, paths.at(item.position));
+        }
+    }
+    return program.types.count() + key + 1;
+}
+
+function routineKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>, id: InstanceId, mode: uint32): uint32 {
+    if (mode < program.instances()) {
+        return mode;
+    }
+    let key = extend(keys, 0, mode);
+    const app = program.instance(id).application;
+    const owner = app.owner;
+    if (owner !== null) {
+        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+            const item = program.types.argument(owner, i);
+            key = extend(keys, key, paths.at(item.position));
+        }
+    }
+    for (let i: uint32 = 0; i < app.actuals.count; i += 1) {
+        const item = program.at(app.actuals, i);
+        key = extend(keys, key, paths.at(item.position));
+    }
+    return program.instances() + key;
+}
+
 // The open storage remains a single definition when only a method
 // needs a concrete receiver. The method's implementation names the application.
 function refine(
@@ -307,15 +358,18 @@ function refine(
     selection: Selection,
     source: Definitions,
     layouts: mut<Uint32Vector>,
+    paths: Uint32Vector,
 ): Representatives {
     const initial = routineCounts(source.groups, program.instances());
     let keys = new PairIndex();
+    let routes = new PairIndex();
     let bodies = zeros(program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
             const key = convention(program, selection, source, keys, id);
-            bodies.replace(i, key);
+            const final = routineKey(program, paths, routes, id, key);
+            bodies.replace(i, final);
         }
     }
     return source.refine(layouts, bodies);
@@ -345,6 +399,8 @@ export class Families {
 
     constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         const selection: borrow<Selection> = ends.selection;
+        const paths = selectedPaths(program, ends, source);
+        let routes = new PairIndex();
         const initial = layoutCounts(source.groups, program.types.count(), types);
         let layouts = zeros(program.types.count());
         for (let i: uint32 = 0; i < types.count(); i += 1) {
@@ -355,7 +411,7 @@ export class Families {
             }
             if (
                 i < exposed ||
-                ends.ends(type) ||
+                ends.stepGroup(type) !== null ||
                 ends.boxes.has(type) ||
                 program.implicit(type) !== program.implicit(first) ||
                 ends.bitwise(type) !== ends.bitwise(first) ||
@@ -364,9 +420,12 @@ export class Families {
                     : supported(program, selection, source, type))
             ) {
                 layouts.replace(type.position, type.position + 1);
+            } else {
+                const key = layoutKey(program, paths, routes, type);
+                layouts.replace(type.position, key);
             }
         }
-        const groups = refine(program, selection, source, layouts);
+        const groups = refine(program, selection, source, layouts, paths);
         this.source = source;
         this.layouts = layoutCounts(groups, program.types.count(), types);
         this.routines = routineCounts(groups, program.instances());

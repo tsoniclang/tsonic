@@ -118,14 +118,16 @@ class Choices {
             throw new Error("Expected a selected Rust contract parameter");
         }
         const position = slotOf(this.program, id, variable);
+        return new Term(this.slot(id, arg), this.closed(id, position));
+    }
+
+    closed(id: InstanceId, position: uint32): TypeId {
         const app = this.program.instance(id).application;
         const owner = app.owner;
         const count: uint32 = owner === null ? 0 : this.program.types.argumentCount(owner);
-        const type =
-            owner !== null && position < count
-                ? this.program.types.argument(owner, position)
-                : this.program.at(app.actuals, position - count);
-        return new Term(this.slot(id, arg), type);
+        return owner !== null && position < count
+            ? this.program.types.argument(owner, position)
+            : this.program.at(app.actuals, position - count);
     }
 
     forwarded(edge: Forwarding, slot: uint32): uint32 | null {
@@ -189,7 +191,7 @@ function collect(
             if (key === null) {
                 const open = view.source.call(id, ref);
                 if (open !== null && id.same(first)) {
-                    appendRow(edges, new Forwarding(id, view.groups.routine(target), open));
+                    appendRow(edges, new Forwarding(id, target, open));
                 }
                 continue;
             }
@@ -355,7 +357,7 @@ export class Bounds {
             const head = contract(program, rowAt(witnesses, bound.witness).requirement);
             for (let j: uint32 = 0; j < rowCount(edges); j += 1) {
                 const edge = rowAt(edges, j);
-                if (!edge.target.same(bound.routine)) {
+                if (!groups.routine(edge.target).same(bound.routine)) {
                     continue;
                 }
                 const slot = view.forwarded(edge, bound.slot);
@@ -367,7 +369,8 @@ export class Bounds {
                     const old: Term = rowAt(terms, bound.first + k);
                     const origin = old.slot;
                     const mapped = origin === null ? null : view.forwarded(edge, origin);
-                    appendRow(terms, new Term(mapped, old.type));
+                    const actual = origin === null ? old.type : view.closed(edge.target, origin);
+                    appendRow(terms, new Term(mapped, actual));
                 }
                 include(clauses, new Bound(edge.caller, slot, bound.witness, start), sets, terms, head.actuals.count);
             }

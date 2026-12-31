@@ -421,3 +421,31 @@ export function main():void {
     assert.doesNotMatch(text.match(/pub fn one\([^]*?\n\}/)[0], /Release::release|Err\(ts0_error\)/);
     assert.match(text.match(/pub fn two\([^]*?\n\}/)[0], /Release::release/);
 });
+
+test("native ends share a generic owner across different payloads and preserve reverse local order", () => {
+    const code = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Start { @drop end(this:mut<this>):void {print("first");} }
+class Finish { @drop end(this:mut<this>):void {print("last");} }
+class Parcel<T> { value:T; constructor(value:owned<T>){this.value=move(value);} }
+function work():void {
+    const a=new Parcel<Start>(new Start());
+    const b=new Parcel<Finish>(new Finish());
+}
+export function main():void {work();}`;
+    const { project, diagnostic } = emit(
+        code.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.map(file => file.text).join("\n");
+    assert.equal(body.match(/struct Parcel\w*\b/g)?.length, 1);
+    assert.match(body, /struct Parcel<T>/);
+    assert.doesNotMatch(body, /impl<T:[^\n]*Release[^\n]*Parcel/);
+    const work = body.split("fn work() {")[1].split("\n}")[0];
+    assert.doesNotMatch(work, /release\(|drop\(/);
+    const result = runProgram(
+        { "main.ts": code, "console.ts": "export declare function print(text:string):void;" },
+        [],
+    );
+    assert.deepEqual(result, { code: 0, output: "last\nfirst\n", errors: "" });
+});

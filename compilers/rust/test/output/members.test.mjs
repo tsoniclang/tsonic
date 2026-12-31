@@ -412,3 +412,22 @@ test("a generic caller transmits both applied static contracts in declaration or
     assert.match(texts, /where V: Rule<U, T> \+ Merge<U, T>/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("a fixed argument of a forwarded bound comes from that call's application", () => {
+    const { project, diagnostic } = emit(`
+        interface Rule<K> { score(n:int32):int32; }
+        class Base implements Rule<boolean> { score(n:int32):int32 {return n;} }
+        class First implements Rule<int32> { score(n:int32):int32 {return n+1;} }
+        class Second implements Rule<int32> { score(n:int32):int32 {return n+2;} }
+        function ask<K,R extends Rule<K>>(r:R,n:int32):int32 {return r.score(n);}
+        function fixed<R extends Rule<int32>>(r:R,n:int32):int32 {return ask<int32,R>(r,n);}
+        export function run():int32 {
+            return ask<boolean,Base>(new Base(),13)+fixed<First>(new First(),13)+fixed<Second>(new Second(),13);
+        }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/fn ask\w*[<(]/g)?.length, 1);
+    assert.equal(text.match(/fn fixed\w*[<(]/g)?.length, 1);
+    assert.match(text, /where T: Rule<i32>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

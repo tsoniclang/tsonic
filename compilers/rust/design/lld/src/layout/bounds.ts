@@ -1,4 +1,5 @@
 /** [lld]
+ * Map a forwarded argument by its open slot, taking a fixed value from the selected call target. The representative of the called family need not have that value.
  * Owns: The connections from selected static requirements to Rust trait witnesses and routine bounds.
  * Group methods of one interface only when the same closed receiver and type argument combinations
  * implement them. A routine keeps the bounds used by its own body and by the generic routines it calls,

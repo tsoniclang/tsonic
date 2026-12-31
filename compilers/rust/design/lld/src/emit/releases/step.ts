@@ -1,4 +1,5 @@
 /** [lld]
+ * At a selected native field end, explicitly drop the field at the scheduled position. No runtime release bound is needed for that field.
  * Owns: One native field or child end for a selected type.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
