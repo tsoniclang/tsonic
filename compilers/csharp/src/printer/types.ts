@@ -1,9 +1,11 @@
-import { Invoke, Reference } from "../tree/expression.js";
+import { numberedName } from "@base/text/digits";
+import { Invoke, Reference, FieldAccess, type Expression } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
-import { Declare, ForEach, Try } from "../tree/statement.js";
+import { Declare, ForEach, For, While, If, Try, type Statement } from "../tree/statement.js";
+import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, available, identifierKey, reserveStorage } from "../tree/item.js";
+import { type Struct, distinct, identifierKey, reserveStorage } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
@@ -489,37 +491,12 @@ export class Symbols {
                 taken.remove(slot.name);
             }
         }
-        let chosen = new Map<uint32, string>();
-        let seen = new Set<string>();
-        let repeated = new Set<string>();
-        for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
-            if (!visible.contains(i)) {
-                continue;
-            }
-            let stem = row.variables[i].suggestion;
-            if (taken.contains(stem) || seen.contains(stem)) {
-                const alternatives: borrow<string[] | null> = row.alternatives.get(i);
-                if (alternatives !== null) {
-                    for (const candidate of alternatives) {
-                        if (!taken.contains(candidate) && !seen.contains(candidate)) {
-                            stem = candidate;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (!seen.insert(stem)) {
-                repeated.insert(stem);
-            }
-            chosen.set(i, stem);
-        }
+        const chosen = localNames(this, row, visible, taken);
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
-            let name = slot.name;
-            const stem = chosen.get(i);
-            if (stem !== null) {
-                const first: uint32 = taken.contains(stem) ? 2 : repeated.contains(stem) ? slot.firstSuffix : 0;
-                name = available(stem, first, taken);
+            const name = chosen.get(i) ?? slot.name;
+            if (chosen.containsKey(i)) {
+                taken.insert(name);
             }
             if (name.startsWith("@")) {
                 taken.insert(identifierKey(name));
@@ -606,6 +583,152 @@ function conflicts(tree: Tree, types: Struct[], modules: SourceFiles): Set<strin
         }
     }
     return move(hidden);
+}
+
+// Only native braces create a local declaration space. A saved prefix
+// can have several block entries. Its first emitted parent owns the name.
+class LocalSpace {
+    readonly parent: uint32;
+    slots: uint32[];
+    names: Set<string>;
+
+    constructor(parent: uint32) {
+        this.parent = parent;
+        this.slots = [];
+        this.names = new Set<string>();
+    }
+}
+
+function fieldStem(symbols: Symbols, row: Routine, index: uint32): string {
+    const value: borrow<Expression> = row.expressions[index];
+    if (is<FieldAccess>(value)) {
+        return symbols.physicalField(value.owner, value.field);
+    }
+    if (is<Reference>(value) && value.fields.len() !== 0) {
+        const member: borrow<Member> = value.fields[value.fields.len() - 1];
+        const product = member.product;
+        const field = member.position;
+        if (member.name === "f" && product !== null && field !== null) {
+            return symbols.physicalField(symbols.product(product), field);
+        }
+    }
+    return "";
+}
+
+function fromField(name: string, stem: string): string {
+    if (!name.startsWith("_") || name === "_") {
+        return "";
+    }
+    const base = name.slice(name.start().next() ?? name.end(), name.end());
+    const word = identifierKey(stem);
+    for (const first of word) {
+        if (first.code >= 97 && first.code <= 122) {
+            return base + (fromCode(first.code - 32) ?? "") + word.slice(word.start().next() ?? word.end(), word.end());
+        }
+        break;
+    }
+    return "";
+}
+
+function claim(spaces: mut<LocalSpace[]>, id: uint32, name: string): boolean {
+    let at = id;
+    while (true) {
+        if (spaces[at].names.contains(name)) {
+            return false;
+        }
+        if (at === 0) {
+            return spaces[id].names.insert(name);
+        }
+        at = spaces[at].parent;
+    }
+}
+
+function pickLocal(row: Routine, slot: uint32, field: string, spaces: mut<LocalSpace[]>, id: uint32): string {
+    const stem = row.variables[slot].suggestion;
+    if (claim(spaces, id, stem)) {
+        return stem;
+    }
+    const alternatives: borrow<string[] | null> = row.alternatives.get(slot);
+    if (alternatives !== null) {
+        for (const word of alternatives) {
+            if (claim(spaces, id, word)) {
+                return word;
+            }
+        }
+    }
+    if (row.styleNames) {
+        const qualified = fromField(field, stem);
+        if (!qualified.isEmpty() && claim(spaces, id, qualified)) {
+            return qualified;
+        }
+    }
+    const key = identifierKey(stem);
+    for (let n: uint32 = 2; ; n += 1) {
+        const next = numberedName(key, n);
+        if (claim(spaces, id, next)) {
+            return next;
+        }
+    }
+}
+
+function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserved: Set<string>): Map<uint32, string> {
+    let chosen = new Map<uint32, string>();
+    if (visible.len() === 0) {
+        return move(chosen);
+    }
+    let fields = new Map<uint32, string>();
+    let spaces: LocalSpace[] = [];
+    spaces.push(new LocalSpace(0));
+    let positions = new Map<uint32, uint32>();
+    let assigned = new Set<uint32>();
+    for (let i: uint32 = 0; i < row.blocks.len(); i += 1) {
+        const parent = positions.get(row.blocks[i].parent) ?? 0;
+        const space = positions.get(i) ?? parent;
+        positions.set(i, space);
+        for (const id of row.blocks[i].nodes) {
+            const node: borrow<Statement> = row.statements[id];
+            if (is<If>(node)) {
+                positions.set(node.yes, spaces.len());
+                spaces.push(new LocalSpace(space));
+                const other = node.no;
+                if (other !== null) {
+                    positions.set(other, spaces.len());
+                    spaces.push(new LocalSpace(space));
+                }
+            } else if (is<While | For | ForEach>(node)) {
+                positions.set(node.body, spaces.len());
+                spaces.push(new LocalSpace(space));
+            } else if (is<Declare>(node) && visible.contains(node.variable) && assigned.insert(node.variable)) {
+                spaces[space].slots.push(node.variable);
+                const initial = node.initial;
+                if (initial !== null) {
+                    const field = fieldStem(symbols, row, initial);
+                    if (!field.isEmpty()) {
+                        fields.set(node.variable, field);
+                    }
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+        if (visible.contains(i) && !assigned.contains(i)) {
+            spaces[0].slots.push(i);
+        }
+    }
+    for (const fixed of reserved) {
+        spaces[0].names.insert(fixed);
+    }
+    for (let i: uint32 = 0; i < spaces.len(); i += 1) {
+        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+            for (let j: uint32 = 0; j < spaces[i].slots.len(); j += 1) {
+                const slot = spaces[i].slots[j];
+                if (row.variables[slot].fromSource === (pass === 0)) {
+                    chosen.set(slot, pickLocal(row, slot, fields.get(slot) ?? "", spaces, i));
+                }
+            }
+        }
+    }
+    return move(chosen);
 }
 
 function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<uint32, string>>): Set<string> {

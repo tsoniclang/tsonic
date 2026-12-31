@@ -4,7 +4,17 @@ import { type Use, Outcomes, Impossible } from "@program/targets/control/events"
 import { rowCount, rowAt } from "@platform/list";
 import { type Frame, discard } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Assign, Evaluate as NativeEvaluate, If, Declare as NativeDeclare, Goto } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate as NativeEvaluate,
+    If,
+    Declare as NativeDeclare,
+    Goto,
+    BlockStatement,
+    Return,
+    Raise,
+    type Statement,
+} from "../../tree/statement.js";
 import { Syntax, Reference, Literal, type Expression } from "../../tree/expression.js";
 import { completedAt, completeAt } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
@@ -81,9 +91,16 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     return frame.add(new Syntax([no ? "true" : "false"], []));
 }
 
-export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: boolean, joins: mut<uint32[]>): uint32 {
+export function testArm(
+    frame: mut<Frame>,
+    source: Source,
+    arm: Arm<Use>,
+    last: boolean,
+    joins: mut<uint32[]>,
+): uint32 | null {
     const search = frame.routine.current;
     const next = frame.nextLabel;
+    let rejected = false;
     frame.nextLabel += 1;
     const guard: borrow<Use | null> = arm.guard;
     for (let j: uint32 = 0; j < 2; j += 1) {
@@ -92,6 +109,7 @@ export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: 
         if (j === 0 && joint === null && (keys > 1 || (last && keys !== 0))) {
             writeKeys(frame, source, arm, 0, null);
             if (!source.body.statement(arm.body).reachable) {
+                rejected = true;
                 frame.emit(new Goto(next));
             }
             continue;
@@ -139,6 +157,7 @@ export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: 
         } else {
             continue;
         }
+        rejected = true;
         const reject = frame.routine.child();
         frame.routine.enter(reject);
         frame.emit(new Goto(next));
@@ -146,5 +165,23 @@ export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: 
         const no = frame.add(new Syntax(["!(", ")"], [condition]));
         frame.emit(new If(no, reject, null));
     }
-    return next;
+    return rejected ? next : null;
+}
+
+export function appendArm(frame: mut<Frame>, body: uint32): boolean {
+    const end = frame.routine.blocks[body].departs;
+    let scope = false;
+    for (const id of frame.routine.blocks[body].nodes) {
+        const node: borrow<Statement> = frame.routine.statements[id];
+        if (!is<NativeEvaluate | Assign | Return | Raise>(node)) {
+            scope = true;
+            break;
+        }
+    }
+    if (scope) {
+        frame.emit(new BlockStatement(body));
+    } else {
+        frame.routine.appendPrefix(body);
+    }
+    return !end;
 }

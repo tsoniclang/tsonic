@@ -21,6 +21,17 @@ function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint
 }
 
 /** [lld] Emit the key and guard tests before the arm body. Keep reached test completions in joins and return the next search label. Only a final exhaustive key group can omit its joint decision. */
-export function testArm(frame: mut<Frame>, source: Source, arm: Arm<Use>, last: boolean, joins: mut<uint32[]>): uint32 {
+export function testArm(
+    frame: mut<Frame>,
+    source: Source,
+    arm: Arm<Use>,
+    last: boolean,
+    joins: mut<uint32[]>,
+): uint32 | null {
+    design();
+}
+
+/** [lld] Append an ordered choice arm without redundant braces if no declaration requires a scope. Return whether control falls through. */
+export function appendArm(frame: mut<Frame>, body: uint32): boolean {
     design();
 }

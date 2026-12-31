@@ -537,3 +537,13 @@ Reserve authored names and backed or captured homes first. Try all words
 supplied by the selected binding, then the physical field supplying a
 read. Number only unresolved conflicts, starting with the second use.
 Use the union of visible spellings when checking static name lookup.
+
+For ordered choices the rejected test alone owns its continuation label.
+Keep the block for a case-local declaration or lifetime. A sequence of
+ordinary expressions, assignments or exits can occupy the containing
+search block. A departing arm has no fall-through jump. Only a selected
+edge to the fallback or normal continuation introduces its label.
+
+A declaration space owns just its local names. Check its parent chain
+when claiming a candidate, with the reserved input names at the root.
+Empty branches need no copies of enclosing name sets.

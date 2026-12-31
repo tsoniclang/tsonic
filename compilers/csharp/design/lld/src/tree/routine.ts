@@ -143,9 +143,9 @@ export class Routine {
 }
 
 export class Variable implements ImplicitlyCopyable {
-    /** [lld] A source binding keeps its name. Defer naming a save until the visible saves and their first available suffixes are known. */
+    /** [lld] A source binding keeps its name. Defer naming a save until its emitted declaration space is known. Give source-based suggestions priority. */
     suggestion: string;
-    firstSuffix: uint32;
+    fromSource: boolean;
     name: string;
     type: Type;
     optional: string;

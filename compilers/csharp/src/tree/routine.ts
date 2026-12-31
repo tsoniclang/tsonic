@@ -208,7 +208,7 @@ export class Routine {
 
 export class Variable implements ImplicitlyCopyable {
     suggestion: string;
-    firstSuffix: uint32;
+    fromSource: boolean;
     name: string;
     type: Type;
     optional: string;
@@ -224,7 +224,7 @@ export class Variable implements ImplicitlyCopyable {
         this.type = type;
         this.name = "";
         this.suggestion = "";
-        this.firstSuffix = 1;
+        this.fromSource = false;
         this.optional = "";
         this.captured = false;
         this.localStorage = mode.isEmpty();

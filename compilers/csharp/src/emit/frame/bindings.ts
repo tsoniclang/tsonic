@@ -109,7 +109,7 @@ export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion
     const name = distinct(stem, routine.taken);
     routine.variables[slot].name = name;
     routine.variables[slot].suggestion = stem;
-    routine.variables[slot].firstSuffix = names !== null && names.authored(0) !== null ? 2 : 1;
+    routine.variables[slot].fromSource = names !== null && names.authored(0) !== null;
     if (names !== null && names.count() > 1) {
         let alternatives: string[] = [];
         for (let i: uint32 = 1; i < names.count(); i += 1) {

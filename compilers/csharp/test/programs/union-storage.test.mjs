@@ -823,10 +823,11 @@ export function main():void {
     if (!is<Action>(a) || a.total() !== 16 || !is<Payload>(b) || b.value !== 7) throw new Error("scope");
 }`);
     assert.match(code, /internal struct Action\s/);
-    assert.match(code, /CompilerServices\.C\d+\.Storage/);
+    assert.match(code, /internal const int Extra = 11;/);
+    assert.match(code, /return this\._value \+ Extra;/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
     assert.match(code, /a\.Tag is not \d+U/);
-    assert.match(code, /a\.Data\.action\.total\(\)/);
+    assert.match(code, /a\.Data\.action\.Total\(\)/);
     assert.doesNotMatch(code, /sealed class Storage/);
 });
 
@@ -942,4 +943,21 @@ export function main(): void {
     assert.match(code, /internal Pair\(T1 a, T2 b\)/);
     assert.match(code, /new Pair<int, int>\(1, 2\)/);
     assert.match(code, /new Pair<int, bool>\(3, true\)/);
+});
+
+test("a terminating type case has no extra block or jump to the end", () => {
+    const code = run(`function choose(n: int32 | boolean | null): int32 {
+    switch (n) {
+        case is<int32>: return 11;
+        case is<boolean>: return 22;
+        default: return 33;
+    }
+}
+export function main(): void {
+    if (choose(1) !== 11 || choose(true) !== 22 || choose(null) !== 33) {
+        throw new Error("type cases");
+    }
+}`);
+    assert.doesNotMatch(code, /return (?:11|22|33);\s*(?:\}\s*)?goto /);
+    assert.doesNotMatch(code, /\{\s*return (?:11|22|33);\s*\}/);
 });

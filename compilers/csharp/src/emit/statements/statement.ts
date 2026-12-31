@@ -59,7 +59,6 @@ import {
     Return,
     Raise,
     Goto,
-    BlockStatement,
     Label,
     Break,
     Reader,
@@ -78,7 +77,7 @@ import type { Fault } from "@types/domains/operators";
 import { checkBound, protectedValue, finishValue } from "../expressions/calls.js";
 import { deliverValue, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
-import { writeTest, labels, testArm } from "./choices.js";
+import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
 import { addressable, observe } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -858,6 +857,8 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     const finish = frame.nextLabel;
     const fallback = finish + 1;
+    let fallthrough = false;
+    let fallbackUsed = false;
     const miss = node.miss;
     frame.nextLabel += 2;
     const search = frame.routine.child();
@@ -867,21 +868,28 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         const arm = rowAt(node.arms, i);
         const next = testArm(frame, source, arm, i + 1 === rowCount(node.arms), joins);
         if (miss !== null && miss.position === arm.body.position) {
+            fallbackUsed = true;
             frame.emit(new Goto(fallback));
         } else {
             const body = child(frame, source, arm.body);
-            frame.emit(new BlockStatement(body));
-            frame.emit(new Goto(finish));
+            if (appendArm(frame, body) && (miss !== null || i + 1 !== rowCount(node.arms))) {
+                fallthrough = true;
+                frame.emit(new Goto(finish));
+            }
         }
-        if (rowCount(arm.keys) !== 0 || arm.guard !== null) {
+        if (next !== null) {
             frame.emit(new Label(next));
         }
     }
     if (miss !== null) {
-        frame.emit(new Label(fallback));
+        if (fallbackUsed) {
+            frame.emit(new Label(fallback));
+        }
         writeStatement(frame, source, miss);
     }
-    frame.emit(new Label(finish));
+    if (fallthrough) {
+        frame.emit(new Label(finish));
+    }
     frame.routine.leave();
     frame.routine.appendPrefix(search);
     for (let j = joins.len(); j > 0; j -= 1) {
