@@ -4,6 +4,7 @@ import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
 import {
     DefaultValue,
+    CheckedElement,
     Reference,
     Syntax,
     Binary,
@@ -165,8 +166,16 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else {
         throw new Error("Unknown selected expression");
     }
+    recordOrigin(frame, source, id, value);
     if (is<Read | Projection<Use>>(node)) {
         const acquire = node.acquire;
+        if (
+            writable &&
+            is<CheckedElement>(frame.routine.expressions[value]) &&
+            (acquire !== null || frame.returnPlace === null || frame.returnPlace !== id.position)
+        ) {
+            value = frame.hold(value, "ref ", frame.names);
+        }
         if (acquire !== null) {
             completeAt(frame, source, acquire);
         }
@@ -176,7 +185,6 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ShortCircuit<Use> | Coalesce<Use>>(node)) {
         value = finishValue(frame, source, node.left.decision, value, writable ? "ref " : "");
     }
-    recordOrigin(frame, source, id, value);
     frame.names = priorNames;
     frame.line = previous;
     frame.site = site;
@@ -275,10 +283,7 @@ export function writeProjection(
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
         const checked = checkedElement(frame, source, event, receiver, index);
-        if (checked !== null) {
-            return writable ? frame.hold(checked, "ref ", frame.names) : checked;
-        }
-        return elementOf(frame, receiver, index, false, writable);
+        return checked ?? elementOf(frame, receiver, index, false, writable);
     }
     if (is<SharedField>(part)) {
         return sharedField(frame, source, receiver, part);

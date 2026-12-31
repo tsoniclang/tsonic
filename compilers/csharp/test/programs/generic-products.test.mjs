@@ -119,6 +119,10 @@ export function main(): void {
 }`);
     assert.match(code, /ref readonly T GetEntry\w*<T, TItems>\(in ItemsBox<T, TItems> box,/);
     assert.match(code, /ref T EditEntry\w*<T, TItems>\(ref ItemsBox<T, TItems> box,/);
+    const edit = code.match(/ref T EditEntry\w*<T, TItems>\([^]*?\n    \}/)?.[0];
+    assert.ok(edit, "missing generic edit");
+    assert.match(edit, /(?:return ref|ref T \w+ = ref) box\._items\.At\(/);
+    assert.doesNotMatch(edit, /ref (?:Letter|Flag) \w+ = ref/);
     assert.match(code, /int GetEntry\w*\(in ItemsBox<int, PlainItems<int>> box,/);
 });
 

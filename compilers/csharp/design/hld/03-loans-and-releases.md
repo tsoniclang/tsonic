@@ -35,7 +35,10 @@ run its hook but never ends a borrowed source.
 On a list block, slice or native span, fuse a required exclusive upper bound and
 its immediate projection as `At(index, site)`. Evaluate the receiver
 and index once, before any later operand can fail or change the place.
-The returned ref identifies the checked element. Bind a confined union
+The returned ref identifies the checked element. A direct return with
+no intervening acquisition can return it in place. When a later operand
+requires an earlier ref binding, keep its open element type from the
+selected projection, even in a shared generic method. Bind a confined union
 read directly to that ref when its layout is unchanged. Decide confinement
 before evaluating the selector so a retained path still records it.
 A read-only span returns a read-only ref. The hot path tests
@@ -119,6 +122,10 @@ which is a CLR reference to the place. Only three uses take the
 descriptor itself: an input, field, result or capture that stores the
 loan, the dereference step of a path, and a store that gives a loan field
 another location. A path from a stored input starts at its `Value`.
+
+When a whole loan has already been saved for handoff, consume the saved
+location. Its supporting owner proves the location but does not replace
+the evaluated operand.
 
 A stored loan of a part names its owner once and projects without a
 capture. The projection is a static lambda, so it costs one object:

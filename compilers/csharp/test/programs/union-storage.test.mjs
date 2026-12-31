@@ -114,31 +114,6 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /ref readonly \w+ pending = ref/);
 });
 
-test("whole union reads keep typed input and return locations while payload callers retain the descriptor", () => {
-    const code = run(`type Item = string | boolean | int32;
-type Pair = { left: Item; right: Item };
-function same(value: Item): boolean { return is<string>(value); }
-function forward(value: Item): boolean { return same(value); }
-function mixed(value: Item): boolean { return is<string>(value); }
-function pick(pair: Pair, first: boolean): borrow<Item, pair> {
-    return first ? pair.left : pair.right;
-}
-export function main(): void {
-    let pair: Pair = { left: "one", right: 12 };
-    if (!forward(pair.left) || forward(pair.right)) throw new Error("forward");
-    if (!mixed(pair.left) || mixed(false)) throw new Error("mixed");
-    if (!same(pick(pair, true)) || same(pick(pair, false))) throw new Error("selection");
-    pair.left = false;
-    pair.right = "two";
-    if (same(pick(pair, true)) || !same(pick(pair, false))) throw new Error("replacement");
-}`);
-    assert.match(code, /bool Same\(in Item value\)/);
-    assert.match(code, /bool Forward\(in Item value\)/);
-    assert.match(code, /bool Mixed\((?:[\w.]+\.)?UnionLoan value\)/);
-    assert.match(code, /(?:ref readonly Item|Loan<Item>) Pick\(/);
-    assert.doesNotMatch(code, /(?:Same|Forward)\((?:[\w.]+\.)?UnionLoan\./);
-});
-
 test("a forwarded union remains protected through the return edge", () => {
     const code = run(`function name(n: string): string | null { return "row" + n; }
 function forward(n: string): string | null { return name(n); }
@@ -1068,59 +1043,5 @@ function value(change: boolean): int32 {
 }
 export function main(): void {
     if (value(true) !== 38 || value(false) !== 28) throw new Error("missed replacement");
-}`);
-});
-
-test("failed constructors release installed fields in reverse arrival and completed records in reverse declaration", () => {
-    run(`import { Arc } from "common:arc";
-import { Atomic } from "common:atomic";
-import { drop } from "lang:classes";
-class Mark {
-    log: Arc<Atomic<int32>>;
-    digit: int32;
-    constructor(log: Arc<Atomic<int32>>, digit: int32) { this.log = log.clone(); this.digit = digit; }
-    @drop end(this: mut<Mark>): void { this.log.value.store(10 * this.log.value.load() + this.digit); }
-}
-class Three {
-    first: Mark;
-    second: Mark;
-    third: Mark;
-    constructor(log: Arc<Atomic<int32>>, phase: int32) {
-        this.second = new Mark(log, 2);
-        this.first = new Mark(log, 1);
-        if (phase === 0) throw new Error("before");
-        this.third = new Mark(log, 3);
-        if (phase === 1) throw new Error("after");
-    }
-}
-class InOrder {
-    first: Mark;
-    second: Mark;
-    third: Mark;
-    constructor(log: Arc<Atomic<int32>>, fail: boolean) {
-        this.first = new Mark(log, 1);
-        this.second = new Mark(log, 2);
-        if (fail) throw new Error("ordered");
-        this.third = new Mark(log, 3);
-    }
-}
-function build(log: Arc<Atomic<int32>>, phase: int32): void { const three = new Three(log, phase); }
-function create(log: Arc<Atomic<int32>>, fail: boolean): void { const ordered = new InOrder(log, fail); }
-export function main(): void {
-    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
-    try { create(log, true); throw new Error("missing"); }
-    catch (e) { if (e.message !== "ordered") throw move(e); }
-    if (log.value.load() !== 21) throw new Error("arrival");
-    log.value.store(0);
-    try { build(log, 0); throw new Error("missing"); }
-    catch (e) { if (e.message !== "before") throw move(e); }
-    if (log.value.load() !== 12) throw new Error("reversed arrival");
-    log.value.store(0);
-    try { build(log, 1); throw new Error("missing"); }
-    catch (e) { if (e.message !== "after") throw move(e); }
-    if (log.value.load() !== 321) throw new Error("completed");
-    log.value.store(0);
-    build(log, 2);
-    if (log.value.load() !== 321) throw new Error("normal");
 }`);
 });

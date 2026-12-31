@@ -68,7 +68,7 @@ function nativeBound(source: Source, event: Event, failure: boolean): boolean {
     design();
 }
 
-/** [lld] Apply the separate bound unless a check is needed and can combine the bounds event and any private measurement with a confined list block, slice, read-only span or mutable span element ref. A list read as a slice uses the same checked ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Bind a writable ref at the check before any later computation. */
+/** [lld] Apply the separate bound unless a check is needed and can combine the bounds event and any private measurement with a confined list block, slice, read-only span or mutable span element ref. A list read as a slice uses the same checked ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Return the checked location to writeExpression for direct return or a binding with the selected open type. */
 export function checkedElement(
     frame: mut<Frame>,
     source: Source,
