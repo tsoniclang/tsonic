@@ -132,6 +132,10 @@ function writeInvocation(
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
         code.method = target.position;
+        const worker = invocation.scopedWorker;
+        if (worker !== null) {
+            code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);
+        }
     } else if (is<Id<InstanceKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.instance(target);
     } else if (is<Id<ClosureKey>>(target)) {

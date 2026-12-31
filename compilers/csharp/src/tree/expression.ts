@@ -147,6 +147,7 @@ export class View implements ImplicitlyCopyable {
 
 export class Invoke {
     readonly requiresExecutor: boolean;
+    scopedWorker: uint32 | null;
     lexical: boolean;
     retainsTask: boolean;
     slot: uint32 | null;
@@ -160,6 +161,7 @@ export class Invoke {
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
         this.requiresExecutor = requiresExecutor;
+        this.scopedWorker = null;
         this.retainsTask = false;
         this.lexical = false;
         this.slot = null;

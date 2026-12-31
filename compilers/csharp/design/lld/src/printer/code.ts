@@ -14,6 +14,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     design();
 }
 
+/** [lld] Append the selected static worker method, when present, after all written adapter arguments. */
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     design();
 }

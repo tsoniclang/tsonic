@@ -15,7 +15,7 @@ export function executorInputs(
     design();
 }
 
-/** [lld] Use needsExecutorExternal for generated adapter signatures. Supply the provider caller and callback capabilities directly from the selected external rules. A receiver input takes the executor of its receiver. A fresh input needs none from the caller: the calling convention of its type can still have an executor, which the adapter then fills with null, because the selected launch has already enclosed every job that reads one. */
+/** [lld] Use needsExecutorExternal for generated adapter signatures. Supply the provider caller and callback capabilities directly from the selected external rules. A receiver input takes the executor of its receiver. Plain jobs use the dispatch without an executor argument, including when other suppliers widen the signature. Shared selection supplies the launch for demanded jobs. */
 export function adapterInputs(program: Program, selected: Selection, type: string, row: mut<Adapter>): void {
     design();
 }

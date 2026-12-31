@@ -30,8 +30,3 @@ export class ExecutorInputs {
 export function withCaller(needed: boolean, args: string): string {
     design();
 }
-
-/** [lld] Fill the unused parameter of a worker dispatch widened by other suppliers. Launch owns any worker executor. */
-export function workerCaller(needed: boolean): string {
-    design();
-}

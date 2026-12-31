@@ -208,6 +208,10 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
             );
         }
     }
+    const worker = value.scopedWorker;
+    if (worker !== null) {
+        args.push(`M0.${symbols.method(worker)}`);
+    }
     const slot = value.slot;
     const name = value.lexical
         ? symbols.method(value.method)

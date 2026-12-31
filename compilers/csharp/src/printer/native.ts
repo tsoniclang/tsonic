@@ -1,4 +1,3 @@
-import { workerCaller } from "./runtime/executor.js";
 import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
@@ -257,10 +256,11 @@ function capability(
     const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
     before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
     before.push(`    var job = a${i}.Take();`);
-    const caller = workerCaller(needed);
-    before.push(
-        `    return ${worker}.StartScoped(() => { D${callback}(${caller}job); return default; }, () => job.End());`,
-    );
+    before.push(`    return ${worker}.StartScoped(() => {`);
+    before.push(`        if (launch is null) D${callback}(job);`);
+    before.push("        else launch(job.Take());");
+    before.push("        return default;");
+    before.push("    }, () => job.End());");
     before.push("};");
     inputs.push(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
     return true;
@@ -487,6 +487,9 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         const input = row.inputs[i];
         const type = typeName(input.type);
         signature.push(`${input.mode}${type} a${i}`);
+        if (input.conversion === "Receiver") {
+            signature.push("global::System.Action<global::Tsonic.Runtime.Binding>? launch = null");
+        }
         if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") {
             cleanup.push(`a${i}.End();`);
         }
