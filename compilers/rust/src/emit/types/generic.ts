@@ -41,13 +41,16 @@ function endBound(layout: Layout, type: TypeId): string | null {
     return executor === null ? name : concat(name, concat("With<", concat(executor, ">")));
 }
 
-export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, anchor: TypeId): Run<Type> | null {
-    const count = forms.program.types.argumentCount(anchor);
+export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    const count = forms.layout.families.arity(forms.program, owner);
     let slots = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         let slot = parameter(i);
-        if (!forms.layout.nativeEnd(owner) && forms.layout.families.stored(forms.program, anchor, i)) {
-            slot.requirement = endBound(forms.layout, forms.program.types.argument(anchor, i));
+        if (
+            !forms.layout.nativeEnd(owner) &&
+            (forms.program.types.kind(owner).same(kindUnion) || forms.layout.families.stored(forms.program, owner, i))
+        ) {
+            slot.requirement = endBound(forms.layout, forms.layout.families.argument(forms.program, owner, owner, i));
         }
         slots.append(tree.types.add(slot));
     }
@@ -166,6 +169,18 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
     if (is<Id<InstanceKey>>(scope)) {
         return forms.layout.families.binder(forms.program, scope, shape);
     }
+    if (forms.program.types.kind(scope).same(kindUnion)) {
+        const family = forms.layout.families.source.unionBindings(scope);
+        if (family !== null) {
+            for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+                const slot = family.argument(family.source, i);
+                if (slot !== null && slot.same(open)) {
+                    return i;
+                }
+            }
+        }
+        throw new Error("Missing parameter of Rust enum");
+    }
     const contract = forms.program.types.at(scope).shape;
     if (is<InterfaceType>(contract)) {
         if (shape.declaration.same(contract.declaration)) {
@@ -217,15 +232,10 @@ function argument(
             return new Type("Vec", tree.types.add(child), null, null);
         }
         if (kind.same(kindUnion) && forms.layout.families.applied(id)) {
-            const origin = forms.layout.families.anchor(forms.program, open);
-            const anchor = forms.layout.families.anchor(forms.program, id);
-            if (origin === null || anchor === null) {
-                throw new Error("Missing Rust enum arguments");
-            }
             const path = forms.layout.structs.unions.path(forms.program, id, false);
             tree.usage.name(path);
             let choice = new Type(path, null, null, null);
-            choice.actuals = typeArguments(tree, forms, scope, origin, anchor);
+            choice.actuals = typeArguments(tree, forms, scope, open, id);
             choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
             return nullable(forms.program, id) ? new Type("Option", tree.types.add(choice), null, null) : choice;
         }
@@ -253,9 +263,10 @@ function typeArguments(
     id: TypeId,
 ): Run<Type> {
     let args = new IdList<Type>();
-    for (let i: uint32 = 0; i < forms.program.types.argumentCount(id); i += 1) {
-        const origin = open === null ? null : forms.program.types.argument(open, i);
-        const actual = argument(tree, forms, scope, origin, forms.program.types.argument(id, i));
+    const count = forms.layout.families.arity(forms.program, id);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const origin = open === null ? null : forms.layout.families.argument(forms.program, id, open, i);
+        const actual = argument(tree, forms, scope, origin, forms.layout.families.argument(forms.program, id, id, i));
         args.append(tree.types.add(actual));
     }
     return tree.types.run(args);
@@ -324,12 +335,12 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
     if (!forms.layout.families.applied(union)) {
         return storage;
     }
-    const open = forms.layout.families.source.union(union);
-    const member = open === null ? null : forms.layout.families.source.arm(open, arm);
+    const family = forms.layout.families.source.unionBindings(union);
+    const member = family === null ? null : forms.layout.families.source.arm(family.source, arm);
     if (member === null || !forms.program.types.open(member)) {
         return storage;
     }
-    const value = argument(tree, forms, null, member, arm);
+    const value = argument(tree, forms, union, member, arm);
     return wrapped(tree, storage, value);
 }
 
@@ -434,17 +445,17 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
         const value = optionalPayload(forms.program, closed);
         return value !== null && constrains(forms, id, payload, value, slot);
     }
-    if (kind.same(kindUnion) && forms.layout.families.applied(closed)) {
-        const origin = forms.layout.families.anchor(forms.program, open);
-        const anchor = forms.layout.families.anchor(forms.program, closed);
-        return origin !== null && anchor !== null && constrains(forms, id, origin, anchor, slot);
-    }
-    if (!kind.same(kindList) && !(kind.same(kindNominal) && forms.layout.families.applied(closed))) {
+    if (
+        !kind.same(kindList) &&
+        !((kind.same(kindNominal) || kind.same(kindUnion)) && forms.layout.families.applied(closed))
+    ) {
         return false;
     }
-    for (let i: uint32 = 0; i < forms.program.types.argumentCount(open); i += 1) {
-        const child = forms.program.types.argument(open, i);
-        if (constrains(forms, id, child, forms.program.types.argument(closed, i), slot)) {
+    const count = forms.layout.families.arity(forms.program, closed);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const child = forms.layout.families.argument(forms.program, closed, open, i);
+        const actual = forms.layout.families.argument(forms.program, closed, closed, i);
+        if (constrains(forms, id, child, actual, slot)) {
             return true;
         }
     }

@@ -9,7 +9,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
@@ -76,43 +76,21 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
     return false;
 }
 
-// This arm supplies the type arguments of the enum. Every open slot must
-// refer to the same declaration across arms, even at equal actual types.
-function anchorOf(program: Program, open: TypeId): TypeId | null {
-    let anchor: TypeId | null = null;
-    for (let i: uint32 = 0; i < program.types.memberCount(open); i += 1) {
-        const arm = program.types.member(open, i);
-        if (!program.types.open(arm)) {
-            continue;
-        }
-        if (!program.types.kind(arm).same(kindNominal)) {
-            return null;
-        }
-        const size = program.types.argumentCount(arm);
-        const first = anchor;
-        if (size === 0 || (first !== null && program.types.argumentCount(first) !== size)) {
-            return null;
-        }
-        for (let j: uint32 = 0; j < size; j += 1) {
-            const arg = program.types.argument(arm, j);
-            const shape = program.types.at(arg).shape;
-            if (
-                !is<Variable>(shape) ||
-                shape.asked ||
-                shape.position !== j ||
-                (first !== null && !arg.same(program.types.argument(first, j)))
-            ) {
-                return null;
-            }
-        }
-        anchor = arm;
+function corresponding(source: Definitions, type: TypeId, image: TypeId): boolean {
+    const binding = source.unionBindings(type);
+    if (binding === null || rowCount(binding.parameters) === 0) {
+        return false;
     }
-    return anchor;
+    for (let i: uint32 = 0; i < rowCount(binding.parameters); i += 1) {
+        if (binding.argument(image, i) === null) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function supportedChoice(program: Program, source: Definitions, type: TypeId, boxes: Boxes): boolean {
-    const open = source.union(type);
-    if (open === null || anchorOf(program, open) === null) {
+    if (!corresponding(source, type, type)) {
         return false;
     }
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -137,7 +115,7 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
     if (kind.same(kindUnion)) {
         const payload = optionalPayload(program, open);
         if (payload === null) {
-            return source.union(closed) !== null && anchorOf(program, open) !== null;
+            return corresponding(source, closed, open);
         }
         const value = optionalPayload(program, closed);
         return value !== null && supportedOpen(program, source, payload, value);
@@ -445,16 +423,27 @@ export class Families {
         this.groups = move(groups);
     }
 
-    anchor(program: Program, type: TypeId): TypeId | null {
-        if (program.types.open(type)) {
-            return anchorOf(program, type);
+    arity(program: Program, type: TypeId): uint32 {
+        if (!tagged(program, type)) {
+            return program.types.argumentCount(type);
         }
-        if (!this.applied(type)) {
-            return null;
+        const binding = this.source.unionBindings(type);
+        if (binding === null) {
+            throw new Error("Missing Rust enum binding");
         }
-        const open = this.source.union(type);
-        const found = open === null ? null : anchorOf(program, open);
-        return found === null ? null : this.source.arm(type, found);
+        return rowCount(binding.parameters);
+    }
+
+    argument(program: Program, type: TypeId, image: TypeId, index: uint32): TypeId {
+        if (!tagged(program, type)) {
+            return program.types.argument(image, index);
+        }
+        const binding = this.source.unionBindings(type);
+        const actual = binding === null ? null : binding.argument(image, index);
+        if (actual === null) {
+            throw new Error("Missing Rust enum argument");
+        }
+        return actual;
     }
 
     stored(program: Program, type: TypeId, position: uint32): boolean {

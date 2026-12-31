@@ -850,3 +850,53 @@ test("direct records retain the installation order and earlier reads keep a fiel
     assert.match(code, /let (left): i32;[\s\S]*\1 = x;[\s\S]*= \1;/);
     checkClient(project, "assert_eq!(library::run(), 21);");
 });
+
+test("wrapped conditions preserve short circuits, precedence and the next source position", async () => {
+    const { runClient } = await import("../support/build.mjs");
+    const { project, diagnostic } = emit(`
+        type Visits = { count: int32 };
+        function recordCurrentResult(visits: mut<Visits>, answer: boolean): boolean {
+            visits.count += 1;
+            return answer;
+        }
+        export function run(first: boolean, second: boolean, third: boolean): int32 {
+            let visits: Visits = {count: 0};
+            if ((recordCurrentResult(visits, first) || recordCurrentResult(visits, second)
+                || recordCurrentResult(visits, third) || recordCurrentResult(visits, first))
+                && recordCurrentResult(visits, third) && recordCurrentResult(visits, second)) {
+                visits.count += 10;
+            }
+            const answer = visits.count;
+            return answer;
+        }
+        export function choose(n: int32): int32 {
+            switch (n) {
+                ${Array.from({ length: 18 }, (_, i) => "case " + (12345670 + i) + ":").join(" ")}
+                return 7;
+                default: return 3;
+            }
+        }`);
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "app/main.rs");
+    const lines = file.text.split("\n");
+    assert.deepEqual(
+        lines.filter(line => line.length > 120),
+        [],
+    );
+    assert.match(file.text, /\n +\|\| record_current_result/);
+    assert.match(file.text, /\n +&& record_current_result/);
+    assert.match(file.text, /\n +\| 12_?345_?67/);
+    const answer = file.authored.find(site => site.word === "answer" && site.declaration);
+    assert.match(lines[answer.line - 1], /let answer = /);
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::run(true, true, true), 13);
+        assert_eq!(library::run(false, true, true), 14);
+        assert_eq!(library::run(false, false, true), 5);
+        assert_eq!(library::run(false, false, false), 4);
+        assert_eq!(library::choose(12345687), 7);
+        assert_eq!(library::choose(12345688), 3);
+    }`,
+    );
+});

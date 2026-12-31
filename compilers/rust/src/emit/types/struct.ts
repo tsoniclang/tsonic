@@ -201,7 +201,7 @@ function structure(
         const parameters = structParameters(tree, program.types.argumentCount(type));
         row.parameters = parameters;
         if (method !== null) {
-            row.releaseParameters = releaseParameters(tree, typesOf, type, type);
+            row.releaseParameters = releaseParameters(tree, typesOf, type);
         }
         const marker = forms.families.marker(program, forms.fields, type);
         if (marker !== null && parameters !== null) {

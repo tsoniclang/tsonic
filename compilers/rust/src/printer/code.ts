@@ -1,5 +1,5 @@
 import { argumentsOf } from "./types.js";
-import { conditional, optionalPredicate, remap } from "./condition.js";
+import { conditional, logical, optionalPredicate, remap } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -316,10 +316,6 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         out.text(")");
     }
 }
-function disjunctionLevel(row: Expression): uint32 {
-    return is<Binary>(row) && row.operator.text === "||" ? 0 : 2;
-}
-
 function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     if (row.operator.method) {
         postfix(out, tree, row.left);
@@ -331,13 +327,16 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
         return;
     }
     const operator = row.operator.text;
+    if (operator === "||" || operator === "&&") {
+        return logical(out, tree, row, operand);
+    }
     const level = row.operator.level();
     const comparison = row.operator.compares();
     const bitwise = operator === "&" || operator === "|" || operator === "^";
     const left = tree.expressionAt(row.left);
     const right = tree.expressionAt(row.right);
-    const leftLevel: uint32 = operator === "||" ? disjunctionLevel(left) : comparison ? level + 1 : level;
-    const rightLevel: uint32 = operator === "||" ? disjunctionLevel(right) : level + 1;
+    const leftLevel: uint32 = comparison ? level + 1 : level;
+    const rightLevel: uint32 = level + 1;
     const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;
     if (first === null) {
         operand(out, tree, row.left, leftLevel);

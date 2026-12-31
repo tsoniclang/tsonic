@@ -5,7 +5,7 @@ import type { EndPlan } from "./ends.js";
  * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.
  * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
- * Use the selected union family for a tagged layout only when its arm types have one complete type argument list. Separate unrepresentable lifetime, owner, release and cleanup forms. Resolve the anchor by the selected arm correspondence.
+ * Use a shared union binding for each tagged layout. Require proven open and closed substitutions. Separate unrepresentable lifetime, owner, release and cleanup forms.
  * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A nominal argument behind a reference retains its own inner loans. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
@@ -32,8 +32,12 @@ export class Families {
     constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();
     }
-    /** [lld] Select an open nominal arm carrying all the enum’s variables in binder order, or its corresponding closed arm. */
-    anchor(program: Program, type: TypeId): TypeId | null {
+    /** [lld] Count the parameters in declaration order for an applied nominal or union layout. */
+    arity(program: Program, type: TypeId): uint32 {
+        design();
+    }
+    /** [lld] Read the corresponding argument in a closed layout or the retained open substitution at a use. */
+    argument(program: Program, type: TypeId, image: TypeId, index: uint32): TypeId {
         design();
     }
     /** [lld] Whether this binder occurs in an emitted field. */

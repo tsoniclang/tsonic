@@ -1,4 +1,5 @@
 /** [lld]
+ * Consult the final family storage proof when eliminating a saved operand. A stored loan in any application rules out the substitution.
  * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
  * Complete the handoff after every formal has its final argument. Only then consider adjacent inputs and add the caller executor.
  * At handoff a direct reference formal may reborrow an unchanged local. Preserve the explicit operation on a changing input for a saved, deferred, joint, converted or lending use. Never infer a coercion site from a concrete instantiation of a by-value formal.

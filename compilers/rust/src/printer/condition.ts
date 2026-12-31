@@ -250,9 +250,10 @@ function exportsOf(out: mut<Writer>, tree: Tree, chain: ConditionChain): void {
 
 function chainTest(out: mut<Writer>, tree: Tree, chain: ConditionChain, render: Print): void {
     out.text("if ");
+    const groupId = out.parts.begin(out.depth, null);
     for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
         if (i !== 0) {
-            out.text(" && ");
+            out.parts.infix("&&");
         }
         const term = tree.terms.at(tree.terms.item(chain.terms, i));
         const payload = term.payload;
@@ -274,6 +275,7 @@ function chainTest(out: mut<Writer>, tree: Tree, chain: ConditionChain, render: 
             }
         }
     }
+    out.parts.end(groupId, "", null);
 }
 
 export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: Print): boolean {
@@ -304,4 +306,25 @@ export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: P
         }
     }
     return true;
+}
+
+type Operand = (out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32) => void;
+
+function term(out: mut<Writer>, tree: Tree, id: Id<Expression>, operator: string, render: Operand): void {
+    const row = tree.expressionAt(id);
+    if (is<Binary>(row) && !row.operator.method && row.operator.text === operator) {
+        term(out, tree, row.left, operator, render);
+        out.parts.infix(operator);
+        term(out, tree, row.right, operator, render);
+    } else {
+        render(out, tree, id, 2);
+    }
+}
+
+export function logical(out: mut<Writer>, tree: Tree, row: Binary, render: Operand): void {
+    const group = out.parts.begin(out.depth, null);
+    term(out, tree, row.left, row.operator.text, render);
+    out.parts.infix(row.operator.text);
+    term(out, tree, row.right, row.operator.text, render);
+    out.parts.end(group, "", null);
 }

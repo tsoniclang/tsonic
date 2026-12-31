@@ -83,7 +83,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, payloadVariant, bindingAttributes, origin, keyPattern, unreadName } from "./names.js";
+import { binding, payloadVariant, bindingAttributes, origin, keyPatterns, unreadName } from "./names.js";
 import type { BlockPrinter, Writer } from "./writer.js";
 // The blocks that an expression contains.
 export class Statements implements BlockPrinter {
@@ -867,12 +867,7 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         out.line();
         const arm = tree.arms.at(tree.arms.item(row.arms, i));
-        for (let j: uint32 = 0; j < arm.keys.count; j += 1) {
-            if (j !== 0) {
-                out.text(" | ");
-            }
-            keyPattern(out, tree, tree.expressions.item(arm.keys, j));
-        }
+        keyPatterns(out, tree, arm.keys);
         out.text(" => ");
         block(out, tree, arm.body);
     }

@@ -284,14 +284,18 @@ export class ArmPrinter {
                 return;
             }
             out.text("matches!(");
+            const argumentsGroup = out.parts.begin(out.depth, "");
             this.expression(out, tree, row.value);
-            out.text(", ");
+            out.parts.separator();
+            const group = out.parts.begin(out.depth, null);
             for (let i: uint32 = 0; i < tags.count; i += 1) {
                 if (i !== 0) {
-                    out.text(" | ");
+                    out.parts.infix("|");
                 }
                 pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
             }
+            out.parts.end(group, "", null);
+            out.parts.end(argumentsGroup, "", "");
             out.text(")");
             return;
         }

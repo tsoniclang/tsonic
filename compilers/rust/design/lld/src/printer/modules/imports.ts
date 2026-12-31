@@ -1,6 +1,7 @@
 import type { List } from "@platform/list";
 import type { owned } from "@platform/core";
 /** [lld]
+ * An operator chain uses the ordinary measured group. A null break on a delimiter only adjusts the continuation depth. Break before the operator, which stays with its following operand.
  * Owns: Typed path positions and one import decision per spelling in a file.
  * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Track added lines at each authored position.
  * Use distinct boundary variants for opening, separating, closing, tracking a source position and indenting a continuation.
@@ -30,8 +31,12 @@ export class Parts {
         design();
     }
 
+    /** [lld] Keep one space before the operator in a short expression and indent it in a long one. */
+    infix(this: mut<Parts>, operator: string): void {
+        design();
+    }
     /** [lld] Start an optional sequence at a delimiter. Remember its native nesting and the space appropriate to an inline group. */
-    begin(this: mut<Parts>, depth: uint32, flat: string): uint32 {
+    begin(this: mut<Parts>, depth: uint32, flat: string | null): uint32 {
         design();
     }
     /** [lld] The comma separating two members stays at the end of the previous member on a long line. */
@@ -39,7 +44,7 @@ export class Parts {
         design();
     }
     /** [lld] Supply the final separator and the inline and expanded closing forms at the end of a group. */
-    end(this: mut<Parts>, first: uint32, flat: string, broken: string): void {
+    end(this: mut<Parts>, first: uint32, flat: string, broken: string | null): void {
         design();
     }
     /** [lld] Locate the next authored name in this module after optional line breaks. */

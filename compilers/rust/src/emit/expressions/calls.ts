@@ -298,7 +298,7 @@ function simpleTransfer(frame: Frame, page: Source, use: Use, name: Id<Binding>,
         !row.storage.captured &&
         !row.storage.conditional &&
         !row.storage.requiresBacking &&
-        !row.storage.storedLoan &&
+        !page.layout.families.groups.storedLoan(row.storage) &&
         !row.storage.addressRequired
     );
 }
@@ -520,7 +520,7 @@ function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: Express
         row.storage.captured ||
         row.storage.conditional ||
         row.storage.requiresBacking ||
-        row.storage.storedLoan
+        page.layout.families.groups.storedLoan(row.storage)
     ) {
         return value;
     }

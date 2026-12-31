@@ -149,11 +149,11 @@ function aliasUnion(program: Program, families: Families, output: mut<UnionNames
     const name = output.name(program, first, false);
     const loan = output.name(program, first, true);
     output.define(root, name, loan);
+    const family = families.source.unionBindings(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const item = program.types.member(type, i);
         if (!absence(program, item)) {
-            const open = families.source.union(type);
-            const member = open === null ? null : families.source.arm(open, item);
+            const member = family === null ? null : families.source.arm(family.source, item);
             const corresponding = member === null ? null : families.source.arm(first, member);
             if (corresponding === null) {
                 throw new Error("Missing selected Rust variant");
@@ -181,7 +181,9 @@ function nameUnions(
                 continue;
             }
             const root = program.types.withoutAbsence(type);
-            const short = unionWord(program, stems, type, style);
+            const binding = families.applied(type) ? families.source.unionBindings(type) : null;
+            const alias = binding === null ? null : binding.name;
+            const short = alias === null ? unionWord(program, stems, type, style) : typeWord(alias, style);
             const source = stems.home(root) === null ? type : root;
             if (pass === 0) {
                 reserveQualified(words, stems, source, short, style);

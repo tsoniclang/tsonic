@@ -439,7 +439,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 5. Printer
 
-- Rules 71–74. Indent by four spaces and put one statement on a line. Preserve binary grouping. Keep line breaking in the printer so every build has the same output and source locations without a separate formatting tool. The printer marks list boundaries, separators and source positions as it writes the module. Resolve the import spelling before measuring a group. Keep a group on one line when the continuation fits within 120 columns. Otherwise indent its members by one level and align the closing delimiter with the enclosing indentation. Measure nested groups at their new column. Never search the completed Rust file for tokens or split a name, literal or comment. Count inserted lines at the source positions, including for two reads on one original line.
+- Rules 71–74. Indent by four spaces and put one statement on a line. Keep mixed operators grouped. Print successive conjunctions or successive disjunctions as one chain in evaluation order. Break a long chain or pattern before its operator. Measure the arguments of matches! separately from the alternatives of its pattern. Keep line breaking in the printer so every build has the same output and source locations without a separate formatting tool. The printer marks list boundaries, separators and source positions as it writes the module. Resolve the import spelling before measuring a group. Keep a group on one line when the continuation fits within 120 columns. Otherwise indent its members by one level and align the closing delimiter with the enclosing indentation. Measure nested groups at their new column. Never search the completed Rust file for tokens or split a name, literal or comment. Count inserted lines at the source positions, including for two reads on one original line.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
 - Emit `#![forbid(unsafe_code)]` at every safe tree root. A crate with an approved sibling keeps safe modules under their own forbidden roots. An explicitly approved sibling boundary follows [the safety boundary](08-tests.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
@@ -956,9 +956,10 @@ when the two actual types coincide.
 
 Use the selected representative of a tagged choice and the correspondence
 of its arms. The nullable partner wraps the same enum. A shared enum and
-its loan view use the same type parameters. Select the parameters from
-the open arm types and substitute at each use, keeping fixed alternatives
-concrete. Qualify each variant through the common enum and retain the
+its loan view use the same type parameters. Read the parameters in the
+order given by the shared union binding. Use its substitution for
+each arm, field and use, keeping fixed alternatives concrete. Preserve
+the alias when supplied. Separate the layout if an argument is unknown. Qualify each variant through the common enum and retain the
 representative's case name. The order of closed type IDs establishes
 neither the binder nor the arm. Separate a family before emission if its
 views, copy bounds, release plan or lifetimes cannot be expressed by the

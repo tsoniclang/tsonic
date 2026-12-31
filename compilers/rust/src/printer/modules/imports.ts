@@ -22,9 +22,9 @@ type Edge = OpenGroup | BetweenItems | CloseGroup | SourcePosition | Continuatio
 class Boundary {
     readonly edge: Edge;
     readonly depth: uint32;
-    readonly broken: string;
+    readonly broken: string | null;
 
-    constructor(edge: owned<Edge>, depth: uint32, broken: string) {
+    constructor(edge: owned<Edge>, depth: uint32, broken: string | null) {
         this.edge = move(edge);
         this.depth = depth;
         this.broken = broken;
@@ -421,7 +421,11 @@ class Lines {
         if (is<CloseGroup>(kind)) {
             this.extra -= 1;
         }
-        appendText(out, edge.broken);
+        const separator = edge.broken;
+        if (separator === null) {
+            return;
+        }
+        appendText(out, separator);
         appendText(out, "\n");
         this.inserted += 1;
         this.column = 0;
@@ -454,22 +458,28 @@ export class Parts {
         this.textRun = createText();
     }
 
-    private point(this: mut<Parts>, kind: owned<Edge>, depth: uint32, flat: string, broken: string): void {
+    private point(this: mut<Parts>, kind: owned<Edge>, depth: uint32, flat: string, broken: string | null): void {
         const at = rowCount(this.entries);
         this.record(flat, false);
         editRow(this.entries, at).boundary = new Boundary(move(kind), depth, broken);
     }
-    begin(this: mut<Parts>, depth: uint32, flat: string): uint32 {
+    begin(this: mut<Parts>, depth: uint32, flat: string | null): uint32 {
         const first = rowCount(this.entries);
-        this.point(new OpenGroup(), depth, flat, "");
+        this.point(new OpenGroup(), depth, flat ?? "", flat === null ? null : "");
         appendRow(this.nesting, depth);
         return first;
+    }
+    infix(this: mut<Parts>, operator: string): void {
+        const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
+        this.point(new BetweenItems(), depth, " ", "");
+        this.text(operator);
+        this.text(" ");
     }
     separator(this: mut<Parts>): void {
         const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
         this.point(new BetweenItems(), depth, ", ", ",");
     }
-    end(this: mut<Parts>, first: uint32, flat: string, broken: string): void {
+    end(this: mut<Parts>, first: uint32, flat: string, broken: string | null): void {
         const depth = popRow(this.nesting);
         const last = rowCount(this.entries);
         editRow(this.entries, first).last = last;

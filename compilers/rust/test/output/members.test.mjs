@@ -530,3 +530,34 @@ test("a borrowed generic field keeps its address distinct from the argument's in
     assert.equal(text.match(/fn evaluate\w*[<(]/g)?.length, 1);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("a tagged alias binds parameters distributed across arms with no common nominal application", () => {
+    const { project, diagnostic } = emit(`
+        class Left<A> { x:int32; constructor(x:int32){this.x=x;} }
+        class Right<B> { y:int32; constructor(y:int32){this.y=y;} }
+        type Choice<A,B> = Left<A> | Right<B>;
+        class State<K,V> {
+            entries:Choice<V,K>[];
+            constructor(){this.entries=[];}
+            count():uint32{return this.entries.len();}
+        }
+        export function run():uint32 {
+            const x=new State<int32,boolean>();
+            const y=new State<boolean,int32>();
+            const z=new State<int32,int32>();
+            const a=new Left<int32>(1);
+            const b=new Left<boolean>(2);
+            const c=new Right<int32>(3);
+            const d=new Right<boolean>(4);
+            if(a.x+b.x+c.y+d.y!==10) return 1;
+            return x.count()+y.count()+z.count();
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(f => f.text).join("\n");
+    assert.equal(code.match(/struct State\w*\b/g)?.length, 1);
+    assert.equal(code.match(/enum Choice<T, U>/g)?.length, 1);
+    assert.match(code, /entries: Vec<(?:[\w:]+::)?Choice<U, T>>/);
+    assert.match(code, /Left\((?:[\w:]+::)?Left<T>\)/);
+    assert.match(code, /Right\((?:[\w:]+::)?Right<U>\)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),0);}");
+});

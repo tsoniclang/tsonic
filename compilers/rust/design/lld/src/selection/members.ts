@@ -1,5 +1,6 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Use the alias of a selected family from the shared union binding before building a name from its arms.
  * Reserve the static requirement heads before assigning any spelling in the shared type namespace. Allocate only the first name of each witness group and reuse it at later witnesses.
  * Reserve each static trait in the type namespace alongside tagged and dynamic types, in selected order.
  * Claim the enum names and variant spellings once for the selected tagged family. Transfer those spellings to each closed application by the retained arm mapping, including nullable partners.

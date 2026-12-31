@@ -137,8 +137,9 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
 
 function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
     let args = new IdList<Type>();
-    for (let i: uint32 = 0; i < forms.program.types.argumentCount(id); i += 1) {
-        const child = valueRow(tree, forms, forms.program.types.argument(id, i));
+    const count = forms.layout.families.arity(forms.program, id);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const child = valueRow(tree, forms, forms.layout.families.argument(forms.program, id, id, i));
         if (child === null) {
             return null;
         }
@@ -155,8 +156,7 @@ function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): T
     let choice = new Type(path, null, null, null);
     const lifetime = loan ? carriesAddress(forms, id) : forms.layout.lifetime(id);
     choice.lifetimes = lifetime ? 1 : 0;
-    const anchor = forms.layout.families.anchor(forms.program, id);
-    return anchor === null ? choice : appliedType(tree, forms, anchor, choice);
+    return forms.layout.families.applied(id) ? appliedType(tree, forms, id, choice) : choice;
 }
 
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {

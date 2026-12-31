@@ -6,7 +6,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
- * Reconstruct open enum arguments from a corresponding nominal arm that supplies the full binder sequence. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
+ * Take enum arguments from the shared binding of the selected enum. Map each variable through its open identity, even when arguments occur in a different order in different arms. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
  * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
@@ -95,6 +95,6 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
 }
 
 /** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. */
-export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, anchor: TypeId): Run<Type> | null {
+export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

@@ -2,6 +2,7 @@ import type { Remap } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Branch } from "../tree/statement.js";
 /** [lld]
+ * Group equal short circuit operators into one measured sequence. Keep mixed operators in their original tree. A pattern chain can split before each && without leaving the tested scope.
  * Export the members with remaining continuation demand, in condition order. One result has no tuple.
  * Owns: Native conditions and choices resulting in an expression.
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
@@ -16,8 +17,8 @@ import type { Branch } from "../tree/statement.js";
  */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
-import type { mut } from "@platform/core";
-import type { Expression, IfValue } from "../tree/expression.js";
+import type { mut, uint32 } from "@platform/core";
+import type { Binary, Expression, IfValue } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
@@ -55,5 +56,12 @@ export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>
 
 /** [lld] Supply the receiver only when the conditional prints as a field predicate. Use the same selection for precedence and spelling. */
 export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | null {
+    design();
+}
+
+type Operand = (out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32) => void;
+
+/** [lld] Write equal operators as one chain with the ordinary operand precedence at each end. */
+export function logical(out: mut<Writer>, tree: Tree, row: Binary, render: Operand): void {
     design();
 }

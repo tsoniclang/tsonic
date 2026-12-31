@@ -106,7 +106,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
     let modules = new OutputModules(program, selection, structs, rootNames(aliases, structs, links), options);
-    const origins = new Definitions(program, selection);
+    const origins = new Definitions(program, selection, true);
     const ends = new EndPlan(program, selection);
     const families = new Families(program, ends, origins, structs.types, structs.exposed);
     const names = itemNames(program, output, modules, families);

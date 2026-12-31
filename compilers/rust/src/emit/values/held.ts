@@ -178,7 +178,7 @@ export function stableUpdate(page: Source, use: Use): boolean {
         !storage.addressRequired &&
         !storage.captured &&
         !storage.sharedCell &&
-        !storage.storedLoan &&
+        !page.layout.families.groups.storedLoan(storage) &&
         !storage.escapes &&
         !storage.requiresBacking
     );

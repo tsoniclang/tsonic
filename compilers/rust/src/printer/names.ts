@@ -1,3 +1,4 @@
+import type { Run } from "../tree/run.js";
 import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
 import { appendRow } from "@platform/list";
@@ -70,7 +71,18 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     return tree.bindings.at(id).spelling;
 }
 
-export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+export function keyPatterns(out: mut<Writer>, tree: Tree, keys: Run<Expression>): void {
+    const group = out.parts.begin(out.depth, null);
+    for (let i: uint32 = 0; i < keys.count; i += 1) {
+        if (i !== 0) {
+            out.parts.infix("|");
+        }
+        keyPattern(out, tree, tree.expressions.item(keys, i));
+    }
+    out.parts.end(group, "", null);
+}
+
+function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
     if (is<VariantPath>(key)) {
         return pattern(out, key, false);
     }

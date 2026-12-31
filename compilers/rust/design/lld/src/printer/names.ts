@@ -1,4 +1,6 @@
+import type { Run } from "../tree/run.js";
 /** [lld]
+ * Measure all keys of one match arm together. A new line starts at its alternative bar.
  * Share the unclosed lifetime prefix of type and implementation declarations with the spelling of complete lifetime lists.
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
  * Use the same variant delimiters for a binding, a wildcard and a computed payload.
@@ -41,7 +43,7 @@ export function lifetimeArguments(count: uint32, spelling: string): string {
     design();
 }
 
-export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+export function keyPatterns(out: mut<Writer>, tree: Tree, keys: Run<Expression>): void {
     design();
 }
 
