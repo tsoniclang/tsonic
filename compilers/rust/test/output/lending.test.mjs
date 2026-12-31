@@ -201,11 +201,13 @@ export function run(i: uint32): int32 {
     return a[0];
 }`);
     assert.equal(diagnostic, null);
-    const text = project.files.map(file => file.text).join("\n");
-    const check = text.indexOf("check(");
-    const call = text.indexOf("rhs(", check);
-    const store = text.indexOf(" as usize] = ", call);
-    assert.ok(check >= 0 && check < call && call < store, text);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(
+        body,
+        /match check\(i, count\) \{[^]*?Err\(\w+\) => \{\s*break 'catch\d+ \w+;[^]*?a\[i as usize\] = rhs\(&mut n\);/,
+    );
+    assert.equal(body.match(/rhs\(&mut n\)/g)?.length, 1);
+    checkClient(project, "assert_eq!(library::run(1)?,0);assert_eq!(library::run(0)?,1);");
 });
 
 // cli/command/src/project/availability.ts, Coverage.reach. Make name() observable.

@@ -621,7 +621,7 @@ test("a failed constructor ends either the installed field or the assembled rece
             constructor(n: int32) {
                 this.first = new Part(n);
                 this.second = check(n);
-                check(n);
+                check(n-1);
             }
         }
         export function read(n: int32): int32 {
@@ -631,11 +631,14 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (pair_result_first); \};[^]*(\w+) = Pair \{ first: \1,[^]*\{ let _released = \2; \};/,
+        /\{ let _released = (first); \};[^]*?(\w+) = Pair \{ \1, second \};[^]*?\{ let _released = \2; \};/,
     );
     assert.match(body, /impl Drop for Part [^]*?self\.close\(\);/);
     assert.doesNotMatch(body, /impl Drop for Pair /);
-    checkClient(project, "assert!(library::read(0).is_err());assert_eq!(library::read(4)?,3);");
+    checkClient(
+        project,
+        "assert!(library::read(0).is_err());assert!(library::read(1).is_err());assert_eq!(library::read(4)?,3);",
+    );
 });
 
 test("nested fixed mutable arguments split a repeated outer index only once", () => {
