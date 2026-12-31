@@ -839,3 +839,70 @@ test("a mixed union input can borrow an individual arm and a complete union", ()
     assert.doesNotMatch(sourceFiles, /item_(first|second): Optional\[Pointer/);
     assert.equal(runOutput(files, "mixed-union-forward"), "");
 });
+
+test("constant labels select a whole union, a mixed read and an owned optional by their actual representations", () => {
+    const source = `
+        type Item = string | int32 | null;
+        function whole(value: Item): int32 {
+            switch (value) {
+                case null: return 1;
+                default: return is<string>(value) ? 2 : 3;
+            }
+        }
+        function mixed(value: Item): int32 {
+            switch (value) {
+                case null: return 4;
+                default: return is<string>(value) ? 5 : 6;
+            }
+        }
+        function optional(value: owned<string | null>): int32 {
+            switch (value) {
+                case null: return 7;
+                case "one": return 8;
+                default: return 9;
+            }
+        }
+        export function main(): void {
+            const word: Item = "one";
+            const other: Item = 9;
+            const empty: Item = null;
+            if (whole(word) !== 2 || whole(other) !== 3 || whole(empty) !== 1) throw new Error("whole");
+            if (mixed("one") !== 5 || mixed(other) !== 6 || mixed(null) !== 4) throw new Error("mixed");
+            if (optional("one") !== 8 || optional(null) !== 7 || optional("other") !== 9) throw new Error("optional");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /value\.payload\.isa\[String\]\(\)/);
+    assert.match(entry, /value\.payload\.isa\[Pointer\[String, ImmUnsafeAnyOrigin\]\]\(\)/);
+    assert.match(entry, /elif value(?:_\d+)?\.value\(\)\[\] == "one"/);
+    assert.equal(runOutput(files, "carrier-labels"), "");
+});
+
+test("a union read passed through a return or field remains usable at a whole input", () => {
+    const source = `
+        class A implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+        class B implements Copy { readonly flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type Item = A | B;
+        class Box { current: Item; constructor(item: owned<Item>) { this.current = move(item); } }
+        function first(items: Item[]): borrow<Item, items> { return items[0]; }
+        function selected(items: Item[], fail: boolean): borrow<Item, items> {
+            if (fail) throw new Error("empty");
+            return first(items);
+        }
+        function protectedRead(items: Item[], fail: boolean): boolean {
+            try { return inspect(selected(items, fail)); }
+            catch (e) { return e.message === "empty"; }
+        }
+        function inspect(value: Item): boolean { return is<A>(value) && value.text === "one"; }
+        export function main(): void {
+            const items: Item[] = [new A("one")];
+            const row = new Box(new B(false));
+            if (!protectedRead(items, false) || !protectedRead(items, true)) throw new Error("protected");
+            if (!inspect(first(items)) || inspect(row.current) || !inspect(items[0])) throw new Error("source");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /def first\(.*\).* -> Pointer\[Item, ImmUnsafeAnyOrigin\]/);
+    assert.doesNotMatch(entry, /first_result\.copied\(\)/);
+    assert.equal(runOutput(files, "read-through-result"), "");
+});

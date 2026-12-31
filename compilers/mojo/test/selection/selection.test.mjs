@@ -821,7 +821,7 @@ export function run(text: string): boolean {
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
-    assert.match(code, /source\(items\)\.copied\(\)/);
+    assert.match(code, /source\(items\)\[\]\.copy\(\)/);
     const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
     assert.match(check, /ref prior = box\.current/);
     assert.match(check, /var loan: AOrBOrAbsenceRead\[.*\] = prior\.lent\(\)/);

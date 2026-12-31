@@ -40,11 +40,11 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { heldAs, exposed, holding } from "../frame/held.js";
+import { heldAs, exposed, holding, heldRead } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { valueType, contentType } from "../types/typing.js";
+import { valueType, contentType, directBody, wholeResult, resultPointer } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
@@ -260,6 +260,10 @@ function protectedBody(
     return frame.end();
 }
 
+function callStorage(frame: mut<Frame>, type: TypeId, mode: PassingMode, whole: boolean): Id<Type> {
+    return whole ? resultPointer(frame.link, type) : contentType(frame.link, type, mode);
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -281,7 +285,9 @@ export function callResult(
     const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
     const mode = givenMode(reading, call.target);
-    const held = heldAs(frame.link, type, mode);
+    const body = directBody(frame.link, call.target);
+    const whole = wholeResult(frame.link, body, type, mode);
+    const held = whole ? heldRead : heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
@@ -315,7 +321,7 @@ export function callResult(
         const actual = result;
         if (returns) {
             const name = frame.link.tree.bindings.add(temporary("result", 1));
-            const form = contentType(frame.link, type, mode);
+            const form = callStorage(frame, type, mode, whole);
             frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
             named = true;
@@ -338,11 +344,11 @@ export function callResult(
         if (block !== null) {
             frame.include(block);
         } else if (result !== null && provedCall(reading, frame, call, failure)) {
-            const form = returns ? contentType(frame.link, type, mode) : null;
+            const form = returns ? callStorage(frame, type, mode, whole) : null;
             result = unraised(frame, form, result);
             named = returns;
         } else if (native !== null && value !== null) {
-            const form = returns ? contentType(frame.link, type, mode) : null;
+            const form = returns ? callStorage(frame, type, mode, whole) : null;
             result = translated(frame, form, result ?? value, native);
             named = returns;
         } else if (!returns && value !== null) {

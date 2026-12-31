@@ -1,3 +1,4 @@
+/** [lld] Use the callee’s direct result convention both on success and in a protected local. Expose a whole read by loading its pointer once. */
 /** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */
 import { Block } from "../../tree/block.js";
 /** [lld] An invocation is a value expression, a statement block for a void operation, or no operation. Protect the entire invocation at the selected event. Only after success enter replacement cleanup. */

@@ -1,3 +1,4 @@
+/** [lld] Use the same direct host identity for selecting input and result carriers. */
 /** [lld] Look up the direct host body and the same receiver-inclusive union input as the definition. Pass its whole source without constructing a read view. */
 /** [lld] Supply the receiver’s closed parameters to a generic host method emitted as a free function. */
 /** [lld] Supply the actuals of each selected generic callee using the call site in its original body. A constructor specializes the struct, not the constructor name. */

@@ -1,3 +1,4 @@
+import type { UnionBase } from "../values/unions.js";
 /** [lld] For a stored read test the Variant before selecting the loan for a label. Compare the projected value. */
 /** [lld]
  * Owns: What the shared compiler proved about a choice, and the native tests of its labels.
@@ -36,12 +37,10 @@ export function lastDecision(arm: Arm<Use>): Point | null {
 
 /** [lld] The value that the labels are compared with, its type, and whether an earlier label has excluded `null`. */
 export class LabelSubject implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly value: ExpressionId;
+    readonly base: UnionBase;
     readonly present: boolean;
-    constructor(type: TypeId, value: ExpressionId, present: boolean) {
-        this.type = type;
-        this.value = value;
+    constructor(base: UnionBase, present: boolean) {
+        this.base = base;
         this.present = present;
     }
 }
@@ -61,7 +60,7 @@ export function nativeMatch(reading: Reading, frame: Frame, node: Choose<Use>, t
     design();
 }
 
-/** [lld] The subject compared with each label by the native equality, joined by `or` in label order. `null` is `x is None`. A label of a union with fields or a native choice first tests the tag of its arm and then compares the value that is stored in it. Another label of an Optional is `x is not None and x.value()[] == key` until `null` is excluded, and `x.value()[] == key` afterwards. */
+/** [lld] Compare the labels in order on the original carrier. Match absence with its own representation. Other labels select the verified arm before the comparison. For an Optional an earlier absent arm can already prove presence. */
 export function labelTest(
     reading: Reading,
     frame: mut<Frame>,
@@ -84,5 +83,10 @@ export function writeKeys(
     at: uint32,
     found: ExpressionId | null,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Only an unguarded label group matching absence proves presence on the following edge. A null label may be supplied as an absence type test or a constant. */
+export function excludesNull(reading: Reading, arm: Arm<Use>): boolean {
     design();
 }

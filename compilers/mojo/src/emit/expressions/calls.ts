@@ -14,7 +14,7 @@ import { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
 import type { ImplicitlyCopyable, borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
-import { Host, Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
+import { Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
 import type { Target, Submissions, Invocation } from "@program/targets/control/bodies";
 import { Immediate, MoveValue, CopyValue, SavedIndex } from "@program/targets/control/events";
 import type { Activation, Use, Suspension, Location } from "@program/targets/control/events";
@@ -27,7 +27,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { wholeUnion, cellInput, declaredType, contentType } from "../types/typing.js";
+import { directBody, wholeUnion, cellInput, declaredType, contentType } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Specialize, type Expression } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
@@ -128,15 +128,7 @@ export function beforeHandoff(
 }
 
 function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32, type: TypeId): boolean {
-    if (!is<Host>(call.target.domain)) {
-        return false;
-    }
-    const target: borrow<Target> = call.target.target;
-    const body = is<Id<InstanceKey>>(target)
-        ? frame.link.layout.bodies.instance(target)
-        : is<Id<ClosureKey>>(target)
-          ? frame.link.layout.bodies.closure(target)
-          : null;
+    const body = directBody(frame.link, call.target);
     if (body === null) {
         return false;
     }

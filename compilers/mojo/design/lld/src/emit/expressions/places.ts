@@ -1,3 +1,4 @@
+/** [lld] Classify a direct whole result as a place, even when its signature specifies a read. A view still carries an arm. */
 /** [lld] A whole read uses the tag and fields of the original union. Preserve exact saved and declared references when shared and the selected storage allow. */
 /** [lld] Use the declaring accessor for a location rooted at a kept constant before selecting fields. */
 /** [lld] A cleanup or later store follows nested split field homes in order, beginning at the source binding. A refill writes its own field variable. */
@@ -80,6 +81,10 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
 }
 
 /** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
+/** [lld] Recognize direct union read results independently of whether their representation is a pointer or a view. */
+export function borrowedUnionCall(reading: Reading, use: Use): boolean {
+    design();
+}
 export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }

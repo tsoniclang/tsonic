@@ -1,3 +1,4 @@
+/** [lld] A whole read returned by a call may be a place despite the expression having no local source place. Preserve its backing when an owning conversion takes the checked copy. */
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld] An initializer with an explicit selected read and proof of a stable source may enter a local read carrier. When the native destination still requires ownership materialize once at the initializer. */
 /** [lld] For a directly delivered empty list the written invocation already supplies the owned result. */

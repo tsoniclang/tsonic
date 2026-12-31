@@ -148,6 +148,13 @@ For each read input use shared's union suppliers at the selected body and positi
 
 A lent alternative, a smaller union or an unknown supplier requires the general view even when other suppliers deliver the whole union. Keep the same contract at the declaration and the direct call. A saved view and a whole reference have different native types. Choose the representation of each binding from its suppliers and its storage, preserving saves, lifetime, origins and waits. A whole read uses the owner's tag and payload when selecting an arm. Construct a view only at a boundary that takes one.
 
+For a direct read result, apply the same supply proof at the result
+position. A whole read leaves the routine as a typed pointer to the
+original owner. Read it as a place at the call, including after a
+protected call. Only a consumer of an arm view constructs a view.
+Use the declared loan for an unresolved result or a result that can
+refer to an individual arm. A later conversion to an owned value copies from the pointed-to owner when shared requests a copy. Never take its contents through the read pointer. A label chain can exclude absence on either a constant path or a mixed path after an unguarded null arm.
+
 Pass a typed view by value at a call. Its tag and the selected loan travel together.
 The callee owns only the view and never the value it names. Retain
 the origin and read-only rights of the referenced arm. A stored
@@ -186,7 +193,7 @@ One rule decides each step between an owned union, its read and one of its arms.
 
 A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier test excludes the absent arm, the tag is tested first.
 
-A label test reads a named subject by its name. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
+A label test reads a named subject by its name. Carry the representation of that subject through the complete chain of labels. A whole owner uses its own Variant or stored tag. A read view uses its loan Variant. A null label on a tagged alternative tests absence without comparing the container to None. On an optional, dereference only a payload that stores a pointer. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
 
 Test a narrowed read in its original representation when it still
 contains the tested alternatives. Look up the selector in that

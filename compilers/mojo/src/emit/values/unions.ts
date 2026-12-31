@@ -64,9 +64,10 @@ function memberAddress(link: mut<Link>, base: UnionBase, type: TypeId, position:
     return exposed(link, stored, representation);
 }
 
-function holdsArm(link: mut<Link>, base: UnionBase, variant: boolean, type: TypeId): ExpressionId {
-    if (variant) {
-        return testChoice(link, base.type, base.value, type, base.read);
+export function holdsArm(link: mut<Link>, base: UnionBase, type: TypeId): ExpressionId {
+    const view = base.read && fieldChoice(link, base.type);
+    if (view || nativeChoice(link, base.type) || recordChoice(link, base.type)) {
+        return testChoice(link, base.type, base.value, type, view);
     }
     const tag = member(link.tree, base.value, "tag");
     const expected = integer(link.tree, armTag(link.program, type));
@@ -78,7 +79,6 @@ export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedFie
     const count = rowCount(arms);
     const once = count === 1 || followed(frame.link.tree, base.value) ? base.value : frame.temporary(base.value, true);
     const source = new UnionBase(base.type, once, base.read);
-    const variant = source.read ? fieldChoice(frame.link, source.type) : recordChoice(frame.link, source.type);
     let address: ExpressionId | null = null;
     for (let i: uint32 = count; i > 0; i -= 1) {
         const arm = rowAt(arms, i - 1);
@@ -94,7 +94,7 @@ export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedFie
         if (address === null) {
             address = pointer;
         } else {
-            const test = holdsArm(frame.link, source, variant, arm.type);
+            const test = holdsArm(frame.link, source, arm.type);
             address = frame.link.tree.addExpression(new Choice(test, pointer, address));
         }
     }

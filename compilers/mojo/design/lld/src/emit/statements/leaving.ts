@@ -1,3 +1,4 @@
+/** [lld] Lend the place for a whole result. Never first turn it into an arm view. */
 /** [lld]
  * Owns: Loop tests, returns, throws, jumps and the close of a sequence body.
  * Excludes: The order of ends on an exit, which the cleanup entries supply.

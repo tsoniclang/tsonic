@@ -1,3 +1,5 @@
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
@@ -435,6 +437,23 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 
 // How an input is passed.
 // The same shared delivery set determines both the signature and its arguments.
+export function directBody(link: Link, call: Invocation): uint32 | null {
+    if (!is<Host>(call.domain)) {
+        return null;
+    }
+    const target: borrow<Target> = call.target;
+    if (is<Id<InstanceKey>>(target)) {
+        return link.layout.bodies.instance(target);
+    }
+    return is<Id<ClosureKey>>(target) ? link.layout.bodies.closure(target) : null;
+}
+export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
+    return body !== null && mode.read() && wholeUnion(link, type, link.layout.selected.unions.result(body));
+}
+export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
+    const target = valueType(link, type);
+    return pointerTo(link, target, false);
+}
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     if (
         supply === null ||

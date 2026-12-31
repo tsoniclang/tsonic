@@ -1,3 +1,4 @@
+import type { Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
@@ -106,6 +107,18 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 }
 
 /** [lld] Use a whole typed host union only if every supplier has the exact owner or delivers a moved or copied payload. Retain the view for narrower, lent and unknown deliveries. */
+/** [lld] The selected target for a direct host call. Indirect and foreign calls retain their declared conventions. */
+export function directBody(link: Link, call: Invocation): uint32 | null {
+    design();
+}
+/** [lld] A read result proven to point to a whole union uses a pointer to the owner on both sides of the call. */
+export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
+    design();
+}
+export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
+    design();
+}
+
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     design();
 }

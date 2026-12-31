@@ -1,3 +1,4 @@
+import { UnionBase } from "../values/unions.js";
 import { concat } from "../../platform/format.js";
 import { attach } from "../frame/comments.js";
 import { Evaluate } from "@core/bodies/statements";
@@ -42,7 +43,7 @@ import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js
 import { returnScalar, openLoop, finishStep } from "../cleanup/route.js";
 import { writeExpression, required } from "../expressions/expression.js";
 import { pauses } from "../expressions/joins.js";
-import { deliveredType, reserveHome } from "../expressions/places.js";
+import { deliveredRead, readCarrier, deliveredType, reserveHome } from "../expressions/places.js";
 import { guardTest } from "../frame/bindings.js";
 import { signals } from "../frame/ends.js";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -62,6 +63,7 @@ import {
     labelTest,
     lastDecision,
     namesNull,
+    excludesNull,
     settled,
     nativeMatch,
     storedArms,
@@ -313,18 +315,20 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         if (nativeMatch(reading, frame, node, type)) {
             return writeMatch(reading, frame, id, node, name);
         }
-        const subject = new LabelSubject(type, name, false);
+        const base = new UnionBase(type, name, readCarrier(reading, frame, node.subject));
+        const subject = new LabelSubject(base, false);
         labelChain(reading, frame, id, subject, 0);
         return;
     }
     const value = required(reading, frame, node.subject);
     complete(reading, frame, node.subject.handoff);
+    const base = new UnionBase(type, value, deliveredRead(reading, frame, node.subject));
+    const subject = new LabelSubject(base, false);
     if (constants) {
-        const subject = new LabelSubject(type, value, false);
         labelChain(reading, frame, id, subject, 0);
         return;
     }
-    runtimeChain(reading, frame, node, new LabelSubject(type, value, false), 0);
+    runtimeChain(reading, frame, node, subject, 0);
 }
 
 function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: LabelSubject, at: uint32): void {
@@ -395,7 +399,8 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, su
     const yes = inside(reading, frame, arm.body);
     const middle = frame.mark();
     frame.begin();
-    runtimeChain(reading, frame, node, subject, at + 1);
+    const present = subject.present || excludesNull(reading, arm);
+    runtimeChain(reading, frame, node, new LabelSubject(subject.base, present), at + 1);
     const no = frame.end();
     branch(frame, first, middle, new If(accept, yes, no));
     if (guard !== null && guard.decision !== null) {
@@ -748,7 +753,7 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
     const middle = frame.mark();
     const present = subject.present || namesNull(reading, labels);
     frame.begin();
-    labelChain(reading, frame, id, new LabelSubject(subject.type, subject.value, present), at + 1);
+    labelChain(reading, frame, id, new LabelSubject(subject.base, present), at + 1);
     const no = frame.end();
     branch(frame, first, middle, new If(test, yes, no));
 }

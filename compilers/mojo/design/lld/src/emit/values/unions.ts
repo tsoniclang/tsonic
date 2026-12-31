@@ -33,3 +33,8 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
 export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedField, change: boolean): ExpressionId {
     design();
 }
+
+/** [lld] Test one checked alternative against the original carrier. Use the same selector as armPlace for native owners and read views. */
+export function holdsArm(link: mut<Link>, base: UnionBase, type: TypeId): ExpressionId {
+    design();
+}

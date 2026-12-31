@@ -1,4 +1,4 @@
-import { wholeUnion } from "../types/typing.js";
+import { wholeResult, directBody, wholeUnion } from "../types/typing.js";
 import {
     Read,
     Scalar,
@@ -183,6 +183,9 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     }
     if (lent && (is<CopyValue>(access) || (is<Call<Use, Invocation>>(kind) && reading.program.implicit(type)))) {
         return copiedRead(reading, frame, type, value, true);
+    }
+    if (!lent && borrowedUnionCall(reading, use) && reading.program.implicit(type)) {
+        return copiedRead(reading, frame, type, value, false);
     }
     if (node.place === null && !named) {
         return onward(frame.link, type, value);
@@ -485,6 +488,16 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
     return is<PackedValue>(stored) ? frame.packedValue(stored) : stored;
 }
 
+export function borrowedUnionCall(reading: Reading, use: Use): boolean {
+    const node = reading.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (!is<Call<Use, Invocation>>(kind) || !reading.program.types.kind(node.type).same(kindUnion)) {
+        return false;
+    }
+    const signature = kind.target.signature;
+    return is<CallSignature>(signature) && signature.content.read();
+}
+
 export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
@@ -502,7 +515,8 @@ export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
         if (is<CallSignature>(signature)) {
-            return !signature.content.owned() && !signature.content.mutable();
+            const body = directBody(frame.link, kind.target);
+            return signature.content.read() && !wholeResult(frame.link, body, signature.result, signature.content);
         }
         const target: borrow<Target> = kind.target.target;
         return is<Callable>(target) && reading.program.types.resultBinding(signature).access.read();

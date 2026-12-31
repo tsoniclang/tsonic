@@ -26,6 +26,8 @@ import {
     declaredInput,
     declaredType,
     wholeUnion,
+    wholeResult,
+    resultPointer,
     loopParameter,
     resultType,
 } from "./types/typing.js";
@@ -161,7 +163,9 @@ export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<P
         ? null
         : declared !== null && link.program.types.at(declared).open
           ? declaredContent(link, declared, result.type, result.mode)
-          : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+          : wholeResult(link, body.number, result.type, result.mode)
+            ? resultPointer(link, result.type)
+            : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
     const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
     const outcome = new Outcome(output, error);
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {

@@ -15,6 +15,7 @@ import {
     deliveredType,
     deliveredRead,
     readCarrier,
+    borrowedUnionCall,
     copiedRead,
     loanBacking,
     originalRead,
@@ -81,9 +82,10 @@ export function received(
         // A wider constructor takes the payload, even when the call only borrows its backing.
         let payload = observed;
         if (widens && selects(use)) {
+            const view = reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, frame, use);
             payload =
-                reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, frame, use)
-                    ? copiedRead(reading, frame, node.type, observed, true)
+                view || borrowedUnionCall(reading, use)
+                    ? copiedRead(reading, frame, node.type, observed, view)
                     : onward(frame.link, node.type, observed);
         }
         const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
