@@ -28,6 +28,12 @@ import type { Journal } from "./journal.js";
  * the exact control point. A field drain does not vacate its siblings.
  * New whole installations still stop dominance, and a source access
  * including the consumption itself still requires its own proof.
+ * For an end with multiple incoming installations, group demands by
+ * the introducing whole write, or entry for an original value. A
+ * conflict participates only for the installations that can reach it.
+ * All occupied arrivals from that installation must cross the chosen
+ * boundary. Do not require the same cut on an independent replacement.
+ * Keep the single-installation walk when the end has only one source.
  *
  * Prefer the first conflicting event when it dominates all affected reads.
  * Otherwise take the boundary following the last common use of the loan,
