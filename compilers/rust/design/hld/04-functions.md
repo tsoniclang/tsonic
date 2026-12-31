@@ -77,11 +77,18 @@ sequence entry functions close the implementation before the module's ordinary
 producer and traversal workers. Preserve their original module and unique local
 identity in `tree/expression` and `printer/frame`.
 
-Use explicit qualified calls with the receiver first. This preserves evaluation,
-passing modes and checked loans without Rust method lookup. Apply the same path
-to `emit/expressions/calls`, `emit/adapters/plain` and `entry`, `emit/types/interface`
-and `struct`, `printer/code` and the selected project entry. Preserve
-the existing error, cleanup, attribute and safety decisions. Check constructed,
+**Output policy 6.** Record the self parameter once in the selected routine name, shared by the
+definition and calls across modules. Use receiver syntax for an inherent method
+when Rust lookup selects that method. Print the receiver first, omitting the
+explicit reborrow that Rust supplies. With a consuming trait candidate
+before the inherent borrow, qualify the operation. The prelude supplies
+`into` and `try_into`. A runtime `Release` import can supply `release`.
+An owned receiver selects the inherent method first. One borrowed `into`
+call in the member test requires qualification. An unrelated name such
+as `eq` on a class without equality stays a method. Keep the explicit call
+for an associated function, a jointly unpacked receiver or a forwarder
+that must name the implementation. Preserve argument order, passing
+modes, checked loans, error, cleanup, attribute and safety decisions. Check constructed,
 read, mutable and specialized calls, trait and drop dispatch, borrowed results,
 constructor failure and member spelling in the output tests.
 

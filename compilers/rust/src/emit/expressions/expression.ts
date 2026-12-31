@@ -983,7 +983,9 @@ export function prepareCall(
         const laterValue =
             through !== null &&
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
-        if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
+        const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
+        const waits = laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
+        if (use.save === null && !literal && waits) {
             const input = heldInput(frame, page, use, value);
             const name = inputHome(frame.tree, input);
             frame.statement(new Hold(name, input));

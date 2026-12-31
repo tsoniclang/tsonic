@@ -745,6 +745,11 @@ Carry the authored loop label from Loop or Traversal to its head. Resolve a tran
 
 A fixed array with dense ordered parts and a joint installation uses one native array expression. Only an uninterrupted suffix of unannotated part bindings can enter the expression, and only when the parts have no saved owner or independent cleanup. Never move an initializer across a statement or change the order of failure and release. At a proven projection a scalar selector consumed there once may enter its index directly. A checked access retains the saved index for both the guard and the access.
 
+A literal with no selected home or retained loan stays in its argument position,
+even when a preceding input defers its borrow. Evaluating that literal neither
+reads the deferred place nor changes it. Keep the selected home for a loan
+that must outlive the expression.
+
 A direct unary call returning an owned scalar may borrow an immediately preceding temporary in its argument expression. The input must be a fresh value with no independent release, no escape and no mutation. Any intervening transfer, activation work or conversion requiring storage keeps its own statement. When text growth receives a reference, pass that reference once.
 
 Take source comments from the published site of the declaration. Carry each line to the typed item, keeping documentation distinct from ordinary comments and outside of executable expressions.

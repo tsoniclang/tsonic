@@ -47,11 +47,20 @@ export class RoutineName implements ImplicitlyCopyable {
     readonly owner: string | null;
     readonly name: string;
 
-    constructor(module: string, worker: string, owner: string | null, name: string) {
+    readonly method: boolean;
+
+    constructor(module: string, worker: string, owner: string | null, name: string, method: boolean) {
         this.module = module;
         this.worker = worker;
+        this.method = method;
         this.owner = owner;
         this.name = name;
+    }
+
+    directMethod(byReference: boolean): boolean {
+        // A consuming trait can win before Rust borrows the receiver for an inherent method.
+        const consumes = this.name === "into" || this.name === "try_into" || this.name === "release";
+        return this.method && !(byReference && consumes);
     }
 
     scope(): string {
@@ -92,7 +101,7 @@ export class Routine implements ImplicitlyCopyable {
         this.hasExecutor = false;
         this.ownerLifetimes = 0;
         this.ownerNames = null;
-        this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
+        this.item = is<string>(name) ? new RoutineName("", name, null, name, false) : name;
         this.inputs = inputs;
         this.result = result;
         this.body = body;

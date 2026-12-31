@@ -193,12 +193,21 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const home = owner(program, instance, structs);
         const module = modules.name(row.home);
         const scope = home === null ? module : home;
-        const form = formOf(selection, id);
+        const body = selection.body(selection.facts.bodies.instance(id), new Host());
+        const form = body.form;
+        const receiver = body.signature.receiver;
+        const applied = instance.application.owner;
+        const method =
+            home !== null &&
+            receiver !== null &&
+            applied !== null &&
+            !is<SequenceBody | AsyncSequence>(form) &&
+            body.binding(receiver).type.same(applied);
         const short = spelling(instance, form);
         const stem =
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
         const name = words.claim(scope, stem);
-        names.add(id, new RoutineName(module, functionName(id), home, name));
+        names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }
     return new ItemNames(move(structs), move(names));
 }

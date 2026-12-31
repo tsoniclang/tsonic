@@ -15,6 +15,7 @@ export function structNames(program: Program, selected: Selected | null, modules
     design();
 }
 
+/** [lld] Record a self receiver only for a local inherent member with its applied owner as the receiver type. Sequence workers keep their explicit input. */
 export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
     design();
 }
