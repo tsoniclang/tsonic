@@ -1,4 +1,5 @@
 import { typeName } from "./spelling.js";
+import { PairIndex } from "@base/identity/pair-index";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -100,10 +101,34 @@ function emitted(program: Program, order: OutputOrder, type: TypeId): boolean {
     return kind.same(kindSequence) || dispatched(kind) || ownStruct(program, type);
 }
 
+// Use the shared spelling of an alias before the words of a structural type.
+function closedName(codes: TypeNames, type: TypeId): string {
+    const prefix = codes.home(type) === null ? "" : codes.plainType(type);
+    return typeName(prefix, codes.type(type));
+}
+
+function preferredName(program: Program, codes: TypeNames, type: TypeId): string {
+    if (codes.home(type) !== null) {
+        return codes.plainType(type);
+    }
+    if (!tagged(program, type)) {
+        return typeName("", codes.plainType(type));
+    }
+    const count = program.types.memberCount(type);
+    let result = closedName(codes, program.types.member(type, 0));
+    for (let i: uint32 = 1; i < count && i < 3; i += 1) {
+        const arm = closedName(codes, program.types.member(type, i));
+        result = concat(concat(result, "Or"), arm);
+    }
+    return count > 3 ? concat(result, "OrMore") : result;
+}
+
 // The types that the output has a struct for, in the order of the program.
 export class OutputStructs {
     readonly pending: PendingGroups;
     private rows: List<StructName>;
+    private armPositions: PairIndex;
+    private armWords: List<string>;
     // By type: one more than its row, or zero.
     private positions: Uint32Vector;
     // By type: one if the output names it.
@@ -111,6 +136,8 @@ export class OutputStructs {
 
     constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
         this.rows = createList<StructName>();
+        this.armPositions = new PairIndex();
+        this.armWords = createList<string>();
         this.positions = zeros(program.types.count());
         this.used = order.types;
         this.pending = new PendingGroups(program, layout, order.types);
@@ -121,9 +148,9 @@ export class OutputStructs {
             const type = new Id<TypeRow>(position);
             if (emitted(program, order, type)) {
                 const module = codes.home(type);
-                const authored = module === null ? "" : codes.plainType(type);
-                const plain = typeName(authored, codes.plainType(type));
-                stems.request(module === null ? common : module.position, plain, typeName(authored, codes.type(type)));
+                const plain = preferredName(program, codes, type);
+                const full = module === null && tagged(program, type) ? plain : closedName(codes, type);
+                stems.request(module === null ? common : module.position, plain, full);
             }
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
@@ -133,9 +160,9 @@ export class OutputStructs {
             }
             const module = codes.home(type);
             const group = module === null ? common : module.position;
-            const authored = module === null ? "" : codes.plainType(type);
-            const plain = typeName(authored, codes.plainType(type));
-            const name = stems.choose(names, group, plain, typeName(authored, codes.type(type)));
+            const plain = preferredName(program, codes, type);
+            const full = module === null && tagged(program, type) ? plain : closedName(codes, type);
+            const name = stems.choose(names, group, plain, full);
             const alias = codes.alias(type);
             const origin = declared(program, type) ?? (alias === null ? null : alias.origin);
             this.add(new StructName(type, module, name, origin, false));
@@ -155,7 +182,7 @@ export class OutputStructs {
                 appendRow(target.aliases, name);
             }
         }
-        this.armNames(program, names);
+        this.armNames(program, codes, names);
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);
             const type = row.type;
@@ -178,7 +205,8 @@ export class OutputStructs {
         }
     }
 
-    private armNames(this: mut<OutputStructs>, program: Program, names: mut<TakenNames>): void {
+    private armNames(this: mut<OutputStructs>, program: Program, codes: TypeNames, names: mut<TakenNames>): void {
+        let alternatives = new TakenNames();
         const count = rowCount(this.rows);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = this.row(i).type;
@@ -187,6 +215,9 @@ export class OutputStructs {
             }
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 const arm = program.types.member(type, a);
+                const word = alternatives.free(type.position, closedName(codes, arm));
+                this.armPositions.insert(type.position, arm.position, rowCount(this.armWords));
+                appendRow(this.armWords, word);
                 if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) {
                     continue;
                 }
@@ -194,6 +225,14 @@ export class OutputStructs {
                 this.add(new StructName(arm, null, name, null, false));
             }
         }
+    }
+
+    arm(union: TypeId, type: TypeId): string {
+        const position = this.armPositions.lookup(union.position, type.position);
+        if (position === null) {
+            throw new Error("An arm without a name in this union");
+        }
+        return rowAt(this.armWords, position);
     }
 
     uses(type: TypeId): boolean {

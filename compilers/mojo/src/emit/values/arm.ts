@@ -58,7 +58,8 @@ export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId {
 // The value of an arm out of its union, which is gone afterwards.
 export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, union)) {
-        return method0(link.tree, value, takeName(arm));
+        const taking = takeName(link, union, arm);
+        return method0(link.tree, value, taking);
     }
     if (nativeChoice(link, union)) {
         return readChoice(link, union, value, arm);

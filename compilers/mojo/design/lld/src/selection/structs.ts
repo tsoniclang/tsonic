@@ -1,5 +1,7 @@
 /** [lld] Retain declared type names as the prefix and combine generated type components in upper camel case before checking collisions. */
 /** [lld] Read the declaring home and type stem from shared names. Reserve authored names in that module. Declare each structural alias at its chosen home and reexport secondary spellings. Use the common module for a type with no source home. A read companion and all uses refer to the same selected definition. */
+import type { PairIndex } from "@base/identity/pair-index";
+import type { TypeNames } from "@program/types/public-names";
 import { design } from "../../design.js";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Origin } from "@core/storage/origin";
@@ -37,11 +39,33 @@ export function publicTypes(program: Program, contents: TypeContents, entries: L
     design();
 }
 
+/** [lld] Preserve the source prefix of the shared closed type name and capitalize generated components. */
+function closedName(codes: TypeNames, type: TypeId): string {
+    design();
+}
+
+/** [lld] Use the declared stem or for an anonymous union join at most three closed arm names with Or and mark additional arms with OrMore. */
+function preferredName(program: Program, codes: TypeNames, type: TypeId): string {
+    design();
+}
+
 export class OutputStructs {
+    private armPositions: PairIndex;
+    private armWords: List<string>;
     readonly pending: PendingGroups;
     private readonly used: borrow<Uint32Vector, order>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
+        design();
+    }
+
+    /** [lld] Allocate a closed name for each arm within this union. Share the allocation across read, move and release. Reserve wrappers for scalar arms that have the same native type. */
+    private armNames(this: mut<OutputStructs>, program: Program, codes: TypeNames, names: mut<TakenNames>): void {
+        design();
+    }
+
+    /** [lld] The allocated arm stem, keyed by both union and arm. */
+    arm(union: TypeId, type: TypeId): string {
         design();
     }
 

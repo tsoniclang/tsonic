@@ -203,7 +203,8 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             item = link.tree.addExpression(absent);
         } else {
             const moved = take(link.tree, value);
-            item = method0(link.tree, moved, takeName(arm));
+            const taking = takeName(link, from, arm);
+            item = method0(link.tree, moved, taking);
         }
         let one = item;
         if (narrow) {

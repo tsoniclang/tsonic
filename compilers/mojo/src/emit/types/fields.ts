@@ -78,7 +78,8 @@ function closeArms(link: mut<Link>, type: TypeId, taken: TypeId | null, body: mu
         if ((taken !== null && other.same(taken)) || !link.layout.releasing.requiresPlan(other)) {
             continue;
         }
-        const field = member(link.tree, self, itemName(other));
+        const armField = itemName(link, type, other);
+        const field = member(link.tree, self, armField);
         const owner = take(link.tree, field);
         const empty = method0(link.tree, owner, "deinit_assert_empty");
         body.append(link.tree.addStatement(new Evaluate(empty, true)));
@@ -101,7 +102,8 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
     } else if (recordChoice(link, type)) {
         value = takeChoice(link, type, arm, self);
     } else {
-        const field = member(link.tree, self, itemName(arm));
+        const armField = itemName(link, type, arm);
+        const field = member(link.tree, self, armField);
         if (link.layout.releasing.requiresPlan(arm)) {
             const owner = take(link.tree, field);
             value = runtimeCall(link, runtimeTakeOption, owner);
@@ -114,7 +116,8 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
         }
     }
     body.append(link.tree.addStatement(new Return(value)));
-    return method(link, takeName(arm), true, result, body);
+    const taking = takeName(link, type, arm);
+    return method(link, taking, true, result, body);
 }
 
 function releaseFields(link: mut<Link>, type: TypeId): Method {
@@ -129,7 +132,8 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
         const code = integer(link.tree, number);
         const test = binary(link.tree, operatorEqual, tag, code);
         const owner = take(link.tree, self);
-        const value = method0(link.tree, owner, takeName(arm));
+        const taking = takeName(link, type, arm);
+        const value = method0(link.tree, owner, taking);
         let branch = new IdList<Statement>();
         const end = ending(link, arm, value, loop);
         branch.append(link.tree.addStatement(end));
@@ -173,7 +177,8 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
     if (absence(link.program, arm)) {
         return link.tree.addExpression(absent);
     }
-    const place = read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, self, arm);
+    const place =
+        read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, type, self, arm);
     if (read) {
         let child = place;
         if (link.layout.boxes.has(arm)) {
@@ -270,6 +275,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             continue;
         }
         link.inside = true;
+        const fieldName = itemName(link, type, arm);
         const boxed = link.layout.boxes.has(arm);
         let content = !read && boxed ? boxedType(link, type, arm) : valueType(link, arm);
         if (read && pointer) {
@@ -281,7 +287,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         if (pointer) {
             if (!read) {
                 const scheduled = boxed && scheduledBox(link, type);
-                origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, scheduled, null)));
+                origins.append(link.plain(new InteriorOrigin(fieldName, boxed, scheduled, null)));
                 if (count === 0 && changes) {
                     origins.append(link.plain(originChange));
                 }
@@ -290,7 +296,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         }
         const optional = link.typeOf1(intrinsicOptional, content);
         link.inside = false;
-        fields.append(link.tree.fields.add(new StructField(itemName(arm), optional)));
+        fields.append(link.tree.fields.add(new StructField(fieldName, optional)));
     }
     if (
         !read &&

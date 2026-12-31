@@ -578,7 +578,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         assert.equal(pair.module, "tsonic_types");
         assert.equal(pair.origin, null);
         const union = manifest.types.find(type => type.kind === "Union");
-        assert.equal(union.name, "Union");
+        assert.match(union.name, /^(?:BooleanOrRow|RowOrBoolean)$/);
         assert.ok(manifest.types.some(type => type.name === pair.name));
         return [pair.name, union.name];
     });
@@ -871,4 +871,42 @@ export function run(value: Item): int32 {
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.equal(code.match(/if value\.tag == /g)?.length, 3);
     assert.doesNotMatch(code, /\)\.tag == /);
+});
+
+test("union names keep aliases and distinguish colliding arms and common prefixes", () => {
+    const program = checked(`class Box<T> {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+}
+class BoxInt32 {
+    code: int32;
+    constructor() { this.code = 2; }
+}
+class A {}
+class B {}
+class C {}
+class D {}
+class E {}
+export type Answer = Box<int32> | BoxInt32;
+export function answer(choose: boolean): Answer {
+    if (choose) { return new Box<int32>(1); }
+    return new BoxInt32();
+}
+export function first(): A | B | C | D { return new A(); }
+export function second(): A | B | C | E { return new B(); }`);
+    const options = api.createOptions();
+    api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
+    const project = emit(program, options);
+    const code = project.files.map(file => file.text).join("\n");
+    const unions = project.manifest.types.filter(type => type.kind === "Union");
+    assert.equal(unions.length, 3);
+    assert.ok(unions.some(type => type.name === "Answer"));
+    const anonymous = unions.filter(type => type.name !== "Answer");
+    assert.equal(new Set(anonymous.map(type => type.name)).size, 2);
+    for (const type of anonymous) {
+        assert.match(type.name, /^[A-E]Or[A-E]Or[A-E]OrMore(?:_\d+)?$/);
+    }
+    assert.match(code, /item_BoxInt32: Optional/);
+    assert.match(code, /item_BoxInt32_\d+: Optional/);
+    assert.doesNotMatch(code, /\b(?:Union|item|take)_\d+\b/);
 });

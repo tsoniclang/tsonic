@@ -4,7 +4,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { absence, armTag, onlyArm, scalar, tagged } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
+import { concat } from "../../platform/format.js";
 import { Choice, type Expression, Load } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicPointer, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
@@ -25,17 +25,17 @@ import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
 import { plainInvoke } from "../adapters/view.js";
 
-// Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
+// Lowering §30.1. A field and its consuming method use the same arm name.
 
 export function fieldChoice(link: Link, type: TypeId): boolean {
     return !link.inDevice() && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
 }
 
-export function itemName(arm: TypeId): string {
-    return concat("item_", decimal(arm.position));
+export function itemName(link: Link, union: TypeId, arm: TypeId): string {
+    return concat("item_", link.names.structs.arm(union, arm));
 }
-export function takeName(arm: TypeId): string {
-    return concat("take_", decimal(arm.position));
+export function takeName(link: Link, union: TypeId, arm: TypeId): string {
+    return concat("take_", link.names.structs.arm(union, arm));
 }
 
 // The typed pending stack consumes an OwnedPointer. A scheduled step
@@ -53,8 +53,9 @@ export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
     return link.typeOf1(owner, inner);
 }
 
-export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
-    const optional = member(link.tree, value, itemName(arm));
+export function fieldValue(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+    const armField = itemName(link, union, arm);
+    const optional = member(link.tree, value, armField);
     return shown(link.tree, optional, "value");
 }
 
@@ -169,7 +170,12 @@ export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         for (let j: uint32 = 0; j < link.program.types.memberCount(from) && !present; j += 1) {
             present = arm.same(link.program.types.member(from, j));
         }
-        inputs.append(present ? member(link.tree, value, itemName(arm)) : link.tree.addExpression(absent));
+        if (present) {
+            const field = itemName(link, from, arm);
+            inputs.append(member(link.tree, value, field));
+        } else {
+            inputs.append(link.tree.addExpression(absent));
+        }
     }
     const form = loanType(link, to, false);
     const make = typeValue(link.tree, form);

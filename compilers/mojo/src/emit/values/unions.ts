@@ -34,7 +34,7 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     const source =
         onlyArm(link.program, base.type) !== null
             ? shown(link.tree, base.value, "value")
-            : fieldValue(link, base.value, type);
+            : fieldValue(link, base.type, base.value, type);
     if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }

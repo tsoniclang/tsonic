@@ -188,7 +188,8 @@ function arms(step: mut<Step>): IdList<Statement> {
         const union = step.place();
         let one = new IdList<Statement>();
         if (fieldChoice(step.link, step.type)) {
-            const field = member(step.link.tree, union, itemName(arm));
+            const armField = itemName(step.link, step.type, arm);
+            const field = member(step.link.tree, union, armField);
             if (step.link.layout.steps.at(arm) !== null) {
                 const place = shown(step.link.tree, field, "value");
                 if (step.link.layout.boxes.has(arm)) {

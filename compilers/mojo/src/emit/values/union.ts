@@ -244,7 +244,7 @@ function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId)
         if (absence(link.program, arm)) {
             item = link.tree.addExpression(absent);
         } else {
-            item = stored ? fieldValue(link, value, arm) : readChoice(link, from, value, arm);
+            item = stored ? fieldValue(link, from, value, arm) : readChoice(link, from, value, arm);
         }
         const one = fieldChoice(link, to) ? insertField(link, to, true, arm, item) : makeChoice(link, to, arm, item);
         if (result === null) {
@@ -311,9 +311,11 @@ export function typedInput(
                 frame.statement(new Variable(name, form, value));
                 input = reference(frame.link.tree, name);
             }
-            return optional !== null
-                ? member(frame.link.tree, input, itemName(optional))
-                : readFields(frame.link, source, target, input);
+            if (optional !== null) {
+                const field = itemName(frame.link, source, optional);
+                return member(frame.link.tree, input, field);
+            }
+            return readFields(frame.link, source, target, input);
         }
     }
     if (nativeChoice(frame.link, source) && fieldChoice(frame.link, target)) {

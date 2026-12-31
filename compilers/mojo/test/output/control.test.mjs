@@ -622,9 +622,9 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_\d+: Optional\[Cell\]/);
-    assert.match(code, /item_\d+: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
-    assert.match(code, /type_of\(Pointer\(to=self\.item_\d+\.value\(\)\)\)\.origin/);
+    assert.match(code, /item_Cell: Optional\[Cell\]/);
+    assert.match(code, /item_Cell: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
+    assert.match(code, /type_of\(Pointer\(to=self\.item_Cell\.value\(\)\)\)\.origin/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(code.match(/xs\.pop\(\)/g)?.length, 3);
     assert.equal(runOutput(files, "union-fields"), "");
@@ -731,8 +731,8 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_\d+: Optional\[First\]/);
-    assert.match(code, /item_\d+: Optional\[Last\]/);
+    assert.match(code, /item_First: Optional\[First\]/);
+    assert.match(code, /item_Last: Optional\[Last\]/);
     assert.match(code, /deinit_assert_empty\(\)/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "planned-alternatives"), "");
@@ -763,7 +763,7 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_\d+: Optional\[Branch\]/);
+    assert.match(code, /item_Branch: Optional\[Branch\]/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
     assert.equal(runOutput(files, "union-children"), "");
 });

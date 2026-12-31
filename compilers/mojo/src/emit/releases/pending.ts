@@ -171,7 +171,8 @@ function pendingArm(
         const number = integer(link.tree, code);
         const test = binary(link.tree, operatorEqual, tag, number);
         const owner = take(link.tree, value);
-        const item = method0(link.tree, owner, takeName(arm));
+        const taking = takeName(link, type, arm);
+        const item = method0(link.tree, owner, taking);
         let branch = new IdList<Statement>();
         if (link.layout.releasing.requiresPlan(arm)) {
             push(link, branch, pending, arm, item);
