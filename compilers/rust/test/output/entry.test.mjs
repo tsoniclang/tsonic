@@ -140,14 +140,14 @@ fn main() {
 test("public aliases take precedence over the helpers of a tagged union", () => {
     const source = `
 export type Choice = int32 | string;
-export type Choice_Loan = { n: int32 };
-export function f(x: Choice, y: Choice_Loan): int32 { return y.n; }`;
+export type ChoiceLoan = { n: int32 };
+export function f(x: Choice, y: ChoiceLoan): int32 { return y.n; }`;
     const client = `
-use library::types::{Choice, Choice_Loan};
+use library::types::{Choice, ChoiceLoan};
 fn main() {
     let _ = std::mem::size_of::<Choice>();
     let _ = library::f;
-    let item = Choice_Loan::new(42);
+    let item = ChoiceLoan::new(42);
     assert_eq!(*item.get_n(), 42);
 }`;
     for (const prefix of ["", "export function extra(): int32 { return 1; }\n"]) {
@@ -155,7 +155,7 @@ fn main() {
         assert.equal(diagnostic, null);
         const item = project.manifest.exports.find(entry => entry.name === "f");
         assert.equal(item.symbol, "f");
-        assert.ok(item.types.some(name => name.endsWith("::types::Choice_Loan")));
+        assert.ok(item.types.some(name => name.endsWith("::types::ChoiceLoan")));
         runClient(project, client);
     }
 });
@@ -296,7 +296,7 @@ test("loan union inputs and their variant table use the same public path", () =>
     const type = project.manifest.exports[0].types[0];
     const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + "<"));
     assert.equal(arms.length, 2, type);
-    assert.match(arms[0].owner, /^crate::types::Union_Loan$/);
+    assert.match(arms[0].owner, /^crate::types::(?:Int32OrString|StringOrInt32)Loan$/);
 });
 
 test("Rust normalization cannot merge two source names or the escape prefix", () => {
@@ -470,12 +470,12 @@ export function read(x: Item): int32 { if (is<int32>(x)) return x; return 0; }`;
 export class Earlier { v: string; constructor(v: string) { this.v = v; } }
 export function extra(x: Earlier): boolean { return false; }`;
     const client = `
-use library::types::{Item, Item_Loan};
+use library::types::{Item, ItemLoan};
 fn main() {
-    let Item::Int32_1adaaabc(n) = library::make(42) else { panic!("wrong variant") };
+    let Item::Int32(n) = library::make(42) else { panic!("wrong variant") };
     assert_eq!(n, 42);
-    let _ = Item::Int32_1adaaabc(n);
-    let _ = Item_Loan::Int32_1adaaabc(n);
+    let _ = Item::Int32(n);
+    let _ = ItemLoan::Int32(n);
 }`;
     let parts;
     for (const prefix of ["", before]) {
@@ -484,9 +484,9 @@ fn main() {
         const item = project.manifest.types.find(row => row.name === "Item");
         parts ??= item.parts;
         assert.deepEqual(item.parts, parts);
-        assert.equal(parts.length, 3);
+        assert.deepEqual([...parts].sort(), ["Circle", "Int32", "String"]);
         for (const name of parts) {
-            for (const owner of ["Item", "Item_Loan"]) {
+            for (const owner of ["Item", "ItemLoan"]) {
                 const found = project.files
                     .flatMap(file => file.variants)
                     .filter(v => v.owner === "crate::types::" + owner && v.name === name);

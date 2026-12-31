@@ -8,13 +8,17 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 
+import { UnionNames } from "./union.js";
+
 export class StructNames {
+    unions: UnionNames;
     private positions: Uint32Vector;
     private words: List<string>;
     private sources: List<string>;
     private modules: List<string>;
 
     constructor(count: uint32) {
+        this.unions = new UnionNames();
         this.positions = zeros(count);
         this.words = createList<string>();
         this.sources = createList<string>();

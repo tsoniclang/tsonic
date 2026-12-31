@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Selected class and routine names, constructor and method collisions.
+ * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

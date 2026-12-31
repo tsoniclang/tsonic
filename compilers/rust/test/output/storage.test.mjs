@@ -84,7 +84,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
-    assert.match(text, /Some\(Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => Union_/);
+    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\(payload\)\) => (?:KOrT2|T2OrK)::\1/);
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -98,8 +98,8 @@ function pass(x: Item): int32 { return read(x); }
 export function go(n: int32): int32 { return pass(new Item(n)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /enum Union_\d+_Loan/);
-    assert.match(text, /\bread\(Union_\d+_Loan::Nominal_[0-9a-f]{8}\(x\)\)/);
+    assert.match(text, /enum (?:ItemOrInt32|Int32OrItem)Loan/);
+    assert.match(text, /\bread\((?:ItemOrInt32|Int32OrItem)Loan::Item\(x\)\)/);
     assert.doesNotMatch(text, /Clone::clone\(/);
 });
 
@@ -425,7 +425,7 @@ export function inspect(value: string | int32): boolean {
 }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /a0: Borrowed<'_, Union_\d+_Loan<'_>>/);
+    assert.match(root, /a0: Borrowed<'_, (?:Int32OrString|StringOrInt32)Loan<'_>>/);
     assert.match(root, /::inspect\(a0\.transfer\(\)\)/);
 });
 
