@@ -16,7 +16,13 @@ import type { Journal } from "./journal.js";
  * Follow checked predecessors from each independent field read to the
  * installation that supplies this holder. Include back edges, departures,
  * waits and matching returns through finalizers. A fresh whole installation
- * ends a search. Ignore an invalidation without a later use.
+ * ends a search. Ignore an invalidation without a later use or release.
+ * For release, start from the exact recorded departure or replacement
+ * point. Visit each reachable owner list including the two arms of a
+ * guard. Preserve the existing guard for conditional occupancy. Count a
+ * whole end for the owned fields with storage duties, and a part end
+ * only for its containing field. Never treat an unrelated slot, a spent
+ * holder or a field with no duty as a consumer.
  *
  * Prefer the first conflicting event when it dominates all affected reads.
  * Otherwise take the boundary following the last common use of the loan,
@@ -33,6 +39,12 @@ import type { Journal } from "./journal.js";
  * Keep the ordinary loan check for the invalidated field. The closing
  * action observes every loan used by a hook on the holder. A hook owned
  * by a separate field follows that field and runs once at its end.
+ *
+ * Keep the source proof first. For a field needed only at an end,
+ * reuse a proved separation of the same installation or choose a safe
+ * boundary with the same predecessor search. Do not issue a language
+ * finding for physical storage alone. Retain the end at its checked
+ * point. A fresh installation is independent of an earlier boundary.
  */
 export function separateFields(ledger: Ledger, journal: mut<Journal>, reports: mut<Reports>): Arena<FieldCut> | null {
     design();
