@@ -16,7 +16,7 @@ import type { ExternalKey, InstanceId, ModuleConstantKey } from "../../core/stor
 import type { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { type Declaration, type DeclarationId, omittedAlias, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
@@ -305,7 +305,8 @@ function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<Progr
             continue;
         }
         const syntax = bindings.syntax();
-        if (syntax.unitOf(bindings.definition(id)) < syntax.modules) {
+        const definition = bindings.definition(id);
+        if (syntax.unitOf(definition) < syntax.modules && !omittedAlias(syntax, definition)) {
             name(bindings, id, rows);
             rows.aliasNames.add(new AliasName(header.target, id));
         }

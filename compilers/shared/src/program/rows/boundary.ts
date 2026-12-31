@@ -6,6 +6,7 @@ import type { InstanceId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { move, type ImplicitlyCopyable, type owned, type uint32 } from "../../platform/core.js";
+import { createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ExternalRules } from "../../source/external.js";
 import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
@@ -17,6 +18,7 @@ export class Overload {
 
     readonly deviceBody: InstanceId | null;
     opaque: Uint32Vector;
+    names: List<string | null>;
 
     constructor(
         declaringClass: DeclarationId | null,
@@ -26,6 +28,7 @@ export class Overload {
     ) {
         this.deviceBody = deviceBody;
         this.opaque = move(opaque);
+        this.names = createList<string | null>();
         this.declaringClass = declaringClass;
         this.position = position;
     }
@@ -43,6 +46,7 @@ export class External {
     readonly deviceBody: InstanceId | null;
     readonly opaque: Uint32Vector;
     readonly rules: ExternalRules;
+    private readonly names: List<string | null>;
 
     constructor(
         definition: Definition,
@@ -62,7 +66,18 @@ export class External {
         const empty = zeros(0);
         this.opaque = move(overload.opaque);
         overload.opaque = move(empty);
+        const emptyNames = createList<string | null>();
+        this.names = move(overload.names);
+        overload.names = move(emptyNames);
         this.rules = move(rules);
+    }
+
+    parameterName(position: uint32): string | null {
+        if (this.signature.receiver && position === 0) {
+            return null;
+        }
+        const slot = this.signature.receiver ? position - 1 : position;
+        return slot < rowCount(this.names) ? rowAt(this.names, slot) : null;
     }
 
     constructs(): boolean {
