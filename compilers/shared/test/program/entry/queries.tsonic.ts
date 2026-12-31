@@ -640,14 +640,17 @@ export function importNames(program: Program): List<string> {
         const type = program.instance(entry.instance).signature.result;
         appendRow(result, entry.name);
         appendRow(result, "type");
-        appendRow(result, program.importName(from, type) ?? "-");
+        const spelling = program.importName(from, type);
+        appendRow(result, spelling === null ? "-" : spelling.text);
+        appendRow(result, spelling !== null && spelling.renamed ? "renamed" : "plain");
         for (let j: uint32 = 0; j < program.instances(); j += 1) {
             const instance = program.instance(new Id<InstanceKey>(j));
             const local = program.importName(from, instance.origin);
             if (local !== null) {
                 appendRow(result, entry.name);
                 appendRow(result, instance.name);
-                appendRow(result, local);
+                appendRow(result, local.text);
+                appendRow(result, local.renamed ? "renamed" : "plain");
             }
         }
         for (let j: uint32 = 0; j < program.constants(); j += 1) {
@@ -656,7 +659,8 @@ export function importNames(program: Program): List<string> {
             if (local !== null) {
                 appendRow(result, entry.name);
                 appendRow(result, constant.name);
-                appendRow(result, local);
+                appendRow(result, local.text);
+                appendRow(result, local.renamed ? "renamed" : "plain");
             }
         }
     }

@@ -31,7 +31,7 @@ import {
     tokenTemplate,
 } from "../tokens/terminals.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
 import { binding, failure, unsupported, keyword, readPointedName, reserved, word } from "../grammar/grammar.js";
 import type { Scanner } from "../tokens/scan.js";
@@ -172,7 +172,7 @@ export function callAngles(
     }
     if (closer !== null && commit) {
         const data = sequence(new Children(events, first), sequenceTypeArguments);
-        events.close(data, scanner.range(start, closer), first);
+        events.close(move(data), scanner.range(start, closer), first);
     } else {
         events.discard(first);
     }
@@ -220,7 +220,7 @@ export function construction(
         end = closer;
     }
     const data = sequence(new Children(events, first), sequenceConstructorTarget);
-    events.close(data, scanner.range(name.start(), end), first);
+    events.close(move(data), scanner.range(name.start(), end), first);
     if (!scanner.kind().same(tokenLParen)) {
         return failure(scanner, reports, "LParen", "Expression");
     }
@@ -275,7 +275,7 @@ export function arrowInputs(
         }
         const end = events.lastEnd();
         const data = parameter(new Children(events, first), arrowParameterRole);
-        events.close(data, scanner.range(name.start(), end), first);
+        events.close(move(data), scanner.range(name.start(), end), first);
         if (!scanner.kind().same(tokenComma)) {
             break;
         }

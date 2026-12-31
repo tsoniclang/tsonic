@@ -2,7 +2,7 @@ import { slotDerefMut, slotIndexMut } from "../../syntax/tokens/operators.js";
 import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, type mut } from "../../platform/core.js";
+import { move, is, type mut } from "../../platform/core.js";
 import { kindNever, kindUnion } from "../../types/domains/domains.js";
 import { subjectScope, subjectType } from "../../types/formation/bounds.js";
 import { includes, partition } from "../../types/relations/patterns.js";
@@ -59,7 +59,7 @@ export function refine(
         if (!type.same(row.type)) {
             const payload = !context.headers.types().kind(type).same(kindUnion);
             const view = new View(id, payload, rights(context, rows, row));
-            result = rows.expression(row.node, type, view);
+            result = rows.expression(row.node, type, move(view));
         }
     }
     const scope = subjectScope(observed);

@@ -74,7 +74,7 @@ export class AliasName implements ImplicitlyCopyable {
     }
 }
 
-class LocalSpelling implements ImplicitlyCopyable {
+export class LocalSpelling implements ImplicitlyCopyable {
     readonly text: string;
     readonly renamed: boolean;
 
@@ -316,11 +316,11 @@ export class ProgramRows {
         }
     }
 
-    imported(from: ModuleId, declaration: Origin | TypeId): string | null {
+    imported(from: ModuleId, declaration: Origin | TypeId): LocalSpelling | null {
         const position = is<Origin>(declaration)
             ? this.importOrigins.lookup(from.position, declaration.node.position)
             : this.importAliases.lookup(from.position, declaration.position);
-        return position === null ? null : rowAt(this.spellings, position).text;
+        return position === null ? null : rowAt(this.spellings, position);
     }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
@@ -569,7 +569,7 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         return this.rows.requirementAt(type, position);
     }
-    importName(from: ModuleId, declaration: Origin | TypeId): string | null {
+    importName(from: ModuleId, declaration: Origin | TypeId): LocalSpelling | null {
         const direct = this.rows.imported(from, declaration);
         if (direct !== null || is<Origin>(declaration)) {
             return direct;

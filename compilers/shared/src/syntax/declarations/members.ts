@@ -63,7 +63,7 @@ import {
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "../grammar/grammar.js";
 import { readResult, readType, typeParameters } from "../grammar/types.js";
@@ -186,7 +186,7 @@ export class Members {
             const end = events.lastEnd();
             const role = self ? receiverParameterRole : rest ? restParameter : ordinaryParameter;
             const data = parameter(new Children(events, first), role);
-            events.close(data, this.scanner.range(start, end), first);
+            events.close(move(data), this.scanner.range(start, end), first);
             firstSlot = false;
             if (rest || !this.scanner.kind().same(tokenComma)) {
                 break;
@@ -294,7 +294,7 @@ export class Members {
             }
             const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : events.lastEnd();
             const data = new Routine(head, inputs, result, null, modifiers);
-            events.close(data, this.scanner.range(mark.start, end), mark.first);
+            events.close(move(data), this.scanner.range(mark.start, end), mark.first);
             return true;
         }
         if (form.same(routineRequirement)) {
@@ -304,7 +304,7 @@ export class Members {
             }
             const end = terminated ? this.scanner.end() : events.lastEnd();
             const data = new Routine(head, inputs, result, null, modifiers);
-            events.close(data, this.scanner.range(mark.start, end), mark.first);
+            events.close(move(data), this.scanner.range(mark.start, end), mark.first);
             return !terminated || this.scanner.scan(reports);
         }
         if (this.scanner.kind().same(tokenSemicolon) || this.scanner.kind().same(tokenEnd)) {
@@ -318,7 +318,7 @@ export class Members {
             return false;
         }
         const data = new Routine(head, inputs, result, new Children(events, mark.first).last(), modifiers);
-        events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        events.close(move(data), this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return true;
     }
 
@@ -338,7 +338,7 @@ export class Members {
         }
         events.text(decoratorNameRole, name, this.scanner.decodedName());
         const data = decorator(new Children(events, first));
-        events.close(data, this.scanner.range(start, name.end()), first);
+        events.close(move(data), this.scanner.range(start, name.end()), first);
         return this.scanner.scan(reports) ? name : null;
     }
 
@@ -375,7 +375,7 @@ export class Members {
             return failure(this.scanner, reports, "RBracket", "Class");
         }
         const data = operatorKey(new Children(events, key));
-        events.close(data, this.scanner.range(open, this.scanner.end()), key);
+        events.close(move(data), this.scanner.range(open, this.scanner.end()), key);
         if (!this.scanner.scan(reports) || !this.callable(form, mark, selector, events, reports)) {
             return false;
         }
@@ -390,7 +390,7 @@ export class Members {
             return false;
         }
         const data = field(new Children(events, mark.first), mark.prefix);
-        return this.stored(data, mark, events, reports);
+        return this.stored(move(data), mark, events, reports);
     }
 
     // `static readonly name = value`
@@ -410,12 +410,12 @@ export class Members {
             return false;
         }
         const data = constantMember(new Children(events, mark.first), mark.prefix);
-        return this.stored(data, mark, events, reports);
+        return this.stored(move(data), mark, events, reports);
     }
 
     private stored(
         this: mut<Members>,
-        data: Field | ModuleConstant,
+        data: owned<Field | ModuleConstant>,
         mark: Opening,
         events: mut<Completions>,
         reports: mut<Reports>,
@@ -425,7 +425,7 @@ export class Members {
             return failure(this.scanner, reports, "Semicolon", "Class");
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
-        events.close(data, this.scanner.range(mark.start, end), mark.first);
+        events.close(move(data), this.scanner.range(mark.start, end), mark.first);
         return !terminated || this.scanner.scan(reports);
     }
 
@@ -445,7 +445,7 @@ export class Members {
         const last = this.scanner.kind().same(this.external ? tokenSemicolon : tokenRBrace);
         const data = constructorMember(new Children(events, mark.first), mark.prefix, this.external);
         const end = last ? this.scanner.end() : events.lastEnd();
-        events.close(data, this.scanner.range(mark.start, end), mark.first);
+        events.close(move(data), this.scanner.range(mark.start, end), mark.first);
         return this.next(reports);
     }
 

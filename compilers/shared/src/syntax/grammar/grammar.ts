@@ -25,7 +25,7 @@ import {
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Children, type Completions } from "../events/events.js";
 import { otherForm, refusedForm } from "./left-out.js";
@@ -184,7 +184,7 @@ export function selection(scanner: mut<Scanner>, events: mut<Completions>, repor
     }
     const parts = new Children(events, first);
     const data = new Member(parts.at(0), parts.at(1));
-    events.close(data, scanner.range(receiver.span.start(), finish), first);
+    events.close(move(data), scanner.range(receiver.span.start(), finish), first);
     return true;
 }
 

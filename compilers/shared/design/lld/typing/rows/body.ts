@@ -114,7 +114,7 @@ export class TypedRows {
         design();
     }
 
-    expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
+    expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: owned<Meaning>): ExpressionId {
         design();
     }
 

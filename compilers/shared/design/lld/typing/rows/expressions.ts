@@ -12,7 +12,7 @@ import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
 import type { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
@@ -542,7 +542,7 @@ export class TypedExpression implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly meaning: Meaning;
 
-    constructor(node: NodeId, type: TypeId, meaning: Meaning) {
+    constructor(node: NodeId, type: TypeId, meaning: owned<Meaning>) {
         design();
     }
 }

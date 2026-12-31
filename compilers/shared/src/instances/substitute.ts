@@ -357,7 +357,7 @@ export function substitute(
         if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) {
             kept.drop(id);
         }
-        const written = result.record(new OperationRow(row.origin, own), ids.link(id, 0));
+        const written = result.record(new OperationRow(row.origin, move(own)), ids.link(id, 0));
         if (!written.same(id)) {
             throw new Error("Substitution changed the operation position");
         }

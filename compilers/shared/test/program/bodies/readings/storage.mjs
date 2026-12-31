@@ -492,6 +492,46 @@ export function narrowedArms(api) {
             if (x === null || is<B>(x)) return 0;
             return x.n;
         }
+        export function andTrue(x: A | B | null): int32 {
+            if (x !== null && !is<B>(x)) return x.n;
+            return 0;
+        }
+        export function orTrue(x: A | B | null): int32 {
+            if (x === null || is<B>(x)) {
+                const result = x === null ? 0 : x.n;
+                return result;
+            }
+            return x.n;
+        }
+        export function andFalse(x: A | B | null): int32 {
+            if (x !== null && !is<B>(x)) return 0;
+            return x === null ? 1 : x.n;
+        }
+        export function successive(x: A | B | null): int32 {
+            if (x === null) return 0;
+            if (is<A>(x)) return 1;
+            return x.n;
+        }
+        export function oneSide(x: A | B, flag: boolean): int32 {
+            if (is<A>(x) || flag) {
+                // Both nested arms exit, without a direct sibling exit.
+                // Only the outer disjunction is available to the writer.
+                if (is<B>(x)) {
+                    if (flag) return 0;
+                    else return 1;
+                }
+                return x.n;
+            }
+            return 0;
+        }
+        export function replaced(input: owned<A | B | null>): int32 {
+            let x: A | B | null = move(input);
+            if (x === null || is<B>(x)) {
+                x = new B(2);
+                return is<B>(x) ? x.n : 0;
+            }
+            return 0;
+        }
         export function local(value: int32 | null): int32 {
             const x = value;
             if (x === null) return 0;
@@ -511,6 +551,7 @@ export function narrowedArms(api) {
         export function run(): int32 {
             const a = new A(4);
             const y = both(1) && either(1);
+            andTrue(a); orTrue(a); andFalse(a); successive(a); oneSide(a, y); replaced(new B(3));
             return choose(a) + inverted(a) + chain(a) + local(1) + changed(1) + unrelated(1, y ? 1 : null);
         }
     `;
@@ -546,6 +587,24 @@ export function narrowedArms(api) {
     check("either", "ShortCircuit", [false]);
     check("inverted", "Branch", [false]);
     check("chain", "Branch", [false]);
+    check("andTrue", "Branch", [true]);
+    check("andFalse", "Conditional", [false]);
+    check("oneSide", "Branch", [null]);
+    check("replaced", "Conditional", [null, null]);
+    for (const name of ["orTrue", "successive"]) {
+        const body = api.textBody(chosen, name, null);
+        const arms = body.rows.expressions.filter(
+            e => api.variantExpression(e.kind) === "Projection" && api.variantPart(e.kind.value.part) === "ArmValue",
+        );
+        const branches = body.rows.statements.filter(s => api.variantStatement(s.kind) === "Branch");
+        const conditional = body.rows.expressions.find(e => api.variantExpression(e.kind) === "Conditional");
+        const inner = (conditional ?? branches[1]).kind.value.test.decision;
+        assert.ok(inner, name);
+        assert.deepEqual(arms[0].narrowing, { decision: inner, taken: false }, name);
+        if (name === "orTrue") {
+            assert.deepEqual(arms[1].narrowing, { decision: branches[0].kind.value.test.decision, taken: false }, name);
+        }
+    }
     check("local", "Branch", [false]);
     check("changed", "Branch", [null]);
     check("unrelated", "Branch", [false]);

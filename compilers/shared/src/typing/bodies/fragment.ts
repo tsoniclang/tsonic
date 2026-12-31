@@ -303,7 +303,7 @@ function selectedInput(
     }
     const selected = new Selected(scope.owner, null, scope.actuals, applied, null);
     const call = rows.call(selected, null, new IdList<TypedExpression>(), null, false);
-    return rows.expression(node, context.headers.types().resultType(applied.signature), call);
+    return rows.expression(node, context.headers.types().resultType(applied.signature), move(call));
 }
 
 // An application has already selected the overload. Only its actual
@@ -373,7 +373,9 @@ function checkedCall(
             }
             const operation = new Selected(family.first, null, query.actuals, completed, null);
             const description = rows.call(operation, null, new IdList<TypedExpression>(), null, false);
-            inputs.append(rows.expression(site, context.headers.types().resultType(completed.signature), description));
+            inputs.append(
+                rows.expression(site, context.headers.types().resultType(completed.signature), move(description)),
+            );
         } else {
             if (!is<StaticValue>(context.headers.types().at(value).shape)) {
                 return null;
@@ -383,7 +385,7 @@ function checkedCall(
     }
     const target = new Selected(operation.target, operation.self, operation.actuals, applied, null);
     const call = rows.call(target, null, inputs, null, false);
-    return rows.expression(node, shape.domain, call);
+    return rows.expression(node, shape.domain, move(call));
 }
 
 function answer(context: mut<Context>, node: NodeId, check: TypeId | null, reports: mut<Reports>): TypedBody | null {

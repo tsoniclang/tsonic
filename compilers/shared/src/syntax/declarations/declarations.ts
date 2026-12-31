@@ -145,7 +145,7 @@ class Parser {
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
         const data = new TypeAlias(name, types, new Children(events, 0).last(), exported);
-        events.close(data, this.scanner.range(start, end), 0);
+        events.close(move(data), this.scanner.range(start, end), 0);
         if (!builder.appendItem(move(events), reports)) {
             return false;
         }
@@ -177,7 +177,7 @@ class Parser {
         }
         const end = events.lastEnd();
         const data = sequence(new Children(events, first), sequenceImplements);
-        events.close(data, this.scanner.range(start, end), first);
+        events.close(move(data), this.scanner.range(start, end), first);
         return true;
     }
 
@@ -267,7 +267,7 @@ class Parser {
             exported,
             false,
         );
-        events.close(data, this.scanner.range(start, this.scanner.end()), 0);
+        events.close(move(data), this.scanner.range(start, this.scanner.end()), 0);
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);
     }
 
