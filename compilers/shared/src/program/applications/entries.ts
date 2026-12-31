@@ -560,6 +560,7 @@ export class DriverBindings {
         demand.plainJob = rows.plainJob;
         if (driver.worker !== null) {
             rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
+            rows.scopedJob = wrapper(driver.key, "scoped", headers, demand, reports);
         }
         if (driver.start) {
             this.start = wrapper(driver.key, "start", headers, demand, reports);
