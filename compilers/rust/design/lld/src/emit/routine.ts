@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust signatures, execution form and completion of one native item.
+ * Read declaration comments from CommentGroup.items. Keep documentation and trailing lines on their declaration.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 

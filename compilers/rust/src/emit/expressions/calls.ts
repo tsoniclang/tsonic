@@ -91,7 +91,10 @@ export function directInput(
     value: ExpressionId,
 ): boolean {
     const stableAddress =
-        is<MoveValue>(use.access) && use.sourceUnchanged && use.mode.read() && is<Address>(frame.tree.expressionAt(value));
+        is<MoveValue>(use.access) &&
+        use.sourceUnchanged &&
+        use.mode.read() &&
+        is<Address>(frame.tree.expressionAt(value));
     if ((!stableAddress && !is<CopyValue | Lend>(use.access)) || use.convert !== null || use.separated !== null) {
         return false;
     }

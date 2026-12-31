@@ -164,8 +164,8 @@ function bodyLending(page: Source, signature: Signature, result: TypeId, origins
 function declarationNotes(frame: mut<Frame>, page: Source, trailing: boolean): Run<string> | null {
     const group = page.program.comments(page.body.definition.site);
     let lines = new IdList<string>();
-    for (let i: uint32 = 0; i < rowCount(group); i += 1) {
-        const note = rowAt(group, i);
+    for (let i: uint32 = 0; i < rowCount(group.items); i += 1) {
+        const note = rowAt(group.items, i);
         if (note.trailing === trailing) {
             const prefix = note.doc && !trailing ? "/// " : "// ";
             for (let j: uint32 = 0; j < rowCount(note.lines); j += 1) {
