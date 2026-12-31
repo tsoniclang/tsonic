@@ -607,7 +607,7 @@ class Providers {
         const form = this.bindings.syntax().production(signature);
         const result = is<Constructor>(form) ? null : this.callable.result;
         let checked = is<Arrow | ComputedFunction>(form) || (is<Routine>(form) && form.body !== null);
-        if (!checked && owner !== null && is<Routine>(form)) {
+        if (!checked && owner !== null && is<Routine>(form) && !this.bindings.syntax().outlined(signature)) {
             const parent = this.bindings.syntax().production(this.bindings.definition(owner));
             checked = is<Aggregate>(parent) && parent.role.same(contractInterface);
         }

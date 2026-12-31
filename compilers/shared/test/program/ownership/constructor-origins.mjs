@@ -134,6 +134,21 @@ export function checkConstructorOrigins(check, accepted) {
         source(fixed.replace("origins<Read, never>", "origins<Read, f>"), "ORIGIN02");
     });
 
+    test("a pooled loan of another field is not a loan of a guaranteed independent field", () => {
+        const text = `type Read = () => string;
+            class Pair {
+                readonly fixed: origins<Read, never>;
+                readonly other: origins<Read, other>;
+                constructor(other: owned<Read>) { this.fixed = () => "fixed"; this.other = move(other); }
+            }
+            export function take(items: mut<Pair[]>): origins<Read, never> {
+                const item = items.remove(0);
+                return move(item.fixed);
+            }`;
+        source(text);
+        source(text.replace("move(item.fixed)", "move(item.other)"), "ORIGIN02");
+    });
+
     test("empty origins also apply to a loan in a closed type argument", () => {
         const closed =
             fields +
