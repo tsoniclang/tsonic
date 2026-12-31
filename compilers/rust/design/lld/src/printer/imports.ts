@@ -4,7 +4,10 @@
  * Collect names from both streams before choosing spellings. Repetition of
  * one path is harmless. A visible binding prevents a short reference. If two
  * paths compete, prefer the runtime import to a crate item, leaving
- * the crate path qualified. Keep ambiguous peers qualified. Emit no redundant imports for this file's own items.
+ * the crate path qualified. Keep ambiguous peers qualified. Omit local imports.
+ * Use a known module boundary for crate members. Group imports sharing a
+ * parent path in first-use order. Wrap long groups and account for every
+ * output line before locating declarations.
  */
 
 import { design } from "../../design.js";

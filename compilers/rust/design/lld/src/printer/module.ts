@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The use lines and the order of the items.
+ * One inline module per directory. Reference each physical file from its
+ * enclosing directory, with crate visibility across sibling directories.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

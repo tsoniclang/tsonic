@@ -322,7 +322,7 @@ test("one split supplies two slice variables", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/\bsplit\(/g)?.length, 1);
-    assert.match(code, /let \(first, last\) = split\(&pages, at, /);
+    assert.match(code, /let \(first, last\) = split\(&pages, at\)\?;/);
 });
 
 test("a found position is kept and slices the text", () => {

@@ -1,5 +1,11 @@
 /** [lld]
  * Owns: Which module becomes which file, and its name in the crate.
+ * Use the checked path for the physical file and the root instance for its
+ * logical scope. Intern each original directory under its parent once. Reserve
+ * authored components first. Prefer the directory in a file/directory collision.
+ * A file uses the Module suffix if its stem is a directory or a reserved root.
+ * Apply Rust keyword escaping after the module prefix and punctuation rules.
+ * Store the full scoped name on OutputModule so call sites use the same plan.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

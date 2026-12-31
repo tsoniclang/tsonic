@@ -453,8 +453,119 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Count a use for cleanup only when the target actually consumes the place. A checked end with no native action cannot cause an authored name to appear read.
 - Use immutable bindings for once-initialized constructor parts. A subsequent store to a part, a write through one of its fields or a mutable borrow requires a mutable binding. A consuming release takes a mutable receiver only when its hook borrows that receiver for change. A statement discarding a must-use result acknowledges it at that statement.
 - A consuming method needs a mutable receiver only for a place that takes a mutable address or writes through the receiver. Its input is already initialized. Keep the saved failure immutable until the resuming arm consumes it. An error in a finalizer may replace that transfer, so its saved value may be unused. An implementation returning a cleanup result needs an accumulator only when an action records a possible failure. Otherwise return success after the actions.
-- Preserve authored names on methods and wrappers. An item outside Rust casing conventions gets only its own naming exception. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check. The local casing exception covers mixed ASCII case and names whose Unicode case the target cannot classify.
+- Preserve authored names on methods and wrappers. Apply the authored naming policy at the shared scope of the affected items. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check. The local casing exception covers mixed ASCII case and names whose Unicode case the target cannot classify.
 - Keep parentheses only when Rust precedence, borrowing or evaluation order requires them. `BinaryOperator.level` has the precedence of Rust. The left operand of the same or a higher level and the right operand of a higher level stand without a group. A comparison takes no comparison as an operand. A pattern ends with `..` only when it leaves out a part: `let [a, b] = pair;`. An external structure and one with an identity always have further parts. Verify nested projections and grouped expressions in `test/output/spelling.test.mjs`.
+
+## Rust output policy
+
+Each row specifies the preferred native form. The selected program determines the
+result, order, lifetime, identity, transfer, failure and cleanup. Preserve these
+properties and execution cost. An exception below requires a recorded reason and
+count in the review of a complete compiler generation. An unmeasured row is open.
+
+| Row | Source | Rust |
+|---|---|---|
+| 1 | Directory | A module at that level of the tree |
+| 2 | File | A module under its directory |
+| 3 | Library package | A top module with distinct paths for distinct instances |
+| 4 | Class | A struct with one inherent impl per compatible header and separate trait impls |
+| 5 | Free function | fn |
+| 6 | Method | Method using self for its receiver |
+| 7 | Constructor | new returning Self with its field initializers in source order |
+| 8 | File constant | const or static |
+| 9 | Interface bound | Trait bound |
+| 10 | Alias | Authored alias where Rust can name the type |
+| 11 | Union | Enum with named variants and match |
+| 12 | Optional value | Option<T> |
+| 13 | Test and use | let-else, if let or match binding the payload once |
+| 14 | Lazy choice | Native conjunction, disjunction, negation, if expression or match on Option |
+| 15 | Loop and transfer | for over an equivalent range, otherwise while or loop with break and continue |
+| 16 | Local | The authored binding |
+| 17 | Argument | An expression inside the call |
+| 18 | List element | Checked access with ? for direct propagation |
+| 19 | Throw and catch | Err, ? for propagation and match for handling |
+| 20 | Ordinary end | Drop at the selected end |
+| 21 | Generic | One generic definition where shared selection proves equivalence |
+| 22 | Read | Shared reference or small Copy value |
+| 23 | Selected owned transfer | Move |
+| 24 | Text with parts | One format or join expression |
+| 25 | Async function and await | Eager prefix followed by a future |
+| 26 | Import | One grouped use per module |
+| 27 | Authored name | Preserve it with the fixed Rust spelling rules |
+| 28 | Synthesized name | A noun for its contents, numbered only after distinguishing words run out |
+| 29 | Number | Exact literal without an inferred suffix or cast |
+| 30 | Source location of a failure | Absent from generated code by default |
+| 31 | Comments and spacing | Retain on surviving members |
+| 32 | Warning policy | One scoped policy for authored code, with no suppression of generated defects |
+| 33 | Interface value | Trait object when valid, otherwise closed dispatch |
+| 34 | Switch and pattern | match |
+| 35 | Text and number cases | match on the actual case values |
+| 36 | Mutable place, escaping loan or reborrow | Reference with the selected mutability and lifetime |
+| 37 | Owned input, move or explicit copy | Take by value, copy or clone as selected |
+| 38 | Function value and captures | fn or closure with the selected call trait |
+| 39 | Native operation | Bound item with its required conversion |
+| 40 | Generator, yield and delegation | Iterator and for |
+| 41 | Async iteration, cancellation and close | Poll and close the owned state |
+| 42 | Finally, failing or awaited end | Explicit cleanup with a pending outcome |
+| 43 | Threads and synchronization | Scoped thread, guard and ordered atomic |
+| 44 | Compile-time constructs | Evaluate at compile time and emit the selected constant or residual operation |
+| 45 | Record, fixed array, list and slice | Struct, array, Vec and slice |
+| 46 | Destructuring, spread and rest | Pattern or ordered bindings |
+| 47 | Scalar, arithmetic, conversion and operator | Typed operation |
+| 48 | Assignment, compound update and increment | Assignment or selected operation |
+| 49 | Identity and shared ownership | Selected shared handle |
+| 50 | Overloads, static requirements and operator methods | Selected function, method or trait |
+| 51 | Character, text and slash literal | Scalar, string and selected regex provider |
+| 52 | Entry, export and re-export | pub and pub use with no execution for type-only imports |
+| 53 | Kernel | Selected provider where supported |
+
+### Permitted departures and their evidence
+
+- Rows 1–6, 26–28, 50 and 52. Qualify only to resolve shadowing, a real
+  ambiguity, an overload or a foreign receiver. Use the shortest distinguishing
+  component. Reserve the directory for the directory and a file word for the
+  file of the same name. Keep the original file path in the manifest. Replace a
+  dash with an underscore in the Rust identifier. Preserve distinct package
+  instances. Wrap long groups. Imports do not execute initializers.
+- Rows 4, 6–8, 36, 45 and 49. Keep identity stable, isolate observable constant
+  initialization and retain the actual place of a replacing receiver. A failing
+  constructor must end just its initialized fields. Keep the backing of escaping
+  views. Never introduce a placeholder field write.
+- Rows 9–13 and 33–35. Prefer the selected public alias, then the defining module
+  and declaration order. Preserve different defining modules. Aliases change
+  spelling alone. Distinguish overlapping representations by exact cases. An
+  unrepresentable option needs an explicit tag. Observe the subject once per
+  stable extent and rebind after invalidation. Use source values for text cases.
+- Rows 14–18, 22–24, 36–38, 46 and 48. Bind a value only to avoid repeating
+  work, preserve effect or failure order, or supply an address, lifetime, join,
+  suspension or cleanup. Keep lazy work inside the arm. Check a destination
+  before its right side and retain that location. Respect acknowledged access
+  under each build mode.
+- Rows 15, 34 and 40. A range must preserve start, bound, test, step and
+  overflow. Otherwise retain the test and execute the step once on continue.
+  A transfer to an outer loop or a step with statements can require a label.
+- Rows 19–20, 37 and 40–42. Direct propagation requires equivalent cleanup.
+  End owners in reverse binding order, temporaries in reverse acquisition order
+  and fields in the specified reverse order. Preserve partial moves, explicit
+  finish, handler, pending transfer, abandoned result and last escaping failure.
+  Use explicit code for any end that fails or waits.
+- Rows 21 and 44. Share only with proof of equivalent representation, passing,
+  dispatch, failure and cleanup without a speed loss. Keep incompatible
+  instances distinct. Never interpret types at runtime.
+- Rows 22–23 and 36–38. Last read alone confers no transfer right. Copy for an
+  owned delivery from a borrowed source, for value semantics or when a loan is
+  unproved. Retain capture modes, escape constraints, call limits and backing.
+- Rows 24–25 and 40–43. Match conversion, effects and text exactly. Use a frame
+  when native execution changes start, first advance, suspension, cancellation,
+  delivery or close. Retain unstarted owners and close children first. Preserve
+  thread capabilities, join, guards, memory order and forbidden waits.
+- Rows 29–30, 39, 47, 51 and 53. Retain explicit bits, types, operations or
+  rounding where precision, overflow, overload or encoding requires it. Apply
+  the ABI and error conversion once. Keep host origins on rethrow and preserve
+  compiler diagnostics. Reject unsupported providers without emulation.
+- Rows 31–32. Source text must never introduce a directive, attribute, doc test
+  or syntax change. Preserve member spacing. Scope policy warnings to authored
+  code where possible. A generated defect remains a diagnostic.
 
 ## 6. Names
 
@@ -565,7 +676,7 @@ Finish native binding and layout before printing. Diagnose missing, duplicate or
       <package>/<path>.rs            the bodies and declarations of one logical source module
       tsonic_types.rs                 generated support without a source home, only as needed
 
-Use the relative, extensionless path from shared. Quote its Rust file attribute. Resolve real file collisions before writing. The Rust module takes the last component, reserving the crate modules needed by exports, generated support and links. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with a reserved `ts0_package_` segment containing the escaped checked package instance. Thus two packages a and b exporting `common/main` give `ts0_package_a::common::main` and `ts0_package_b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
+Use the relative, extensionless path from shared. Quote its Rust file attribute. Resolve real file collisions before writing. Build Rust module paths from the directory components and the file stem. Omit the application package prefix in Rust names. Library modules retain their package path. Reserve crate modules needed by exports, generated support and links. Use relative file attributes inside each inline directory. A file beside a directory with the same stem takes the Module suffix. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with a reserved `ts0_package_` segment containing the escaped checked package instance. Thus two packages a and b exporting `common/main` give `ts0_package_a::common::main` and `ts0_package_b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
 
 The user owns `Cargo.toml`. Its binary target points to the generated program.
 

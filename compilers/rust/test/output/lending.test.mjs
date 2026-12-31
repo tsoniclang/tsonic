@@ -176,7 +176,7 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /\bfrom\(data, 0u32,/);
+    assert.match(code, /\bfrom\(data, 0u32\)\?/);
     assert.match(code, /\bfrom_mut\(&mut \*data, /);
 });
 
