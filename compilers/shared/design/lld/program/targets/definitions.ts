@@ -68,6 +68,17 @@ export class Definitions {
         design();
     }
 
+    /** [lld]
+     * Classify the release paths a writer must actually express at a type
+     * parameter. Both vectors have one position per type. Input zero means
+     * native or absent. Equal positive inputs admit the same native operation
+     * and bound. A nonzero output distinguishes different planned paths.
+     * Use these keys only to refine otherwise compatible definitions.
+     */
+    releasePaths(planned: Uint32Vector): Uint32Vector {
+        design();
+    }
+
     /** [lld] Return a separate refinement of the program groups. Neither the groups nor the keys are changed. */
     refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
         design();

@@ -19,6 +19,26 @@ import type { SlotId } from "../../../core/storage/slot.js";
 import type { StorageScope, StorageUses } from "./storage.js";
 import type { Context } from "./cycles.js";
 
+import type { TypeEdge } from "../../types/type-contents.js";
+import type { BodyList } from "../../rows/body-list.js";
+import type { DemandIndex } from "../../rows/demand.js";
+import type { Dispatch } from "./dispatch.js";
+
+/** [lld]
+ * Use one ownership test for both propagation and release paths. Keep
+ * selected owned deliveries and supplied owned captures. The knowledge
+ * that a supplier exists is separate from owning its implementation.
+ */
+export function ownedPart(
+    bodies: BodyList,
+    index: DemandIndex,
+    dispatch: Dispatch,
+    type: TypeId,
+    edge: TypeEdge,
+): boolean {
+    design();
+}
+
 export class SelectedEnds {
     /** [lld]
      * Use the closed demand index for selected deliveries. Distinguish

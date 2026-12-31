@@ -13,6 +13,7 @@ import type { Program } from "../rows/program.js";
 import { Host } from "./control/bodies.js";
 import type { Selection } from "./control/select.js";
 import { arm, unions } from "./unions.js";
+import { releasePaths } from "./releasing.js";
 import { Comparison } from "./comparison.js";
 
 // Unselected rows and rows without a correspondence represent themselves.
@@ -226,6 +227,10 @@ export class Definitions {
 
     arm(union: TypeId, member: TypeId): TypeId | null {
         return arm(this.program.types, union, member);
+    }
+
+    releasePaths(planned: Uint32Vector): Uint32Vector {
+        return releasePaths(this.program, this.selected.facts, this.sources, planned);
     }
 
     refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
