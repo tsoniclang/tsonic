@@ -14,6 +14,10 @@ The selected `simd.Packed<T,N>` type names `tsonic_runtime::slice::Packed<T,N>`,
 a Rust fixed array alias with the same scalar alignment, element order and byte extent.
 Use both arguments of the closed type. The source mask already supplies byte lanes.
 Arithmetic, including rounding and reduction order, remains in the selected source.
+The numeric array is bitwise copyable. Check Copy and Clone at the selected
+role against the closed lane representation and the source copy permission.
+The const length contributes no value or trait obligation. A private provider
+of an unrelated external type must still supply its own trait evidence.
 
 | Role | Representation and transfer |
 | --- | --- |

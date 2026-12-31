@@ -25,6 +25,8 @@ export class Boxes {
     }
 }
 
+/** [lld] Classify a selected numeric packed array as bitwise when its source
+ * permits copying. Keep ordinary provider types on the native clone path. */
 export function needsClone(program: Program, selection: Selection, places: Graph, boxes: Boxes): Uint32Vector {
     design();
 }

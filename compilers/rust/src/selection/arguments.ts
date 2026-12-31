@@ -1,4 +1,4 @@
-import { rolePointer } from "@source/facts";
+import { rolePointer, roleSimdPacked } from "@source/facts";
 import type { ClassLayout } from "@core/storage/layout";
 import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -122,6 +122,9 @@ export function satisfies(program: Program, layout: Layout, type: TypeId, trait:
         return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
     }
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
+        if (roleSimdPacked.same(role)) {
+            return program.implicit(type) && layout.bitwise(type);
+        }
         return (
             program.implicit(type) &&
             (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait))
