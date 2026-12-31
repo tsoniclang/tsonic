@@ -18,13 +18,14 @@ import type { Target } from "../../../src/core/operations/call.js";
 import { Background } from "../../../src/core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../../src/core/operations/transfer.js";
-import { FieldStep } from "../../../src/core/storage/place.js";
+import { ArmStep, FieldStep } from "../../../src/core/storage/place.js";
 import { Cleanup } from "../../../src/core/storage/layout.js";
 import { roleImplicitCopy } from "../../../src/core/storage/origin.js";
 import { CaptureSlot, isTemporary, Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
-import { Outline } from "../../../src/program/rows/outline.js";
+import { Homes } from "../../../src/program/targets/control/homes.js";
+import { optionalPayload } from "../../../src/program/types/type-contents.js";
 import { Transfers } from "../../../src/program/targets/selection/transfers.js";
 import { kindBoolean, kindChar } from "../../../src/types/domains/domains.js";
 import type { Program } from "../../../src/program/rows/program.js";
@@ -99,8 +100,20 @@ function copied(program: Program, code: Verified, transfers: Transfers, id: Oper
     if (!slot.content.owned() || is<CaptureSlot>(slot.role) || is<Cleanup>(program.cleanup(slot.type))) {
         throw new Error("Moved out of retained storage");
     }
+    let owner = slot.type;
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        if (!is<FieldStep>(code.body.step(code.body.at(place.steps, i)))) {
+        const part = code.body.step(code.body.at(place.steps, i));
+        if (program.rows.shared(owner)) {
+            throw new Error("Moved through a shared object");
+        }
+        if (is<FieldStep>(part)) {
+            owner = part.type;
+        } else if (is<ArmStep>(part) && i + 1 === place.steps.count) {
+            const payload = optionalPayload(program, owner);
+            if (payload === null || !payload.same(place.type)) {
+                throw new Error("Moved through a non-optional arm");
+            }
+        } else {
             throw new Error("Moved from a dependent path");
         }
     }
@@ -178,13 +191,14 @@ class InputProof {
     readonly makers: origins<Fillers, code>;
     readonly transfers: origins<Transfers, code>;
 
-    constructor(program: Program, code: Verified) {
+    constructor(program: Program, code: Verified, facts: Facts, number: uint32) {
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
-        this.transfers = new Transfers(program, code, new Outline(code.body), points, null);
+        const homes = new Homes(program, facts, number, points, makers);
+        this.transfers = new Transfers(program, code, homes.outline, points, homes.lent);
         this.points = move(points);
         this.makers = move(makers);
     }
@@ -279,7 +293,7 @@ export class AccessProof {
     constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
         const owner = body.owner;
         const tree = code.body.structure();
-        const inputs = new InputProof(program, code);
+        const inputs = new InputProof(program, code, facts, body.number);
         const points: borrow<PointUses> = inputs.points;
         let statements = createList<StatementRef>();
         let expressions = createList<ExpressionRef>();

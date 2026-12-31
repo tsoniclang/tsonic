@@ -14,7 +14,8 @@ import type { Program } from "../../rows/program.js";
 /** [lld]
  * Keep the original acquisition point. For an implicit copy of a non-scalar
  * determine whether a subsequent demand for the old occupant is reachable.
- * Restrict transfers to independent owned roots and their fields. Keep the
+ * Restrict transfers to independent owned roots, their fixed fields and
+ * the final active payload of an optional. Keep the
  * checked access on a borrowed, captured, indexed or observably ended owner.
  * Count overlapping paths in either direction, but allow independent fields.
  *
@@ -27,6 +28,11 @@ import type { Program } from "../../rows/program.js";
  * When an index, dereference or other step leaves overlap possible without
  * proving a complete installation, require the occupant as well. Different
  * fields at the first differing step are independent.
+ * A terminal arm must be the unique non-null alternative of its
+ * owner. Charge its demand to the entire optional. Distinct arms
+ * never establish disjoint storage. Only an installation of the
+ * optional or an ancestor replaces it completely. Group candidate
+ * acquisitions only at equal paths, including the payload type.
  * Reaching the acquisition again through a back edge counts as a later use.
  *
  * Require the old occupant at reads, takes, observable ends and through the

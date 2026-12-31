@@ -61,6 +61,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../../plat
 import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
+import { optionalPayload } from "../../types/type-contents.js";
 
 // Index incoming edges. The operation itself denotes acquisition, never
 // completion of a compound operation or successful replacement of a value.
@@ -357,8 +358,9 @@ class Requirements {
 
 // Both paths have the same root. Null means disjoint. On overlap,
 // true means that installing path replaces the entire candidate.
-// Only candidates with a fixed field path reach this comparison.
-function covers(code: Verified, candidate: Place, path: PlaceId | null): boolean | null {
+// A payload shares its optional's discriminant and storage. Only an
+// installation of the complete optional can cut off its old demand.
+function covers(code: Verified, candidate: Place, path: PlaceId | null, install: boolean): boolean | null {
     if (path === null) {
         return true;
     }
@@ -368,11 +370,14 @@ function covers(code: Verified, candidate: Place, path: PlaceId | null): boolean
             return false;
         }
         const step = code.body.step(code.body.at(other.steps, i));
-        if (!is<FieldStep>(step)) {
+        const held = code.body.step(code.body.at(candidate.steps, i));
+        if (is<ArmStep>(held)) {
+            return !install && is<ArmStep>(step) && held.type.same(step.type) && i + 1 === other.steps.count;
+        }
+        if (!is<FieldStep>(step) || !is<FieldStep>(held)) {
             return false;
         }
-        const held = code.body.step(code.body.at(candidate.steps, i));
-        if (!is<FieldStep>(held) || held.position !== step.position) {
+        if (held.position !== step.position) {
             return null;
         }
     }
@@ -410,7 +415,7 @@ class Demand {
         let index = needs.first(root);
         while (index !== 0) {
             const need = needs.at(index);
-            const whole = covers(code, place, need.path);
+            const whole = covers(code, place, need.path, need.install);
             if (whole !== null) {
                 if (need.install && whole) {
                     this.installed.replace(need.node, this.epoch);
@@ -455,10 +460,20 @@ function independent(program: Program, code: Verified, place: Place): boolean {
     if (!slot.content.owned() || is<CaptureSlot>(slot.role) || is<Cleanup>(program.cleanup(slot.type))) {
         return false;
     }
+    let owner = slot.type;
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        if (!is<FieldStep>(code.body.step(code.body.at(place.steps, i)))) {
+        if (program.rows.shared(owner)) {
             return false;
         }
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (is<ArmStep>(step)) {
+            const payload = optionalPayload(program, owner);
+            return i + 1 === place.steps.count && payload !== null && payload.same(step.type);
+        }
+        if (!is<FieldStep>(step)) {
+            return false;
+        }
+        owner = step.type;
     }
     return true;
 }
@@ -499,7 +514,7 @@ function readers(code: Verified): Uint32Vector {
     return move(sites);
 }
 
-// Solve once per distinct field path, even when every load has a
+// Solve once per distinct fixed path, even when every load has a
 // separate proof place. Keep the other paths for the next pass.
 function decide(
     code: Verified,
@@ -522,7 +537,7 @@ function decide(
         if (
             is<Copy>(op) &&
             code.body.place(op.place).steps.count === place.steps.count &&
-            (covers(code, place, op.place) ?? false)
+            (covers(code, place, op.place, false) ?? false)
         ) {
             if (!demand.later(id)) {
                 moved.replace(id.position, 1);

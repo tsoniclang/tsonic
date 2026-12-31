@@ -93,6 +93,104 @@ export function transferReads(api) {
     );
 }
 
+export function optionalTransfers(api) {
+    const source = `
+        export function single(x: owned<string | null>): string {
+            if (x === null) return "";
+            return x;
+        }
+        export function borrowed(x: string | null): string {
+            if (x === null) return "";
+            return x;
+        }
+        export function later(x: owned<string | null>, b: boolean): string {
+            if (x === null) return "";
+            const text = x;
+            if (b) return x;
+            return text;
+        }
+        export function testAgain(x: owned<string | null>): string {
+            if (x === null) return "";
+            const text = x;
+            if (x === null) return "unexpected";
+            return text;
+        }
+        export function other(x: owned<{s: string | null, v: string}>): string {
+            if (x.s === null) return "";
+            const text = x.s;
+            return text + x.v;
+        }
+        export function wider(x: owned<string | int32 | null>): string {
+            if (is<string>(x)) return x;
+            return "";
+        }
+        export function repeats(x: owned<string | null>, n: int32): string {
+            if (x === null) return "";
+            let count = 0;
+            let result = "";
+            while(count < n) {
+                const text = x;
+                result = text;
+                count += 1;
+            }
+            return result;
+        }
+        function send(x: owned<string>, fails: boolean): string {
+            if (fails) throw new Error("lost");
+            return x;
+        }
+        export function recover(x: owned<string | null>, fails: boolean): string {
+            if (x === null) return "";
+            try { return send(x, fails); } catch (e) { return x; }
+        }
+    `;
+    for (const [name, expected] of [
+        ["single", [moved]],
+        ["borrowed", [copy]],
+        ["later", [copy, moved]],
+        ["testAgain", [copy]],
+        ["other", [moved]],
+        ["wider", [copy]],
+        ["repeats", [copy]],
+        ["recover", [copy, moved]],
+    ]) {
+        const chosen = selection(api, { library: true, source }, name);
+        const body = api.textBody(chosen, name, null);
+        const uses = [];
+        for (const row of body.rows.statements) {
+            const kind = api.variantStatement(row.kind);
+            const input =
+                kind === "Declare" ? row.kind.value.initial : kind === "ReturnValue" ? row.kind.value.value : null;
+            if (input) {
+                uses.push(input);
+            }
+        }
+        for (const row of body.rows.expressions) {
+            if (api.variantExpression(row.kind) === "Call") {
+                uses.push(...row.kind.value.inputs);
+            }
+        }
+        const arms = uses
+            .filter(use => use.place?.path.some(step => api.variantComponent(step) === "ArmPath"))
+            .sort(
+                (a, b) =>
+                    api.textExpression(body, a.expression).site.start -
+                    api.textExpression(body, b.expression).site.start,
+            );
+        assert.deepEqual(
+            arms.map(use => api.variantAccess(use.access)),
+            expected,
+            name,
+        );
+        for (const use of arms) {
+            if (api.variantAccess(use.access) === moved) {
+                assert.equal(use.last, true, name);
+                assert.equal(api.textBinding(body, use.place.root.value.position).storage.partial, true, name);
+            }
+        }
+    }
+}
+
 export function transferExits(api) {
     const fail =
         'function consume(s:owned<string>,fail:boolean): string {if(fail) throw new Error("failed");return s;}';
