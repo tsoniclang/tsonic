@@ -156,7 +156,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         attributes.ts          Attribute spelling for facts.attributes
         callables.ts           Native tags for reached closures, constants and interface deliveries
         closures.ts            Closure names and module assignment from the reached declarations
-        constructors.ts        Naming selected constructors by the declared receiver and instance
+        constructors.ts        Whole record uses and constructor names by closed type
         exports.ts             Entry selection and stable ordering of reached declarations
         order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
         spelling.ts            target spelling for generated type and value names

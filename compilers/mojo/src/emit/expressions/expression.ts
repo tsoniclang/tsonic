@@ -824,8 +824,6 @@ export function writeConstruct(
     } else if (collection) {
         const value = filled(frame, type);
         settle(reading, frame, node.receiver, value);
-    } else {
-        frame.link.initializers.append(type);
     }
     for (let i: uint32 = start; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);

@@ -824,3 +824,33 @@ export function run(text: string): boolean {
     assert.match(code, /source\(items\)\.copied\(\)/);
     assert.match(code, /present\(TokenRead\[.*\]\(prior\.tag, .*\)\.copied\(\)\)/);
 });
+
+test("a class used through its source constructor and field reads needs no whole-record helpers", () => {
+    const program = checked(`class Label {
+        text: string;
+        constructor(text: string) { this.text = text; }
+    }
+    export function run(text: string): boolean {
+        const label = new Label(text);
+        return label.text === text;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /struct Label/);
+    assert.doesNotMatch(code, /def unpack\(|Which\[/);
+});
+
+test("author labels belong to native loops through counting and traversal", () => {
+    const program = checked(`export function run(count: int32, rows: int32[]): int32 {
+        let total: int32 = 0;
+        outer: for (let i: int32 = 0; i < count; i += 1) {
+            values: for (const row of rows) {
+                if (row === i) break outer;
+                total += row;
+            }
+        }
+        return total;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# outer:\n +(?:for|while) /);
+    assert.match(code, /# values:\n +(?:for|while) /);
+});

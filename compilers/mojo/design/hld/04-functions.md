@@ -246,6 +246,14 @@ while i < n:
     i += 1
 ```
 
+Mojo has no labelled loop syntax. Preserve the published source label immediately above the native loop. The jump still follows the selected loop identity through the intervening cleanup scopes. Auxiliary loops for handlers do not receive a source label.
+
+```mojo
+# outer:
+for i in range(count):
+    visit(i)
+```
+
 With such a `continue`, or when the body waits, a flag tells the first round, and step and posttest stand at the head of the round behind `if not first:`. `selection/order` tells which loops have a `continue`. A jump over loops carries its selected destination through intervening scopes. Use a flag only for the intervening loops Mojo cannot label.
 
 At a departure save the pending payload and follow the supplied arrival and continuation after cleanup. Keep close distinct from break and failure. At a finalizer resume the saved transfer unless an error in the finalizer replaces it. An await suspends there under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. A yield in a protected body or handler remains supported. A return, break or continue cannot leave the finalizer.
@@ -307,7 +315,7 @@ For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destro
 ### Whole unpack
 
 Mojo rejects field moves out of a local even when every field moves.
-For a checked complete unpack give the declaring struct one consuming
+For a type with a checked complete unpack or a field split give the declaring struct one consuming
 method if a field needs to move, also if the fields hold loans or have a
 planned release. A type with a hook is never taken apart. The method takes `deinit self` and returns the field
 or a tuple of the fields in layout order. Mojo permits only one

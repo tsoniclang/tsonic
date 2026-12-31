@@ -1,3 +1,4 @@
+/** [lld] The selected order tells which loops have a continue. */
 /** [lld]
  * Owns: The questions about a protected statement and its loop, and the arrival of its error.
  * Excludes: The writing of the bodies.

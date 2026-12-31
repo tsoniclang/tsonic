@@ -23,6 +23,10 @@ export class Order {
     refilled: Uint32Vector;
     /** [lld] The owner of every field that leaves. */
     moves: Uint32Vector;
+    // Types made from fields, opened by a whole transfer, or supplied as a zero on device.
+    assemblies: Uint32Vector;
+    transfers: Uint32Vector;
+    zeros: Uint32Vector;
     /** [lld] Four entries for each statement that contains a move of a field at any depth: statement, owner, first number of the statement, and one if the statement itself moves it. */
     sites: Uint32Vector;
     /** [lld] Three entries for each loop: statement, first and last number. */

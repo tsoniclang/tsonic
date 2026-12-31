@@ -1,3 +1,4 @@
+/** [lld] Plan the field operations before allocating constructor and method names. */
 /** [lld]
  * Owns: Native names for selected declarations and variants.
  * Excludes: Rescanning element operations or inferring invocation sites.
@@ -12,7 +13,7 @@ import type { Layout } from "../layout/layout.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
 import { Methods } from "./methods.js";
-import { Constructors } from "./constructors.js";
+import { Constructors, RecordUses } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
 import { OutputModules } from "./modules.js";
@@ -22,6 +23,7 @@ export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
+    readonly records: RecordUses;
     readonly constructors: Constructors;
     readonly methods: Methods;
     readonly closures: ClosureNames;
