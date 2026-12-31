@@ -395,7 +395,7 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     out.text(concat(" if let Self::", item.name));
     out.text(form.recursive ? "(e) = value { return tsonic_runtime::Step::step(" : "(e) = self { return ");
     if (!form.recursive) {
-        out.text(endCall(true, form.executor !== null));
+        endCall(out, true, form.executor !== null);
     }
     out.text(item.local ? "e" : "*e");
     if (form.recursive) {
@@ -456,7 +456,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
             continue;
         }
         out.text("return ");
-        out.text(endCall(true, source.form.executor !== null));
+        endCall(out, true, source.form.executor !== null);
         out.text("f");
         endTail(out, source.form.executor !== null);
         out.text(" }");
@@ -484,14 +484,14 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     out.text(" Ok(())");
     if (row.form.recursive) {
-        endStep(out, false, executor, row.form.group);
+        endStep(out);
     } else {
         out.text(" } }");
         out.endExecutor();
     }
     releaseHeader(out, owner, new ReleaseForm(false, executor, false, true));
     if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
-        out.text(endCall(true, executor !== null));
+        endCall(out, true, executor !== null);
         out.text("self");
         endTail(out, executor !== null);
         out.text('.expect("infallible environment release")');

@@ -1,7 +1,6 @@
 import { createList, type List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { Parts } from "./imports.js";
-import { concat } from "../platform/format.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
@@ -34,7 +33,8 @@ export class Writer {
     readonly blocks: origins<NestedBlocks, blocks>;
     parts: Parts;
     qualified: boolean;
-    private insertion: uint32;
+    private insertion: uint32 | null;
+    private executorBinding: uint32;
     private usesExecutor: boolean;
     private usesSteps: boolean;
     authored: List<Authored>;
@@ -52,7 +52,8 @@ export class Writer {
         this.blocks = blocks;
         this.parts = new Parts();
         this.qualified = false;
-        this.insertion = 0;
+        this.insertion = null;
+        this.executorBinding = 0;
         this.usesExecutor = false;
         this.usesSteps = false;
         this.authored = createList<Authored>();
@@ -85,7 +86,11 @@ export class Writer {
     }
 
     endExecutor(this: mut<Writer>): void {
-        this.parts.fill(this.insertion, this.usesExecutor ? this.callerName : "_");
+        const insertion = this.insertion;
+        if (insertion !== null) {
+            this.parts.fill(insertion, this.usesExecutor ? this.callerName : "_");
+            this.insertion = null;
+        }
     }
 
     // The work stack of a step. Its executor travels with it.
@@ -94,19 +99,33 @@ export class Writer {
         this.text("steps");
     }
 
-    beginSteps(this: mut<Writer>): void {
+    beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         this.beginExecutor();
         this.usesSteps = false;
+        this.text(": &mut ");
+        this.path("tsonic_runtime::Steps");
+        this.text("<");
+        this.text(queue);
+        if (executor !== null) {
+            this.text(", &");
+            this.text(executor);
+        }
+        this.text(">) -> Result<(), ");
+        this.path("tsonic_runtime::Failure");
+        this.text("> {");
+        this.executorBinding = this.parts.slot();
     }
 
-    // The type of the stack stands between its name and the body, so the names are known before both are written.
-    endSteps(this: mut<Writer>, type: string): void {
-        const name = this.usesSteps || this.usesExecutor ? "steps" : "_";
-        const declaration = concat(name, type);
-        this.parts.fill(
-            this.insertion,
-            this.usesExecutor ? concat(declaration, " let executor = steps.executor();") : declaration,
-        );
+    endSteps(this: mut<Writer>): void {
+        const insertion = this.insertion;
+        if (insertion === null) {
+            return;
+        }
+        this.insertion = null;
+        this.parts.fill(insertion, this.usesSteps || this.usesExecutor ? "steps" : "_");
+        if (this.usesExecutor) {
+            this.parts.fill(this.executorBinding, " let executor = steps.executor();");
+        }
     }
 
     path(this: mut<Writer>, path: string): void {

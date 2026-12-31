@@ -114,7 +114,11 @@ export class MachinePrinter {
         const a = op.action;
         const end = storageEnd.same(a);
         if (end) {
-            out.text(row.element.policy === 0 ? "{ let _ = " : endCall(row.element.policy === 2, row.element.executor));
+            if (row.element.policy === 0) {
+                out.text("{ let _ = ");
+            } else {
+                endCall(out, row.element.policy === 2, row.element.executor);
+            }
         }
         this.operands(out, tree, row);
         if (storageFree.same(a)) {
@@ -242,7 +246,7 @@ export class MachinePrinter {
             out.path("tsonic_runtime::remember");
             out.text("(&mut ts0_result, ");
         }
-        out.text(endCall(fails, row.element.executor));
+        endCall(out, fails, row.element.executor);
         out.text("ts0_item");
         endTail(out, row.element.executor);
         out.text(fails ? ");" : ";");

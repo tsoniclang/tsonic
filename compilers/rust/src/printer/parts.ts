@@ -247,7 +247,11 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     // A plain release can specialize to Copy. A scoped binding moves a place
     // and runs any native destructor here, including on a resumed exit.
-    out.text(row.native ? "{ let _released = " : endCall(false, row.executor));
+    if (row.native) {
+        out.text("{ let _released = ");
+    } else {
+        endCall(out, false, row.executor);
+    }
     const value = tree.expressions.at(row.value);
     if (is<Part>(value) && tree.mixed(value.owner)) {
         assembledPart(out, tree, value);
@@ -407,7 +411,7 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
     out.path("tsonic_runtime::remember");
     out.text("(&mut cleanup, ");
     if (!row.hook) {
-        out.text(endCall(true, row.executor));
+        endCall(out, true, row.executor);
     }
     expression(out, tree, row.value);
     if (!row.hook) {

@@ -85,13 +85,13 @@ export class Writer {
         design();
     }
 
-    /** [lld] Reserve the name of the work stack. Keep the body in one fragment, as beginExecutor does. */
-    beginSteps(this: mut<Writer>): void {
+    /** [lld] Reserve the stack name and executor binding around the typed work signature. */
+    beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         design();
     }
 
-    /** [lld] Write `steps` or `_`, the type, the executor of the stack if the body names it, and the body. */
-    endSteps(this: mut<Writer>, type: string): void {
+    /** [lld] Fill the two reserved positions only when the body uses the corresponding name. */
+    endSteps(this: mut<Writer>): void {
         design();
     }
 

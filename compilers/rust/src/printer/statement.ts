@@ -178,7 +178,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         if (value === null) {
             out.text("_closed");
         } else {
-            out.text(endCall(true, row.executor));
+            endCall(out, true, row.executor);
             expression(out, tree, value);
             endTail(out, row.executor);
         }
@@ -530,7 +530,7 @@ function unitChain(out: mut<Writer>, tree: Tree, row: UnitChain): void {
     out.depth -= 1;
     out.text(";");
     out.line();
-    out.text(endCall(true, row.executor));
+    endCall(out, true, row.executor);
     expression(out, tree, row.owner);
     endTail(out, row.executor);
     out.text("?;");
@@ -702,7 +702,7 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
             return out.text(";");
         }
     } else {
-        out.text(endCall(true, row.executor));
+        endCall(out, true, row.executor);
         expression(out, tree, value);
         endTail(out, row.executor);
     }
@@ -980,7 +980,7 @@ function awaitResult(out: mut<Writer>, tree: Tree, row: AwaitResult): void {
     out.text("};");
     out.line();
     out.text("return match (ts0_result, ");
-    out.text(endCall(true, row.executor));
+    endCall(out, true, row.executor);
     expression(out, tree, row.owner);
     endTail(out, row.executor);
     out.text(") {");

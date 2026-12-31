@@ -200,7 +200,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
 // The selected end of this value cannot fail, so its one caller that knows this needs no result.
 function certainRelease(out: mut<Writer>, name: string, executor: string | null): void {
     releaseHeader(out, name, new ReleaseForm(false, executor, false, true));
-    out.text(endCall(true, executor !== null));
+    endCall(out, true, executor !== null);
     out.text("self");
     endTail(out, executor !== null);
     out.text('.expect("infallible environment release")');
@@ -342,7 +342,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         out.text(" { Ok(()) }");
     } else {
         out.text(" { ");
-        out.text(endCall(row.end.fails, row.end.forwards));
+        endCall(out, row.end.fails, row.end.forwards);
         out.text("*self");
         if (row.end.walk && row.end.forwards) {
             out.text(", steps.executor())");
@@ -364,7 +364,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         out.text("::end(self, ");
         out.steps();
         out.text(")");
-        endStep(out, false, executor, row.end.group);
+        endStep(out);
     } else {
         releaseHeader(out, name, new ReleaseForm(row.end.fails, executor, false, true));
         out.text(" ");
