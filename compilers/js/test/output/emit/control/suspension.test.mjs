@@ -460,3 +460,32 @@ test("an offered interface item belongs to the recipient, whether the sequence i
         `,
     );
 });
+
+test("a discarded wait releases only the delivered owner, once, before the next statement", () => {
+    traced(
+        tokens +
+            `
+        async function child(fail: boolean): Task<Token> {
+            note(1);
+            if (fail) throw new Error("rejected");
+            return new Token(2);
+        }
+        export async function discard(fail: boolean): Task<void> {
+            const work = child(fail);
+            try {
+                await move(work);
+                note(3);
+            } catch (error) {
+                if (error.message !== "rejected") throw move(error);
+                note(4);
+            }
+        }`,
+        ["discard"],
+        `
+        await api.discard(false);
+        events(1,2,3);
+        await api.discard(true);
+        events(1,4);
+        `,
+    );
+});

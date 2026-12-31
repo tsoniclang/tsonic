@@ -2,7 +2,7 @@ import { type RuntimeRole, roleTaskBackground, roleTaskSuspend, roleSimdLoad, ro
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
-import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { ArrayShape, ListShape, type ObjectShape, replaceable } from "../../layout/model/shape.js";
 import {
     accessMember,
@@ -22,7 +22,7 @@ import { FunctionItem } from "../../tree/module.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Constant, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import type { Closed } from "../frame/closed.js";
+import { Closed } from "../frame/closed.js";
 import { present } from "../../selection/conversion.js";
 import { answered, converted, guarded, Passage, protect } from "./convert.js";
 import {
@@ -75,6 +75,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     let parameters = new IdList<Binding>();
     let inputs = new IdList<Expression>();
     // Whether the object of a method is a place itself.
+    const provided = new Closed(types.program, types.layout, null);
     let placed = false;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = types.program.input(types.program.at(signature.inputs, position));
@@ -86,7 +87,8 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
         // The object of a method is the one that the file made.
         const own = place || (method && position === 0);
         const way = nativeWay(link, input.type, false);
-        inputs.append(own ? value : converted(link, types, way, value));
+        const context: borrow<Closed> = external.rules.input(position).executor === null ? types : provided;
+        inputs.append(own ? value : converted(link, context, way, value));
         if (place) {
             inputs.append(parameter(link, parameters));
         }
@@ -95,8 +97,12 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     if (located) {
         inputs.append(parameter(link, parameters));
     }
-    if (external.rules.effects.needsExecutor) {
-        inputs.append(parameter(link, parameters));
+    const executor = types.executor;
+    if (executor !== null) {
+        parameters.append(executor);
+        if (external.rules.effects.needsExecutor) {
+            inputs.append(reference(link.tree, executor));
+        }
     }
     let given = new IdList<Expression>();
     const own: uint32 = !method ? 0 : placed ? 2 : 1;
@@ -139,6 +145,10 @@ function carried(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLi
         const type = types.program.input(types.program.at(signature.inputs, position)).type;
         inputs.append(converted(link, types, new Passage(part, type, false), input));
         part = link.links.functions.conversions.after(part);
+    }
+    const executor = types.executor;
+    if (executor !== null) {
+        parameters.append(executor);
     }
     const result = new Passage(part, signature.result, true);
     const body = called(link, types, row, result, new Operands(self, move(inputs)));
@@ -382,12 +392,16 @@ export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): vo
         routine = roleTaskBackground.same(key) ? startBackground(link, types) : allocate(link, types, id, key);
     } else {
         const row = link.links.functions.at(id);
+        const executor = types.layout.selection.facts.needsExecutorExternal(id)
+            ? link.tree.bindings.add(new Binding("executor"))
+            : null;
+        const context = new Closed(types.program, types.layout, executor);
         if (row.form.native) {
-            routine = passed(link, types, id, row);
+            routine = passed(link, context, id, row);
         } else if (row.form.same(formMake)) {
             routine = made(link, types, id);
         } else {
-            routine = carried(link, types, id, row);
+            routine = carried(link, context, id, row);
         }
     }
     const binding = link.external(types.program, id);

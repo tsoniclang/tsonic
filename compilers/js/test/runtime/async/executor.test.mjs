@@ -36,6 +36,14 @@ const simple =
 const probe = `
     const owner = { enter(body) { body(this); }, release() {} };
     export function open() { return owner; }
+    export function schedule(plain, converted, endOnly) {
+        if (arguments.length !== 3) throw new Error("Unexpected executor on a host call");
+        queueMicrotask(() => {
+            plain(1, "extra host argument");
+            converted(new Uint8Array([2]));
+            endOnly.release();
+        });
+    }
     export function invoke(body, executor) { body(new Uint8Array([5]), executor); }
     export function check(n, executor) { console.log(n, executor === owner); }`;
 
@@ -112,4 +120,24 @@ test("a native callback keeps its caller when the adapter converts its byte inpu
         function called(items: owned<uint8[]>): void { check(4); }
         export function main(): void { invoke(called); }`;
     assert.equal(await execute(program), "4 true\n");
+});
+
+test("retained host callbacks keep the executor for scalar calls, converted calls and release alone", async () => {
+    const program =
+        source +
+        `
+        attr(native({ thread: "any", requires: "nothing", reenters: false, fails: false }), {
+            plain: native({ keeps: true, calls: ["later"], accepts: "native" }),
+            converted: native({ keeps: true, calls: ["later"], accepts: "native" }),
+            endOnly: native({ keeps: true, calls: ["later"], accepts: "native" })
+        });
+        declare function schedule(plain: owned<(n: int32) => void>, converted: owned<(items: owned<uint8[]>) => void>, endOnly: owned<() => int32>): void;
+        function consume(items: owned<uint8[]>): void { check(int32(items[0])); }
+        function capture(value: owned<Mark>): () => int32 {
+            return move(() => { const own: borrow<Mark> = value; return own.id; });
+        }
+        export function main(): void {
+            schedule((n: int32): void => { check(n); }, consume, capture(new Mark(3)));
+        }`;
+    assert.equal(await execute(program), "1 true\n2 true\n3 true\n");
 });

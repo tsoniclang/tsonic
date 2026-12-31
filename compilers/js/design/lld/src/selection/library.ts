@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/control/select";
 import { design } from "../../design.js";
 import { type RuntimeRole } from "@source/facts";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -153,7 +154,7 @@ export class FunctionLinks {
     conversions: Conversions;
     readonly native: NativeValues;
 
-    constructor(program: Program, shapes: Shapes, supplied: SuppliedLinks) {
+    constructor(program: Program, selection: Selection, shapes: Shapes, supplied: SuppliedLinks) {
         design();
     }
 

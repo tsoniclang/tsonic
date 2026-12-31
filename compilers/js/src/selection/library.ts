@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/control/select";
 import { Host } from "@program/targets/control/bodies";
 import {
     type RuntimeRole,
@@ -283,7 +284,7 @@ export class FunctionLinks {
     // By external function: the position of its row plus one.
     private positions: Uint32Vector;
 
-    constructor(program: Program, shapes: Shapes, supplied: SuppliedLinks) {
+    constructor(program: Program, selection: Selection, shapes: Shapes, supplied: SuppliedLinks) {
         this.rows = createList<FunctionLink>();
         this.conversions = new Conversions();
         this.owners = new Uint32Vector(0xffff_ffff);
@@ -317,7 +318,7 @@ export class FunctionLinks {
             this.starts.append(supplied.starts.at(position));
         }
         this.starts.append(rowCount(supplied.fields));
-        this.native = new NativeValues(program, shapes, this.conversions);
+        this.native = new NativeValues(program, selection, shapes, this.conversions);
         this.positions = zeros(program.externals());
     }
 
@@ -574,7 +575,7 @@ export function selectLinks(
         appendRow(ids, rowAt(supplied.functions, position).id);
     }
     const supply = new Supply(program, used, ids);
-    let links = new FunctionLinks(program, shapes, supplied);
+    let links = new FunctionLinks(program, request.selection, shapes, supplied);
     let check = new ConversionCheck(program.types.count());
     for (let position: uint32 = 0; position < used.count(); position += 1) {
         const id = used.at(position);

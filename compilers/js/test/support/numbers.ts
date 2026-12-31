@@ -53,7 +53,12 @@ import type { JavaScriptRequest } from "../../src/selection/request.js";
 // directly so that provision of a fault site is independent of range analysis.
 export function links(request: JavaScriptRequest): Links {
     const modules = new OutputModules(request.program, request.selection);
-    const functions = new FunctionLinks(request.program, new Shapes(request.program), new SuppliedLinks());
+    const functions = new FunctionLinks(
+        request.program,
+        request.selection,
+        new Shapes(request.program),
+        new SuppliedLinks(),
+    );
     return new Links(request.program, request.selection.facts.entries, request, move(modules), move(functions));
 }
 
