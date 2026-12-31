@@ -58,16 +58,26 @@ export class Way implements ImplicitlyCopyable {
     // Invalidating any part of the original shared loan breaks its projection.
     readonly extent: RegionId | null;
 
-    constructor(through: SetId<Region>, needs: SetId<Region>, view: TypeId | null, extent: RegionId | null) {
+    // Only the contents of the cell can change through this path.
+    readonly readBacking: boolean;
+
+    constructor(
+        through: SetId<Region>,
+        needs: SetId<Region>,
+        view: TypeId | null,
+        extent: RegionId | null,
+        readBacking: boolean,
+    ) {
         this.through = through;
         this.needs = needs;
         this.view = view;
         this.extent = extent;
+        this.readBacking = readBacking;
     }
 
     // The same way to a place inside.
     seen(view: TypeId | null): Way {
-        return new Way(this.through, this.needs, view, this.extent);
+        return new Way(this.through, this.needs, view, this.extent, this.readBacking);
     }
 
     same(other: Way): boolean {
@@ -77,13 +87,19 @@ export class Way implements ImplicitlyCopyable {
         const left = this.extent;
         const right = other.extent;
         const sameExtent = left === null ? right === null : right !== null && left.same(right);
-        return alike && sameExtent && this.through.same(other.through) && this.needs.same(other.needs);
+        return (
+            this.readBacking === other.readBacking &&
+            alike &&
+            sameExtent &&
+            this.through.same(other.through) &&
+            this.needs.same(other.needs)
+        );
     }
 }
 
 // Every loan in these cells is needed.
 export function by(cells: SetId<Region>): Way {
-    return new Way(cells, cells, null, null);
+    return new Way(cells, cells, null, null, false);
 }
 
 // A place that an operation reaches.

@@ -135,6 +135,9 @@ export class Supports {
         if (row.status.suspended) {
             access += 8;
         }
+        if (row.way.readBacking) {
+            access += 16;
+        }
         const right = key(this.rights, status, access);
         const found = this.identities.insert(source, right, this.entryRows.count());
         return found === null ? this.entryRows.add(row) : new Id<Entry>(found);

@@ -143,6 +143,7 @@ class Search {
     private readonly changes: boolean;
     rows: List<Reached>;
     private links: PairIndex;
+    private readLinks: PairIndex;
     private pending: Uint32Vector;
 
     constructor(first: Reached, seen: TypeId, changes: boolean) {
@@ -150,6 +151,7 @@ class Search {
         this.changes = changes;
         this.rows = createList<Reached>();
         this.links = new PairIndex();
+        this.readLinks = new PairIndex();
         this.pending = new Uint32Vector(0xffff_ffff);
         appendRow(this.rows, first);
         this.pending.append(0);
@@ -160,7 +162,9 @@ class Search {
     // grants to the same backing separate, even in a recursive component.
     private add(this: mut<Search>, supports: mut<Supports>, cell: RegionId, id: uint32, reached: Reached): void {
         const next = rowCount(this.rows);
-        const known = this.links.insert(cell.position, id, next);
+        const known = reached.way.readBacking
+            ? this.readLinks.insert(cell.position, id, next)
+            : this.links.insert(cell.position, id, next);
         if (known === null) {
             appendRow(this.rows, reached);
             this.pending.append(next);
@@ -172,7 +176,7 @@ class Search {
         if (through.same(prior.way.through) && needs.same(prior.way.needs)) {
             return;
         }
-        const way = new Way(through, needs, reached.way.view, reached.way.extent);
+        const way = new Way(through, needs, reached.way.view, reached.way.extent, reached.way.readBacking);
         exchangeRow(this.rows, known, new Reached(reached.region, way));
         this.pending.append(known);
     }
@@ -185,7 +189,8 @@ class Search {
         }
     }
 
-    // What the loans in the region refer to. A loan for change leads there only through others for change.
+    // A read edge can still lead to the contents of an UnsafeCell.
+    // Follow the backing without changing the rights of the parent loan.
     private follow(
         this: mut<Search>,
         storage: mut<Storage>,
@@ -210,8 +215,13 @@ class Search {
                 storage.work += 1 + count;
                 for (let at: uint32 = 0; at < count; at += 1) {
                     const entry = supports.entryAt(support, at);
-                    if (this.changes && !entry.access.changes) {
-                        continue;
+                    const region = storage.around(entry.region);
+                    const read = this.changes && !entry.access.changes;
+                    if (read) {
+                        const outer = storage.typeOf(region);
+                        if (outer !== null && !storage.placing(outer, this.seen).interior) {
+                            continue;
+                        }
                     }
                     const through = supports.cells.union(from.way.through, entry.way.through);
                     const needs = supports.cells.union(from.way.needs, entry.way.needs);
@@ -220,9 +230,10 @@ class Search {
                         supports.cells.add(needs, cell),
                         null,
                         entry.way.extent,
+                        read || entry.way.readBacking || from.way.readBacking,
                     );
                     const id = supports.entryId(support, at);
-                    this.add(supports, cell, id.position, new Reached(storage.around(entry.region), way));
+                    this.add(supports, cell, id.position, new Reached(region, way));
                 }
             }
         }

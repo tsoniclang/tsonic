@@ -598,7 +598,10 @@ class Providers {
         const owner = this.callable.owner;
         const parameters: borrow<ParameterList> = this.callable.parameters;
         const transferable: borrow<PairIndex> = this.transferable;
-        const result = is<Constructor>(this.bindings.syntax().production(signature)) ? null : this.callable.result;
+        const form = this.bindings.syntax().production(signature);
+        const result = is<Constructor>(form) ? null : this.callable.result;
+        const checked = is<Arrow | ComputedFunction>(form) || (is<Routine>(form) && form.body !== null);
+        const supplied = checked && path.shape.subtree();
         const first = origins.count();
         const counts = chosen !== null || this.plainCounts(path);
         for (let slot: uint32 = 0; slot <= parameters.types().count(); slot += 1) {
@@ -610,7 +613,9 @@ class Providers {
                     ? eligible(receiver, parameters, slot, path.access, transferable)
                     : chosen.lookup(slot, 0) !== null
             ) {
-                const carried = transferable.lookup(slot, 0) !== null;
+                // A type parameter supplies the whole part. A loan of the
+                // input itself cannot be introduced inside an unknown value.
+                const carried = supplied || transferable.lookup(slot, 0) !== null;
                 if (carried && !reports.admitWork(chargeHeaders, path.fields.count(), site)) {
                     return null;
                 }

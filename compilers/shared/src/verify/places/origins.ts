@@ -229,7 +229,7 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
             new Entry(
                 entry.region,
                 entry.access,
-                new Way(through, needs, entry.way.view, entry.way.extent),
+                new Way(through, needs, entry.way.view, entry.way.extent, entry.way.readBacking),
                 entry.status,
             ),
         );

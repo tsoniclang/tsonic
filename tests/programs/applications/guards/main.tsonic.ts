@@ -1,5 +1,6 @@
 import { replace } from "lang:storage";
 import { Send } from "lang:capabilities";
+import { Arc } from "common:arc";
 import { Mutex, MutexGuard } from "common:mutex";
 import { print } from "./console.js";
 
@@ -18,6 +19,29 @@ function extract<T extends Send>(s: Mutex<Box<T>>): T {
     }
     const { value } = move(result);
     return move(value);
+}
+
+type Result<T> = { slot: { value: T } | null };
+
+function sharedExtract<T extends Send>(owner: Arc<Mutex<Result<T>>>): T {
+    let guard = owner.value.lock();
+    const old = replace(guard.value.slot, null);
+    if (old === null) {
+        throw new Error("empty shared slot");
+    }
+    const { value } = move(old);
+    return move(value);
+}
+
+function sharedSlot(): void {
+    const owner = new Arc<Mutex<Result<int32>>>(new Mutex<Result<int32>>({ slot: { value: 42 } }));
+    if (sharedExtract(owner) !== 42) {
+        throw new Error("wrong shared result");
+    }
+    const check = owner.value.lock();
+    if (check.value.slot !== null) {
+        throw new Error("shared slot still full");
+    }
 }
 
 class Item {
@@ -87,6 +111,7 @@ function scalar(): void {
 }
 
 export function main(): void {
+    sharedSlot();
     const boxGate = new Mutex<Box<int32>>(new Box<int32>(42));
     print(`extracted ${extract(boxGate)}`);
     try {

@@ -361,7 +361,7 @@ export class Ledger {
             const end = rowAt(reach.ends, position);
             const next = new Reached(
                 end.region,
-                new Way(end.way.through, noMembers<Region>(), end.way.view, end.way.extent),
+                new Way(end.way.through, noMembers<Region>(), end.way.view, end.way.extent, end.way.readBacking),
             );
             exchangeRow(reach.ends, position, next);
         }
@@ -438,7 +438,7 @@ export class Ledger {
                 const all = this.supports.cells.union(relay ? place.way.through : used, row.way.through);
                 const needed = this.supports.cells.union(separate ? place.way.needs : needs, row.way.needs);
                 const extent = row.way.extent ?? (separate ? row.region : null);
-                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view, extent)));
+                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view, extent, row.way.readBacking)));
             }
         }
     }
