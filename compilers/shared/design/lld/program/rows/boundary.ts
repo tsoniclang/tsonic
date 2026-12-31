@@ -22,7 +22,7 @@ export class Overload {
 
     readonly deviceBody: InstanceId | null;
     /** [lld] One for opaque transport at each signature input including the receiver, then the result. */
-    readonly opaque: Uint32Vector;
+    opaque: Uint32Vector;
 
     constructor(
         declaringClass: DeclarationId | null,
