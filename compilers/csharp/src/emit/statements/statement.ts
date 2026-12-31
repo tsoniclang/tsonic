@@ -821,12 +821,12 @@ export function writeThrowValue(frame: mut<Frame>, source: Source, id: Statement
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
     leaving(frame, source, node, null, "");
-    loopExit(frame, node.loop, true);
+    loopExit(frame, source, node.loop, true);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
     leaving(frame, source, node, null, "");
-    loopExit(frame, node.loop, false);
+    loopExit(frame, source, node.loop, false);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
@@ -1014,7 +1014,7 @@ export function protectedRegion(frame: mut<Frame>, source: Source, node: Protect
     const body = child(frame, source, node.body);
     let reader: Reader | null = null;
     if (live && node.offers.body) {
-        reader = closeReader(frame);
+        reader = closeReader(frame, source);
     }
     const error = handler === null || !live ? null : handler.error;
     const fault = error === null ? null : frame.homes.local(error);

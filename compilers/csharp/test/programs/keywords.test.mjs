@@ -18,8 +18,8 @@ const reserved = (
 ).split(" ");
 const contextual = (
     "add allows alias and ascending args async await by closed descending dynamic equals extension field file from get " +
-    "global group init into join let nameof nint not notnull nuint on or orderby partial record remove required safe " +
-    "scoped select set union value var when where with yield"
+    "global group init into join let managed nameof nint not notnull nuint on or orderby partial record remove required safe " +
+    "scoped select set unmanaged union value var when where with yield"
 ).split(" ");
 
 test("C# keyword files, types, fields, functions, parameters and locals compile and retain their names", async () => {
@@ -31,7 +31,10 @@ test("C# keyword files, types, fields, functions, parameters and locals compile 
         const type = api.className(word);
         const member = api.valueName(word);
         assert.equal(member, reserved.includes(word) ? "@" + word : word);
-        assert.equal(type, ["file", "record", "required", "scoped"].includes(word) ? "@" + word : member);
+        assert.equal(
+            type,
+            ["closed", "extension", "file", "record", "required", "scoped"].includes(word) ? "@" + word : member,
+        );
         const space = "Keyword" + calls.length;
         writeFileSync(
             join(cwd, word + ".cs"),
@@ -46,7 +49,7 @@ test("C# keyword files, types, fields, functions, parameters and locals compile 
         public static int Run()
         {
             int ${member} = 17;
-            var fields = new Fields { ${member} = Read(${member}) };
+            Fields fields = new Fields { ${member} = Read(${member}) };
             if (typeof(${type}).Name != "${word}") throw new System.Exception();
             return Functions.${member}(fields);
         }
@@ -59,6 +62,7 @@ test("C# keyword files, types, fields, functions, parameters and locals compile 
     writeFileSync(join(cwd, "Program.cs"), calls.join("\n"));
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers"], {
         cwd,
+        stdio: "inherit",
         timeout: 90000,
     });
 });

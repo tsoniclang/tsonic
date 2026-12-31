@@ -95,6 +95,7 @@ export class Routine {
     expressionSites: Line[];
     expressionTypes: Type[];
     taken: Set<string>;
+    labels: Set<string>;
     statements: Statement[];
     sites: Line[];
     blocks: Block[];
@@ -154,6 +155,7 @@ export class Routine {
     constructor(method: uint32, result: Type) {
         this.method = method;
         this.taken = new Set<string>();
+        this.labels = new Set<string>();
         this.executor = "";
         this.authored = "";
         this.application = "";

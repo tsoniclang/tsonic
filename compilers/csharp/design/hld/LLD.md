@@ -129,6 +129,10 @@ writer. No callback or second dispatcher connects the families.
    word and for contextual words only in restricted positions. Reuse that
    decision at every reference. Test the table against the pinned compiler
    outside user builds.
+   Use C# break or continue for the nearest compatible target. When
+   the transfer needs a jump, keep the source loop label on the target.
+   An advance and an exit are distinct destinations. Reserve labels in
+   the routine's label namespace independently of value identifiers.
    Resolve shared module paths and type homes once in project emission.
    Pass the printer only the native file paths, C# owners and type homes
    keyed by the numbers already in the native tree.

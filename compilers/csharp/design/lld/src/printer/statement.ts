@@ -4,7 +4,7 @@ import { type Symbols } from "./types.js";
 import type { Statement } from "../tree/statement.js";
 
 // An assignment to a concrete borrowed field retains the proven cell carried by the input descriptor. Ordinary writes to the source replace only the payload.
-/** [lld] Add the method number to local function labels. Jumps and declarations use the same spelling so a nested label cannot shadow the outer one. */
+/** [lld] Prefix numeric labels until they are clear of the reserved loop destinations. Add the method number to local function labels. Jumps and declarations use the same spelling so a nested label cannot shadow the outer one. */
 function label(row: Routine, number: uint32): string {
     design();
 }

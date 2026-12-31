@@ -28,7 +28,11 @@ import { type Symbols } from "./types.js";
 import { Label, type Statement } from "../tree/statement.js";
 
 function label(row: Routine, number: uint32): string {
-    return row.lexical ? `L${row.method}_${number}` : `L${number}`;
+    let name = row.lexical ? `L${row.method}_${number}` : `L${number}`;
+    while (row.labels.contains(name)) {
+        name = "_" + name;
+    }
+    return name;
 }
 
 export function extent(symbols: Symbols, slot: uint32): string {

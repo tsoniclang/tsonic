@@ -1,3 +1,4 @@
+import { valueName } from "../../layout/platform.js";
 import { type Frame, acrossReader, ReaderExit, OpenReader } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
@@ -8,6 +9,8 @@ import {
     Raise,
     Closing,
     type Use,
+    type Suspension,
+    type ItemDelivery,
     type Outcome,
     Path,
     type Event,
@@ -16,6 +19,9 @@ import { enterCleanup, completeAt } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Return, Raise as Throw, Yield, Declare, If, Continue, Break, Reader } from "../../tree/statement.js";
 import {
+    type StatementKind,
+    Loop,
+    Traversal,
     ReturnValue,
     type ThrowValue,
     type BreakLoop,
@@ -153,7 +159,7 @@ function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode
     return local === null ? frame.hold(value, mode) : frame.declare(local, value);
 }
 
-export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
+export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, breaking: boolean): void {
     let i = frame.loops.len();
     while (i !== 0) {
         i -= 1;
@@ -169,7 +175,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
         const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
         if (explicitStep || (!breaking && i + 1 !== frame.loops.len())) {
             if (frame.routine.blocks[block].advance.isEmpty()) {
-                const name = distinct("nextIteration", frame.routine.taken);
+                const name = loopName(frame, source, loop, "nextIteration");
                 frame.routine.blocks[block].advance = name;
             }
             frame.emit(new Continue(frame.routine.blocks[block].advance));
@@ -178,7 +184,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
         let label = "";
         if (intercepted || i + 1 !== frame.loops.len()) {
             if (frame.routine.blocks[block].label.isEmpty()) {
-                const name = distinct("outer", frame.routine.taken);
+                const name = loopName(frame, source, loop, "outer");
                 frame.routine.blocks[block].label = name;
             }
             label = frame.routine.blocks[block].label;
@@ -234,7 +240,7 @@ export function openReader(frame: mut<Frame>): void {
     frame.readers.push(new OpenReader(selector, frame.loops.len()));
 }
 
-export function closeReader(frame: mut<Frame>): Reader {
+export function closeReader(frame: mut<Frame>, source: Source): Reader {
     const reader = frame.readers.pop();
     if (reader === null) {
         throw new Error("Missing iterator boundary");
@@ -246,7 +252,7 @@ export function closeReader(frame: mut<Frame>): Reader {
         const exit = reader.exits[i];
         const branch = frame.routine.child();
         frame.routine.enter(branch);
-        loopExit(frame, exit.loop, exit.breaking);
+        loopExit(frame, source, exit.loop, exit.breaking);
         frame.routine.leave();
         const test = frame.add(new Syntax(["", ` == ${i + 2}U`], [selector]));
         frame.emit(new If(test, branch, null));
@@ -256,4 +262,14 @@ export function closeReader(frame: mut<Frame>): Reader {
     const cursor = distinct("reader", frame.routine.taken);
     const more = distinct("more", frame.routine.taken);
     return new Reader(method, cursor, more, reader.selector, continuation);
+}
+
+function loopName(frame: mut<Frame>, source: Source, loop: StatementRef, fallback: string): string {
+    const target = source.body.statement(loop);
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = target.kind;
+    if (is<Loop<Use> | Traversal<Use, Suspension, ItemDelivery>>(node)) {
+        const name = node.label;
+        return distinct(name === null ? fallback : valueName(name), frame.routine.labels);
+    }
+    throw new Error("Jump target is not a loop");
 }

@@ -54,7 +54,7 @@ function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode
 }
 
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. Emit the transfer at its use. A nonlocal C# break jumps to a label after the destination loop. A nonlocal continue jumps to the step or trailing test. Forward a crossing through an enclosing local reader first. */
-export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
+export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, breaking: boolean): void {
     design();
 }
 
@@ -69,6 +69,11 @@ export function openReader(frame: mut<Frame>): void {
 }
 
 /** [lld] Forward each selected outer exit after disposal. A transfer can cross another reader, so emit it in the enclosing scope. Reserve fresh C# identifiers for the local function, cursor and test. */
-export function closeReader(frame: mut<Frame>): Reader {
+export function closeReader(frame: mut<Frame>, source: Source): Reader {
+    design();
+}
+
+/** [lld] Only a required jump gets a label. Read the spelling from the selected target, including after crossing a reader. Give the second destination of the same loop a distinct name. */
+function loopName(frame: mut<Frame>, source: Source, loop: StatementRef, fallback: string): string {
     design();
 }

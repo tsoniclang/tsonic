@@ -662,12 +662,38 @@ test("generated loops and cleanup build without warnings in a strict project", (
     } finally { i += 1; }
     return i;
 }
+function nested(count: int32): int32 {
+    let seen: int32 = 0;
+    rows: for (let row: int32 = 0; row < count; row += 1) {
+        for (let col: int32 = 0; col < count; col += 1) {
+            if (row === 3) break rows;
+            if (col === 2) continue rows;
+            seen += 1;
+        }
+    }
+    return seen;
+}
+function traversal(): int32 {
+    let total: int32 = 0;
+    const items = [1, 2, 3];
+    columns: for (const item of items) {
+        for (const inner of items) {
+            if (item === 2) break columns;
+            total += inner;
+        }
+    }
+    return total;
+}
 export function main(): void {
+    if (nested(5) !== 6 || traversal() !== 6) throw new Error("labels");
     if (value(6) !== 4 || value(1) !== 2) throw new Error("flow");
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
+    assert.match(code, /goto rows;/);
+    assert.match(code, /goto rows_\d+;/);
+    assert.match(code, /goto columns;/);
     for (const [, label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) {
         assert.ok(code.includes("goto " + label + ";"));
     }

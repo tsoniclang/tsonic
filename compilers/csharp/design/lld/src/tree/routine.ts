@@ -99,6 +99,8 @@ export class Routine {
     expressionSites: Line[];
     expressionTypes: Type[];
     taken: Set<string>;
+    /** [lld] Names of actual loop destinations in this routine, disjoint from generated jumps. */
+    labels: Set<string>;
     statements: Statement[];
     sites: Line[];
     blocks: Block[];

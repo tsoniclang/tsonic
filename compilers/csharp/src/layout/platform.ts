@@ -10,7 +10,7 @@ const continuationOnly: uint32 = 2;
 // C# keywords and contextual keywords, https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/
 export function className(module: string): string {
     const name = valueName(module);
-    const types = " file record required scoped ";
+    const types = " closed extension file record required scoped ";
     return types.contains(" " + name + " ") ? "@" + name : name;
 }
 
