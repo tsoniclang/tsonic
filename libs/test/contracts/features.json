@@ -248,6 +248,11 @@
         "timeoutMs": 30000
     },
     {
+        "entry": "common/executor-scopes.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
         "entry": "common/thread-jobs.ts",
         "expect": "pass",
         "timeoutMs": 15000,
@@ -354,6 +359,11 @@
     },
     {
         "entry": "refusals/mutex-put-replace-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/slot-callable.ts",
         "expect": "ORIGIN02",
         "timeoutMs": 15000
     },
