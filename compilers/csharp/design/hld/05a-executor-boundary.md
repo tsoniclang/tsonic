@@ -121,6 +121,10 @@ Preserve the one claim across wrapper creation and dispatch. At a
 bounded join the borrowed locations remain live until all workers
 finish on every path. Check two failed workers and a failed scope body.
 Observe all joins and the first failed worker in registration order.
+Check scoped jobs together with a plain job of the same type. Read an
+executor slot directly, through a helper, and in a nested scoped job.
+Each worker must see its own initial value. Check that the submitting
+executor still sees its original value after every join.
 
 ## Bounded native inputs
 

@@ -37,6 +37,10 @@ function preparation(): void {
 async function seed(): Task<int32> { return 2; }
 function inspect(shape: owned<Shape & Send>): int32 { return shape.area(); }
 function nothing(): void {}
+function workerSlot(initial: uint32): uint32 {
+    const local = slot<uint32>(executor, (): uint32 => initial);
+    return local.value;
+}
 export async function main(): Task<void> {
     preparation();
     const count = new Atomic<uint32>(0);
@@ -47,8 +51,18 @@ export async function main(): Task<void> {
             const other = slot<uint32>(executor, (): uint32 => 1);
             count.fetchAdd(other.value);
         });
+        group.spawn((): void => { count.fetchAdd(workerSlot(2)); });
+        group.spawn((): void => {
+            if (workerSlot(3) !== 3) throw new Error("outer slot");
+            scope(inner => {
+                inner.spawn((): void => {
+                    if (workerSlot(4) !== 4) throw new Error("nested slot");
+                });
+            });
+            if (workerSlot(5) !== 3) throw new Error("outer slot after join");
+        });
     });
-    if (count.load() !== 2 || local.value !== 7) throw new Error("scoped workers");
+    if (count.load() !== 4 || local.value !== 7 || workerSlot(6) !== 7) throw new Error("scoped workers");
     const worker = spawn<int32>(() => 21);
     const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
