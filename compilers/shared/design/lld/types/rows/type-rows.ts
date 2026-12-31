@@ -5,6 +5,12 @@
  * or application uses its declared result kind. A Claim is an interface application.
  * Each term of Together or Either is a condition. An Equal keeps its type role even
  * when substitution yields an interface, stored union or record. No proof is a TypeId.
+ * Represent a selected check by StaticCalculation with SelectedCall,
+ * the ordered operand range and boolean domain. Types in that range
+ * denote the subjects of type queries. A type operand and a scalar
+ * term of that type have distinct rows. Static inputs carry their typed
+ * terms, including conversions. Distinguish the input roles through
+ * their existing kinds. Never turn a check into a Predicate or Claim.
  */
 
 import type { NumericConversion, NumericOperation } from "../domains/operators.js";

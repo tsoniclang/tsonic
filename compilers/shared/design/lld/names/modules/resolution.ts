@@ -1,6 +1,10 @@
 /** [lld]
  * Data and work: The answers of the resolver for each occurrence, and the expression inside its parentheses
  * Excludes: finding them
+ * When a required call uses a type operand, resolve the graph vocabulary
+ * as for ast at its declaration. Use one visible schema throughout the
+ * query. Do not require the applying module to import the graph names.
+ * A scalar-only check requires no description schema.
  */
 
 import { design } from "../../design.js";

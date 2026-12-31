@@ -49,6 +49,43 @@ Substitution expands the positions of each part and preserves its sources.
    tag tests. Rust, C# and Mojo must check the static domain before reading
    a native integer argument, while JavaScript needs no new operation.
 
+## Checks on applications
+
+[Where checks](../../../../docs/language/GENERICS.md#where-checks) belong to
+the application that incurs them. They have two distinct stages.
+
+1. **Bind the call.** Keep the ordered checked calls with the declaration.
+   Classify their inputs under its binders. Select the function using
+   ordinary call typing. No predicate result enters the lexical evidence
+   index, the domain of a constructor, inference or overload ranking.
+2. **Require the answer.** Once an application commits, project the calls
+   under its actual arguments and enclosing receiver. Retain this work
+   even if normalization immediately replaces an alias with its result.
+   An open request travels with the enclosing application. A closed
+   request must succeed before the dependent result can be used.
+
+There is one calculation table. Its key describes the selected call,
+closed receiver, generic inputs, ordered converted operands and result
+domain. A scalar operand uses the existing immutable value. A type operand
+uses the identity of the described type. The request at a use says whether
+the consumer needs a value or requires true. That distinction belongs to
+the consumer. A cached false result is useful data for an ordinary request
+and a failure for every use requiring true.
+
+The evaluation driver resumes the waiting consumer when its prerequisites
+are ready. For a type operand, schedule the same description as the
+compiler's existing type query. Only referenced parts need further
+descriptions. Execute the ordinary verified call in the existing private
+group. All dependent static checks finish before publication. Neither
+the predicate body nor a description needs a target instance solely
+because a check used it.
+
+For example, if a transparent alias discards N, its result can be identical
+for two applications with different N. Looking for checks on the normalized
+result would lose both sites. Conversely, two applications that call the
+same predicate on the same inputs can have different chains of callers.
+Keep those chains on the requests, separate from the calculation key.
+
 ## Equality inside a declaration
 
 A written equality is one obligation on the parameter that declares it.

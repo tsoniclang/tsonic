@@ -146,7 +146,7 @@ list or claim one of its roles.
 | `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts), [`wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower`](VALUES.md#explicit-integer-operations) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](../handbook/compile-time/attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
-| `lang:comptime` | `comptime`, `typefn`, `condition`, `has`, `code` |
+| `lang:comptime` | `comptime`, `typefn`, `condition`, `has`, `code`, `where` |
 | [`lang:ast`](../handbook/compile-time/ast.md) | `ast`, `typeid` |
 | `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
@@ -156,7 +156,7 @@ A file that uses `ast` must see the types `TypeAst`, `TypeReference` and
 `FunctionAst` of one module, by an import or through `autoImport`. The compiler
 names no library. `common:prelude` supplies the three.
 
-The table lists the 86 declarations of the language.
+The table lists the 87 declarations of the language.
 `lang:capabilities` also exports the five ordinary [arithmetic interfaces](GENERICS.md#operator-bounds).
 Each is defined using the public `operators` keys. Their names carry no compiler privilege.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
@@ -507,7 +507,9 @@ semantics and study. No grammar-compliance service in the compiler.
 ### Generic syntax and findings
 
 The [generic rules](GENERICS.md) give the checks behind each form.
-`condition` comes from `lang:comptime`. `out` modifies an interface
+`condition` and [`where`](GENERICS.md#where-checks) come from `lang:comptime`.
+As with every language name, an import alias keeps its meaning. An unrelated
+declaration spelled `where` has no special meaning. `out` modifies an interface
 parameter. `infer` binds within the pattern and successful result of a
 conditional alias. Labels in `typefn` are lexical names. The first
 parameter `this: void` on an interface requirement is a receiver marker.

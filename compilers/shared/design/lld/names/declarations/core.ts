@@ -3,6 +3,9 @@
  * Excludes: inferring a standard operation from a user name
  * Register condition in lang:comptime. Remove the five numeric operator entries
  * as privileged bounds. Keep WrappingOperator and the canonical operator keys.
+ * Register where in lang:comptime as a type-syntax marker. Resolve its
+ * identity through the catalog, including re-exports and import aliases.
+ * It has no callable value. Keep ordinary identifiers with this spelling.
  */
 
 import type { NodeId } from "../../syntax/nodes/node.js";

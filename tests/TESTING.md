@@ -128,6 +128,39 @@ An ordinary division by zero inside a skipped branch must not become a
 compile-time failure through folding. Any optimization must preserve these
 source outcomes.
 
+**C02/C08 — [where checks](../docs/language/GENERICS.md#where-checks).**
+Run accepted programs and compile the paired refusals on JavaScript,
+C#, Rust and Mojo. Inspect the shared requests as well as the output.
+
+- Use a static dimension directly, through a generic caller, a default,
+  a partial constructor and an alias whose result drops the dimension.
+  Check a class and method together with the two order states. Reject a
+  false result and a thrown transition at the caller with the exact
+  inputs, chain and message. Reverse the order of good and bad uses.
+- Vary the marker import and shadow its spelling. Reject an unbound
+  name, missing or extra argument, incompatible domain, non-read formal
+  and nonboolean result in an unused declaration. Compare interface and
+  implementation with renamed binders, then change a function or swap
+  two inputs. Exercise the same pair on an inherited requirement.
+- Verify conjunct order with a failing first check and a throwing second.
+  A discarded overload issues no request. An accepted overload whose
+  check fails cannot fall back. Refuse tests in alternatives and in
+  `has`. Show one evaluation for repeated normalized inputs, two sites
+  and distinct consumers of the same false result. Check a dependency
+  cycle separately from ordinary terminating recursion.
+- Compare a type input with an explicit description of that type,
+  including a closed generic field and a recursive type reference.
+  Check distinct instantiations, an alias and an inferred T. Require
+  ordinary evidence for a cloning operation even after a successful
+  check. Confirm that no description or predicate used only at compile
+  time enters the generated program.
+- For Mojo exercise convolution divisibility with a custom error,
+  a power-of-two tile with at most 256 threads and a computed shared
+  extent, and a packed upload with a separate Plain bound. Keep device
+  limits observable at run time. Run the generic handbook calculations
+  with constructor iteration, recursive extraction, capability branches
+  and a calculated extent on all four hosts.
+
 ## D. Ownership and access
 
 | ID | Required observation | Opposite or edge | Cases |

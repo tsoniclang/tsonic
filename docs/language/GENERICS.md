@@ -38,6 +38,93 @@ and a parameter with such a bound fit. The body can read, copy and lend these
 fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
 in a body, and each instance has its own answer.
 
+### Where checks
+
+```ts
+import { comptime, where } from "lang:comptime";
+
+function isPowerOfTwo(n: uint32): boolean {
+    return n !== 0 && (n & (n - 1)) === 0;
+}
+
+function fft<N extends comptime<uint32> & where<isPowerOfTwo, N>>(data: float32[N]): float32[N] {
+    // The transform can use N as an ordinary static dimension.
+    return data.clone();
+}
+```
+
+A `where` on a generic parameter requires a call to return `true` for
+each concrete application. The arguments after the function name are
+the complete argument list. There is no implied first argument. In
+`where<canMove, State, To>` both the enclosing State and the method's To
+are explicit. An ordinary value parameter cannot supply either.
+
+A check may stand alone after `extends` or be joined to other requirements
+by `&`. This applies to the parameters of functions, methods, classes,
+interfaces and type aliases, including interface methods. A parameter
+constrained only by `where` is a type parameter. A static parameter still
+declares its domain with `comptime`. The ordinary rules for names, scope,
+default arguments and kinds apply. A check can name its own parameter.
+
+Resolve the function and check the call at the declaration, even if
+there are no applications. Use ordinary call selection and conversions.
+Each formal needs an explicit input in order. The formals must be read
+parameters and the result must be `boolean`. Use the ordinary syntax for
+[static arguments](#static-arguments-in-types) and types.
+
+- A static argument supplies its typed value. For example,
+  `where<canMove, State, To>` on `Order<"draft">.go<"sent">` asks for
+  `canMove("draft", "sent")`.
+- A type supplies exactly the description of its closed type from
+  [`ast<T>()`](../handbook/compile-time/ast.md), as a `TypeAst` input.
+  The [description vocabulary](LANGUAGE.md#names-of-the-language) must
+  be visible where the check is declared. A caller needs no such import.
+  In `save<T extends where<isFlat, T>>(row: T)`, `isFlat` can inspect
+  T without constructing a T. The body of save still needs an ordinary
+  `Clone` bound to call `row.clone()`. A type description never becomes
+  a value in the running program.
+
+A check is a required computation. It supplies no [evidence](#conditions).
+It cannot occur in a choice of bounds, as a `condition` argument, in
+`has` or as the test of a conditional alias. Never infer an argument
+from a check, use one to establish another or use its outcome to choose
+a declaration. Two overloads cannot differ only in their checks.
+An implementing or overriding method must have the same checks in the
+same order as the requirement after substitution and renaming its
+parameters by position. Compare the selected function and the normalized
+arguments, including their types. Equal results alone do not suffice.
+
+#### When a check runs
+
+After ordinary selection, substitute all arguments of the application,
+including inferred and defaulted arguments. Preserve the checks of a
+selected alias even when its result mentions none of its parameters.
+Forward an open check with its application. A partially applied constructor
+waits for its remaining arguments. Do not ask for an answer on arbitrary
+inputs in the generic definition.
+
+At a concrete use run the checks in parameter order and within each
+parameter in written order. Complete their dependencies first. The
+[mandatory evaluation rules](#mandatory-evaluation) apply even to a use
+in unreachable code. A discarded overload trial creates no use.
+The first failed check rejects that application. It cannot choose a
+different overload or the other arm of a conditional alias.
+
+During one compilation evaluate a selected closed function once for
+the same ordered, typed inputs. A type input is identified by the
+closed type it describes. Keep each requesting location separate.
+Re-entering an unfinished calculation through a required dependency
+is a cycle. An ordinary recursive call made by the function follows
+the usual evaluation rules.
+
+Report a failure at the use with the check declaration and the chain
+of applications that led to it. Name the function by its declaration.
+For example, if `relay<6>` calls `fft<6>`, report
+`isPowerOfTwo(6) returned false` at the use of `relay<6>` and show both
+applications. If `canMove` throws, preserve its message, for example
+`An order cannot go from draft to sent`. For a cycle show the repeated
+request, for example `CONST02` with `ok<4> → fits(4) → ok<4>`.
+
 ### Conditions
 
 `X extends Q` asks whether X meets Q. Use the same question in a parameter
@@ -991,8 +1078,9 @@ code. Permit local variables, mutation of evaluation-owned state, fresh local
 allocation, loops, recursion and eligible calls. No environmental reads,
 clock, randomness, network, file access, threads, synchronization, foreign
 or unsafe code, suspension, runtime identity import, observable cleanup or
-compiler reflection. A reachable prohibited effect fails; no executing
-arbitrary implementation-language functions. Ordinary nonexecuted branches
+compiler reflection beyond the specified [description operations](LANGUAGE.md#names-of-the-language).
+A reachable prohibited effect fails. Never execute arbitrary
+implementation-language functions. Ordinary nonexecuted branches
 must still type-check. No compile-time branch that removes ill-typed syntax.
 
 Only finite, fully initialized, immutable-by-value data may cross back:

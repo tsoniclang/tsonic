@@ -5,6 +5,10 @@
  * calculations, and bound entry depth. Compare conjuncts and alternatives
  * independent of their written order. A request site never identifies a term.
  * Excludes: pairing names
+ * Compare required calls under the declaration pairing before erasing a
+ * transparent alias or publishing a target replacement. Match the callee
+ * through the same pairing. Compare type inputs as types and static
+ * inputs as terms. Do not compare an evaluated boolean in place of a call.
  */
 
 import { design } from "../../design.js";

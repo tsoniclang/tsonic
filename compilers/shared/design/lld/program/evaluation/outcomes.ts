@@ -1,5 +1,11 @@
 /** [lld]
  * Responsibility: Translate the value, budget refusal or failure and its origins into the caller's vocabulary
+ * Attribute a false check to the concrete requester. Format the selected
+ * declaration name and ordered typed inputs, using type names for queries
+ * and escaped scalar values for text and characters. Relate the declared
+ * check and the application chain. Preserve a thrown message and the
+ * existing distinction between a prohibited effect, fault and budget.
+ * Do not store a caller-specific finding in the shared term answer.
  */
 
 import { design } from "../../design.js";

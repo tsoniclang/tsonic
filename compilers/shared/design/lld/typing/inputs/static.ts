@@ -8,6 +8,14 @@
  * ordinary function with no value inputs, through the same generic and overload rules. Register its
  * selected declaration, actuals and exact return domain. Treat a bound name used in a body as an
  * immutable typed value.
+ * For a where site the function head and remaining nodes form one call.
+ * Check each written input against the selected read parameter using
+ * ordinary overload trials, generic inference, literal ranking and fits.
+ * Do not fill omitted arguments. Require a boolean result. A static input
+ * denotes its value. A type input denotes an ast query whose result type
+ * is the visible TypeAst. Preserve each query subject and its position.
+ * Use the normal checked call term. Do not parse a synthesized expression
+ * or reinterpret a zero-argument size application as this form.
  */
 
 import { design } from "../../design.js";

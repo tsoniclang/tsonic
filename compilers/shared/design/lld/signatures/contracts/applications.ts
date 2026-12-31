@@ -4,6 +4,12 @@
  * for each obligation. The relation pass projects those predicates and calls
  * prove once. No ad hoc admission by kind of predicate or separate claim search.
  * Excludes: admission, supplier selection and structural capability checks.
+ * Project the declaration's ordered checks from the complete Filled
+ * substitution including the enclosing scope. Preserve them on the use
+ * before alias expansion loses the declaration. This also covers a use
+ * created by completing defaults, inference or constructor holes. Keep
+ * a partial application open. Only a committed use publishes requests.
+ * An unselected trial leaves no work, answer, diagnostic or demand edge.
  */
 import { design } from "../../design.js";
 import type { Subject } from "../../types/formation/bounds.js";

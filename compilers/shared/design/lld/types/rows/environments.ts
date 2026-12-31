@@ -6,6 +6,16 @@
  * an answer. An active key is a dependency cycle. A failed trial publishes
  * no request. Replace RequiredSize, site keys, projected sizes and conversions
  * with this one dependency queue for expressions, member constants and types.
+ * Keep declared checks as ordered deferred Request rows by lexical
+ * owner, even for an operand independent of every binder. Declaration
+ * checking alone cannot enqueue these as concrete uses. Project them
+ * at a committed application. Reuse the same owner index and term table.
+ * Request.requireTrue distinguishes checking a result from reading it.
+ * The node points to the original expression or check. Retain each use
+ * site and environment independently, including when the term is known.
+ * Keep open requests by owner and source order. A projected request keeps
+ * its purpose. Rewind requests and all their indexes on a rejected trial.
+ * Only the closed term keys the answer, independently of the requester.
  */
 
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -71,8 +81,9 @@ export class Request implements ImplicitlyCopyable {
     readonly environment: Environment;
     readonly node: NodeId;
     readonly site: Span;
+    readonly requireTrue: boolean;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean) {
         design();
     }
 }

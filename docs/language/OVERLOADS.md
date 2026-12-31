@@ -249,6 +249,7 @@ An independent guard inside the loop can establish a new fact. Ordinary
 recursion, stable flow and calls whose choice is independent of the
 disputed fact are not selection cycles.
 
+Exclude [`where` checks](GENERICS.md#where-checks) from candidate comparison.
 In a generic definition, bind ordinary calls and operators once under the
 declared bounds. An operator on a value of a [bounded numeric
 type](GENERICS.md#bounds-of-numeric-types) is chosen once as well: the operation is the

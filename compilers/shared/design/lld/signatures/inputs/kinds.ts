@@ -22,6 +22,13 @@
  * An invalid argument syntax already has a kind diagnostic. Do not
  * queue its application for a second domain check.
  * Excludes: deriving conformance, ranking overloads and committing trial substitutions
+ * Before declaring assumptions, separate required where calls in a
+ * parameter's top-level conjunction, preserving parameter and source order.
+ * Classify the parameter from the remaining bound, defaulting to a type.
+ * Do this before treating an intersection as a conjunction of proofs.
+ * Reserve its own binder as well as the enclosing binders. Resolve the
+ * head in the ordinary function namespace. Keep the argument nodes with
+ * their lexical roles. A misplaced check is a kind error at the marker.
  */
 
 import type { Omitted } from "../../types/relations/substitution.js";
