@@ -656,12 +656,19 @@ export class SelectedBody {
         return rowAt(this.rows.statements, id.position);
     }
 
+    expressionCount(): uint32 {
+        return rowCount(this.rows.expressions);
+    }
+
+    expressionRef(position: uint32): ExpressionRef {
+        if (position >= this.expressionCount()) {
+            throw new Error("Expression position outside this selected body");
+        }
+        return new ExpressionRef(this.owner, position);
+    }
+
     expression(id: ExpressionRef): borrow<Expression, this> {
-        if (
-            !is<ExpressionRef>(id) ||
-            id.owner.serial !== this.owner.serial ||
-            id.position >= rowCount(this.rows.expressions)
-        ) {
+        if (!is<ExpressionRef>(id) || id.owner.serial !== this.owner.serial || id.position >= this.expressionCount()) {
             throw new Error("Expression reference outside this selected body");
         }
         return rowAt(this.rows.expressions, id.position);
@@ -784,27 +791,13 @@ function supplied(event: Event, row: Outcomes, cleanup: Cleanup): uint32 {
             bits = bits | (signalCompleted.bit << nativeSignal.shift);
         }
     }
-    if (row.failed !== null) {
-        bits = bits | signalFailed.bit;
-    }
-    if (row.left !== null) {
-        bits = bits | signalLeft.bit;
-    }
-    if (row.yes !== null) {
-        bits = bits | signalYes.bit;
-    }
-    if (row.no !== null) {
-        bits = bits | signalNo.bit;
-    }
-    if (row.exhausted !== null) {
-        bits = bits | signalExhausted.bit;
-    }
-    if (row.closed !== null) {
-        bits = bits | signalClosed.bit;
-    }
-    if (row.replacement !== null) {
-        bits = bits | signalReplacement.bit;
-    }
+    bits = bits | (row.failed === null ? 0 : signalFailed.bit);
+    bits = bits | (row.left === null ? 0 : signalLeft.bit);
+    bits = bits | (row.yes === null ? 0 : signalYes.bit);
+    bits = bits | (row.no === null ? 0 : signalNo.bit);
+    bits = bits | (row.exhausted === null ? 0 : signalExhausted.bit);
+    bits = bits | (row.closed === null ? 0 : signalClosed.bit);
+    bits = bits | (row.replacement === null ? 0 : signalReplacement.bit);
     return bits;
 }
 

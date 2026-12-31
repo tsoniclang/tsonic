@@ -11,7 +11,7 @@
  * an implicit clone needs a call correspondence. Keep it concrete without one.
  *
  * Match a varying union only when every arm has a unique correspondence in
- * each substitution. Retain the current nominal layout group at every depth.
+ * each substitution. Retain nominal and union layout groups at every depth.
  * A type argument having a release obligation is not an action. Compare the
  * selected cleanup and keep explicit finishing protocols separate.
  * Direct witnesses for the same retained interface requirement may differ.
@@ -19,6 +19,9 @@
  * ordinary direct calls dependent on the callee group and reject dynamic,
  * scalar, external or missing witnesses.
  *
+ * A tag test may select the same unique arm of a corresponding open
+ * union. The projection must select the same arm as its paired result.
+ * Keep unconstrained tests and proofs with no retained arm separate.
  * A type test, cast or comparison must not turn a closed specialization into a generic
  * capability. Keep runtime witnesses, delivery adapters, indirect or captured calls and
  * resumption frames concrete when their original obligations cannot be reconstructed.
@@ -32,7 +35,13 @@ import type { InstanceId } from "../../core/storage/key.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 export class Comparison {
-    constructor(program: Program, selected: Selection, layouts: Uint32Vector, routines: Uint32Vector) {
+    constructor(
+        program: Program,
+        selected: Selection,
+        layouts: Uint32Vector,
+        routines: Uint32Vector,
+        unions: Uint32Vector,
+    ) {
         design();
     }
     layout(first: TypeId, second: TypeId): boolean {

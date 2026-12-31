@@ -12,6 +12,7 @@ import type { TemplateTypes } from "../../core/bodies/body.js";
 import type { Program } from "../rows/program.js";
 import { Host } from "./control/bodies.js";
 import type { Selection } from "./control/select.js";
+import { arm, unions } from "./unions.js";
 import { Comparison } from "./comparison.js";
 
 // Unselected rows and rows without a correspondence represent themselves.
@@ -97,7 +98,7 @@ function candidates(program: Program, selected: Selection): Partition {
     return move(result);
 }
 
-function layouts(program: Program, selected: Selection): Partition {
+function layouts(program: Program, selected: Selection, sources: Uint32Vector): Partition {
     let wanted = zeros(program.types.count());
     const demands: borrow<List<Demand>> = selected.facts.demand;
     for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
@@ -109,6 +110,11 @@ function layouts(program: Program, selected: Selection): Partition {
     let result = new Partition(program.types.count());
     let origins = new PairIndex();
     for (let i: uint32 = 0; i < wanted.count(); i += 1) {
+        const source = sources.at(i);
+        if (source !== 0) {
+            result.include(origins, i, source - 1, 1);
+            continue;
+        }
         const type = new Id<TypeRow>(i);
         if (
             wanted.at(i) !== 0 &&
@@ -145,11 +151,12 @@ class Representatives {
 function solve(
     program: Program,
     selected: Selection,
+    sources: Uint32Vector,
     types: owned<Partition>,
     bodies: owned<Partition>,
 ): Representatives {
     while (true) {
-        const compare = new Comparison(program, selected, types.groups, bodies.groups);
+        const compare = new Comparison(program, selected, types.groups, bodies.groups, sources);
         let pass = new Refinement();
         const fields = pass.split(types, compare, true);
         const calls = pass.split(bodies, compare, false);
@@ -164,12 +171,21 @@ function solve(
 export class Definitions {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
+    private readonly sources: Uint32Vector;
     readonly groups: Representatives;
 
     constructor(program: Program, selected: Selection) {
         this.program = program;
         this.selected = selected;
-        this.groups = solve(program, selected, layouts(program, selected), candidates(program, selected));
+        const sources = unions(program, selected);
+        this.groups = solve(
+            program,
+            selected,
+            sources,
+            layouts(program, selected, sources),
+            candidates(program, selected),
+        );
+        this.sources = move(sources);
     }
 
     result(id: InstanceId): TypeId | null {
@@ -203,6 +219,15 @@ export class Definitions {
         return is<RequirementKey>(key) ? key : null;
     }
 
+    union(type: TypeId): TypeId | null {
+        const source = this.sources.at(type.position);
+        return source === 0 ? null : new Id<TypeRow>(source - 1);
+    }
+
+    arm(union: TypeId, member: TypeId): TypeId | null {
+        return arm(this.program.types, union, member);
+    }
+
     refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
         if (layoutKeys.count() !== this.program.types.count() || routineKeys.count() !== this.program.instances()) {
             throw new Error("Expected one refinement key per type and routine");
@@ -217,6 +242,6 @@ export class Definitions {
         for (let i: uint32 = 0; i < routineKeys.count(); i += 1) {
             bodies.include(calls, i, this.groups.routine(new Id<InstanceKey>(i)).position, routineKeys.at(i));
         }
-        return solve(this.program, this.selected, move(types), move(bodies));
+        return solve(this.program, this.selected, this.sources, move(types), move(bodies));
     }
 }
