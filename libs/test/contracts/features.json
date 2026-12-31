@@ -218,6 +218,26 @@
         "timeoutMs": 15000
     },
     {
+        "entry": "common/http-frames.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/network-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/streams-timers.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/url-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
         "entry": "common/thread-jobs.ts",
         "expect": "pass",
         "timeoutMs": 15000,
