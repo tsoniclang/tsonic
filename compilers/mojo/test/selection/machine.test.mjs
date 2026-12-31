@@ -1006,3 +1006,31 @@ test("an owned subset of a whole read copies only the surviving copyable alterna
     assert.doesNotMatch(selected, /\binput\^|takefrom\(input|input\.copy\(\)/);
     assert.equal(runOutput(files, "whole-read-subset"), "");
 });
+
+test("a saved loan uses the original local for a later call and iteration", () => {
+    const source = `
+        class Entry {
+            text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function record(items: mut<Entry[]>, name: string): void {
+            items.push(new Entry(name));
+        }
+        export function main(): void {
+            let rows: Entry[] = [];
+            rows.push(new Entry("one"));
+            record(rows, "two");
+            let order = "";
+            for (const row of rows) {
+                const saved = row.text;
+                order += saved;
+            }
+            if (order !== "onetwo") throw new Error("loan");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /\bref \w+ = (?:rows|items|name)\s*$/m);
+    assert.match(code, /\bvar saved(?:: String)? = row\.text\.copy\(\)/);
+    assert.equal(runOutput(files, "saved-local-loan"), "");
+});

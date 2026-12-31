@@ -361,6 +361,15 @@ function standing(tree: Tree, value: ExpressionId): boolean {
 }
 
 function referenceLocal(frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
+    const local = frame.body.binding(id);
+    if (
+        local.name === null &&
+        local.declaration === null &&
+        is<Reference | Receiver>(frame.link.tree.expressions.at(value))
+    ) {
+        frame.bind(id, value);
+        return;
+    }
     const name = frame.name(id);
     frame.references.replace(id.position, 1);
     frame.link.tree.markLent(name);

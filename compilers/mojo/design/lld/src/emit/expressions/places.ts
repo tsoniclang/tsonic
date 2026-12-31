@@ -1,3 +1,4 @@
+/** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */
 /** [lld] Classify a direct whole result as a place, even when its signature specifies a read. A view still carries an arm. */
 /** [lld] A whole read uses the tag and fields of the original union. Preserve exact saved and declared references when shared and the selected storage allow. */
 /** [lld] Use the declaring accessor for a location rooted at a kept constant before selecting fields. */

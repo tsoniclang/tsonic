@@ -28,7 +28,7 @@ import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import type { Loose, Splits } from "../../selection/splits.js";
 import { type Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { receiver, Reference, Take } from "../../tree/expression.js";
+import { receiver, Receiver, Reference, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
@@ -325,7 +325,7 @@ export class Frame {
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         const row = this.link.tree.expressions.at(value);
         // `None` alone has no type that a name could keep. A value that leaves a temporary name can stay under it.
-        if (is<AbsentLiteral>(row)) {
+        if (is<AbsentLiteral>(row) || (loan && is<Reference | Receiver>(row))) {
             return value;
         }
         if (is<Take>(row) && !loan && temporaryName(this.link.tree, row.place)) {

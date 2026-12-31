@@ -226,7 +226,7 @@ export class Frame {
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
         design();
     }
-    /** [lld] Evaluate once at this point, preserving a loan when requested. */
+    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. */
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         design();
     }
