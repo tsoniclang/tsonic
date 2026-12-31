@@ -522,8 +522,8 @@ export function spanInput(link: Link, body: SelectedBody, id: BindingRef): boole
         !row.storage.suspended &&
         !row.storage.addressRequired &&
         !row.storage.captured &&
-        !row.storage.storedLoan &&
-        !row.storage.interfaceLoan
+        !link.names.families.groups.storedLoan(row.storage) &&
+        !link.names.families.groups.interfaceLoan(row.storage)
     );
 }
 

@@ -205,7 +205,7 @@ function privateUpdate(reading: Reading, frame: Frame, node: Update<Use>, saved:
         !current.sharedCell &&
         !current.suspended &&
         !current.escapes &&
-        !current.storedLoan &&
+        !frame.link.names.families.groups.storedLoan(current) &&
         !current.requiresBacking &&
         !frame.kept(kind.root) &&
         !next.addressRequired &&

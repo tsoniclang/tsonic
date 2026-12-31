@@ -339,7 +339,7 @@ export class Families {
     private readonly calls: Uint32Vector;
 
     constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
-        const source = new Definitions(program, layout.selected);
+        const source = new Definitions(program, layout.selected, true);
         const types = program.types.count();
         const bodies = program.instances();
         const shapes = layoutCounts(source.groups, types);
@@ -391,8 +391,8 @@ export class Families {
         if (first.same(union)) {
             return member;
         }
-        const source = this.source.union(union);
-        const key = source === null ? null : this.source.arm(source, member);
+        const family = this.source.unionBindings(union);
+        const key = family === null ? null : this.source.arm(family.source, member);
         const arm = key === null ? null : this.source.arm(first, key);
         if (arm === null) {
             throw new Error("A shared union requires a unique representative arm");

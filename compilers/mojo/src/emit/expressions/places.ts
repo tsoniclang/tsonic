@@ -667,8 +667,8 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
         !destination.escapes &&
         !destination.conditional &&
         !destination.partial &&
-        !destination.storedLoan &&
-        !destination.interfaceLoan
+        !frame.link.names.families.groups.storedLoan(destination) &&
+        !frame.link.names.families.groups.interfaceLoan(destination)
     );
 }
 

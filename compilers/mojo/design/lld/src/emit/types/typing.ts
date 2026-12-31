@@ -1,3 +1,4 @@
+/** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Resolve a method variable against its declaration. A matching class variable selects an owner position. The method positions follow all original owner positions and have a separate declaration. */
