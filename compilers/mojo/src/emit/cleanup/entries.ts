@@ -17,7 +17,7 @@ import {
     Ordered,
 } from "@program/targets/control/cleanup";
 import type { Cleanup, Region, Action, Work, InstallValue, Step, Entry } from "@program/targets/control/cleanup";
-import { EntryKey, Finish, Guard, Path, Raise } from "@program/targets/control/events";
+import { EntryKey, Guard, Path, Raise } from "@program/targets/control/events";
 import type { Departure, Event, Outcome } from "@program/targets/control/events";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { guard, applyChanges, protectProved, sampled, endRaises, writeEnd, orderedEnd } from "./ends.js";
@@ -27,7 +27,7 @@ import { reference, member, truth, take, method0, method1, invoke1, typeValue } 
 import type { ExpressionId } from "../frame/expression.js";
 import { Snapshot, ActiveRow, DeferredExit } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { handled, disposition } from "../frame/signals.js";
+import { handled, disposition, leavesRoutine } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { partHome } from "../slots/split.js";
@@ -212,6 +212,17 @@ function finishArm(reading: Reading, frame: mut<Frame>, body: Block, join: StepR
     return frame.end();
 }
 
+// A pass-through end can still leave the routine. Immediate tasks deliver that failure in the task.
+function needsHandler(reading: Reading, frame: mut<Frame>, failure: Departure | null): boolean {
+    if (failure === null) {
+        return false;
+    }
+    if (leavesRoutine(failure)) {
+        frame.raises = true;
+    }
+    return !passThrough(reading, frame, failure);
+}
+
 function writeAction(
     reading: Reading,
     frame: mut<Frame>,
@@ -224,7 +235,8 @@ function writeAction(
     // The type can fail at its end, and the plan has proved that this value does not.
     const loud = frame.loud;
     const proved = failure === null && !is<Install>(work) && endRaises(reading, frame, work);
-    if (proved || (failure !== null && !passThrough(reading, frame, failure))) {
+    const catches = needsHandler(reading, frame, failure);
+    if (proved || catches) {
         frame.begin();
     }
     let remaining = installation;
@@ -243,7 +255,7 @@ function writeAction(
             remaining = new Installation(installation.place, installation.value, installation.pointer, empty, null);
         }
     }
-    if (failure !== null && !passThrough(reading, frame, failure)) {
+    if (failure !== null && catches) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure, remaining);
         frame.statement(new Protect(body, handler, null));
@@ -280,14 +292,12 @@ export function writeOrdered(
         throw new Error("Missing ordered cleanup region");
     }
     const failure: borrow<Departure | null> = entry.onFailure;
-    if (failure !== null && is<Finish>(failure.arrival)) {
-        frame.raises = true;
-    }
-    if (failure !== null && !passThrough(reading, frame, failure)) {
+    const catches = needsHandler(reading, frame, failure);
+    if (catches) {
         frame.begin();
     }
     suffix(reading, frame, region.form, start.index, installation);
-    if (failure !== null && !passThrough(reading, frame, failure)) {
+    if (failure !== null && catches) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure, installation);
         frame.statement(new Protect(body, handler, null));
@@ -399,7 +409,7 @@ export function depart(
         defer(frame, new DeferredExit(rest, exit.pending, exit.arrival, outer));
         return;
     }
-    if (is<Raise>(exit.pending.reason) && is<Finish>(exit.arrival)) {
+    if (is<Raise>(exit.pending.reason) && leavesRoutine(exit)) {
         frame.raises = true;
     }
     arrive(reading, frame, exit.arrival, exit.pending, failure);

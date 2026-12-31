@@ -1,6 +1,38 @@
 {
   "rules": [
     {
+      "rule": "A clone passes fields to an explicit initializer regardless of its local parameter names",
+      "cases": [
+        {
+          "name": "field-and-discriminator",
+          "library": true,
+          "source": [
+            "class Pair implements Clone {",
+            "    which: int32;",
+            "    body: int32;",
+            "    constructor(which: int32, body: int32) { this.which = which; this.body = body; }",
+            "}",
+            "function body(value: Pair): int32 { return value.which * 10 + value.body; }",
+            "export function run(): int32 {",
+            "    const value = new Pair(3, 7);",
+            "    const other = value.clone();",
+            "    return body(other);",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 37
+            }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "a second test of a place knows what the first one has left",
       "cases": [
         {

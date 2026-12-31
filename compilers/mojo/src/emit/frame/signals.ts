@@ -13,8 +13,14 @@ import {
     writtenSignal,
     impossibleSignal,
 } from "@program/targets/control/bodies";
-import { type Event, Finish, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
+import { type Departure, type Event, Finish, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
 import { Point } from "@core/bodies/structure";
+
+// The first stop may be a finalizer. The last stop decides whether the routine must accept a raise.
+export function leavesRoutine(exit: Departure): boolean {
+    const count = rowCount(exit.continuation);
+    return count === 0 ? is<Finish>(exit.arrival) : is<Finish>(rowAt(exit.continuation, count - 1));
+}
 
 export function handled(reading: Reading, frame: mut<Frame>, event: Event, signal: Signal, how: Disposition): void {
     const row = frame.contextAt(event);
@@ -38,7 +44,7 @@ export function failing(reading: Reading, frame: mut<Frame>, event: Event, how: 
     const failed: borrow<Outcome | null> = event.at(frame.contextAt(event)).failed;
     if (failed !== null && !is<Impossible>(failed)) {
         frame.loud += 1;
-        if (is<Path>(failed) && is<Finish>(failed.transfer.arrival)) {
+        if (is<Path>(failed) && leavesRoutine(failed.transfer)) {
             frame.raises = true;
         }
     }

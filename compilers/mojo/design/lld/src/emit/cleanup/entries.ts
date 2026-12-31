@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: One projected cleanup per physical representation and its direct entry labels.
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
+ * For both an ordered suffix and a general action, record a terminal Finish on the whole selected failure departure, including its continuation even when Mojo can pass the failure through. The immediate task boundary catches it.
  * When an action has no failure edge, contain a possibly raising representation of its proven nonfailing end locally, independently of failures elsewhere in the routine. Such a guard adds no escaping raise.
  */
 
