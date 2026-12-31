@@ -6,8 +6,25 @@ import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/struc
 import {
     Call,
     type ExpressionKind,
-    type SharedField,
-    type ArmValue,
+    SharedField,
+    ArmValue,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Start,
+    Wait,
+    AppendRange,
+    type ArmInstalls,
+    type ConstructionPart,
     Construct,
     Element,
     Field,
@@ -17,9 +34,21 @@ import {
     Read,
     ThroughLoan,
 } from "../../core/bodies/expressions.js";
-import { type StatementKind, Declare, Evaluate, ReturnValue, Sequence, Store } from "../../core/bodies/statements.js";
-import { ListAction, MachineTarget, Resize } from "../../core/operations/machine.js";
-import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
+import {
+    Atomic,
+    ErrorAction,
+    Interior,
+    ListAction,
+    MachineTarget,
+    ReplaceValue,
+    Resize,
+    ScalarUnit,
+    SliceAction,
+    Storage as MachineStorage,
+} from "../../core/operations/machine.js";
+import { NumericDomain } from "../../names/declarations/standard.js";
+import type { CompareSubject } from "../../types/domains/operators.js";
+import type { InstanceId, InstanceKey, ExternalKey, ClosureKey } from "../../core/storage/key.js";
 import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { kindList, kindNominal, kindVariable } from "../../types/domains/domains.js";
@@ -37,11 +66,13 @@ import {
     type Invocation,
     type SelectedBody,
     type Signature,
-    type Statement,
+    Callable,
+    DispatchSlot,
 } from "./control/bodies.js";
-import type { Use, Suspension, ItemDelivery } from "./control/events.js";
+import type { Use, Suspension } from "./control/events.js";
 import type { Selection } from "./control/select.js";
-import { support, events, uses } from "./equivalence.js";
+import { statement } from "./statements.js";
+import { support, events, uses, operands, arithmetic, binding } from "./equivalence.js";
 import { location, points } from "./control/cleanup.js";
 
 function bindings(a: Binding, b: Binding): boolean {
@@ -130,50 +161,6 @@ function signature(a: Signature, b: Signature): boolean {
     return true;
 }
 
-function statement(a: Statement, b: Statement, first: TypeId, second: TypeId): boolean {
-    if (a.reachable !== b.reachable || a.counted !== null || b.counted !== null) {
-        return false;
-    }
-    const x: borrow<StatementKind<Use, Suspension, ItemDelivery>> = a.kind;
-    const y: borrow<StatementKind<Use, Suspension, ItemDelivery>> = b.kind;
-    // The constructor's implicit return belongs to its enclosing sequence.
-    if (!events(a.events, b.events, first, second)) {
-        return false;
-    }
-    if (is<Sequence>(x) && is<Sequence>(y)) {
-        if (x.scope.position !== y.scope.position || rowCount(x.children) !== rowCount(y.children)) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < rowCount(x.children); i += 1) {
-            if (rowAt(x.children, i).position !== rowAt(y.children, i).position) {
-                return false;
-            }
-        }
-        return points(x.enter, y.enter) && points(x.fallthrough, y.fallthrough);
-    }
-    if (is<ReturnValue<Use>>(x) && is<ReturnValue<Use>>(y)) {
-        return uses(x.value, y.value) && points(x.install, y.install) && points(x.leave, y.leave);
-    }
-    if (is<Store<Use>>(x) && is<Store<Use>>(y)) {
-        return (
-            x.condition === null &&
-            y.condition === null &&
-            x.previous === null &&
-            y.previous === null &&
-            uses(x.place, y.place) &&
-            uses(x.value, y.value) &&
-            points(x.install, y.install) &&
-            points(x.replace, y.replace)
-        );
-    }
-    if (is<Declare<Use>>(x) && is<Declare<Use>>(y)) {
-        return (
-            x.binding.position === y.binding.position && uses(x.initial, y.initial) && points(x.complete, y.complete)
-        );
-    }
-    return is<Evaluate<Use>>(x) && is<Evaluate<Use>>(y) && uses(x.value, y.value);
-}
-
 function projection(a: Projection<Use>, b: Projection<Use>): boolean {
     if (!points(a.acquire, b.acquire) || !uses(a.base, b.base)) {
         return false;
@@ -186,7 +173,71 @@ function projection(a: Projection<Use>, b: Projection<Use>): boolean {
     if (is<Element<Use>>(x)) {
         return is<Element<Use>>(y) && uses(x.selector, y.selector) && points(x.bounds, y.bounds);
     }
-    return is<ThroughLoan>(x) && is<ThroughLoan>(y);
+    if (is<ThroughLoan>(x)) {
+        return is<ThroughLoan>(y);
+    }
+    if (is<ArmValue>(x)) {
+        return is<ArmValue>(y) && x.type.same(y.type);
+    }
+    if (
+        !is<SharedField>(y) ||
+        x.name !== y.name ||
+        !x.type.same(y.type) ||
+        rowCount(x.members) !== rowCount(y.members)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(x.members); i += 1) {
+        const left = rowAt(x.members, i);
+        const right = rowAt(y.members, i);
+        if (
+            !left.type.same(right.type) ||
+            (left.field === null ? right.field !== null : right.field === null || left.field !== right.field)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function initialized(a: Initializer<Use>, b: Initializer<Use>): boolean {
+    return a.position === b.position && points(a.install, b.install) && uses(a.value, b.value);
+}
+
+function part(a: ConstructionPart<Use>, b: ConstructionPart<Use>): boolean {
+    if (is<Initializer<Use>>(a)) {
+        return is<Initializer<Use>>(b) && initialized(a, b);
+    }
+    if (is<AppendRange<Use>>(a)) {
+        return (
+            is<AppendRange<Use>>(b) &&
+            a.whole === b.whole &&
+            a.remaining === b.remaining &&
+            uses(a.source, b.source) &&
+            points(a.install, b.install)
+        );
+    }
+    if (
+        is<Initializer<Use>>(b) ||
+        is<AppendRange<Use>>(b) ||
+        !uses(a.source, b.source) ||
+        !binding(a.binding, b.binding) ||
+        rowCount(a.fields) !== rowCount(b.fields) ||
+        rowCount(a.parts) !== rowCount(b.parts)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.fields); i += 1) {
+        if (!initialized(rowAt(a.fields, i), rowAt(b.fields, i))) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(a.parts); i += 1) {
+        if (!binding(rowAt(a.parts, i), rowAt(b.parts, i))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function construct(a: Construct<Use>, b: Construct<Use>): boolean {
@@ -198,19 +249,61 @@ function construct(a: Construct<Use>, b: Construct<Use>): boolean {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(a.parts); i += 1) {
-        const x = rowAt(a.parts, i);
-        const y = rowAt(b.parts, i);
-        if (
-            !is<Initializer<Use>>(x) ||
-            !is<Initializer<Use>>(y) ||
-            x.position !== y.position ||
-            !points(x.install, y.install) ||
-            !uses(x.value, y.value)
-        ) {
+        if (!part(rowAt(a.parts, i), rowAt(b.parts, i))) {
             return false;
         }
     }
     return true;
+}
+
+function installs(a: ArmInstalls, b: ArmInstalls): boolean {
+    return points(a.yes, b.yes) && points(a.no, b.no);
+}
+
+function subject(a: CompareSubject, b: CompareSubject): boolean {
+    if (is<NumericDomain>(a)) {
+        return is<NumericDomain>(b) && a.same(b);
+    }
+    return !is<NumericDomain>(b) && a.same(b);
+}
+
+function machine(a: MachineTarget, b: MachineTarget): boolean {
+    const x = a.operation;
+    const y = b.operation;
+    // The selected list receiver determines the element. A hidden clone has
+    // no open call row with which to reconstruct its type arguments.
+    if (is<ListAction>(x)) {
+        if (!is<ListAction>(y)) {
+            return false;
+        }
+        const l = x.action;
+        const r = y.action;
+        return is<Resize>(l) ? is<Resize>(r) && l.clone === null && r.clone === null : l.same(r);
+    }
+    // Other operations have a separate closed carrier or result type.
+    if (!a.type.same(b.type)) {
+        return false;
+    }
+    if (is<MachineStorage>(x)) {
+        return is<MachineStorage>(y) && x.action.same(y.action);
+    }
+    if (is<Interior>(x)) {
+        return is<Interior>(y) && x.action.same(y.action);
+    }
+    if (is<Atomic>(x)) {
+        return is<Atomic>(y) && x.same(y);
+    }
+    if (is<SliceAction>(x)) {
+        return is<SliceAction>(y) && x.action.same(y.action);
+    }
+    if (is<ScalarUnit>(x)) {
+        return is<ScalarUnit>(y) && x.action.same(y.action);
+    }
+    if (is<ErrorAction>(x)) {
+        return is<ErrorAction>(y) && x.action.same(y.action);
+    }
+    const replace: ReplaceValue = x;
+    return is<ReplaceValue>(y) && sameTypeId(replace.view, y.view);
 }
 
 function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>): boolean {
@@ -221,14 +314,9 @@ function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>): boolean {
         a.callee !== null ||
         b.callee !== null ||
         !uses(a.receiver, b.receiver) ||
-        rowCount(a.inputs) !== rowCount(b.inputs)
+        !operands(a.inputs, b.inputs)
     ) {
         return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.inputs); i += 1) {
-        if (!uses(rowAt(a.inputs, i), rowAt(b.inputs, i))) {
-            return false;
-        }
     }
     const x: borrow<Invocation> = a.target;
     const y: borrow<Invocation> = b.target;
@@ -374,26 +462,22 @@ export class Comparison {
     private invocation(open: InstanceKey | null, a: Invocation, b: Invocation): boolean {
         const x: borrow<Target> = a.target;
         const y: borrow<Target> = b.target;
-        if (is<MachineTarget>(x) && is<MachineTarget>(y)) {
-            const left = x.operation;
-            const right = y.operation;
-            if (!is<ListAction>(left) || !is<ListAction>(right)) {
-                return false;
-            }
-            const action = left.action;
-            return !is<Resize>(action) && action.same(right.action);
+        if (is<MachineTarget>(x)) {
+            return is<MachineTarget>(y) && machine(x, y);
         }
-        if (
-            !is<Id<InstanceKey>>(x) ||
-            !is<Id<InstanceKey>>(y) ||
-            this.routines.at(x.position) !== this.routines.at(y.position)
-        ) {
+        // A closure needs its environment, indirect calls need their supplier set,
+        // and an external call needs its original native signature and adapters.
+        if (is<Id<ClosureKey>>(x) || is<DispatchSlot>(x) || is<Callable>(x) || is<Id<ExternalKey>>(x)) {
+            return false;
+        }
+        const instance: InstanceId = x;
+        if (!is<Id<InstanceKey>>(y) || this.routines.at(instance.position) !== this.routines.at(y.position)) {
             return false;
         }
         if (open === null) {
             return false;
         }
-        const l = this.program.instance(x).application;
+        const l = this.program.instance(instance).application;
         const r = this.program.instance(y).application;
         const owner = open.owner;
         const one = l.owner;
@@ -420,11 +504,73 @@ export class Comparison {
         return true;
     }
 
+    private test(open: TemplateTypes, x: TypeTest<Use>, y: TypeTest<Use>): boolean {
+        if (!this.fixed(open, x.value) || !uses(x.value, y.value) || rowCount(x.types) !== rowCount(y.types)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(x.types); j += 1) {
+            if (!rowAt(x.types, j).same(rowAt(y.types, j))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private cast(open: TemplateTypes, i: uint32, x: Cast<Use>, y: Cast<Use>): boolean {
+        // A delivery has its own interface witness. There is no open witness row.
+        if (
+            x.delivery !== null ||
+            y.delivery !== null ||
+            !uses(x.value, y.value) ||
+            !this.fixed(open, x.value) ||
+            this.program.types.open(open.expressions.at(i))
+        ) {
+            return false;
+        }
+        const l = x.numeric;
+        const r = y.numeric;
+        return l === null
+            ? r === null
+            : r !== null && l.from.same(r.from) && l.to.same(r.to) && l.policy.same(r.policy);
+    }
+
+    private interpolation(open: TemplateTypes, x: Interpolate<Use>, y: Interpolate<Use>): boolean {
+        if (!operands(x.parts, y.parts)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(x.parts); j += 1) {
+            if (!this.fixed(open, rowAt(x.parts, j))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private relation(open: TemplateTypes, x: Compare<Use>, y: Compare<Use>): boolean {
+        return (
+            this.fixed(open, x.left) &&
+            this.fixed(open, x.right) &&
+            subject(x.subject, y.subject) &&
+            x.relation.same(y.relation) &&
+            uses(x.left, y.left) &&
+            uses(x.right, y.right)
+        );
+    }
+
+    private scalar(open: TemplateTypes, x: Scalar<Use>, y: Scalar<Use>): boolean {
+        return (
+            this.fixed(open, x.left) &&
+            this.fixed(open, x.right) &&
+            uses(x.left, y.left) &&
+            uses(x.right, y.right) &&
+            arithmetic(x.operation, y.operation) &&
+            points(x.compute, y.compute)
+        );
+    }
+
     private expression(open: TemplateTypes, i: uint32, a: Expression, b: Expression): boolean {
         if (
             a.reachable !== b.reachable ||
-            a.narrowing !== null ||
-            b.narrowing !== null ||
             a.kernel !== null ||
             b.kernel !== null ||
             a.deviceLayout !== null ||
@@ -435,26 +581,98 @@ export class Comparison {
         ) {
             return false;
         }
+        const proof = a.narrowing;
+        const other = b.narrowing;
+        if (
+            proof === null
+                ? other !== null
+                : other === null || proof.taken !== other.taken || !points(proof.decision, other.decision)
+        ) {
+            return false;
+        }
         const x: borrow<ExpressionKind<Use, Invocation, Suspension>> = a.kind;
         const y: borrow<ExpressionKind<Use, Invocation, Suspension>> = b.kind;
-        if (is<Read>(x) && is<Read>(y)) {
-            const l = x.root;
-            const r = y.root;
-            if (!points(x.acquire, y.acquire)) {
+        if (is<Read>(x)) {
+            if (!is<Read>(y) || !points(x.acquire, y.acquire)) {
                 return false;
             }
+            const l = x.root;
+            const r = y.root;
             return is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r);
         }
-        if (is<Projection<Use>>(x) && is<Projection<Use>>(y)) {
-            return projection(x, y);
+        if (is<Projection<Use>>(x)) {
+            return is<Projection<Use>>(y) && projection(x, y);
         }
-        if (is<Call<Use, Invocation>>(x) && is<Call<Use, Invocation>>(y)) {
-            return call(x, y) && this.invocation(rowAt(open.calls, i), x.target, y.target);
+        if (is<Call<Use, Invocation>>(x)) {
+            return (
+                is<Call<Use, Invocation>>(y) && call(x, y) && this.invocation(rowAt(open.calls, i), x.target, y.target)
+            );
         }
-        if (is<Construct<Use>>(x) && is<Construct<Use>>(y)) {
-            return construct(x, y);
+        if (is<Construct<Use>>(x)) {
+            return is<Construct<Use>>(y) && construct(x, y);
         }
-        return is<Literal>(x) && is<Literal>(y) && x.constant.same(y.constant) && points(x.install, y.install);
+        if (is<Fill>(x)) {
+            return is<Fill>(y) && !this.program.types.open(open.expressions.at(i));
+        }
+        if (is<TypeTest<Use>>(x)) {
+            return is<TypeTest<Use>>(y) && this.test(open, x, y);
+        }
+        if (is<Cast<Use>>(x)) {
+            return is<Cast<Use>>(y) && this.cast(open, i, x, y);
+        }
+        if (is<Scalar<Use>>(x)) {
+            return is<Scalar<Use>>(y) && this.scalar(open, x, y);
+        }
+        if (is<Negate<Use>>(x)) {
+            return is<Negate<Use>>(y) && uses(x.value, y.value);
+        }
+        if (is<Compare<Use>>(x)) {
+            return is<Compare<Use>>(y) && this.relation(open, x, y);
+        }
+        if (is<Prefix<Use>>(x)) {
+            return is<Prefix<Use>>(y) && operands(x.effects, y.effects) && uses(x.result, y.result);
+        }
+        if (is<Conditional<Use>>(x)) {
+            return (
+                is<Conditional<Use>>(y) &&
+                uses(x.test, y.test) &&
+                uses(x.yes, y.yes) &&
+                uses(x.no, y.no) &&
+                installs(x.installs, y.installs)
+            );
+        }
+        if (is<ShortCircuit<Use>>(x)) {
+            return (
+                is<ShortCircuit<Use>>(y) &&
+                x.decisive === y.decisive &&
+                uses(x.left, y.left) &&
+                uses(x.right, y.right) &&
+                installs(x.installs, y.installs)
+            );
+        }
+        if (is<Coalesce<Use>>(x)) {
+            return (
+                is<Coalesce<Use>>(y) &&
+                uses(x.left, y.left) &&
+                uses(x.fallback, y.fallback) &&
+                points(x.acquire, y.acquire) &&
+                installs(x.installs, y.installs)
+            );
+        }
+        if (is<Interpolate<Use>>(x)) {
+            return is<Interpolate<Use>>(y) && this.interpolation(open, x, y);
+        }
+        // Function values need open captures and call arguments. Tasks need
+        // scheduler and frame correspondence including pending cleanup.
+        if (is<FunctionValue<Use>>(x) || is<Start<Use>>(x) || is<Wait<Use, Suspension>>(x)) {
+            return false;
+        }
+        const literal: Literal = x;
+        return is<Literal>(y) && literal.constant.same(y.constant) && points(literal.install, y.install);
+    }
+
+    private fixed(open: TemplateTypes, value: Use | null): boolean {
+        return value === null || !this.program.types.open(open.expressions.at(value.expression.position));
     }
 
     private header(a: SelectedBody, b: SelectedBody): boolean {
