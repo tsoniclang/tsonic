@@ -1,4 +1,3 @@
-import { captureCount, endObject, endsLooped, endsPlanned, environmentType, objectName } from "./environment.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -13,14 +12,48 @@ import type {
     InstanceKey,
 } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move } from "@platform/core";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import { kindNever, kindSlice, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { applied, applied2, caught } from "../adapters/apply.js";
+import { foreignCall } from "../adapters/foreign.js";
+import { launchName } from "../adapters/worker.js";
+import {
+    binary,
+    integer,
+    invoke,
+    invoke0,
+    load,
+    member,
+    method0,
+    method1,
+    reference,
+    take,
+    text,
+} from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import { heldChange, heldRead, holding } from "../frame/held.js";
+import type { Link } from "../frame/link.js";
+import { ending, structForm } from "../releases/ending.js";
+import { movedOut } from "../slots/moved.js";
+import { holdsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
+import { captureCount, endObject, endsLooped, endsPlanned, environmentType, objectName } from "./environment.js";
+import { receiverFields, readSubject } from "./receiver.js";
+import {
+    changesLoans,
+    inputForm,
+    loopInput,
+    loopParameter,
+    pointerTo,
+    readsLoans,
+    resultType,
+    valueType,
+} from "./typing.js";
 import { plainType } from "../../layout/shape.js";
-import { ArchiveLink, type Edge, RuntimeLink } from "../../selection/links.js";
 import { memberName, releaseName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import {
@@ -32,8 +65,11 @@ import {
 } from "../../runtime/catalog.js";
 import type { Callable } from "../../selection/callables.js";
 import { needsFrame } from "../../selection/frames.js";
+import { ArchiveLink, RuntimeLink } from "../../selection/links.js";
+import type { Edge } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, receiver } from "../../tree/expression.js";
+import { receiver } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import {
     copyBits,
@@ -47,54 +83,13 @@ import {
 } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import {
-    Assign,
-    Evaluate,
-    Handler,
-    If,
-    Protect,
-    Raise,
-    Return,
-    type Statement,
-    Variable,
-} from "../../tree/statement.js";
-import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
-import { applied, applied2 } from "../adapters/apply.js";
-import { movedOut } from "../slots/moved.js";
-import { ending, structForm } from "../releases/ending.js";
-import { holdsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
-import {
-    binary,
-    type ExpressionId,
-    integer,
-    invoke,
-    invoke0,
-    load,
-    member,
-    method0,
-    method1,
-    reference,
-    take,
-    text,
-} from "../frame/expression.js";
-import { caught, foreignCall } from "../adapters/foreign.js";
-import { heldChange, heldRead, holding } from "../frame/frame.js";
-import type { Link } from "../frame/link.js";
-import { receiverFields, readSubject } from "./receiver.js";
-import {
-    changesLoans,
-    inputForm,
-    loopInput,
-    loopParameter,
-    pointerTo,
-    readsLoans,
-    resultType,
-    valueType,
-} from "./typing.js";
+import { Assign, Evaluate, Handler, If, Protect, Raise, Return, Variable } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
+import { Parameter, conventionEnd, conventionRead, Outcome } from "../../tree/type.js";
+import type { Convention, Type } from "../../tree/type.js";
 
 export const codeName = "code";
-// The call on a thread of its own, without the executor of a caller.
-export const launchName = "launch";
+
 // Beside the first element of a slice.
 export const countName = "count";
 
@@ -117,7 +112,9 @@ class GivenResult implements ImplicitlyCopyable {
 }
 
 const givesValue = new GivenResult(0);
+
 const givesNothing = new GivenResult(1);
+
 const givesNever = new GivenResult(2);
 
 // One function with a branch for each number. It has the inputs that the program gives, without the object.

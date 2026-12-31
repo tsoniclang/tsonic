@@ -18,7 +18,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           archive.ts              checked archive calls
           checks.ts              Device diagnostics at the selected event site
           combine.ts             Native device input packing
-          device.ts              Calls within one selected device body
           driver.ts             selected application and executor inputs
           entry.ts              receiver callback invocation
           foreign.ts            the call of a function of a library, with its conversions
@@ -35,27 +34,31 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           worker.ts             closed transfer callbacks
         cleanup/
           ends.ts                Native consumption at a selected end, and duty flag updates
-          entries.ts             One projected cleanup per physical representation and its direct entry labels
-          general.ts             Mojo branches and joins for the supplied general plan
+          entries.ts             One projected cleanup per physical representation, its entries and the recursion over its plan
           ordered.ts             One native sequence of ends with entry points into its suffixes
+          route.ts               The way of an exit to its target and the groups that share one way
         expressions/
-          calls.ts               The native call boundary after child evaluation
-          construction.ts        Installation into one typed receiver in selected order
+          calls.ts               The operands of a call in their order and form
+          construction.ts        The installation of fields, elements and runs of elements
           expression.ts          Typed expression recursion and the consumption of each operand at its use
           growth.ts              An existing list or text that takes the parts of its own replacement
           joins.ts               The variable of a choice, its common mode and the value of each arm
           places.ts              Prepared Mojo lvalues and observations
+          use.ts                 The observation, save and transfer of a written value
+          values.ts              The value of an expression whose operands are written
         frame/                the state of the writer for one body
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           ends.ts                Whether native control can reach the end of a written block
           events.ts              Direct phase and context reads in the current activation
           expression.ts         short names for making rows of the tree
           frame.ts               The native routine, current block and named joins under construction
+          held.ts                The forms in which a place holds a value, a loan or a change
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
           signals.ts             The outcomes of an event that the written code handles
           source.ts              The body read for both host and device code
         operations/           operations of the checked body
+          invoke.ts              The call itself: function, machine operation, native function, device operation
           list.ts                Native collection primitives with already evaluated inputs
           machine.ts             Closed machine operation to native runtime and primitive selection
           word.ts                Atomic instruction and runtime selection
@@ -74,6 +77,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           choices.ts             What is proved about a choice, and the tests of its labels
           iteration.ts           Native phases of a traversal, including the close edge
           leaving.ts             Loop tests, returns, throws, jumps and the close of a sequence body
+          protected.ts           The questions about a protected statement and the arrival of its error
+          single.ts              Statements that contain no other statement
           statement.ts           The single recursive dispatcher for selected statements
           stores.ts              The replacement cut and the single installation into a prepared place
           updates.ts             Destructuring, pattern checks, stores, updates and splits as statements
@@ -100,6 +105,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union
           array.ts               Native fixed storage
+          captures.ts            The environment of a function value from its captures
           choice.ts             typed scalar alternatives and conversion
           constant.ts           constants in place and of a module
           fields.ts               construction and use of typed alternatives
@@ -366,17 +372,17 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
-| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
-| `src/emit/cleanup` | `entries.ts`, `ends.ts`, `ordered.ts`, `general.ts` |
-| `src/emit/expressions` | `expression.ts`, `places.ts`, `calls.ts`, `construction.ts`, `growth.ts`, `joins.ts` |
-| `src/emit/statements` | `arrows.ts`, `choices.ts`, `exits.ts`, `iteration.ts`, `leaving.ts`, `statement.ts`, `stores.ts`, `updates.ts` |
-| `src/emit/suspension` | `close.ts`, `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
-| `src/emit/operations` | `list.ts`, `machine.ts`, `word.ts` |
+| `src/emit/adapters` | `apply.ts`, `checks.ts`, `combine.ts`, `driver.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts`, `worker.ts` |
+| `src/emit/cleanup` | `ends.ts`, `entries.ts`, `ordered.ts`, `route.ts` |
+| `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `places.ts` |
+| `src/emit/statements` | `exits.ts`, `statement.ts` |
+| `src/emit/suspension` | `resume.ts` |
+| `src/emit/frame` | `bindings.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
-| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |

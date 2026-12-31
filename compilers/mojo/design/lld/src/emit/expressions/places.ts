@@ -4,19 +4,16 @@
  */
 
 import { design } from "../../../design.js";
-import { type Location, type Use, CopyValue, Lend, SelectOnly } from "@program/targets/control/events";
-import { type Frame, heldAs, holding } from "../frame/frame.js";
-import { type uint32, type mut, is } from "@platform/core";
-import type { Reading } from "../frame/source.js";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { type ExpressionId, reference, load, member } from "../frame/expression.js";
+import type { Compare, Call } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import { insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
-import { typedInput } from "../values/union.js";
-import type { Compare, Read } from "@core/bodies/expressions";
-import { copiedArm } from "../values/arm.js";
-import { scalar } from "../../layout/union.js";
-import { still } from "../slots/moved.js";
+import type { ClosureId } from "@core/storage/key";
+import type { uint32, mut } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Location, Use } from "@program/targets/control/events";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
 
 /** [lld] Address the evaluated root and path with their original saved selectors. The first Deref of a binding is represented by its exposed local. Later dereferences open the stored pointer at the selected member. Do not fetch contents or activate a later right. */
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -164,5 +161,10 @@ export function presentCompare(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId | null {
+    design();
+}
+
+/** [lld] The arrow behind a callee whose every use is a direct call, by `Frame.arrow`. Null for every other callee. */
+export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
     design();
 }

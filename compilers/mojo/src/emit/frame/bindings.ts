@@ -22,7 +22,7 @@ import { is, move, type borrow, type mut, type uint32, Error } from "@platform/c
 import { Loose } from "../../selection/splits.js";
 import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
-import { BindingRef, type Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
+import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 import type { ClosureId } from "@core/storage/key";
@@ -289,9 +289,9 @@ export function guardFinalizers(
         return;
     }
     let guarded = zeros(rowCount(storage));
-    for (let i: uint32 = 0; i < order.finalizers.count(); i += 1) {
+    for (let i: uint32 = 0; i < rowCount(order.finalizers); i += 1) {
         const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(
-            new StatementRef(body.owner, order.finalizers.at(i)),
+            rowAt(order.finalizers, i),
         ).kind;
         if (!is<Sequence>(suite)) {
             throw new Error("Expected a lexical finalizer sequence");

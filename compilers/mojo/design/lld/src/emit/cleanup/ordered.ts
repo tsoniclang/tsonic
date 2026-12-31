@@ -3,30 +3,19 @@
  * Excludes: Classifying a plan or comparing failure paths.
  */
 
+import { design } from "../../../design.js";
 import type { Sequence } from "@core/bodies/statements";
 import type { StatementRef, ScopeRef } from "@core/bodies/structure";
-import type { Ordered, Entry, OrderedStart } from "@program/targets/control/cleanup";
 import type { uint32, mut } from "@platform/core";
-import type { Installation } from "../statements/stores.js";
-import type { Reading } from "../frame/source.js";
-import { design } from "../../../design.js";
+import type { Ordered } from "@program/targets/control/cleanup";
 import type { Frame } from "../frame/frame.js";
-
-/** [lld] Enter at start.index. OrderedEnd.activeFrom is Enter for all exits from scope entry, Point for every exit after the selected acquisition succeeds, or null for no certified interval. Leave a delegated root to its native finalizers or suspended close. Use the published suffix on each actual exit including acquisition failure. Never infer it from the declaration or a site. Read the condition from the entry sample before any changes, using the live flag only for an unsampled condition. Skip false ends with their before changes. Clear active duties before consuming them. Keep the last escaping failure through all remaining ends and use entry.onFailure. Use orderedEnd for suffixes, activation close and lexical finalizers alike. A failure of an end that passes unchanged to the caller marks Frame.raises, so that a body that gives a task turns it into the failure of that task. */
-export function writeOrdered(
-    reading: Reading,
-    frame: mut<Frame>,
-    entry: Entry,
-    start: OrderedStart,
-    installation: Installation | null,
-): void {
-    design();
-}
+import type { Reading } from "../frame/source.js";
 
 /** [lld] Select an ordered task root only when every duty is a whole guarded frame field, activeFrom is supplied, no flags or guarded changes intervene and no per-exit handler must transform the result. Keep every other entry at its selected point. */
 export function terminalScope(reading: Reading, frame: Frame): ScopeRef | null {
     design();
 }
+
 /** [lld] Emit the common root ends in the supplied order. Test actual occupancy before each take. Use finally for every remaining suffix when an end can raise. Skip this scope in inline entries only while the driver owns it. */
 export function writeTerminal(reading: Reading, frame: mut<Frame>, scope: ScopeRef): void {
     design();

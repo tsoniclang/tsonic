@@ -1,35 +1,25 @@
-import type { Input } from "@core/storage/signature";
-import { heldAs, holding, type Frame } from "../frame/frame.js";
-import { runtimeNewobject, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
-import type { mut, uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { type Expression, receiver } from "../../tree/expression.js";
-import { runtimeCall, applied } from "../adapters/apply.js";
-import {
-    typeValue,
-    invoke0,
-    invoke,
-    named,
-    take,
-    type ExpressionId,
-    member,
-    method0,
-    method1,
-    reference,
-} from "../frame/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
+import type { Input } from "@core/storage/signature";
+import type { mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { applied } from "../adapters/apply.js";
+import { member, method0, method1, reference } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { endField, ending, Endings } from "../releases/ending.js";
+import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
+import { runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
+import { receiver } from "../../tree/expression.js";
 import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, type Statement } from "../../tree/statement.js";
+import { Evaluate, If } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
-import { endField, ending, Endings } from "../releases/ending.js";
-import type { Link } from "../frame/link.js";
-import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
 
 export const objectName = "object";
 
@@ -41,6 +31,7 @@ export function captureName(position: uint32): string {
 export function captureSlot(link: Link, id: ClosureId, position: uint32): Input {
     return rowAt(link.layout.selected.environment(id), position);
 }
+
 export function captureCount(link: Link, id: ClosureId): uint32 {
     return rowCount(link.layout.selected.environment(id));
 }
@@ -178,36 +169,6 @@ export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<
     const form = environmentPointer(link, id);
     extra.append(link.tree.parameters.add(new Parameter(conventionRead, given, form)));
     return reference(link.tree, given);
-}
-
-export function makeEnvironment(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
-    let fields = new IdList<Expression>();
-    for (let i: uint32 = 0; i < values.count(); i += 1) {
-        const row = captureSlot(frame.link, id, i);
-        const fieldType = row.type;
-        const mode = row.content;
-        const held = heldAs(frame.link, fieldType, mode);
-        let value = holding(frame.link, values.at(i), held);
-        if (mode.owned() && frame.link.layout.environments.kept(id, i)) {
-            const form = contentType(frame.link, fieldType, mode);
-            const kept = storeType(frame.link, form, true);
-            const make = typeValue(frame.link.tree, kept);
-            const empty = invoke0(frame.link.tree, make);
-            const home = frame.temporary(empty, false);
-            const fill = method1(frame.link.tree, home, "fill", value);
-            frame.statement(new Evaluate(fill, true));
-            value = take(frame.link.tree, home);
-        }
-        fields.append(named(frame.link.tree, captureName(i), value));
-    }
-    const form = environmentType(frame.link, id);
-    const make = typeValue(frame.link.tree, form);
-    return invoke(frame.link.tree, make, fields);
-}
-
-export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<Expression>): ExpressionId {
-    const environment = makeEnvironment(frame, id, values);
-    return runtimeCall(frame.link, runtimeNewobject, environment);
 }
 
 // The end of the captures of an arrow that is only called. Null where Mojo ends them by itself.

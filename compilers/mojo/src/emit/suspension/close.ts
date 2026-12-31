@@ -14,7 +14,8 @@ import {
     type Resumption,
 } from "@program/targets/control/events";
 import { Action, StepRef, OrderedStart, NoWork, EndValue } from "@program/targets/control/cleanup";
-import { passThrough, follow } from "../statements/exits.js";
+import { passThrough } from "../cleanup/route.js";
+import { follow } from "../cleanup/entries.js";
 import type { Reading } from "../frame/source.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 

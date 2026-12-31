@@ -1,25 +1,10 @@
-import { returnScalar, follow, complete, openLoop, finishLoop, crossesHandler, finishExits } from "./exits.js";
-import { sameNode, samePoint, type StatementRef, type BindingRef } from "@core/bodies/structure";
-import { decide, handled, disposition } from "../frame/signals.js";
-import { signalLeft, signalCompleted, Ordinary, Task, ConstructorBody } from "@program/targets/control/bodies";
-import {
-    holdsResult,
-    reserveWaiting,
-    restoreSelected,
-    restore,
-    finishWaiting,
-    nativeSelector,
-    alwaysLeaves,
-    waitsFor,
-} from "../values/guard.js";
-import { kindVoid, kindNever } from "@types/domains/domains";
-import { take, reference, integer, binary, truth, negated, type ExpressionId } from "../frame/expression.js";
+import { Evaluate } from "@core/bodies/statements";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Read } from "@core/bodies/expressions";
 import {
     Producer,
-    type Handler as CatchSuite,
-    type StatementKind,
     Sequence,
-    Evaluate,
     Declare,
     Destructure,
     PatternCheck,
@@ -36,75 +21,39 @@ import {
     BreakLoop,
     ContinueLoop,
     CloseBody,
-    Offer,
+    Elements,
 } from "@core/bodies/statements";
-import {
-    type Context,
-    Impossible,
-    Outcomes,
-    ReturnResult,
-    type Outcome,
-    Path,
-    Normal,
-    ContinueHere,
-    type ItemDelivery,
-    type Suspension,
-    type Use,
-    type Event,
-} from "@program/targets/control/events";
-import { readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
-import {
-    Inferred,
-    Assign,
-    Evaluate as Discard,
-    If,
-    While,
-    Variable,
-    Handler,
-    Protect,
-    type Statement,
-    jumpBreak,
-    Match,
-    MatchCase,
-} from "../../tree/statement.js";
-import { ActiveRow, FinalRoute, type Frame, CatchBoundary, ReturnSlot } from "../frame/frame.js";
-import {
-    advanceStep,
-    branch,
-    childBlock,
-    returning,
-    atEntry,
-    freshPrefix,
-    finishStep,
-    offer,
-    resumed,
-} from "../suspension/resume.js";
-import { typedInput } from "../values/union.js";
-import { Binding } from "../../tree/binding.js";
-import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
-import { enterCleanup, enterScope } from "../cleanup/entries.js";
-import { Literal, Read } from "@core/bodies/expressions";
-import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
-import { Error, type borrow, is, type uint32, type mut, move } from "@platform/core";
-import { outcomesAt, eventAt } from "../frame/events.js";
-import { operatorOr, operatorEqual } from "../../tree/operator.js";
+import type { Handler as CatchSuite, StatementKind, Protocol } from "@core/bodies/statements";
+import { sameNode, samePoint } from "@core/bodies/structure";
+import type { StatementRef } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import { type List, rowAt, rowCount, appendRow, popRow } from "@platform/list";
+import { Error, is, move } from "@platform/core";
+import type { borrow, uint32, mut } from "@platform/core";
+import { rowAt, rowCount, appendRow, popRow } from "@platform/list";
+import type { List } from "@platform/list";
+import { signalLeft, signalCompleted, Task, ConstructorBody } from "@program/targets/control/bodies";
+import { Impossible, Outcomes, ReturnResult, Path, Normal, ContinueHere } from "@program/targets/control/events";
+import type { Outcome, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import { kindList } from "@types/domains/domains";
+import { follow, complete, enterCleanup, enterScope } from "../cleanup/entries.js";
+import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
+import { returnScalar, openLoop, finishStep } from "../cleanup/route.js";
+import { writeExpression, required } from "../expressions/expression.js";
+import { pauses } from "../expressions/joins.js";
+import { deliveredType, reserveHome } from "../expressions/places.js";
+import { guardTest } from "../frame/bindings.js";
+import { signals } from "../frame/ends.js";
+import { outcomesAt, eventAt } from "../frame/events.js";
+import { reference, integer, binary, truth, negated } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import { ActiveRow, FinalRoute, CatchBoundary, ReturnSlot } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
+import { decide, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { needsFrame } from "../../selection/frames.js";
-import { Block } from "../../tree/block.js";
-import { request } from "./iteration.js";
-import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
+import { movedOut } from "../slots/moved.js";
+import { splitRecords } from "../slots/split.js";
 import {
-    testLoop,
-    returnSlot,
-    writeReturnValue,
-    writeThrowValue,
-    writeBreakLoop,
-    writeContinueLoop,
-    writeCloseBody,
-} from "./leaving.js";
-import {
+    writeKeys,
     constantChoice,
     discard,
     LabelSubject,
@@ -115,17 +64,51 @@ import {
     nativeMatch,
     storedArms,
 } from "./choices.js";
-import { IdList } from "@base/identity/list";
-import { movedOut, still } from "../slots/moved.js";
-import { splitRecords } from "../slots/split.js";
-import { declareArrow } from "./arrows.js";
-import { guardTest } from "../frame/bindings.js";
-import type { Order } from "../../selection/order.js";
-import { intrinsicInt } from "../../tree/intrinsic.js";
+import { finishLoop, finishExits } from "./exits.js";
+import { nextItem, exhaust, close, eachItem, producedItem } from "./iteration.js";
+import {
+    testLoop,
+    returnSlot,
+    writeReturnValue,
+    writeThrowValue,
+    writeBreakLoop,
+    writeContinueLoop,
+    writeCloseBody,
+} from "./leaving.js";
+import { answers, continued, catchBoundary, oneWay, receiveError, comes } from "./protected.js";
+import { writeDeclare, writeEvaluate, writeOffer } from "./single.js";
+import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
+import { advanceStep, branch, childBlock, returning, atEntry, freshPrefix, resumed } from "../suspension/resume.js";
 import { constantOperand } from "../values/constant.js";
-import { signals } from "../frame/ends.js";
-import type { Id } from "@base/identity/id";
-import { pauses } from "../expressions/joins.js";
+import {
+    holdsResult,
+    reserveWaiting,
+    restoreSelected,
+    restore,
+    finishWaiting,
+    nativeSelector,
+    alwaysLeaves,
+    waitsFor,
+} from "../values/guard.js";
+import { needsFrame } from "../../selection/frames.js";
+import { Binding } from "../../tree/binding.js";
+import { Block } from "../../tree/block.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
+import { operatorOr, operatorEqual } from "../../tree/operator.js";
+import {
+    Inferred,
+    Assign,
+    If,
+    While,
+    Variable,
+    Handler,
+    Protect,
+    jumpBreak,
+    Match,
+    MatchCase,
+    For,
+} from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     if (!reading.body.statement(id).reachable) {
@@ -134,6 +117,7 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     splitRecords(reading, frame, id);
     writeStatementForm(reading, frame, id);
 }
+
 function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (is<Sequence>(node)) {
@@ -255,71 +239,6 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     if (root && answers(reading) && frame.passes()) {
         frame.unreached();
     }
-}
-
-// Whether the native function has a result, so that Mojo asks for a return on every way.
-function answers(reading: Reading): boolean {
-    const form = reading.body.form;
-    if (needsFrame(reading.body) || is<Task>(form)) {
-        return true;
-    }
-    return is<Ordinary>(form) && !reading.program.types.kind(reading.body.signature.result.type).same(kindVoid);
-}
-
-function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
-    const value = writeUse(reading, frame, node.value);
-    const saved = node.value.save;
-    // A literal has no effect, so it is no statement.
-    const literal = is<Literal>(reading.body.expression(node.value.expression).kind);
-    if (value !== null && !literal && (saved === null || rowAt(frame.storage, saved.position).type === null)) {
-        frame.statement(new Discard(value, false));
-    }
-    complete(reading, frame, node.value.handoff);
-    const type = reading.body.expression(node.value.expression).type;
-    if (reading.program.types.kind(type).same(kindNever) && frame.passes()) {
-        // The Mojo type of a native function or of an awaited result does not say that it never returns.
-        frame.unreached();
-    }
-}
-
-function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
-    const initial: borrow<Use | null> = node.initial;
-    if (initial === null) {
-        const home = rowAt(frame.storage, node.binding.position);
-        const type = home.type;
-        if (type !== null && home.field === null) {
-            if (frame.body.canSuspend || home.guarded) {
-                reserveHome(frame, node.binding);
-            } else {
-                const name = frame.name(node.binding);
-                frame.statement(new Variable(name, type, null));
-            }
-        }
-    } else {
-        const arrow = frame.arrow(node.binding);
-        if (arrow !== null) {
-            declareArrow(reading, frame, node, initial, arrow);
-            if (!samePoint(initial.handoff, node.complete)) {
-                complete(reading, frame, initial.handoff);
-            }
-            complete(reading, frame, node.complete);
-            return;
-        }
-        const value = writeUse(reading, frame, initial);
-        if (value === null) {
-            return;
-        }
-        const input = deliveredType(reading, initial);
-        const target = reading.body.binding(node.binding);
-        const loan = !target.mode.owned() && !target.mode.mutable();
-        const operand = loan ? readInput(reading, frame, initial, value) : value;
-        const given = typedInput(frame, input, target.type, target.mode.owned(), operand);
-        settle(reading, frame, node.binding, given);
-        if (!samePoint(initial.handoff, node.complete)) {
-            complete(reading, frame, initial.handoff);
-        }
-    }
-    complete(reading, frame, node.complete);
 }
 
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
@@ -470,11 +389,6 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, su
     if (decision !== null) {
         complete(reading, frame, decision);
     }
-}
-
-function continued(frame: Frame, loop: StatementRef): boolean {
-    const order: borrow<Order | null> = frame.order;
-    return order === null || order.continued(loop);
 }
 
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
@@ -697,59 +611,6 @@ function writeTry(reading: Reading, frame: mut<Frame>, id: StatementRef, node: P
     }
 }
 
-// The loop around a `try` whose exits still have failing releases of outer scopes to run.
-// Whether every way out of the body that comes to the finalizer goes on behind it.
-function oneWay(reading: Reading, finalizer: StatementRef, slot: ReturnSlot | null): boolean {
-    const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(finalizer).kind;
-    if (!is<Sequence>(suite)) {
-        return false;
-    }
-    const enter = eventAt(reading.body, suite.enter);
-    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
-    if (!is<Outcomes>(rows) && rowCount(rows) !== 1) {
-        return false;
-    }
-    const context: borrow<Context> = enter.at(0).context;
-    if (rowCount(context.waiting) === 0) {
-        return false;
-    }
-    const reason = rowAt(context.waiting, 0).pending.reason;
-    return is<Normal>(reason) || (slot !== null && slot.value !== null && is<ReturnResult>(reason));
-}
-
-function catchBoundary(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: StatementRef,
-    body: StatementRef,
-    handler: StatementRef,
-): CatchBoundary | null {
-    const inside: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(body).kind;
-    const after: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(handler).kind;
-    if (!is<Sequence>(inside) || !is<Sequence>(after)) {
-        return null;
-    }
-    const inner = inside.scope.position;
-    if (!crossesHandler(reading, inner, after.scope.position)) {
-        return null;
-    }
-    const zero = integer(frame.link.tree, 0);
-    const selector = frame.temporary(zero, false);
-    return new CatchBoundary(id, inner, selector);
-}
-
-function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
-    const value = required(reading, frame, node.value);
-    const target = reading.program.types.argument(reading.body.signature.result.type, 0);
-    const start = frame.written();
-    const given = typedInput(frame, deliveredType(reading, node.value), target, true, value);
-    complete(reading, frame, node.transfer);
-    const named = frame.answered(start, given);
-    const moves = !named.same(given) && !still(reading.program, target);
-    const item = moves ? take(frame.link.tree, named) : named;
-    offer(reading, frame, node.waiting, item);
-}
-
 function inside(reading: Reading, frame: mut<Frame>, id: StatementRef): Block {
     frame.begin();
     writeStatement(reading, frame, id);
@@ -879,30 +740,6 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     return frame.end();
 }
 
-function receiveError(reading: Reading, frame: mut<Frame>, error: BindingRef | null, name: Id<Binding> | null): void {
-    if (error !== null && name !== null) {
-        const caught = reference(frame.link.tree, name);
-        const failure = take(frame.link.tree, caught);
-        settle(reading, frame, error, failure);
-    }
-}
-
-// Whether the way with which the finalizer is entered comes to its end.
-function comes(exit: Event, entered: Outcomes): boolean {
-    const rows: borrow<Outcomes | List<Outcomes>> = exit.outcomes;
-    if (is<Outcomes>(rows) || rowCount(entered.context.waiting) === 0) {
-        return true;
-    }
-    const entry = rowAt(entered.context.waiting, 0).entry;
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        const row = rowAt(rows, i);
-        if (rowCount(row.context.waiting) !== 0 && rowAt(row.context.waiting, 0).entry === entry) {
-            return true;
-        }
-    }
-    return false;
-}
-
 function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route: FinalRoute): Block {
     const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Sequence>(sequence)) {
@@ -1023,4 +860,82 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     ) {
         frame.unreached();
     }
+}
+
+export function request(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Producer>(protocol)) {
+        return producer(reading, frame, loop, source);
+    }
+    const sourceType = reading.body.expression(loop.source.expression).type;
+    const itemType = reading.body.binding(loop.item).type;
+    const iterable =
+        !reading.program.types.kind(sourceType).same(kindList) ||
+        reading.program.implicit(itemType) ||
+        frame.link.layout.bits.has(itemType);
+    const nativeFor =
+        iterable &&
+        is<Elements>(protocol) &&
+        loop.deliver.sourceUnchanged &&
+        loop.waiting === null &&
+        protocol.index === null;
+    const protectedLoop = loop.close !== null;
+    if (protectedLoop) {
+        frame.begin();
+    }
+    if (nativeFor) {
+        each(reading, frame, loop, source);
+        exhaust(reading, frame, loop);
+    } else {
+        const held = nextItem(reading, frame, loop, source);
+        if (held && rowAt(frame.storage, loop.item.position).field !== null) {
+            freshPrefix(frame);
+        }
+        writeStatement(reading, frame, loop.body);
+        complete(reading, frame, loop.onContinue);
+        const body = frame.end();
+        frame.statement(new While(null, body));
+    }
+    if (protectedLoop) {
+        const code = frame.end();
+        frame.begin();
+        close(reading, frame, loop);
+        const cleanup = frame.end();
+        frame.statement(new Protect(code, null, cleanup));
+    }
+}
+
+// The items of a list that nothing changes, in the loop of Mojo.
+function each(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    const home = rowAt(frame.storage, loop.item.position);
+    const direct = home.field === null && !home.guarded;
+    const name = eachItem(reading, frame, loop, direct);
+    writeStatement(reading, frame, loop.body);
+    complete(reading, frame, loop.onContinue);
+    const body = frame.end();
+    const binder = direct && frame.aliasesUsed.at(loop.item.position) === 0 ? null : name;
+    frame.statement(new For(binder, source, body));
+}
+
+function producer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    producedItem(reading, frame, loop, source);
+    writeStatement(reading, frame, loop.body);
+    complete(reading, frame, loop.onContinue);
+    const body = frame.end();
+    frame.statement(new While(null, body));
 }

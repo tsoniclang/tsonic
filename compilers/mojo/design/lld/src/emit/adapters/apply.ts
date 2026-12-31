@@ -1,13 +1,14 @@
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type owned, type uint32 } from "@platform/core";
+import type { mut, owned, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { type RuntimeName } from "../../runtime/catalog.js";
-import { type Expression } from "../../tree/expression.js";
-import type { Type } from "../../tree/type.js";
-import { type ExpressionId } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
+import type { Expression } from "../../tree/expression.js";
+import type { Statement } from "../../tree/statement.js";
+import type { Type } from "../../tree/type.js";
 
 export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, input: ExpressionId): ExpressionId {
     design();
@@ -68,5 +69,9 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 
 /** [lld] An object made from all its fields, given as `fieldInput`s. If the class has written constructors, the first input names the constructor that takes every field. */
 export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
+    design();
+}
+
+export function caught(link: mut<Link>, body: IdList<Statement>, place: ExpressionId): Statement {
     design();
 }

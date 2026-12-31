@@ -4,20 +4,9 @@
  */
 
 import { design } from "../../../design.js";
-import type { Join } from "./joins.js";
-import { type ExpressionRef, samePoint, type Point } from "@core/bodies/structure";
-import { type ExpressionId, integer, list, take, binary, member, load } from "../frame/expression.js";
-import { type uint32, type mut, is, move } from "@platform/core";
-import type { List } from "@platform/list";
-import { type Use, MoveValue, SelectOnly, Lend, type Suspension } from "@program/targets/control/events";
-import { type Frame, exposed, holding } from "../frame/frame.js";
-import type { Reading } from "../frame/source.js";
+import { IdList } from "@base/identity/list";
 import {
     FunctionValue,
-    type ThroughLoan,
-    SharedField,
-    Literal,
-    Read,
     Projection,
     TypeTest,
     Cast,
@@ -29,35 +18,22 @@ import {
     ShortCircuit,
     Coalesce,
     Construct,
-    Fill,
     Interpolate,
     Call,
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
-import { takeOwner, readInput, observe, save } from "./places.js";
-import { complete } from "../statements/exits.js";
-import { decide } from "../frame/signals.js";
-import { tagged, absence, scalar } from "../../layout/union.js";
-import { constantLoan, kept, inMemory } from "../values/constant.js";
-import { armPlace, sharedPlace } from "../values/unions.js";
-import type { TypeId } from "@types/rows/type-rows";
-import { test } from "../values/union.js";
-import { typedAs, single, convert, relation, operands } from "../values/number.js";
-import { deviceLoan, deviceRead } from "../adapters/checks.js";
-import { callInput, prepareCall, handoff, invoke, formalInput } from "./calls.js";
-import { Forward, type Invocation } from "@program/targets/control/bodies";
-import { identity } from "../../layout/class.js";
-import type { Block } from "../../tree/block.js";
-import { absent } from "../../tree/literal.js";
-import { If, Evaluate } from "../../tree/statement.js";
-import { retained } from "../adapters/roots.js";
-import { armOut } from "../values/arm.js";
-import { filled } from "../values/array.js";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Use, Suspension } from "@program/targets/control/events";
+import type { Join } from "./joins.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
 import { join } from "../values/text.js";
-import { view } from "../values/view.js";
+import type { Block } from "../../tree/block.js";
+import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. Save a successful call result before its invoke cleanup can name the saved binding. Preserve the point order of invocation, observation and handoff. A wait with a driver-owned home completes invocation directly. For a copied observation lent through a saved read, install the selected wholeBacking owner first. Borrow only that saved place. An owned operand with a read destination must likewise supply addressable storage. A selected save can be a wider owner than the operand. Convert to its actual declared union at the saving site, before a loan is taken. Use a named whole backing for a copied or moved value passed as a loan even with no separate saved operand. Preserve its lifetime through the last access. */
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
@@ -84,17 +60,6 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. The first key gives the result its name, and a later one assigns to it. */
-export function writeKeys(
-    reading: Reading,
-    frame: mut<Frame>,
-    keys: List<Use>,
-    at: uint32,
-    found: ExpressionId | null,
-): ExpressionId {
-    design();
-}
-
 /** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. A discarded call result can have one point for both Call.invoke and Use.observe (135). Bind its result before the completion. Compare the supplied points with samePoint and complete that shared point once at observation. Distinct invocation and observation points remain ordered. For list.pop() the removed owner must end once before the next statement. */
 function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
     design();
@@ -107,22 +72,6 @@ function writeExpressionForm(
     id: ExpressionRef,
     use: Use | null,
 ): ExpressionId | null {
-    design();
-}
-
-/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. Give each untyped numeric literal its selected width with typedAs before native inference, overload selection or optional injection. Leave already constructed native values intact. An operand taken as a place must use constantLoan before any copy. This keeps an aggregate in its selected static or kept home and gives a text literal a String home. Plain register constants remain immediate. Use a constant place also when its observation saves directly into a read binding. Use Use.literalLoanEscapes for native confinement. A literal retained in a frame requires stable storage. */
-function writeLiteral(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Literal,
-    use: Use | null,
-): ExpressionId | null {
-    design();
-}
-
-/** [lld] Name the selected binding or module constant. The incoming use supplies the access and time of the read. A module constant uses the same storage decision as its declaration. Call kept with the declared maker for a retained value and inMemory with the named static aggregate. Materialize a module text used as a loan in the routine prefix. */
-function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use: Use | null): ExpressionId | null {
     design();
 }
 
@@ -210,11 +159,6 @@ function writeCoalesce(
     design();
 }
 
-/** [lld] Use the closed array extent and zero of its element type. There are no operands, including for nested arrays. */
-function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
-    design();
-}
-
 /** [lld] The first part is the content that grows, so it is not copied. Where the place holds a union, the content is one arm of it. Complete the phases of the part. */
 export function growFrom(reading: Reading, frame: mut<Frame>, id: ExpressionRef, first: Use): void {
     design();
@@ -268,5 +212,19 @@ function writeWait(
 
 /** [lld] Store the chosen value, complete its supplied handoff and then commit the matching optional installation. A stopped arm performs none of these. */
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
+    design();
+}
+
+/** [lld] Write the value of a list, an array or a record. A part that never has a value stops the construction after its effects and its failed edge, without an installation and without sealing the receiver. A nonempty fixed array whose receiver never has a partially live prefix is one native literal of its evaluated elements, with no default value of the element. A receiver that can have such a prefix stays addressable during the construction. Each part is installed at its selected position and phase, and its duty is published only when the field has been acquired. A saved element of a union is packaged once, from its delivered type. A list that may extend the place of its store takes the forms of growth.ts.
+ *
+ * A single spread uses the native extending operation: List.extend for the view of a whole list, appendcopied for other read views, appendarray or appendlist for consumed owners. Event.giveTo alone never grants a move.
+ *
+ * A field group binds its spread value before its initializers are visited in order. An owned source is taken apart by `ownedParts` and `leaveParts`. An installed part is read from its saved binding, never taken twice from the original object. */
+export function writeConstruct(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    node: Construct<Use>,
+): ExpressionId | null {
     design();
 }

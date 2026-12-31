@@ -19,7 +19,7 @@ Use the checked program and writer interface for rights, actions and storage per
 | `emit/statements/statement` | declare at the selected scope and place the source handler | moving an observation to another child |
 | `layout/step` | native step numbers ([section 9](#9-deep-structures)) | |
 | `emit/cleanup/entries` | project once after storage, enter the supplied route | computing a route |
-| `emit/cleanup/ordered`, `emit/cleanup/general` | emit a suffix or explicit shared joins | classifying the plan |
+| `emit/cleanup/ordered`, `emit/cleanup/entries` | emit a suffix or explicit shared joins | classifying the plan |
 | `emit/cleanup/ends`, `emit/releases/ending` | explicit consumption and native release declarations | end order |
 | `emit/types/struct`, `emit/types/dispatch` and `emit/releases/step` | release methods for records and classes, dispatch values and numbered steps | |
 | `emit/frame/events` | exact event and context | computing effects |

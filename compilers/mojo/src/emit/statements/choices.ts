@@ -1,25 +1,35 @@
-import type { Point } from "@core/bodies/structure";
 import type { Arm, Choose } from "@core/bodies/statements";
-import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import type { Point } from "@core/bodies/structure";
+import { AbsentConstant, ScalarConstant, TextConstant } from "@core/storage/constant";
+import type { ConstantId } from "@core/storage/constant";
+import { is, Error } from "@platform/core";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { List } from "@platform/list";
+import { Impossible } from "@program/targets/control/events";
+import type { Outcome, Use } from "@program/targets/control/events";
+import { kindString, floating } from "@types/domains/domains";
+import { widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
+import { complete } from "../cleanup/entries.js";
+import { required } from "../expressions/expression.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { binary, load, integer, member, shown, negated, truth } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { decide } from "../frame/signals.js";
+import type { Reading } from "../frame/source.js";
+import { resumed } from "../suspension/resume.js";
+import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
+import { constantOperand } from "../values/constant.js";
+import { fieldChoice } from "../values/fields.js";
+import { test } from "../values/union.js";
+import { UnionBase, armPlace } from "../values/unions.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm, armTag } from "../../layout/union.js";
-import { Impossible, type Outcome, type Use } from "@program/targets/control/events";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32, Error } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
 import { absent, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
-import { Evaluate } from "../../tree/statement.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId, load, integer, member, shown } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
-import type { Reading } from "../frame/source.js";
-import { constantOperand } from "../values/constant.js";
-import { UnionBase, armPlace } from "../values/unions.js";
-import { fieldChoice } from "../values/fields.js";
-import { kindString, floating } from "@types/domains/domains";
-import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
-import { widthOf } from "@types/domains/numbers";
+import { Evaluate, Assign, If } from "../../tree/statement.js";
 
 export function constantChoice(node: Choose<Use>): boolean {
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
@@ -177,4 +187,41 @@ export function discard(frame: mut<Frame>, test: ExpressionId): void {
     if (!is<TruthLiteral>(frame.link.tree.expressions.at(test))) {
         frame.statement(new Evaluate(test, false));
     }
+}
+
+export function writeKeys(
+    reading: Reading,
+    frame: mut<Frame>,
+    keys: List<Use>,
+    at: uint32,
+    found: ExpressionId | null,
+): ExpressionId {
+    if (at >= rowCount(keys) || !reading.body.expression(rowAt(keys, at).expression).reachable) {
+        return found ?? truth(frame.link.tree, false);
+    }
+    const key = rowAt(keys, at);
+    const hit = required(reading, frame, key);
+    let name = hit;
+    if (found === null) {
+        name = frame.body.canSuspend ? frame.choice(hit) : frame.temporary(hit, false);
+    } else {
+        frame.statement(new Assign(found, hit));
+        name = found;
+    }
+    decide(reading, frame, key.decision);
+    if (at + 1 < rowCount(keys)) {
+        const miss = negated(frame.link.tree, name);
+        const start = frame.mark();
+        frame.begin();
+        writeKeys(reading, frame, keys, at + 1, name);
+        const rest = frame.end();
+        if (rest.count !== 0) {
+            const end = frame.mark();
+            resumed(frame, start, end, new If(miss, rest, null));
+        }
+    }
+    if (key.decision !== null) {
+        complete(reading, frame, key.decision);
+    }
+    return name;
 }

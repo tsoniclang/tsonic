@@ -1,60 +1,40 @@
-import { appendRow, editRow, popRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
-import type { Cleanup } from "@program/targets/control/cleanup";
-import type { Emission, SelectedBody } from "@program/targets/control/bodies";
-import { samePoint, type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
-import { intrinsicRebind } from "../../tree/intrinsic.js";
-import {
-    typeValue,
-    load,
-    integer,
-    binary,
-    truth,
-    type ExpressionId,
-    member,
-    reference,
-    invoke0,
-    temporaryName,
-    shown,
-} from "./expression.js";
-import { wildcard, valueType } from "../types/typing.js";
-import { type Expression, Invoke, receiver, Reference, Take } from "../../tree/expression.js";
-import { eventAt } from "./events.js";
-import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
-import {
-    Error,
-    type ImplicitlyCopyable,
-    is,
-    move,
-    type mut,
-    type uint32,
-    type borrow,
-    type owned,
-} from "@platform/core";
-import { Assign, If, type Statement, Stop, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { PackedValue } from "../values/packed.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { samePoint, StatementRef, BindingRef } from "@core/bodies/structure";
+import type { ScopeRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { loanForm } from "../../layout/loan.js";
-import { runtimeLend, runtimeLendmut, runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
-import type { Block } from "../../tree/block.js";
-import type { Type } from "../../tree/type.js";
-import { runtimeCall } from "../adapters/apply.js";
-import type { Link } from "./link.js";
-import type { Order } from "../../selection/order.js";
-import type { Loose, Splits } from "../../selection/splits.js";
-import type { Growing } from "../expressions/growth.js";
-import { concat, decimal } from "../../platform/format.js";
+import type { ClosureId } from "@core/storage/key";
+import { Error, is, move } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32, borrow, owned } from "@platform/core";
+import { appendRow, editRow, popRow, createList, rowAt, rowCount } from "@platform/list";
+import type { List } from "@platform/list";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
 import type { Home } from "./bindings.js";
 import { passed } from "./ends.js";
-import type { ClosureId } from "@core/storage/key";
-import { caught } from "../adapters/foreign.js";
+import { eventAt } from "./events.js";
+import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
+import type { ExpressionId } from "./expression.js";
+import { heldAs, exposed, fieldName, concreteField } from "./held.js";
+import type { Link } from "./link.js";
+import { valueType } from "../types/typing.js";
+import type { PackedValue } from "../values/packed.js";
+import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
+import type { Order } from "../../selection/order.js";
+import type { Loose, Splits } from "../../selection/splits.js";
+import { Binding } from "../../tree/binding.js";
+import type { Block } from "../../tree/block.js";
+import { receiver, Reference, Take } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
+import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
+import { Assign, If, Stop, Variable, Inferred } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
+import type { Type } from "../../tree/type.js";
+import { caught } from "../adapters/apply.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
@@ -506,60 +486,6 @@ export class Frame {
     }
 }
 
-export function fieldName(position: uint32): string {
-    return concat("local_", decimal(position));
-}
-
-class Held implements ImplicitlyCopyable {
-    readonly label: string;
-
-    constructor(label: string) {
-        this.label = label;
-    }
-    same(other: Held): boolean {
-        return this.label === other.label;
-    }
-}
-
-export type { Held };
-
-// The value itself, or a loan that says everything.
-export const heldValue = new Held("value");
-// A pointer for reading, or for change.
-export const heldRead = new Held("read");
-export const heldChange = new Held("change");
-
-// How a slot or a field holds something of this type.
-export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
-    if (
-        content.owned() ||
-        (link.inDevice() && link.gpu.registerRead(type, content)) ||
-        loanForm(link.program, type, content.mutable()).whole
-    ) {
-        return heldValue;
-    }
-    return content.mutable() ? heldChange : heldRead;
-}
-
-export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
-    if (held.same(heldValue)) {
-        return value;
-    }
-    const change = held.same(heldChange);
-    const row = link.tree.form(value).place.projection;
-    if (row !== null && row.change !== null && row.change === change) {
-        return row.pointer;
-    }
-    return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
-}
-
-export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
-    if (held.same(heldValue)) {
-        return value;
-    }
-    return load(link.tree, value, held.same(heldChange));
-}
-
 export class Snapshot implements ImplicitlyCopyable {
     readonly key: Guard;
     readonly value: ExpressionId;
@@ -612,6 +538,7 @@ export class DeferredExit implements ImplicitlyCopyable {
         this.context = context;
     }
 }
+
 // A native `try` with a handler. Scopes before `inner` stand outside of it.
 export class CatchBoundary {
     readonly loop: StatementRef;
@@ -625,6 +552,7 @@ export class CatchBoundary {
         this.exits = createList<DeferredExit>();
     }
 }
+
 export class ActiveRow implements ImplicitlyCopyable {
     readonly point: Point;
     readonly index: uint32;
@@ -633,6 +561,7 @@ export class ActiveRow implements ImplicitlyCopyable {
         this.index = index;
     }
 }
+
 export class FinalRoute implements ImplicitlyCopyable {
     readonly target: StatementRef;
     readonly boundary: StatementRef;
@@ -642,19 +571,6 @@ export class FinalRoute implements ImplicitlyCopyable {
         this.boundary = boundary;
         this.selector = selector;
     }
-}
-
-export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
-    if (!wildcard(link, type)) {
-        return place;
-    }
-    // The maker instantiates the parameterized field with this exact type.
-    const form = link.typeOf1(intrinsicRebind, type);
-    const callee = typeValue(link.tree, form);
-    let argumentsList = new IdList<Expression>();
-    argumentsList.append(place);
-    const argumentsRun = link.tree.expressions.run(argumentsList);
-    return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
 }
 
 // The base of this frame with the type of its result, also where the frame has origins of its own.
@@ -683,5 +599,14 @@ class LocalDeclaration implements ImplicitlyCopyable {
     constructor(binding: BindingRef, statement: Id<Statement>) {
         this.binding = binding;
         this.statement = statement;
+    }
+}
+
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+    constructor(store: StatementRef, place: ExpressionId) {
+        this.store = store;
+        this.place = place;
     }
 }

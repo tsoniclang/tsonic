@@ -1,4 +1,6 @@
-import { follow, leaving, loopJump, complete, Leave } from "./exits.js";
+import { leaving, Leave } from "./exits.js";
+import { follow, complete } from "../cleanup/entries.js";
+import { loopJump } from "../cleanup/route.js";
 import { type Point, type StatementRef } from "@core/bodies/structure";
 import { decide, handled, disposition } from "../frame/signals.js";
 import { signalLeft, Ordinary } from "@program/targets/control/bodies";
@@ -17,8 +19,9 @@ import { type Outcome, Path, type ItemDelivery, type Suspension, type Use } from
 import { readInput, deliveredType } from "../expressions/places.js";
 import type { Block } from "../../tree/block.js";
 import { Evaluate as Discard, If, Jump, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
-import { ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
-import { finishStep } from "../suspension/resume.js";
+import { ReturnSlot, type Frame } from "../frame/frame.js";
+import { holding, heldAs } from "../frame/held.js";
+import { finishStep } from "../cleanup/route.js";
 import { typedInput } from "../values/union.js";
 import { Binding } from "../../tree/binding.js";
 import { valueType } from "../types/typing.js";

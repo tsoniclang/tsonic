@@ -26,7 +26,7 @@ import {
     reference,
     shown,
 } from "../frame/expression.js";
-import { heldRead, holding } from "../frame/frame.js";
+import { heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { contentType, pointerTo, valueType } from "./typing.js";
 

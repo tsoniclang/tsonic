@@ -9,11 +9,12 @@ import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { Binding } from "../../tree/binding.js";
-import { type CopyForm, StructForm } from "../../tree/item.js";
-import type { Statement } from "../../tree/statement.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { Binding } from "../../tree/binding.js";
+import { StructForm } from "../../tree/item.js";
+import type { CopyForm } from "../../tree/item.js";
+import type { Statement } from "../../tree/statement.js";
 
 export function stepRelease(number: uint32): string {
     design();
@@ -111,3 +112,7 @@ export function hooked(
 export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): StructForm {
     design();
 }
+
+export const closeFrames = "closeframes";
+
+export const closeInline = "closeinline";

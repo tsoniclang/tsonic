@@ -3,34 +3,31 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
-import type { Growing } from "../expressions/growth.js";
-import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
-import type { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
-import type { List } from "@platform/list";
-import type { Cleanup } from "@program/targets/control/cleanup";
-import type { Emission, SelectedBody } from "@program/targets/control/bodies";
-import { type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
-import { type ExpressionId, load, reference } from "./expression.js";
-import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
-import { type ImplicitlyCopyable, type mut, type uint32, type borrow, type owned, is, move } from "@platform/core";
-import { type Statement, Assign, Evaluate, If } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
-import type { PackedValue } from "../values/packed.js";
+import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
+import { StatementRef } from "@core/bodies/structure";
+import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { ClosureId } from "@core/storage/key";
+import type { ImplicitlyCopyable, mut, uint32, borrow, owned } from "@platform/core";
+import type { List } from "@platform/list";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
+import type { Home } from "./bindings.js";
+import type { ExpressionId } from "./expression.js";
+import type { Link } from "./link.js";
+import type { PackedValue } from "../values/packed.js";
+import type { Order } from "../../selection/order.js";
+import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
+import type { Expression } from "../../tree/expression.js";
+import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import type { Link } from "./link.js";
-import type { Loose, Splits } from "../../selection/splits.js";
-import type { Home } from "./bindings.js";
-import type { ClosureId } from "@core/storage/key";
-import { wildcard } from "../types/typing.js";
-import { caught } from "../adapters/foreign.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
@@ -251,46 +248,6 @@ export class Frame {
     }
 }
 
-/** [lld] Spell the positional field of a native aggregate. */
-export function fieldName(position: uint32): string {
-    design();
-}
-
-/** [lld] Native carrier for the selected passing mode. */
-class Held implements ImplicitlyCopyable {
-    readonly label: string;
-    constructor(label: string) {
-        this.label = label;
-    }
-    same(other: Held): boolean {
-        design();
-    }
-}
-
-/** [lld] Direct value or projected register address. */
-export const heldValue = new Held("value");
-
-/** [lld] Immutable native loan. */
-export const heldRead = new Held("read");
-
-/** [lld] Mutable native loan. */
-export const heldChange = new Held("change");
-
-/** [lld] Choose the native carrier from mode, layout and device register form. */
-export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
-    design();
-}
-
-/** [lld] Read PlaceForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. The helper result has the original origin. Reuse an existing matching projection without reborrowing it through a wildcard. */
-export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
-    design();
-}
-
-/** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
-export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
-    design();
-}
-
 /** [lld] A flag read at a single entry. The innermost active entry shadows outer readings of the same guard. */
 export class Snapshot implements ImplicitlyCopyable {
     readonly key: Guard;
@@ -378,11 +335,6 @@ export class FinalRoute implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
-export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
-    design();
-}
-
 /** [lld] The base of this frame with the type of its result, also where the frame has origins of its own. */
 export function concreteBase(frame: mut<Frame>): ExpressionId {
     design();
@@ -406,4 +358,11 @@ class LocalDeclaration implements ImplicitlyCopyable {
     }
 }
 
-export type { Held };
+/** [lld] The store that is being written and its place, or the content of that place that grows. */
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+    constructor(store: StatementRef, place: ExpressionId) {
+        design();
+    }
+}

@@ -28,7 +28,8 @@ import {
     negated,
     shown,
 } from "../frame/expression.js";
-import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
+import { type Frame } from "../frame/frame.js";
+import { heldChange, heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 import { absence, scalar } from "../../layout/union.js";

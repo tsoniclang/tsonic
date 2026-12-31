@@ -1,38 +1,39 @@
-import { wholeParts } from "../slots/split.js";
-import { samePoint, BindingRef } from "@core/bodies/structure";
-import {
-    EndValue,
-    type OrderedEnd,
-    EndRange,
-    EndOffer,
-    ReleaseStorage,
-    type End,
-} from "@program/targets/control/cleanup";
-import type { Releasing } from "../../layout/release.js";
-import { runtimeTakefrom } from "../../runtime/catalog.js";
-import { Assign, If, Evaluate } from "../../tree/statement.js";
-import { member, method0, truth, type ExpressionId, take, negated } from "../frame/expression.js";
-import { movable, still, movedOut } from "../slots/moved.js";
-import type { Installation } from "../statements/stores.js";
-import { receiver, type Expression } from "../../tree/expression.js";
-import { Deref, type Guard, Location, type Change } from "@program/targets/control/events";
-import { runtimeCall } from "../adapters/apply.js";
-import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
-import type { Reading } from "../frame/source.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceKey, ClosureId } from "@core/storage/key";
+import { samePoint, BindingRef } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import { rowAt, rowCount, type List } from "@platform/list";
-import { foreignCall } from "../adapters/foreign.js";
-import { location } from "../expressions/places.js";
-import { ending, hooked } from "../releases/ending.js";
-import { constantOperand } from "../values/constant.js";
-import type { Frame } from "../frame/frame.js";
+import type { InstanceKey, ClosureId } from "@core/storage/key";
+import { move, is, Error } from "@platform/core";
+import type { borrow, uint32, mut } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
-import { endEnvironment, endsPlanned, endsThrowing } from "../types/environment.js";
-import { protectProved, translated } from "../statements/exits.js";
+import { EndValue, EndRange, EndOffer, ReleaseStorage } from "@program/targets/control/cleanup";
+import type { OrderedEnd, End } from "@program/targets/control/cleanup";
+import { Deref, Location } from "@program/targets/control/events";
+import type { Guard, Change } from "@program/targets/control/events";
+import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { foreignCall } from "../adapters/foreign.js";
+import type { Installation } from "./route.js";
+import { location } from "../expressions/places.js";
+import { member, method0, truth, take, negated, reference } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import { concreteBase } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { ending, hooked } from "../releases/ending.js";
+import { movable, still, movedOut } from "../slots/moved.js";
+import { wholeParts } from "../slots/split.js";
+import { endEnvironment, endsPlanned, endsThrowing } from "../types/environment.js";
+import { constantOperand } from "../values/constant.js";
+import type { Releasing } from "../../layout/release.js";
+import { runtimeTakefrom, runtimeFromnative } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import type { Block } from "../../tree/block.js";
+import { receiver } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { Assign, If, Evaluate, Handler, Protect, Raise as Throw, Variable } from "../../tree/statement.js";
+import type { Type } from "../../tree/type.js";
 
 function wholeLocal(value: Location): BindingRef | null {
     const root = value.root;
@@ -74,6 +75,24 @@ export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
         );
     }
     return is<EndValue>(end) && end.hook === null && releasing.throws(end.type);
+}
+
+// The item of a producer that nobody has taken.
+function endOffer(reading: Reading, frame: mut<Frame>, value: BindingRef): void {
+    if (!frame.link.layout.releasing.has(reading.body.binding(value).type)) {
+        return;
+    }
+    // The item stands in the base of the frame until someone takes it.
+    const type = reading.body.binding(value).type;
+    const base = concreteBase(frame);
+    const offered = member(frame.link.tree, base, "value");
+    const waiting = method0(frame.link.tree, offered, "there");
+    frame.begin();
+    const given = method0(frame.link.tree, offered, "take");
+    const action = ending(frame.link, type, given, frame.loop);
+    frame.statement(move(action));
+    const body = frame.end();
+    frame.statement(new If(waiting, body, null));
 }
 
 export function writeEnd(
@@ -119,20 +138,7 @@ export function writeEnd(
         return false;
     }
     if (is<EndOffer>(end)) {
-        if (!frame.link.layout.releasing.has(reading.body.binding(end.value).type)) {
-            return false;
-        }
-        // The item stands in the base of the frame until someone takes it.
-        const type = reading.body.binding(end.value).type;
-        const base = concreteBase(frame);
-        const offered = member(frame.link.tree, base, "value");
-        const waiting = method0(frame.link.tree, offered, "there");
-        frame.begin();
-        const given = method0(frame.link.tree, offered, "take");
-        const action = ending(frame.link, type, given, frame.loop);
-        frame.statement(move(action));
-        const body = frame.end();
-        frame.statement(new If(waiting, body, null));
+        endOffer(reading, frame, end.value);
         return false;
     }
     if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
@@ -235,6 +241,7 @@ export function guard(frame: Frame, flag: Guard): ExpressionId {
     }
     return new Id<Expression>(known);
 }
+
 export function checkedValue(reading: Reading, frame: mut<Frame>, value: Location | ConstantId): ExpressionId {
     if (is<Location>(value)) {
         return location(reading, frame, value);
@@ -270,4 +277,44 @@ export function sampled(frame: Frame, key: Guard): ExpressionId {
         }
     }
     return guard(frame, key);
+}
+
+// The call of a function that raises an error of Mojo. The error leaves it as the Failure of the program.
+export function translated(
+    frame: mut<Frame>,
+    form: Id<Type> | null,
+    call: ExpressionId,
+    place: ExpressionId,
+): ExpressionId | null {
+    let result: ExpressionId | null = null;
+    frame.begin();
+    if (form === null) {
+        frame.statement(new Evaluate(call, true));
+    }
+    let body = frame.end();
+    if (form !== null) {
+        const name = frame.link.tree.bindings.add(new Binding(null));
+        frame.statement(new Variable(name, form, null));
+        const target = reference(frame.link.tree, name);
+        frame.begin();
+        frame.statement(new Assign(target, call));
+        body = frame.end();
+        result = target;
+    }
+    const error = frame.link.tree.bindings.add(new Binding("error"));
+    const given = reference(frame.link.tree, error);
+    const moved = take(frame.link.tree, given);
+    const failure = runtimeCall2(frame.link, runtimeFromnative, moved, place);
+    frame.begin();
+    frame.statement(new Throw(failure));
+    const handling = frame.end();
+    frame.statement(new Protect(body, new Handler(error, handling), null));
+    return result;
+}
+
+export function protectProved(frame: mut<Frame>, code: Block): void {
+    frame.begin();
+    frame.unreached();
+    const handler = frame.end();
+    frame.statement(new Protect(code, new Handler(null, handler), null));
 }

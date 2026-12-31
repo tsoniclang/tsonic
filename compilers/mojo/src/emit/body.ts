@@ -1,7 +1,7 @@
 import { initializeFlags, projectCleanup } from "./cleanup/entries.js";
 import { Task, type Domain } from "@program/targets/control/bodies";
 import { is, type uint32, move, type mut } from "@platform/core";
-import { eagerAnswer } from "./suspension/resume.js";
+import { eagerAnswer } from "./cleanup/route.js";
 import { Handler, Protect, Return } from "../tree/statement.js";
 import { Binding } from "../tree/binding.js";
 import { take, reference, method0 } from "./frame/expression.js";

@@ -4,25 +4,13 @@
  */
 
 import { design } from "../../../design.js";
-import type { ExpressionId } from "../frame/expression.js";
-import type { NativeGroup } from "@program/targets/control/cleanup";
-import { type Event, FinalizeAt, type Pending } from "@program/targets/control/events";
-import { type uint32, type mut, is } from "@platform/core";
 import type { StatementRef, Point } from "@core/bodies/structure";
-import { FinalRoute, type Frame } from "../frame/frame.js";
+import type { uint32, mut } from "@platform/core";
+import type { Event } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import { FinalRoute } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
-import { Sequence } from "@core/bodies/statements";
-
-/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. An explicit transfer already installed its payload. A native failure enters through the handler and fills the same selected storage there. Never resave the occupant into itself. At a matching native route, set the checked FinalizeAt.context and leave the actual transfer to Mojo. Use the selected Sequence.enter context for the waiting home. An explicit failure or a caught native failure can have an incoming binding distinct from Waiting.pending.payload. Transfer the incoming value once across that boundary, including a guarded source. Leave an already installed matching payload in place. */
-export function preserve(
-    reading: Reading,
-    frame: mut<Frame>,
-    arrival: FinalizeAt,
-    pending: Pending,
-    failure: ExpressionId | null,
-): boolean {
-    design();
-}
 
 /** [lld] At normal finalizer completion read the innermost waiting transfer and first resume destination in the shared entry row. An overriding exit never reaches this instruction. */
 export function restore(reading: Reading, frame: mut<Frame>, enter: Point, index: uint32): void {
@@ -64,17 +52,7 @@ export function reserveWaiting(frame: mut<Frame>, event: Event): void {
     design();
 }
 
-/** [lld] Select a shared native group by the original rows' innermost Waiting.entry. Use one-based native tags, with zero reserved for no arrival. */
-export function inGroup(frame: mut<Frame>, event: Event, group: NativeGroup, selector: ExpressionId): ExpressionId {
-    design();
-}
-
 /** [lld] Resume one checked pending transfer after the common synchronous suite. Use the same selector as preserve. Omit empty local continuations. */
 export function restoreSelected(reading: Reading, frame: mut<Frame>, enter: Event, selector: ExpressionId): void {
-    design();
-}
-
-/** [lld] Record each incoming selector before a native transfer through nested finalizers. Use the supplied FinalizeAt.context to read that exact entry's Waiting.resume. Follow only a named enclosing FinalizeAt. A new transfer during cleanup writes its own selectors. */
-function selectNative(reading: Reading, frame: mut<Frame>, arrival: FinalizeAt): void {
     design();
 }

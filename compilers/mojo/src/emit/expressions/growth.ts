@@ -1,25 +1,17 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import {
-    AppendRange,
-    Cast,
-    Coalesce,
-    Conditional,
-    type Construct,
-    type ExpressionKind,
-    type Interpolate,
-    Read,
-} from "@core/bodies/expressions";
-import { type StatementKind, Store } from "@core/bodies/statements";
-import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
+import type { Construct, ExpressionKind, Interpolate } from "@core/bodies/expressions";
+import { Store } from "@core/bodies/statements";
+import type { StatementKind } from "@core/bodies/statements";
+import { BindingRef } from "@core/bodies/structure";
+import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
+import { Error, is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeExchangeplace } from "../../runtime/catalog.js";
-import type { Expression } from "../../tree/expression.js";
-import { Evaluate } from "../../tree/statement.js";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -27,21 +19,17 @@ import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { filled } from "../values/array.js";
+import { runtimeExchangeplace } from "../../runtime/catalog.js";
+import type { Expression } from "../../tree/expression.js";
+import { Evaluate } from "../../tree/statement.js";
 
 export const growsNot: uint32 = 0;
+
 // The value of the store itself. Its calls stand where the store stands.
 export const growsPlace: uint32 = 1;
+
 // The arm takes the old content out of the place, appends to it and gives it to the store.
 export const growsArm: uint32 = 2;
-
-export class Growing implements ImplicitlyCopyable {
-    readonly store: StatementRef;
-    readonly place: ExpressionId;
-    constructor(store: StatementRef, place: ExpressionId) {
-        this.store = store;
-        this.place = place;
-    }
-}
 
 // The way from the value of a store to one of its results. Nothing is evaluated after a result on this way.
 function resultOf(reading: Reading, from: ExpressionRef, wanted: ExpressionRef): uint32 {

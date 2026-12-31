@@ -1,22 +1,42 @@
-import { partHome } from "../slots/split.js";
-import { type Destructure, Store, type Update } from "@core/bodies/statements";
 import { IdList } from "@base/identity/list";
-import { Subscript, type Expression } from "../../tree/expression.js";
-import { viewed } from "../adapters/view.js";
+import { zeros } from "@base/identity/uint32-vector";
 import { Read } from "@core/bodies/expressions";
-import { required } from "../expressions/expression.js";
-import { maybeValue } from "../values/arm.js";
-import { operatorLess } from "../../tree/operator.js";
-import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
-import { typedInput } from "../values/union.js";
-import { kindArray, kindList } from "@types/domains/domains";
+import { Store } from "@core/bodies/statements";
+import type { Destructure, Update } from "@core/bodies/statements";
+import { BindingRef } from "@core/bodies/structure";
+import { is, Error } from "@platform/core";
+import type { uint32, borrow, mut } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import { signalReplacement, writtenSignal, ConstructorBody } from "@program/targets/control/bodies";
+import type { Form } from "@program/targets/control/bodies";
+import { StepRef, Guarded, Install } from "@program/targets/control/cleanup";
+import type { Work, Entry, InstallValue } from "@program/targets/control/cleanup";
+import { Deref } from "@program/targets/control/events";
+import type { Use, Location } from "@program/targets/control/events";
+import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
+import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
+import { viewed } from "../adapters/view.js";
+import { entryBlock, complete, assignPlace } from "../cleanup/entries.js";
+import { inGroup, Installation } from "../cleanup/route.js";
+import { required } from "../expressions/expression.js";
+import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { binary, integer, list, method0, method1 } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import { ActiveRow } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
+import { heldAs, holding } from "../frame/held.js";
+import { handled } from "../frame/signals.js";
+import type { Reading } from "../frame/source.js";
+import { followed, movedOut } from "../slots/moved.js";
+import { leaveParts, ownedParts } from "../slots/parts.js";
+import { partHome } from "../slots/split.js";
+import { maybeValue } from "../values/arm.js";
+import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { updatePart } from "../values/packed.js";
-import { binary, integer, list, method0, method1, invoke1, typeValue, type ExpressionId } from "../frame/expression.js";
-import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import {
     runtimeSkippedof,
     runtimeSkippedfrom,
@@ -27,38 +47,11 @@ import {
     runtimeSecondpart,
     runtimeFillplace,
 } from "../../runtime/catalog.js";
-import { handled } from "../frame/signals.js";
-import { type Form, signalReplacement, writtenSignal, ConstructorBody } from "@program/targets/control/bodies";
-import { If, Evaluate, Assign } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
-import { inGroup } from "../values/guard.js";
-import { ActiveRow, type Frame, heldAs, holding } from "../frame/frame.js";
-import { type Use, type Location, Deref } from "@program/targets/control/events";
-import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
-import { followed, movedOut } from "../slots/moved.js";
-import { leaveParts, ownedParts } from "../slots/parts.js";
-import { BindingRef } from "@core/bodies/structure";
-import { rowAt, rowCount } from "@platform/list";
-import type { Reading } from "../frame/source.js";
-import { entryBlock } from "../cleanup/entries.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
-import { complete } from "./exits.js";
-import { type Work, type Entry, type InstallValue, StepRef, Guarded, Install } from "@program/targets/control/cleanup";
-import { zeros } from "@base/identity/uint32-vector";
-
-export class Installation implements ImplicitlyCopyable {
-    readonly place: ExpressionId;
-    readonly value: ExpressionId;
-    readonly pointer: uint32 | null;
-    // Nothing is in the place, and Mojo does not see that. An assignment would end a value.
-    readonly empty: boolean;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
-        this.place = place;
-        this.value = value;
-        this.pointer = pointer;
-        this.empty = empty;
-    }
-}
+import { Subscript } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { operatorLess } from "../../tree/operator.js";
+import { If, Evaluate } from "../../tree/statement.js";
 
 export function replace(
     reading: Reading,
@@ -106,6 +99,7 @@ export function replace(
     }
     return true;
 }
+
 // Whether Mojo sees the place without a value: a variable of this function, or a field of the object that a constructor makes.
 function freshPlace(reading: Reading, place: Location | null, written: boolean): boolean {
     if (place === null) {
@@ -213,40 +207,6 @@ function replaceAt(
     }
     assignPlace(frame, place, value);
     return false;
-}
-
-export function install(
-    reading: Reading,
-    frame: mut<Frame>,
-    work: InstallValue,
-    installation: Installation | null,
-): void {
-    if (installation === null) {
-        throw new Error("Install outside its selected replacement");
-    }
-    const target = installation.place;
-    const given = installation.value;
-    const root = work.destination.root;
-    const part = partHome(frame, work.destination);
-    if (part !== null) {
-        const fill = method1(frame.link.tree, part, "fill", given);
-        frame.statement(new Evaluate(fill, true));
-    } else if (
-        is<BindingRef>(root) &&
-        rowCount(work.destination.path) === 0 &&
-        frame.kept(root) &&
-        reading.body.binding(root).mode.owned()
-    ) {
-        const home = frame.home(root);
-        const fill = method1(frame.link.tree, home, "fill", given);
-        frame.statement(new Evaluate(fill, true));
-    } else if (installation.empty) {
-        const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
-        frame.statement(new Evaluate(fill, true));
-    } else {
-        assignPlace(frame, target, given);
-    }
-    complete(reading, frame, work.at);
 }
 
 export function splitOwner(
@@ -407,22 +367,5 @@ export function bindParts(reading: Reading, frame: mut<Frame>, node: Destructure
             settle(reading, frame, binding, item);
         }
         complete(reading, frame, part.acquire);
-    }
-}
-
-function assignPlace(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
-    const path = frame.packed(place);
-    if (path === null) {
-        frame.statement(new Assign(place, value));
-        return;
-    }
-    const whole = path.whole;
-    if (whole !== null) {
-        const wrapper = typeValue(frame.link.tree, whole);
-        const packed = invoke1(frame.link.tree, wrapper, value);
-        frame.statement(new Assign(path.root, packed));
-    } else {
-        const put = updatePart(frame.link, path, path.logical, value);
-        frame.statement(new Evaluate(put, true));
     }
 }

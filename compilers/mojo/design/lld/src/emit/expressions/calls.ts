@@ -4,45 +4,17 @@
  */
 
 import { design } from "../../../design.js";
-import { type ImplicitlyCopyable, type uint32, type mut, is } from "@platform/core";
-import type { SourceSite } from "@program/rows/program";
-import { type ExpressionId, member } from "../frame/expression.js";
-import type { Reading } from "../frame/source.js";
-import {
-    type Expression as SelectedExpression,
-    type Invocation,
-    type Submissions,
-    Device,
-    Callable,
-    Forward,
-} from "@program/targets/control/bodies";
-import type { Call } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
-import type { ClosureId } from "@core/storage/key";
-import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
+import type { Call } from "@core/bodies/expressions";
+import type { ClosureId } from "@core/storage/key";
+import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
+import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { CallSignature } from "@core/storage/signature";
-
-/** [lld] One evaluated invocation. Retain a native callee only for direct routines and callable values. Intrinsic, foreign, dispatch and device adapters own their invocation and take no synthetic callee. Retain the evaluated callee, original site and selected device diagnostic independently of child calls. */
-export class PreparedCall implements ImplicitlyCopyable {
-    readonly target: ExpressionId | null;
-    readonly callee: ExpressionId | null;
-    /** [lld] The callee is an arrow that is only called. `target` is then its native function and `callee` the struct with its captures, or null without captures. */
-    readonly direct: boolean;
-    readonly site: SourceSite;
-    readonly diagnostic: string | null;
-    constructor(
-        target: ExpressionId | null,
-        callee: ExpressionId | null,
-        direct: boolean,
-        site: SourceSite,
-        diagnostic: string | null,
-    ) {
-        design();
-    }
-}
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import type { Expression } from "../../tree/expression.js";
 
 /** [lld] The type and the access that a call wants for one input. */
 export class Formal implements ImplicitlyCopyable {
@@ -56,11 +28,6 @@ export class Formal implements ImplicitlyCopyable {
 
 /** [lld] The input at `position` of `Call.inputs`. A CallSignature has its inputs in the program, after the receiver if it is a separate operand. A called value has them in its function type. Null for a machine operation, whose signature is only its result type. */
 export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
-    design();
-}
-
-/** [lld] The arrow behind a callee whose every use is a direct call, by `Frame.arrow`. Null for every other callee. */
-export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
     design();
 }
 
@@ -92,17 +59,6 @@ export function handoff(
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
 ): void {
-    design();
-}
-
-/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use failed for the native call and replacement for the separate content ends. Never substitute one for the other. Attach retention on success. Pass a selected Callable through its native call method. Never apply an object as a native function. A bound native member has already consumed the first evaluated operand in prepareCall, whether passed separately or in Call.inputs. Do not repeat that operand in the argument list. */
-export function invoke(
-    reading: Reading,
-    frame: mut<Frame>,
-    call: Call<Use, Invocation>,
-    prepared: PreparedCall,
-    values: IdList<Expression>,
-): ExpressionId | null {
     design();
 }
 
