@@ -5,6 +5,7 @@
  * Direct returns, throws and loop exits need no source sequence wrapper to end a guard.
  * For a nonempty step record the need for a separate body scope independently of the step label.
  * A guard with its own arm binding cannot introduce a second binding on the path after the guard.
+ * A compound decision with bindings owns its pattern scope. Expose the bindings past an opposite terminating guard only along its continuation.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 

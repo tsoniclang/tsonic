@@ -448,10 +448,13 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
-    enterDecision(frame, at, test);
+    enterDecision(frame, at, test, page);
     const first = frame.tree.expressions.count();
     const yes = block(frame, page, node.yes);
-    const present = frame.tree.checkedPayload(test) === null ? presentHomes(frame, page, test, first) : null;
+    const present =
+        frame.tree.checkedPayload(test) === null && frame.tree.chain(test) === null
+            ? presentHomes(frame, page, test, first)
+            : null;
     const afterYes = frame.assembled;
     frame.assembled = incoming;
     const no =
@@ -467,7 +470,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
         present === null &&
         ((no.count === 0 && guardExit(frame, page, node.yes)) ||
             (yes.count === 0 && node.no !== null && guardExit(frame, page, node.no)));
-    if (!branch.guard || frame.tree.checkedPayload(test) !== null) {
+    if (!branch.guard || frame.tree.checkedPayload(test) !== null || frame.tree.chain(test) !== null) {
         frame.closedPatterns.insert(test.position, 0, 1);
     }
     frame.statement(branch);

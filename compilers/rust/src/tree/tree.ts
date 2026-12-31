@@ -1,4 +1,4 @@
-import type { CheckedPayload } from "./statement.js";
+import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import {
     Assign,
     Declare,
@@ -80,6 +80,13 @@ export class Tree {
     fields: Rows<string>;
     parents: Rows<string>;
     comments: Rows<string>;
+    terms: Rows<ConditionTerm>;
+    chains: Rows<ConditionChain>;
+    chainIndex: PairIndex;
+    chain(test: Id<Expression>): ConditionChain | null {
+        const key = this.chainIndex.lookup(test.position, 0);
+        return key === null ? null : this.chains.row(key);
+    }
     payloads: Rows<CheckedPayload>;
     payloadIndex: PairIndex;
     checkedPayload(test: Id<Expression>): CheckedPayload | null {
@@ -483,6 +490,9 @@ export class Tree {
         this.parents = new Rows<string>();
         this.labels = new TextIndex(0xffff_fff0);
         this.comments = new Rows<string>();
+        this.terms = new Rows<ConditionTerm>();
+        this.chains = new Rows<ConditionChain>();
+        this.chainIndex = new PairIndex();
         this.payloads = new Rows<CheckedPayload>();
         this.payloadIndex = new PairIndex();
         this.notes = new PairIndex();

@@ -134,6 +134,28 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+export class ConditionTerm implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly taken: boolean;
+    payload: CheckedPayload | null;
+    exported: boolean;
+    constructor(test: Id<Expression>, taken: boolean, payload: CheckedPayload | null) {
+        this.test = test;
+        this.taken = taken;
+        this.payload = payload;
+        this.exported = false;
+    }
+}
+
+export class ConditionChain implements ImplicitlyCopyable {
+    readonly terms: Run<ConditionTerm>;
+    readonly taken: boolean;
+    constructor(terms: Run<ConditionTerm>, taken: boolean) {
+        this.terms = terms;
+        this.taken = taken;
+    }
+}
+
 export class CheckedPayload implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly tag: VariantPath | null;

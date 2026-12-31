@@ -1,4 +1,4 @@
-import type { CheckedPayload } from "./statement.js";
+import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import type { Run } from "./run.js";
 /** [lld]
  * Owns: One complete Rust module, native names and expression rows.
@@ -6,6 +6,7 @@ import type { Run } from "./run.js";
  * Index bindings of checked variants by the Rust test expression. A test has at most one selected native pattern.
  * Count reads of anonymous holds as well as source bindings for the adjacent single-use test. This does not give a temporary an authored name.
  * Index at most two payloads per decision. Slot one is reserved for an exhaustive complementary reference.
+ * Index one native chain by its root decision. The conditions hold the ordered tests of that outcome only.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -58,6 +59,12 @@ export class Tree {
     parents: Rows<string>;
     /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
     comments: Rows<string>;
+    terms: Rows<ConditionTerm>;
+    chains: Rows<ConditionChain>;
+    chainIndex: PairIndex;
+    chain(test: Id<Expression>): ConditionChain | null {
+        design();
+    }
     payloads: Rows<CheckedPayload>;
     payloadIndex: PairIndex;
     checkedPayload(test: Id<Expression>): CheckedPayload | null {

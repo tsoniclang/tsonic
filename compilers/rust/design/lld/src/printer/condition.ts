@@ -7,6 +7,7 @@ import type { Branch } from "../tree/statement.js";
  * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.
  * A proven conditional uses one match with a binding on the selected alternative and a fallback for the other expression.
  * Print both established variants for a paired conditional. Keep the wildcard for a single established outcome.
+ * Render each required test at its position and any prior binding before a later condition using it. A guard yields only bindings used on the continuation.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  */
 import { design } from "../../design.js";
@@ -35,5 +36,10 @@ export function alternative(tree: Tree, body: Block): Branch | null {
 
 /** [lld] Write the selected conversion directly inside its target constructor. Use the expression printer supplied by the caller for the scrutinee. */
 export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): void {
+    design();
+}
+
+/** [lld] Write an ordered Rust let chain. A terminating alternative lends its bindings to the continuation through the if result. */
+export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: Print): boolean {
     design();
 }

@@ -1,4 +1,4 @@
-import { singleGroup, alternative } from "./condition.js";
+import { chainBranch, singleGroup, alternative } from "./condition.js";
 import { statementLine, statementNotes } from "./attributes.js";
 import {
     CaughtValue,
@@ -896,6 +896,9 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     const test = tree.expressionAt(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
+    }
+    if (chainBranch(out, tree, row, printExpression)) {
+        return;
     }
     const payload = tree.checkedPayload(row.test);
     if (payload !== null) {

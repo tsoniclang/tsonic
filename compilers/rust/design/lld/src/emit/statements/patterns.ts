@@ -6,9 +6,10 @@ import type { TypeId } from "@types/rows/type-rows";
  * Owns: Rust pattern bindings for the true arm of an optional test.
  * Use a narrowing only at its own selected decision and outcome, and only at an identical native place. Bind once, preserving the original loan form.
  * The loan in a successful pattern is a safe Rust reference. Dereference it for a value and reuse it directly for a read.
- * A compound guard may combine only pure tests of one native subject. An immediate selected move from an unshared local uses an owned pattern. A read binds by reference.
+ * Replacing a whole compound guard with one pattern requires pure tests of one native subject. Reserve conjunctions of independent local presence tests in statements for the tuple pattern. An immediate selected move from an unshared local uses an owned pattern. A read binds by reference.
  * Use the selected variant word for its binding and the ordinary naming policy for a collision.
  * Require one proof per outcome and distinct exhaustive tags with compatible loans before recording a second pattern.
+ * Preserve the evaluation order of a compound decision as a chain. Bind an equivalent stable leaf for a proven read on the outcome requiring all tests, including a pattern already used on the lazy path. Each operand retains its polarity and its original work.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";
@@ -31,7 +32,12 @@ export function boundProven(page: Source, check: Fault | BoundCheck | null): boo
 }
 
 /** [lld] Index a native branch by the identity of the shared decision. */
-export function enterDecision(frame: mut<Frame>, point: Point | null, test: ExpressionId): void {
+export function enterDecision(
+    frame: mut<Frame>,
+    point: Point | null,
+    test: ExpressionId,
+    statement: Source | null,
+): void {
     design();
 }
 /** [lld] Read a proven, stable arm through the pattern binding. Otherwise use the selected general arm operation. */

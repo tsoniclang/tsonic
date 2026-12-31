@@ -1,7 +1,7 @@
-import { type Remap, Load } from "../tree/expression.js";
-import { pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
+import { type Remap, Load, Binary } from "../tree/expression.js";
+import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
-import { Branch, Group } from "../tree/statement.js";
+import { Branch, Group, type ConditionChain } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
 import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -35,6 +35,15 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         out.text(", None => ");
     } else {
+        const chain = tree.chain(row.test);
+        if (chain !== null) {
+            chainTest(out, tree, chain, render);
+            out.text(" { ");
+            render(out, tree, chain.taken ? yes : row.no, propagate);
+            out.text(" } else { ");
+            render(out, tree, chain.taken ? row.no : yes, propagate);
+            return out.text(" }");
+        }
         const payload = tree.checkedPayload(row.test);
         if (payload !== null) {
             out.text(payload.byReference ? "match &" : "match ");
@@ -149,4 +158,88 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
     }
     out.parts.end(group, ", ", ",");
     out.text("}");
+}
+
+function exportsOf(out: mut<Writer>, tree: Tree, chain: ConditionChain): void {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
+        if (tree.terms.at(tree.terms.item(chain.terms, i)).exported) {
+            count += 1;
+        }
+    }
+    if (count > 1) {
+        out.text("(");
+    }
+    let first = true;
+    for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
+        const term = tree.terms.at(tree.terms.item(chain.terms, i));
+        const payload = term.payload;
+        if (term.exported && payload !== null) {
+            if (!first) {
+                out.text(", ");
+            }
+            out.text(binding(tree, payload.name));
+            first = false;
+        }
+    }
+    if (count > 1) {
+        out.text(")");
+    }
+}
+
+function chainTest(out: mut<Writer>, tree: Tree, chain: ConditionChain, render: Print): void {
+    out.text("if ");
+    for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
+        if (i !== 0) {
+            out.text(" && ");
+        }
+        const term = tree.terms.at(tree.terms.item(chain.terms, i));
+        const payload = term.payload;
+        if (payload !== null) {
+            out.text("let ");
+            payloadBinding(out, tree, payload);
+            out.text(payload.byReference ? " = &" : " = ");
+            render(out, tree, payload.value, true);
+        } else {
+            const test = tree.expressionAt(term.test);
+            const group = !term.taken || (is<Binary>(test) && test.operator.text === "||");
+            if (group) {
+                out.text(term.taken ? "(" : "!(");
+            }
+            render(out, tree, term.test, true);
+            if (group) {
+                out.text(")");
+            }
+        }
+    }
+}
+
+export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: Print): boolean {
+    const chain = tree.chain(row.test);
+    if (chain === null) {
+        return false;
+    }
+    const chosen = chain.taken ? row.yes : row.no;
+    const other = chain.taken ? row.no : row.yes;
+    const blocks = out.blocks;
+    if (row.guard && chosen.count === 0) {
+        out.text("let ");
+        exportsOf(out, tree, chain);
+        out.text(" = ");
+        chainTest(out, tree, chain, render);
+        out.text(" { ");
+        exportsOf(out, tree, chain);
+        out.text(" } else ");
+        blocks.block(out, tree, other);
+        out.text(";");
+    } else {
+        chainTest(out, tree, chain, render);
+        out.text(" ");
+        blocks.block(out, tree, chosen);
+        if (other.count !== 0) {
+            out.text(" else ");
+            blocks.block(out, tree, other);
+        }
+    }
+    return true;
 }

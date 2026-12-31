@@ -124,3 +124,65 @@ test("an indirect call saves a copy of a loaned argument without moving the refe
     assert.doesNotMatch(body, /let \w+ = \*item;/);
     checkClient(project, "assert!(library::run());");
 });
+
+test("a compound decision binds both stable places and keeps the skipped call lazy", () => {
+    const { body, project } = example(`
+        type Left={n:int32};
+        type Right={m:int32};
+        type Missing={empty:boolean};
+        function ok(n:int32):boolean {if(n<0){throw new Error("negative");} return n>0;}
+        function score(x:Left|null, y:Right|Missing):int32 {
+            if(x!==null && is<Right>(y) && ok(x.n)){
+                return x.n+y.m;
+            }
+            return 0;
+        }
+        export function run(n:int32):int32 {
+            const x:Left={n};
+            const y:Right={m:2};
+            const missing:Missing={empty:true};
+            return score(null,y)+score(x,missing)+score(x,y);
+        }
+    `);
+    assert.match(body, /if let Some\(\w+\) = [^\n]+ && let [^\n]+::Right\(\w+\)/);
+    assert.doesNotMatch(body, /unreachable!\(\)|\.unwrap\(\)/);
+    checkClient(
+        project,
+        "assert_eq!(library::run(3)?,5);assert_eq!(library::run(0)?,0);assert!(library::run(-1).is_err());",
+    );
+});
+
+test("a terminating disjunction exports both loans without repeating its failure path", () => {
+    const { body, project } = example(`
+        type Point={n:int32};
+        function add(x:Point|null, y:Point|null, enabled:boolean):int32 {
+            if(!enabled || x===null || y===null){return -17;}
+            return x.n+y.n;
+        }
+        export function run(enabled:boolean):int32 {
+            const a:Point={n:3};
+            const b:Point={n:4};
+            return add(a,b,enabled)+add(null,b,enabled)+add(a,null,enabled);
+        }
+    `);
+    assert.match(body, /let \(\w+, \w+\) = if enabled && let Some\(/);
+    assert.equal(body.match(/17i32/g)?.length, 1);
+    assert.doesNotMatch(body, /unreachable!\(\)|\.unwrap\(\)/);
+    checkClient(project, "assert_eq!(library::run(true),-27);assert_eq!(library::run(false),-51);");
+});
+
+test("a value choice keeps an unrelated predicate between its two payload reads", () => {
+    const { body, project } = example(`
+        type Reading={n:int32};
+        function fits(x:Reading|null, floor:int32):int32 {
+            return x!==null && x.n>floor ? x.n : floor;
+        }
+        export function run(n:int32):int32 {
+            const x:Reading={n};
+            return fits(x,4)+fits(null,2);
+        }
+    `);
+    assert.match(body, /if let Some\((\w+)\) = [^\n]+ && \1\.n > floor/);
+    assert.doesNotMatch(body, /unreachable!\(\)|\.unwrap\(\)/);
+    checkClient(project, "assert_eq!(library::run(7),9);assert_eq!(library::run(2),6);");
+});

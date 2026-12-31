@@ -10,6 +10,7 @@
  * Print the loop body in the surrounding loop unless the body ends a value before the step or a label targets its end. Keep statement notes at both boundaries.
  * Send two complementary payload patterns to a single statement match.
  * At a routine tail let an adjacent propagated unit call return its own result if no annotation, action or comment would be lost.
+ * Use the same ordered let chain as a value choice. Preserve the one terminating block of a guard.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

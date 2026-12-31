@@ -443,7 +443,7 @@ function writeConditional(
         return afterValue(frame, page, value, at);
     }
     frame.openChoice();
-    enterDecision(frame, at, test);
+    enterDecision(frame, at, test, null);
     lendArms(frame, node);
     const yes = arm(frame, page, node.yes, node.installs.yes, id);
     const no = arm(frame, page, node.no, node.installs.no, id);
@@ -465,7 +465,7 @@ function writeShortCircuit(
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     frame.openChoice();
-    enterDecision(frame, at, test);
+    enterDecision(frame, at, test, null);
     const yes = node.decisive
         ? decisiveArm(frame, page, true, node.installs.yes)
         : arm(frame, page, node.right, node.installs.yes, id);

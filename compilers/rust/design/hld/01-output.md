@@ -554,7 +554,7 @@ Rules 51, 52 and 57. At an immediate read with a measured bound, give the native
 
 ### Compound tag guards
 
-Rules 31, 40, 43 and 47. A selected narrowing at a lazy conjunction or disjunction may become one Rust pattern when every leaf is a tag or presence test of the identical, stable place. The selected outcome must prove the projected alternative. Any computation, another subject or an effect in the condition retains the whole test. Bind by reference unless shared chose a move. A move from an immutable owner immediately after a guard may take the payload in the pattern when the other arm exits, the original owner has no other pending use and no step intervenes. A prior read binding cannot become a move.
+Rules 31, 40, 43 and 47. A selected narrowing at a lazy conjunction or disjunction may replace the entire test with one Rust pattern when every leaf is a tag or presence test of the identical, stable place. The selected outcome must prove the projected alternative. Any computation, another subject or an effect in the condition retains the whole test. Bind by reference unless shared chose a move. A move from an immutable owner immediately after a guard may take the payload in the pattern when the other arm exits, the original owner has no other pending use and no step intervenes. A prior read binding cannot become a move.
 
 ### Constructor completion
 
@@ -831,6 +831,14 @@ A borrowed optional pattern requires all uses of the option to be borrowed
 payload projections, including uses that share a place with another expression.
 Recursive release queues belong to the types module. Their declarations bind the
 short name there and all references use the ordinary type path and import rules.
+
+### Payloads in compound decisions
+
+Rules 31, 40, 43 and 47. Shared identifies a decision and an outcome that proves a projection. The Rust condition can still contain unrelated work. Preserve the whole condition and bind at a test within it. Form an ordered chain for the path on which every operand must succeed. This is the true path of a conjunction or the false path of a disjunction, through negation and through a lazy choice with an inert skipped result. Keep any other expression, including a block with preparations, as a single operand. Do not lift work out of a branch.
+
+A binding replaces exactly one equivalent presence or variant test of the same stable Rust place. An exclusion selects a single complementary variant only for a two-member type. An enclosing proof does not make a test exhaustive in isolation. Reuse a binding already feeding the right operand and keep each independent test. A borrowed pattern must preserve the address form of the projection. Moves, writes and unsupported conversions stay at their original operations.
+
+For a statement testing only independent immutable optional locals for presence, keep the tuple pattern and its whole-arm check before shadowing any name. Otherwise write an ordered Rust let chain. Both a statement and a value use the same successful outcome. If the opposite outcome exits and the binding is needed afterwards, let the successful arm deliver the required bindings and keep one exiting arm. Never duplicate a failure body or evaluate a skipped operand.
 
 ### Boolean conditions and narrowed values
 

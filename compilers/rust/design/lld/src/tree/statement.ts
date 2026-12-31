@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Rust statements, labelled joins and explicit execution boundaries.
  * A checked payload records its scrutinee, optional variant path, binding, reference form and selected outcome. A guard requires an empty continuation arm and a terminating opposite arm.
+ * A chain holds the ordered conditions on the path requiring every operand. An exported binding reaches beyond a terminating guard.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -126,6 +127,26 @@ export class Choice implements ImplicitlyCopyable {
     readonly body: Block;
 
     constructor(label: uint32, body: Block) {
+        design();
+    }
+}
+
+/** [lld] One operand and its required outcome. A binding can be needed inside the chain, outside it or both. */
+export class ConditionTerm implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly taken: boolean;
+    payload: CheckedPayload | null;
+    exported: boolean;
+    constructor(test: Id<Expression>, taken: boolean, payload: CheckedPayload | null) {
+        design();
+    }
+}
+
+/** [lld] The ordered tests establishing one outcome of a branch. */
+export class ConditionChain implements ImplicitlyCopyable {
+    readonly terms: Run<ConditionTerm>;
+    readonly taken: boolean;
+    constructor(terms: Run<ConditionTerm>, taken: boolean) {
         design();
     }
 }
