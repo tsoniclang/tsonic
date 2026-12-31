@@ -126,7 +126,7 @@ import { operand, writeExpression, writeKeys, writeUse } from "../expressions/ex
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
-import { bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
+import { discard, bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -244,7 +244,7 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
         return;
     }
     if (result !== null) {
-        frame.discard(result);
+        discard(frame, result);
     }
 }
 
@@ -265,7 +265,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     }
     const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
     if (given !== null && is<Absurd | Excluded>(frame.tree.expressionAt(given))) {
-        return frame.discard(given);
+        return discard(frame, given);
     }
     const value =
         given === null || initial === null
@@ -938,7 +938,7 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
         !eventAt(page.body, node.replace).reachable ||
         page.program.types.kind(page.body.expression(node.value.expression).type).same(kindNever)
     ) {
-        frame.discard(value);
+        discard(frame, value);
         return;
     }
     const wanted = page.body.expression(node.place.expression).type;

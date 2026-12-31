@@ -11,7 +11,6 @@ import {
 import {
     Assign,
     Declare,
-    Evaluate,
     Finish,
     Hold,
     HoldArm,
@@ -50,17 +49,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import {
-    Address,
-    Cloned,
-    Element,
-    type Expression,
-    Field,
-    Load,
-    Optional,
-    Truth,
-    Variable,
-} from "../../tree/expression.js";
+import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -445,20 +434,6 @@ export class Frame {
             } else {
                 return false;
             }
-        }
-    }
-    // Keeps the effects of a value that nothing reads.
-    discard(this: mut<Frame>, value: ExpressionId): void {
-        if (this.tree.quiet(value)) {
-            return;
-        }
-        const row = this.tree.expressionAt(value);
-        if (is<Cloned>(row)) {
-            const place = row.value;
-            const loan = this.expression(new Address(place, false, true));
-            this.statement(new Evaluate(loan));
-        } else {
-            this.statement(new Evaluate(value));
         }
     }
     // Every way through the function passes a call that stands before its first exit.

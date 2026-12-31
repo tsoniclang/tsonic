@@ -41,7 +41,7 @@ import { displaced, endsPart, installs, exchange } from "./general.js";
 import { Prepared, sampled } from "./input.js";
 import type { CleanupInput } from "./input.js";
 import { finishInterval, directFinish } from "./route.js";
-import { bindValue, location, sameHome } from "../expressions/places.js";
+import { discard, bindValue, location, sameHome } from "../expressions/places.js";
 import { assembleReceiver, markReceiver } from "../expressions/receiver.js";
 import { separate } from "../expressions/separate.js";
 import { eventAt, outcomesAt, returningReceiver, written } from "../frame/events.js";
@@ -136,7 +136,7 @@ export function depart(
         saved = null;
     } else if (!direct && payload === null && saved !== null && !is<ConstructorBody>(form)) {
         // A result without a value has no home. Its call still runs before the ends and the finalizers.
-        frame.discard(saved);
+        discard(frame, saved);
         saved = null;
     }
     enterCleanup(frame, page, exit, input);

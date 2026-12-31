@@ -74,6 +74,7 @@ import {
     shownPart,
 } from "./growth.js";
 import {
+    discard,
     bindValue,
     indexedPlace,
     ownerValue,
@@ -397,7 +398,7 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, page, rowAt(node.effects, i), null);
         if (value !== null) {
-            frame.discard(value);
+            discard(frame, value);
         }
     }
     return writeUse(frame, page, node.result, null);
@@ -438,7 +439,7 @@ function writeConditional(
     const yesRuns = page.body.expression(node.yes.expression).reachable;
     if (yesRuns !== page.body.expression(node.no.expression).reachable) {
         // The test is settled, so there is no choice to write.
-        frame.discard(test);
+        discard(frame, test);
         const value = yesRuns
             ? armValue(frame, page, node.yes, node.installs.yes, id)
             : armValue(frame, page, node.no, node.installs.no, id);

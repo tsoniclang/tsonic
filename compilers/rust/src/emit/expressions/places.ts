@@ -27,6 +27,7 @@ import { concat, decimal } from "../../platform/format.js";
 import type { Binding } from "../../tree/binding.js";
 import {
     Address,
+    Cloned,
     Element,
     Filled,
     Global,
@@ -39,7 +40,7 @@ import {
     Variable,
     Vector,
 } from "../../tree/expression.js";
-import { Hold } from "../../tree/statement.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -200,6 +201,20 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
         return use.place;
     }
     return right.backing;
+}
+
+// Keep the observation of the source when the implicit copy itself has no consumer.
+export function discard(frame: mut<Frame>, value: ExpressionId): void {
+    if (frame.tree.quiet(value)) {
+        return;
+    }
+    const row = frame.tree.expressionAt(value);
+    let observed = value;
+    if (is<Cloned>(row)) {
+        const place = row.value;
+        observed = frame.expression(new Address(place, false, true));
+    }
+    frame.statement(new Evaluate(observed));
 }
 
 export function borrowPlace(
