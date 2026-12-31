@@ -207,6 +207,12 @@ A language fault has a fixed text, the same on every target:
 The text stays the same through `catch`, a new `throw`, `finally` and an
 evaluation in the compiler. An `Error` itself cannot be a constant.
 
+By default a generated program reports a language failure without adding
+a source path, line, column or site number. This leaves the supplied message,
+the check, the catchable error and the order of cleanup unchanged. A compiler
+diagnostic still identifies the source of the problem, including a failure
+during evaluation in the compiler.
+
 Process termination, host resource exhaustion and corrupted foreign state
 are outside the ordinary language exits. Growing a built-in collection beyond the
 maximum `uint32` count exhausts storage and terminates the program on every target.
