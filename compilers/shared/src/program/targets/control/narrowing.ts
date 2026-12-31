@@ -13,9 +13,18 @@ import {
     ThroughLoan,
     TypeTest,
 } from "../../../core/bodies/expressions.js";
-import type { Child, Structure } from "../../../core/bodies/links.js";
-import { Branch, BreakLoop, ContinueLoop, ReturnValue, Sequence, ThrowValue } from "../../../core/bodies/statements.js";
-import { BindingRef, ExpressionRef, type StatementRef } from "../../../core/bodies/structure.js";
+import type { Child, Pause, Structure } from "../../../core/bodies/links.js";
+import {
+    Branch,
+    BreakLoop,
+    ContinueLoop,
+    Loop,
+    ReturnValue,
+    Sequence,
+    ThrowValue,
+    Traversal,
+} from "../../../core/bodies/statements.js";
+import { BindingRef, ExpressionRef, type Point, type StatementRef } from "../../../core/bodies/structure.js";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { kindAbsence, kindUnion } from "../../../types/domains/domains.js";
@@ -38,7 +47,7 @@ function subject(tree: Structure, at: ExpressionRef): ExpressionRef {
 }
 
 // A stable path has no user computation to perform a second time. Compare
-// identities and actual member positions, including any dereference.
+// identities, fixed fields, already selected arms and dereferences.
 function sameSubject(view: Observations, base: ExpressionRef, other: ExpressionRef): boolean {
     const tree = view.code.body.structure();
     let left = subject(tree, base);
@@ -64,6 +73,10 @@ function sameSubject(view: Observations, base: ExpressionRef, other: ExpressionR
         }
         if (is<Field>(a.kind.part) && is<Field>(b.kind.part)) {
             if (a.kind.part.position !== b.kind.part.position) {
+                return false;
+            }
+        } else if (is<ArmValue>(a.kind.part) && is<ArmValue>(b.kind.part)) {
+            if (!a.kind.part.type.same(b.kind.part.type)) {
                 return false;
             }
         } else if (!is<ThroughLoan>(a.kind.part) || !is<ThroughLoan>(b.kind.part)) {
@@ -241,6 +254,20 @@ export class Narrowings {
                     prior.replace(no.position, i + 1);
                     outcome.replace(no.position, 2);
                 }
+            } else if (is<Loop<Child>>(row.kind)) {
+                // The loop contributes no outcome. sameSubject checks stability
+                // for the entire body, including writes on a later iteration.
+                const initial = row.kind.initial;
+                const step = row.kind.step;
+                if (initial !== null) {
+                    prior.replace(initial.position, i + 1);
+                }
+                prior.replace(row.kind.body.position, i + 1);
+                if (step !== null) {
+                    prior.replace(step.position, i + 1);
+                }
+            } else if (is<Traversal<Child, Pause, Point>>(row.kind)) {
+                prior.replace(row.kind.body.position, i + 1);
             } else if (is<Sequence>(row.kind)) {
                 let parent = i;
                 let way: uint32 = 0;

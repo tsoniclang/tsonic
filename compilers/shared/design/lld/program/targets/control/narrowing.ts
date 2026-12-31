@@ -9,8 +9,13 @@ import type { Observations } from "./observations.js";
 
 /** [lld]
  * Index the enclosing choices and their single continuing outcomes once per body.
- * Statement sequences preserve a proof from an exiting sibling. A loop, handler
- * or shared destination cannot acquire a proof from one of its arrivals alone.
+ * Statement sequences preserve a proof from an exiting sibling. Link an
+ * ordinary loop's initializer, body and step and a traversal's body to the
+ * enclosing loop without adding an outcome. Only a decision required before
+ * entering the loop on an unchanged subject can survive this link. The same
+ * storage must remain stable across every back edge. Do not infer an outcome
+ * at the header or after the loop from its test, a continue or one iteration.
+ * A handler or shared destination cannot acquire a proof from one arrival.
  */
 export class Narrowings {
     constructor(view: Observations) {
@@ -31,9 +36,12 @@ export class Narrowings {
      * inverts the required outcome while preserving the decision.
      *
      * Use closed type tests and null comparisons on the same unchanged
-     * binding and fixed field positions. Reject unstable, captured or
-     * suspended storage and computed selectors. A fact holds only on the
-     * established path. It permits no test omission or change of access.
+     * binding and fixed field positions. Two checked paths may traverse
+     * the same selected union alternative. Require the same arm type and
+     * the same base at each step. Reject any change to that base or its
+     * contents, captured or suspended storage and computed selectors.
+     * A fact holds only on the established path. It permits no test
+     * omission or change of access.
      */
     at(view: Observations, id: ExpressionRef): Narrowing | null {
         design();
