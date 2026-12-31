@@ -169,6 +169,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         design();
     }
 
+    isWhere(): boolean {
+        design();
+    }
     isCondition(): boolean {
         design();
     }

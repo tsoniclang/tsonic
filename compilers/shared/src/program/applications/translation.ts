@@ -1,3 +1,10 @@
+import { IdList } from "../../base/identity/list.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { issueKIND01 } from "../../diagnostics/codes.js";
+import { DirectCall } from "../../typing/rows/expressions.js";
+import { checkedTerm } from "../../typing/inputs/static.js";
+import { checkExpression } from "../../typing/expressions/spine.js";
+import { Request as ExpressionRequest } from "../../typing/choices/operands.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
@@ -5,7 +12,7 @@ import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, StaticCalculation } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -32,7 +39,7 @@ import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { CalculationMark, Request } from "../../types/rows/environments.js";
+import { type CalculationMark, Request } from "../../types/rows/environments.js";
 import type { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
 import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
@@ -276,7 +283,7 @@ export class Question implements ImplicitlyCopyable {
 
     static required(bindings: Bindings, request: Request): Question {
         const node = request.node;
-        const member = bindings.memberAt(bindings.memberSite(node) ?? node);
+        const member = request.requireTrue ? null : bindings.memberAt(bindings.memberSite(node) ?? node);
         return new Question(node, member ?? request.environment.owner, true, request);
     }
 
@@ -313,13 +320,79 @@ export class Question implements ImplicitlyCopyable {
 }
 
 // Checks a local or a request by itself. The body around it reports what is wrong there.
+/** [lld] Select an ordinary read-only boolean call once in its declaration scope.
+ * Publish only the selected term. Inference may ask for a missing result first.
+ */
+export function declareCheck(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean | Unresolved {
+    const syntax = bindings.syntax();
+    const owner = bindings.ownerOf(node);
+    if (owner === null) {
+        throw new Error("Missing owner of a check");
+    }
+    const before = reports.findingCount();
+    const traces = new Traces(headers, reports);
+    const bodies = new ArrowBodies();
+    let trials = new Trials();
+    const expected = headers.types().existingPrimitive(kindBoolean);
+    let context = new Context(bindings, headers, bodies, trials, new Unit(owner, null, expected));
+    context.asked = true;
+    let rows = new TypedRows();
+    const result = checkExpression(context, rows, new ExpressionRequest(node, expected, false), reports);
+    const pending = context.trials.unresolved(reports);
+    if (pending !== null) {
+        traces.drop(context.headers, reports);
+        return pending;
+    }
+    const call = result === null ? null : rows.expressions.at(result).meaning;
+    const term = result === null ? null : checkedTerm(context, rows, result);
+    if (reports.findingCount() !== before || reports.stopped()) {
+        traces.keep(context.headers, reports);
+        return false;
+    }
+    if (term === null || !is<DirectCall>(call) || call.quotes !== null ||
+        !is<StaticCalculation>(context.headers.types().at(term).shape) ||
+        !context.headers.types().resultType(call.target.header.signature).same(expected)) {
+        traces.keep(context.headers, reports);
+        reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+        return false;
+    }
+    const signature = call.target.header.signature;
+    for (let i: uint32 = 0; i < call.count; i += 1) {
+        if (!context.headers.types().input(signature, i).access.read()) {
+            traces.keep(context.headers, reports);
+            reports.report(Finding.plain(issueKIND01, syntax.span(node), bindings.syntax().span(bindings.nameNode(call.target.declaration))));
+            return false;
+        }
+    }
+    traces.keep(context.headers, reports);
+    let inputs = new IdList<TypeRow>();
+    for (let i: uint32 = 0; ; i += 1) {
+        const parameter = context.headers.types().parameterAt(owner, i);
+        if (parameter === null) {
+            break;
+        }
+        inputs.append(parameter);
+    }
+    let types = context.headers.editTypes();
+    const environment = types.environment(owner, inputs, null);
+    const index = types.calculations.mark().requests;
+    types.calculations.request(new Request(term, environment, node, syntax.span(node), true));
+    types.calculations.defer(index);
+    return true;
+}
+
 export function ask(
     bindings: Bindings,
     headers: mut<Headers>,
     step: Question,
     reports: mut<Reports>,
 ): Source | Unresolved | null {
-    const member = step.request !== null && bindings.associated(step.owner) !== null;
+    const member = step.request !== null && !step.request.requireTrue && bindings.associated(step.owner) !== null;
     const node = member ? bindings.definition(step.owner) : step.node;
     const owner = step.owner;
     const traces = new Traces(headers, reports);
@@ -340,7 +413,7 @@ export function ask(
     }
     const body = is<ModuleConstant>(data)
         ? initializer(context, node, data, reports)
-        : question(context, node, reports);
+        : question(context, node, step.request !== null && step.request.requireTrue ? step.request.term : null, reports);
     if (step.needed && is<TypeApplication>(data) && !is<Unresolved>(body)) {
         traces.keep(headers, reports);
     } else {

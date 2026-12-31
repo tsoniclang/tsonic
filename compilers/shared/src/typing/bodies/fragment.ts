@@ -11,12 +11,12 @@ import { hasParts } from "../../names/declarations/destructuring.js";
 import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { staticKind, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, move, type mut, type owned } from "../../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { ownedPassing } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId, type TypeRow, StaticCalculation, StaticValue, SelectedCall } from "../../types/rows/type-rows.js";
 import { declare } from "../statements/assignment.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
@@ -163,8 +163,13 @@ function divided(rows: owned<TypedRows>, node: NodeId, parts: Divided): TypedBod
 }
 
 // An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
-export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | Unresolved | null {
-    const body = answer(context, node, reports);
+export function question(
+    context: mut<Context>,
+    node: NodeId,
+    check: TypeId | null,
+    reports: mut<Reports>,
+): TypedBody | Unresolved | null {
+    const body = answer(context, node, check, reports);
     return context.trials.unresolved(reports) ?? move(body);
 }
 
@@ -250,7 +255,60 @@ function selectedInput(
     return rows.expression(node, context.headers.types().resultType(applied.signature), call);
 }
 
-function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
+// An application has already selected the overload. Only its actual
+// arguments and the values of its operands change under substitution.
+function checkedCall(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    term: TypeId,
+    reports: mut<Reports>,
+): ExpressionId | null {
+    const shape = context.headers.types().at(term).shape;
+    if (!is<StaticCalculation>(shape)) {
+        return null;
+    }
+    const operation = shape.operation;
+    if (!is<SelectedCall>(operation)) {
+        return null;
+    }
+    const header = context.headers.at(operation.target);
+    if (!is<CallableHeader>(header)) {
+        return null;
+    }
+    let actuals = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < operation.actuals.count; i += 1) {
+        actuals.append(context.headers.types().argument(operation.actuals, i));
+    }
+    const scope = context.headers.editTypes().environment(operation.target, actuals, operation.self);
+    const syntax = context.bindings.syntax();
+    const applied = new Specialization(null, scope, null).signature(
+        context.bindings,
+        context.headers,
+        header,
+        syntax.span(node),
+        reports,
+    );
+    if (applied === null) {
+        return null;
+    }
+    let inputs = new IdList<TypedExpression>();
+    for (let i: uint32 = 0; i < shape.operands.count; i += 1) {
+        const operand = context.headers.types().argument(shape.operands, i);
+        const value = context.headers.types().calculations.answer(operand) ?? operand;
+        const type = context.headers.types().staticDomain(value);
+        if (type === null || !is<StaticValue>(context.headers.types().at(value).shape)) {
+            return null;
+        }
+        const site = syntax.child(node, i + 2);
+        inputs.append(rows.expression(site, type, context.headers.types().staticValue(value)));
+    }
+    const target = new Selected(operation.target, operation.self, operation.actuals, applied, null);
+    const call = rows.call(target, null, inputs, null, false);
+    return rows.expression(node, shape.domain, call);
+}
+
+function answer(context: mut<Context>, node: NodeId, check: TypeId | null, reports: mut<Reports>): TypedBody | null {
     const start = reports.findingCount();
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
@@ -267,9 +325,11 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const request = new Request(source, expected, false);
     const application = is<TypeApplication>(data);
     const id =
-        application && context.application !== null
-            ? selectedInput(context, rows, source, reports)
-            : checkExpression(context, rows, request, reports);
+        check !== null
+            ? checkedCall(context, rows, source, check, reports)
+            : application && context.application !== null
+              ? selectedInput(context, rows, source, reports)
+              : checkExpression(context, rows, request, reports);
     if (id === null || rows.faulty()) {
         return null;
     }

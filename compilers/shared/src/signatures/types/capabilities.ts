@@ -91,9 +91,12 @@ function conditionParameter(bindings: Bindings, owner: DeclarationId, site: Node
         return null;
     }
     const declaration = binder.declaration.site;
+    if (bindings.staticBound(declaration) !== null) {
+        return null;
+    }
     if (boundCount(syntax, declaration) === 1) {
         const role = bindings.coreType(headOf(syntax, boundAt(syntax, declaration, 0)));
-        if (role !== null && (role.isConstructorBound() || role.isComptimeOperation())) {
+        if (role !== null && role.isConstructorBound()) {
             return null;
         }
     }

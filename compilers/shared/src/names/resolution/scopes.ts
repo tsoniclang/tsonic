@@ -528,6 +528,10 @@ export class Bindings {
     computedExtent(site: NodeId): boolean {
         return this.rows.inputs.computed(site);
     }
+    checkInput(site: NodeId): boolean {
+        return this.rows.inputs.checkInput(site);
+    }
+
     extentArgument(site: NodeId): boolean {
         return this.rows.inputs.extent(site);
     }

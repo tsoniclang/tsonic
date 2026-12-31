@@ -136,6 +136,7 @@ const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
+const whereMarker = new Qualifier("where");
 const conditionKind = new Qualifier("condition");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
@@ -303,6 +304,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean {
         return this.qualifier(quotedAccess);
     }
+    isWhere(): boolean {
+        return this.qualifier(whereMarker);
+    }
     isCondition(): boolean {
         return this.qualifier(conditionKind);
     }
@@ -425,6 +429,7 @@ export class CoreCatalog {
         this.declare(cloneOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
+        this.declare(whereMarker, "lang:comptime");
         this.declare(conditionKind, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");
         this.declare(wrappingAdd, "lang:arithmetic");

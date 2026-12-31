@@ -267,6 +267,28 @@ export class Resolver {
         }
         const count = this.names.syntax.childCount(site);
         if (is<CoreDeclaration>(type)) {
+            if (type.isWhere() && count > 1) {
+                const syntax = this.names.syntax;
+                const name = syntax.child(site, 1);
+                if (is<Identifier>(syntax.production(name))) {
+                    const value = this.names.value(owner, name);
+                    if (value === null) {
+                        return this.unknown(name);
+                    }
+                    this.names.rows.behind(name, value);
+                }
+                for (let i: uint32 = 2; i < count; i += 1) {
+                    const argument = syntax.child(site, i);
+                    this.names.rows.inputs.markCheckInput(argument);
+                    const data = syntax.production(argument);
+                    if (is<Identifier>(data) && syntax.spelling(argument, data) === "_") {
+                        this.names.rows.inputs.markHole(argument);
+                    } else {
+                        this.candidate(owner, argument, null);
+                    }
+                }
+                return true;
+            }
             if ((type.isBorrowAccess() || type.isMutableAccess() || type.isOriginContract()) && count >= 3) {
                 const first = this.names.syntax.child(site, 2);
                 return this.origin(site, first);
@@ -322,6 +344,9 @@ export class Resolver {
 
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
+        if (this.names.rows.pointed.lookup(site.position, 0) !== null) {
+            return true;
+        }
         const label = this.names.syntax.spelling(site, data);
         if (label === "_" && site.position >= this.patternEnd && this.names.rows.inputs.hole(site)) {
             return true;

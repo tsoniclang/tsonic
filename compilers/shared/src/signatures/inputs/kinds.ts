@@ -30,7 +30,7 @@ import {
     requiredCount,
     writtenCount,
 } from "../../names/bindings/arguments.js";
-import { typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
+import { conjunct, typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { routineRequirement } from "../../syntax/tokens/declaration-roles.js";
 import { StaticInput, TypeBinder } from "../../names/declarations/symbol.js";
@@ -64,7 +64,7 @@ function mixedKind(bindings: Bindings, root: NodeId): NodeId | null {
         } else {
             if (mixed) {
                 const role = bindings.coreType(headOf(syntax, site));
-                if (role !== null && (role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())) {
+                if (role !== null && (role.isWhere() || role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())) {
                     return site;
                 }
             }
@@ -352,36 +352,53 @@ export class Kinds {
     ): boolean {
         const syntax = inputs.bindings.syntax();
         const count = boundCount(syntax, binder);
+        let kind: NodeId | null = null;
+        let ordinary: uint32 = 0;
         for (let i: uint32 = 0; i < count; i += 1) {
-            const bound = boundAt(syntax, binder, i);
-            const mixed = mixedKind(inputs.bindings, bound);
-            if (mixed !== null) {
-                this.roles.insert(binder.position, 2, 0);
-                return reports.report(Finding.plain(issueKIND01, syntax.span(mixed), null));
-            }
-            const head = headOf(syntax, bound);
-            const role = inputs.bindings.coreType(head);
-            if (role === null || (!role.isCondition() && !role.isConstructorBound() && !role.isComptimeOperation())) {
-                continue;
-            }
-            this.roles.insert(binder.position, 2, 0);
-            if (count !== 1 || (role.isCondition() && !head.same(bound))) {
-                return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
-            }
-            // SignatureFormation supplies the static domain in dependency order.
-            if (role.isComptimeOperation()) {
-                continue;
-            }
-            const slot = types.variable(reserved(inputs.annotations, binder)).position;
-            if (role.isCondition()) {
-                types.bounds.declareDomain(inputs.owner, slot, new ConditionInput());
-            } else {
-                const input = this.constructorDomain(types, inputs, binder, bound, reports);
-                if (input !== null) {
-                    types.bounds.declareDomain(inputs.owner, slot, input);
+            const root = boundAt(syntax, binder, i);
+            const end = syntax.subtreeEnd(root);
+            for (let next = root.position; next < end; ) {
+                const atom = conjunct(syntax, next);
+                next = syntax.subtreeEnd(atom);
+                const role = inputs.bindings.coreType(headOf(syntax, atom));
+                if (role !== null && role.isWhere()) {
+                    if (!is<TypeParameter>(syntax.production(binder)) || syntax.childCount(atom) < 2) {
+                        return reports.report(Finding.plain(issueKIND01, syntax.span(atom), null));
+                    }
+                    types.calculations.checks.append(atom);
+                    continue;
+                }
+                const mixed = mixedKind(inputs.bindings, atom);
+                if (mixed !== null) {
+                    this.roles.insert(binder.position, 2, 0);
+                    return reports.report(Finding.plain(issueKIND01, syntax.span(mixed), null));
+                }
+                ordinary += 1;
+                if (role !== null && (role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())) {
+                    kind = atom;
                 }
             }
+        }
+        if (kind === null) {
             return !reports.stopped();
+        }
+        this.roles.insert(binder.position, 2, 0);
+        const head = headOf(syntax, kind);
+        const role = inputs.bindings.coreType(head);
+        if (role === null || ordinary !== 1 || (role.isCondition() && !head.same(kind))) {
+            return reports.report(Finding.plain(issueKIND01, syntax.span(kind), null));
+        }
+        if (role.isComptimeOperation()) {
+            return !reports.stopped();
+        }
+        const slot = types.variable(reserved(inputs.annotations, binder)).position;
+        if (role.isCondition()) {
+            types.bounds.declareDomain(inputs.owner, slot, new ConditionInput());
+        } else {
+            const input = this.constructorDomain(types, inputs, binder, kind, reports);
+            if (input !== null) {
+                types.bounds.declareDomain(inputs.owner, slot, input);
+            }
         }
         return !reports.stopped();
     }

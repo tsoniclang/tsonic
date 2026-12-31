@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { type Span, compareSpans } from "../../source/span.js";
@@ -109,7 +110,10 @@ export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly site: Span;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+    readonly requireTrue: boolean;
+
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean) {
+        this.requireTrue = requireTrue;
         this.term = term;
         this.environment = environment;
         this.node = node;
@@ -129,6 +133,7 @@ export class CalculationMark implements ImplicitlyCopyable {
 
 // A request belongs to its use. Only the closed answer belongs to the term.
 export class Calculations {
+    checks: IdList<Node>;
     private pending: List<Request>;
     private fits: List<Span>;
     private fitIndex: PairIndex;
@@ -143,6 +148,7 @@ export class Calculations {
     blocked: Request | null;
 
     constructor() {
+        this.checks = new IdList<Node>();
         this.pending = createList<Request>();
         this.fits = createList<Span>();
         this.fitIndex = new PairIndex();
@@ -261,12 +267,16 @@ export class Calculations {
     }
 
     next(this: mut<Calculations>): Request | null {
-        if (!this.waiting()) {
-            return null;
+        while (this.waiting()) {
+            const index = this.first;
+            this.first += 1;
+            const use = rowAt(this.pending, index);
+            // A declaration records a call pattern even if it mentions no binder.
+            if (!use.requireTrue || this.sites.lookup(use.node.position, 0) !== index) {
+                return use;
+            }
         }
-        const index = this.first;
-        this.first += 1;
-        return rowAt(this.pending, index);
+        return null;
     }
 
     answer(term: TypeId): TypeId | null {

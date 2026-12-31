@@ -160,6 +160,23 @@ export class Calls {
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) {
             return;
         }
+        if (is<TypeApplication>(data)) {
+            const role = context.bindings.coreType(data.head.of(request.node));
+            if (role !== null && role.isWhere()) {
+                const name = syntax.child(request.node, 1);
+                const family = context.bindings.pointed(name) ? context.bindings.value(name) : null;
+                if (!is<Family>(family)) {
+                    reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"));
+                    this.stack.results.append(faulty(context, rows, request.node));
+                    return;
+                }
+                const inputs = new Siblings(2, data.inputs.count - 1);
+                const call = new Invocation(request.node, request.node, inputs, null);
+                const selected = call.chosen(context, family, null, null, reports);
+                this.arguments(context, rows, call, selected, reports);
+                return;
+            }
+        }
         const invocation = new Invocation(request.node, request.node, data, request.expected);
         if (is<Construct>(data)) {
             this.construct(context, rows, invocation, data, reports);

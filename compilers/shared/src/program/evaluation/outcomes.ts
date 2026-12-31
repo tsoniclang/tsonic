@@ -1,4 +1,8 @@
+import { DeclaredSource } from "../../signatures/relations/declared-text.js";
+import { TypeWriter, longestText } from "../../types/relations/type-text.js";
+import { SelectedCall, StaticCalculation } from "../../types/rows/type-rows.js";
 import { roleArgument, roleImplicitCopy } from "../../core/storage/origin.js";
+import type { Request } from "../../types/rows/environments.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../../diagnostics/charge.js";
 import { issueCODE03, issueCONST02, issueCONST03 } from "../../diagnostics/codes.js";
@@ -137,6 +141,39 @@ export function argumentFailure(
     let rest = createList<Span>();
     appendRow(rest, syntax.span(place.node));
     return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
+}
+
+/** [lld] Consume a required answer at its use. A cached false is still a failure. */
+export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Request, reports: mut<Reports>): boolean {
+    if (!request.requireTrue) {
+        return true;
+    }
+    const types = headers.types();
+    const answer = types.calculations.answer(request.term);
+    const shape = types.at(request.term).shape;
+    const related = bindings.syntax().span(request.node);
+    if (answer !== null && is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
+        const value = types.staticValue(answer);
+        if (!is<string>(value) && value.booleanValue() === true) {
+            return true;
+        }
+        const source = new DeclaredSource(bindings, headers, null);
+        let writer = new TypeWriter<DeclaredSource>(longestText, true);
+        writer.text(source.nameOf(shape.operation.target));
+        writer.text("(");
+        for (let i: uint32 = 0; i < shape.operands.count; i += 1) {
+            if (i !== 0) {
+                writer.text(", ");
+            }
+            const term = types.argument(shape.operands, i);
+            writer.type(source, types.calculations.answer(term) ?? term);
+        }
+        writer.text(") returned false");
+        reports.report(Finding.hinted(issueCONST03, request.site, related, writer.result()));
+    } else {
+        reports.report(Finding.plain(issueCONST03, request.site, related));
+    }
+    return false;
 }
 
 export class Evaluations {

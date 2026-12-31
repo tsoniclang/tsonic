@@ -19,7 +19,7 @@ import {
     Field,
 } from "../../syntax/nodes/declaration.js";
 import { boundAt, boundCount, defaultOf, nextBinder } from "../../names/bindings/arguments.js";
-import { headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
+import { conjunct, headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import {
     Equal,
     Claim,
@@ -705,21 +705,27 @@ export class SignatureFormation {
                 }
                 let obligations = createList<Assumption>();
                 for (let i: uint32 = 0; i < count; i += 1) {
-                    const site = boundAt(syntax, binder, i);
-                    if (bindings.hole(site)) {
-                        continue;
-                    }
-                    const term = this.condition(bindings, types, site, self, reports);
-                    const predicate =
-                        term === null
-                            ? null
-                            : this.substitutions.relative(types, formal, term, syntax.span(site), reports);
-                    if (predicate === null) {
-                        return false;
-                    }
-                    const fact = new Assumption(predicate, site);
-                    if (!declareBound(syntax, types, obligations, fact, reports)) {
-                        return false;
+                    const root = boundAt(syntax, binder, i);
+                    const end = syntax.subtreeEnd(root);
+                    for (let nextAtom = root.position; nextAtom < end; ) {
+                        const site = conjunct(syntax, nextAtom);
+                        nextAtom = syntax.subtreeEnd(site);
+                        const role = bindings.coreType(headOf(syntax, site));
+                        if (bindings.hole(site) || (role !== null && role.isWhere())) {
+                            continue;
+                        }
+                        const term = this.condition(bindings, types, site, self, reports);
+                        const predicate =
+                            term === null
+                                ? null
+                                : this.substitutions.relative(types, formal, term, syntax.span(site), reports);
+                        if (predicate === null) {
+                            return false;
+                        }
+                        const fact = new Assumption(predicate, site);
+                        if (!declareBound(syntax, types, obligations, fact, reports)) {
+                            return false;
+                        }
                     }
                 }
                 if (rowCount(obligations) === 0) {

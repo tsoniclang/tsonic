@@ -18,7 +18,8 @@
  * Only the closed term keys the answer, independently of the requester.
  */
 
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -99,6 +100,8 @@ export class CalculationMark implements ImplicitlyCopyable {
 }
 
 export class Calculations {
+    /** [lld] Check sites in declaration order, before any application needs their truth. */
+    checks: IdList<Node>;
     constructor() {
         design();
     }

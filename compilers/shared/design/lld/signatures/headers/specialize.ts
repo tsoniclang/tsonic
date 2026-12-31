@@ -34,6 +34,13 @@ export class Specialization implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Substitute the inputs of a selected check but keep the call itself
+     * even when the ordinary substitution of that term would return a cached value.
+     */
+    projectCheck(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+
     signature(
         bindings: Bindings,
         headers: mut<Headers>,

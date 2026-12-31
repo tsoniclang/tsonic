@@ -349,7 +349,7 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId): void 
         }
     }
     const environment = application ?? types.environment(declaration, argumentsList, null);
-    types.calculations.request(new CalculationRequest(term, environment, node, site));
+    types.calculations.request(new CalculationRequest(term, environment, node, site, false));
 }
 
 // Both argument and expression reads use the projected identity.

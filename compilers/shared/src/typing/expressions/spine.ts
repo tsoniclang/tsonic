@@ -1,15 +1,18 @@
+import { type StaticAtom, staticTrueArgument, staticFalseArgument } from "../../syntax/tokens/leaves.js";
+import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.js";
+import { TypeBinder, ConstantValue } from "../../names/declarations/symbol.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { IdList } from "../../base/identity/list.js";
-import { Identifier } from "../../syntax/nodes/production.js";
+import { TextLiteral, Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
 import { Assignment } from "../../syntax/nodes/statement.js";
-import { issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
+import { issueKIND03, issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -39,7 +42,7 @@ import {
 } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import { kindString, kindBoolean, kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
 import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
@@ -355,6 +358,27 @@ class Spine {
         const known = this.calls.typed(node);
         if (known !== null) {
             this.calls.stack.results.append(known);
+        } else if (context.asked && context.bindings.checkInput(node) && !is<TypeApplication>(data)) {
+            const source = context.bindings.sourceType(node);
+            const constant = context.bindings.inputSource(node);
+            let term: TypeId | null = null;
+            if (is<TypeBinder>(source)) {
+                term = context.headers.typeAt(source.declaration.site);
+            } else if (is<ConstantValue>(constant)) {
+                term = context.headers.term(constant.owner);
+            } else if (isStaticLiteral(syntax, node)) {
+                const bool = is<StaticAtom>(data) && (data.same(staticTrueArgument) || data.same(staticFalseArgument));
+                const fallback = is<TextLiteral>(data) ? kindString : bool ? kindBoolean : kindInt32;
+                const domain = request.expected ?? context.headers.types().existingPrimitive(fallback);
+                term = staticLiteral(syntax, context.headers.editTypes(), node, domain, reports);
+            }
+            const type = term === null ? null : context.headers.types().staticDomain(term);
+            if (term === null || type === null) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+            } else {
+                this.calls.stack.results.append(rows.expression(node, type, new StaticRead(term, node)));
+            }
         } else if (writtenNumber(syntax, node) !== null) {
             this.calls.stack.results.append(request.number(context, rows, reports, false));
         } else if (is<Binary>(data)) {
@@ -390,6 +414,11 @@ class Spine {
             if (is<Construct>(data)) {
                 sizes(context, rows, data.target.of(node), reports);
             } else if (is<TypeApplication>(data)) {
+                const role = context.bindings.coreType(data.head.of(node));
+                if (role !== null && role.isWhere()) {
+                    this.calls.call(context, rows, request, data, reports);
+                    return;
+                }
                 if (!context.headers.callInputs(context.bindings, node, reports)) {
                     this.calls.stack.results.append(faulty(context, rows, node));
                     return;

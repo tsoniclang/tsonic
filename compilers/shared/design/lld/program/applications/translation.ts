@@ -168,6 +168,18 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select an ordinary read-only boolean call once in its declaration scope.
+ * Publish only the selected term. Inference may ask for a missing result first.
+ */
+export function declareCheck(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean | Unresolved {
+    design();
+}
+
 export function ask(
     bindings: Bindings,
     headers: mut<Headers>,

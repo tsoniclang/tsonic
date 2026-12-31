@@ -9,6 +9,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Request } from "../../types/rows/environments.js";
 import type { PrivateGroup } from "./private.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -50,6 +51,11 @@ export function argumentFailure(
     machine: Machine,
     result: Prohibited,
 ): Finding | null {
+    design();
+}
+
+/** [lld] Consume a required answer at its use. A cached false is still a failure. */
+export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Request, reports: mut<Reports>): boolean {
     design();
 }
 

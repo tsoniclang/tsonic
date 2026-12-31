@@ -1,3 +1,4 @@
+import { acceptsAnswer } from "../evaluation/outcomes.js";
 import { bind } from "../projection/applications.js";
 import { SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
 import { Request } from "../../types/rows/environments.js";
@@ -211,7 +212,7 @@ export function waitingIn(
         if (headers.types().calculations.hasDeferred()) {
             const request = missing(bindings, headers, application, reports);
             if (request !== null) {
-                if (bindings.memberAt(bindings.memberSite(request.node) ?? request.node) !== null) {
+                if (request.requireTrue || bindings.memberAt(bindings.memberSite(request.node) ?? request.node) !== null) {
                     headers.editTypes().calculations.request(request);
                 } else {
                     appendRow(
@@ -300,9 +301,21 @@ function missing(
         if (use === null) {
             return null;
         }
-        const term = context.project(headers, use.term, application.site, reports);
+        const term = use.requireTrue
+            ? context.projectCheck(headers, use.term, application.site, reports)
+            : context.project(headers, use.term, application.site, reports);
         if (term === null) {
             return null;
+        }
+        if (use.requireTrue) {
+            const request = new Request(term, use.environment, use.node, application.site, true);
+            if (headers.types().calculations.answer(term) === null) {
+                return request;
+            }
+            if (!acceptsAnswer(bindings, headers, request, reports)) {
+                return null;
+            }
+            continue;
         }
         if (headers.types().calculations.answer(term) !== null || is<StaticValue>(headers.types().at(term).shape)) {
             continue;
@@ -314,8 +327,8 @@ function missing(
             if (receiver === null) {
                 return null;
             }
-            return new Request(term, receiver, use.node, application.site);
+            return new Request(term, receiver, use.node, application.site, use.requireTrue);
         }
-        return new Request(term, use.environment, use.node, application.site);
+        return new Request(term, use.environment, use.node, application.site, use.requireTrue);
     }
 }
