@@ -565,7 +565,7 @@ function conversionBody(
     const text = headers.types().existingPrimitive(kindString);
     const name = new DeclaredSource(bindings, headers, null).nameOf(predicate.target);
     let rows = new TypedRows();
-    const input = rows.locals.input(new Local(node, "value", shape.base, readPassing, false));
+    const input = rows.locals.input(new Local(node, null, shape.base, readPassing, false));
     let argumentsList = new IdList<TypedExpression>();
     let message = new IdList<TypedExpression>();
     message.append(rows.expression(node, text, name));
