@@ -124,12 +124,12 @@ const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), completion];
 for (const file of readdirSync("test/runtime")
     .filter(name => name.endsWith(".mojo"))
     .sort()) {
-    const scope = file === "scope.mojo";
+    const platform = file === "scope.mojo" || file === "executor.mojo";
     const modes =
-        scope || ["walk.mojo", "closing.mojo", "frame.mojo", "subscription.mojo"].includes(file)
+        platform || ["walk.mojo", "closing.mojo", "frame.mojo", "subscription.mojo"].includes(file)
             ? [{ name: "-O0", flags: ["-O0"] }, ...builds]
             : builds;
-    const includes = scope
+    const includes = platform
         ? [...options, "-I", join(import.meta.dirname, "../../../../libs/platform/mojo/src")]
         : options;
     for (const check of modes) {

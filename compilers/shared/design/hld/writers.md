@@ -505,6 +505,35 @@ The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
 
+### Native callbacks that keep the calling executor
+
+An ordinary native callback has the same declared arguments for every
+supplier of its closed type. The native trait's `invoke(self, …)` takes
+only the source arguments after the receiver. Its consuming `end(self)`
+takes no other input. The wrapper supplies the original executor to
+the selected dispatch or end only when that operation needs it. Keep
+the separate contracts for Entry and Transfer.
+
+Borrow the executor for a confined call. For an owned callback that
+can outlive the call, retain the state only if its invocation or end
+needs that executor. One acquisition on handoff and one release on
+end suffice. Each dispatch borrows the held view. Other callbacks and
+ordinary driver calls acquire no handle. A handle survives a move of
+the driver and keeps its state alive, including the fact of closure.
+Only the driver closes that state.
+
+The provider withdraws registration before cleanup and admits no new
+call after detach or shutdown. On the owning thread, end once after
+the last active call, even on cancellation or when never invoked. Run
+an end needing live resources before retiring those resources. Keep
+the platform's refusal at a closed slot or reservation. A late call in
+violation of the provider contract creates no new source failure effect.
+Never choose a replacement executor or reopen a closed one.
+
+Exercise a moved driver, an attempt after close, end without invocation
+and one close with outstanding handles. Use shared cases for operations
+expressible by a program and native runtime tests for driver internals.
+
 ### Installed driver inputs
 
 The JavaScript, C#, Rust and Mojo wrappers each install `@tsonic/common`
