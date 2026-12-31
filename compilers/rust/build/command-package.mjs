@@ -66,7 +66,7 @@ export async function nativeSources() {
     const files = await commandSources();
     const { selfBuildSources } = await import("@tsonic/host/build");
     const bodies = await selfBuildSources("utf8");
-    const frontend = ["bitcast", "choice", "core", "input", "list", "names", "unicode", "utf8", "words"];
+    const frontend = ["bitcast", "choice", "core", "input", "names", "unicode", "utf8", "words"];
     for (const name of frontend) {
         const path = "platform/" + name + ".ts";
         bodies.set("frontend/" + path, await readFile(join(root, "host", name + ".ts"), "utf8"));

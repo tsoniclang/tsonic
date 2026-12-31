@@ -94,7 +94,7 @@ export class Destructure<U> {
     /** [lld] Subject evaluated once before extraction. */
     readonly source: origins<U, source>;
     /** [lld] Ordered actions including holes and rest. */
-    readonly parts: List<Part<U>>;
+    readonly parts: origins<List<Part<U>>, parts>;
     /** [lld] Exit after all acquisitions. */
     readonly complete: Point;
     /** [lld] Count saved at source acquisition for later pattern checks, when requested. */
@@ -318,7 +318,7 @@ export class ArmRoute implements ImplicitlyCopyable {
 /** [lld] One switch destination with its ordered predicates. */
 export class Arm<U> {
     /** [lld] Boolean tests against the retained subject, empty for a final default. */
-    readonly keys: List<U>;
+    readonly keys: origins<List<U>, keys>;
     /** [lld]
      * For a nonempty arm whose every key is a plain, effect-free equality of
      * the retained subject with a constant, give the constant ids in key order.
@@ -364,7 +364,7 @@ export class Choose<U> {
     /** [lld] Single evaluation used by the tests. */
     readonly subject: origins<U, subject>;
     /** [lld] Arms in source order. */
-    readonly arms: List<Arm<U>>;
+    readonly arms: origins<List<Arm<U>>, arms>;
     /** [lld] Destination when no key matches, absent for direct fallthrough or an impossible miss. */
     readonly miss: StatementRef | null;
 

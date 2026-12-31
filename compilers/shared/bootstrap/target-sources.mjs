@@ -47,6 +47,7 @@ export async function selfBuildSources(encoding) {
     }
     const sources = new Map();
     const text = name => readFile(new URL("../src/platform/self/" + name + ".ts", import.meta.url), "utf8");
+    sources.set("frontend/platform/list.ts", await text("list"));
     sources.set("frontend/platform/strings.ts", await text("strings"));
     sources.set("frontend/platform/units.ts", await text(encoding === "utf8" ? "units8" : "units16"));
     sources.set("frontend/platform/ieee.ts", await text("ieee"));

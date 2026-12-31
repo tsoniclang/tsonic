@@ -1,10 +1,14 @@
 /** [lld]
- * Owns: Rust host support for list.
- * Excludes: Visiting executable bodies.
+ * Owns: Ordered storage of compiler rows in every native self-build.
+ * Does not: Supply a target-specific representation of the rows.
  */
 
-import { design } from "../design.js";
+import { design } from "../../design.js";
 
+/** [lld]
+ * The element type is carried in rows. A loan in Value therefore keeps
+ * its origin through this list, including in the compiler's own records.
+ */
 export class List<Value> {
     rows: Value[];
 

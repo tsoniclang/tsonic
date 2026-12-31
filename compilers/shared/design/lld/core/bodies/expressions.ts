@@ -202,7 +202,7 @@ export class Prefix<U> {
      * When an operand prevents a call from being reached, Prefix holds the earlier operands
      * in effects (empty only if the first operand stops) and the stopping operand in result.
      */
-    readonly effects: List<U>;
+    readonly effects: origins<List<U>, effects>;
     /** [lld] Evaluated only on normal completion of the entire prefix. */
     readonly result: origins<U, result>;
 
@@ -335,7 +335,7 @@ export class FieldGroup<U> {
     /** [lld] Storage shared by field projections. */
     readonly binding: BindingRef;
     /** [lld] Ordered surviving installations from this source. */
-    readonly fields: List<Initializer<U>>;
+    readonly fields: origins<List<Initializer<U>>, fields>;
     /** [lld]
      * Every output binding of this source's Unpack in source layout
      * order. Includes parts replaced before installation, which remain
@@ -367,7 +367,7 @@ export class Construct<U> {
      * at acquisition. Its selected outputs wait for the record's assembly.
      * A completed group belongs to the receiver through any later failing append.
      */
-    readonly parts: List<ConstructionPart<U>>;
+    readonly parts: origins<List<ConstructionPart<U>>, parts>;
     /** [lld] Point where the entire aggregate is available. */
     readonly complete: Point;
 
@@ -394,7 +394,7 @@ export class FunctionValue<U> {
     /** [lld] Resolved function, closure or external contract. */
     readonly functionId: BodyId | ExternalId;
     /** [lld] Capture uses in acquisition order. */
-    readonly captures: List<U>;
+    readonly captures: origins<List<U>, captures>;
     /** [lld] Creation of the function value even when there are no captures. */
     readonly complete: Point;
 
@@ -423,7 +423,7 @@ export class Call<U, C> {
     /** [lld] Receiver use when present. */
     readonly receiver: origins<U | null, receiver>;
     /** [lld] One child per formal after rest gathering or forwarding. */
-    readonly inputs: List<U>;
+    readonly inputs: origins<List<U>, inputs>;
     /** [lld] Pre-handoff index check of this call, null when none. Failure keeps the inputs with the caller. */
     readonly bounds: Point | null;
     /** [lld] Last caller responsibility before entering the callee. */

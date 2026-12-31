@@ -639,10 +639,12 @@ for (const [what, definition, type, value] of [
     });
 }
 
-test("the compiler platform checks row positions before growing the list and ends each owner once", () => {
+test("the compiler platform checks row positions before growing the list and ends each owner once", async () => {
     const at = placed("rows", "test/command/callbacks", []);
     cpSync("test/command/rows.ts", join(at, "src/main.ts"));
-    cpSync("host/list.ts", join(at, "src/rows.ts"));
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    const list = (await selfBuildSources("utf8")).get("frontend/platform/list.ts");
+    writeFileSync(join(at, "src/rows.ts"), list);
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 0, errors);
     assert.equal(out, "2\n3\n4\n5\n1\n6\n");
