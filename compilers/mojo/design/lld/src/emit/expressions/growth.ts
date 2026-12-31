@@ -81,3 +81,8 @@ export function grown(
 export function writeGrown(frame: mut<Frame>): boolean {
     design();
 }
+
+/** [lld] For a sum delivered to the current store, use the checked places and their backing storage to decide whether direct result construction would overwrite an operand. Separate record fields do not conflict. This does not grant permission to grow a place. */
+export function readsDestination(reading: Reading, frame: Frame, id: ExpressionRef, node: Interpolate<Use>): boolean {
+    design();
+}

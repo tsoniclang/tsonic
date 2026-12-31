@@ -527,3 +527,32 @@ test("an optional field can be vacant on an exit and refilled before a whole tra
         "empty-optional-field",
     );
 });
+
+test("a prepend finishes reading its destination before replacement", () => {
+    runApplication(
+        `
+        class Pair {
+            left: string;
+            right: string;
+            constructor() { this.left = "alpha"; this.right = "beta"; }
+            prepend(this: mut<Pair>, prefix: string): void {
+                this.left = \`\${prefix}\${this.left}\`;
+                this.right = \`\${prefix}\${this.left}\`;
+            }
+        }
+        function digits(prefix: string): string {
+            let text = "";
+            for (let i: int32 = 0; i < 3; i += 1) {
+                text = \`\${prefix}\${text}\`;
+            }
+            return text;
+        }
+        export function main(): void {
+            const pair = new Pair();
+            pair.prepend(".");
+            if (pair.left !== ".alpha" || pair.right !== "..alpha") throw new Error("field");
+            if (digits("0123456789") !== "012345678901234567890123456789") throw new Error("local");
+        }`,
+        "prepend-to-place",
+    );
+});

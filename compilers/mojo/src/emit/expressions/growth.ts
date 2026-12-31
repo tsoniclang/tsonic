@@ -1,3 +1,4 @@
+import { FieldPath, type Location } from "@program/targets/control/events";
 import { kindList } from "@types/domains/domains";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { immediateInstall } from "../cleanup/entries.js";
@@ -164,6 +165,50 @@ export function growsText(reading: Reading, frame: Frame, id: ExpressionRef, nod
     return previous !== null && previous.saved.position === read.root.position
         ? growsOld(reading, frame, row)
         : growsNot;
+}
+
+// A Mojo sum may be constructed in its destination while both operands are still borrowed.
+function sameStorage(target: Location | null, source: Location | null): boolean {
+    if (target === null || source === null) {
+        return false;
+    }
+    const left = target.root;
+    const right = source.root;
+    if (is<BindingRef>(left) !== is<BindingRef>(right) || left.position !== right.position) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(target.path) && i < rowCount(source.path); i += 1) {
+        const a = rowAt(target.path, i);
+        const b = rowAt(source.path, i);
+        if (is<FieldPath>(a) && is<FieldPath>(b) && a.index !== b.index) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function readsDestination(reading: Reading, frame: Frame, id: ExpressionRef, node: Interpolate<Use>): boolean {
+    const growing = frame.growing;
+    if (growing === null) {
+        return false;
+    }
+    const row: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(growing.store).kind;
+    if (!is<Store<Use>>(row) || resultOf(reading, row.value.expression, id) === growsNot) {
+        return false;
+    }
+    const target = row.place;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const source = rowAt(node.parts, i);
+        if (
+            sameStorage(target.place, source.place) ||
+            sameStorage(target.wholeBacking, source.place) ||
+            sameStorage(target.place, source.wholeBacking) ||
+            sameStorage(target.wholeBacking, source.wholeBacking)
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function heldPart(frame: mut<Frame>, value: ExpressionId): ExpressionId {

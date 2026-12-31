@@ -221,7 +221,10 @@ are not the language contract.
 When a proven append needs one converted suffix, use the same rule.
 Evaluate all possibly overlapping or effectful suffixes before the first
 mutation. For a replacement that reads its own target, preserve the
-ordinary saved value before assigning. A constructor that has already
+ordinary saved value before assigning. In particular, Mojo can construct
+the result of `+` directly in the destination. If either text still reads
+that storage, finish the sum in a local and move the result into place.
+Do not copy the operand or turn a prepend into an append. A constructor that has already
 produced an owned string retains no loan of its parts. No private byte
 allocation, size pass or write through a pointer is needed.
 

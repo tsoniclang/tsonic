@@ -1,3 +1,4 @@
+/** [lld] Finish a two-text addition before replacing storage it reads. Move that result into the store. A native append already follows its own checked route. */
 /** [lld] Compute whether both input types are text before converting individual interpolation parts. */
 /** [lld] Observe the native failure count across each actual. Complete a fallible owned result before taking earlier guarded owners out of their homes. Flush pending earlier observations before the staged result and transfer all the prepared values at handoff. */
 import type { BindingRef } from "@core/bodies/structure";

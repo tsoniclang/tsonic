@@ -70,6 +70,7 @@ import {
     growsInside,
     growsNot,
     growsText,
+    readsDestination,
     growTarget,
     heldPart,
     growsList,
@@ -686,7 +687,12 @@ function writeInterpolate(
         }
         return grown(frame, way, type, target, calls);
     }
-    return join(frame, items, texts);
+    const result = join(frame, items, texts);
+    if (texts && readsDestination(reading, frame, id, node)) {
+        const saved = frame.temporary(result, false);
+        return movedOut(frame.link, reading.body.expression(id).type, saved);
+    }
+    return result;
 }
 
 export function captureValues(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): IdList<Expression> {
