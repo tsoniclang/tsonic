@@ -80,9 +80,12 @@ export function publishClassForms(bindings: Bindings, headers: Headers, rows: mu
  * An unconstrained parameter grants no way to make its value or access its parts.
  * The same holds inside a native handle with only such arguments and no visible
  * fields, and for an optional form of either. Classify the receiver and constructor
- * result from the declared owner. Keep concrete, constrained and unknown positions
- * visible. For a result require a source for each parameter in the original
- * inputs or receiver. A native make<T>(): T supplies a value. Passing a T
+ * result from the declared owner. A base constraint still permits only
+ * observation. Construction of a fieldless handle with opaque arguments
+ * creates the container without delivering an element. Keep concrete,
+ * otherwise constrained and unknown positions visible. For a delivered
+ * parameter require a source in the original inputs or receiver.
+ * A native make<T>(): T supplies a value. Passing a T
  * through an identity function or taking it from a handle of T can transport it.
  * Do not infer opacity from equality of the substituted types.
  */
