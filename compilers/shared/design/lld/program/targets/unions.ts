@@ -5,7 +5,8 @@
  * most distinct images and break ties by source position. A family must share a
  * single actual source, never just a sequence of pairwise similarities.
  * Include an existing non-null union if both sides have that projection.
- * Match fixed arms by identity, nominal arms by unique declaration and an
+ * Prefer the exact member even if another member has the same nominal head.
+ * Match varying nominal arms by unique declaration and an
  * optional payload by the complement of absence. Never pair arms by ordinal.
  * Keep an ambiguous, missing, flattened or collapsed correspondence separate.
  */

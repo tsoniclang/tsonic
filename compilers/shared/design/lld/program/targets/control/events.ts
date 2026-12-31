@@ -54,8 +54,10 @@ export class SavedIndex implements ImplicitlyCopyable {
 export class ArmPath implements ImplicitlyCopyable {
     /** [lld] Closed payload type. */
     readonly type: TypeId;
+    /** [lld] Local step in the retained template, absent for an added step or missing correspondence. Compare only within one proven template. */
+    readonly templateStep: uint32 | null;
 
-    constructor(type: TypeId) {
+    constructor(type: TypeId, templateStep: uint32 | null) {
         design();
     }
 }

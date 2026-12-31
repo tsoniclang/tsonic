@@ -22,6 +22,9 @@
  * A tag test may select the same unique arm of a corresponding open
  * union. The projection must select the same arm as its paired result.
  * Keep unconstrained tests and proofs with no retained arm separate.
+ * Inject an exact retained absence or nominal member into its own
+ * corresponding union. Require the same operand handoff and no numeric
+ * conversion or interface delivery. A closed match alone does not suffice.
  * A type test, cast or comparison must not turn a closed specialization into a generic
  * capability. Keep runtime witnesses, delivery adapters, indirect or captured calls and
  * resumption frames concrete when their original obligations cannot be reconstructed.

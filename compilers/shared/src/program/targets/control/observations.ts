@@ -106,7 +106,8 @@ import {
     wholeBacking,
 } from "./storage.js";
 
-function component(view: Observations, step: Step): Component {
+function component(view: Observations, id: Id<Step>): Component {
+    const step = view.code.body.step(id);
     if (is<FieldStep>(step)) {
         return new FieldPath(step.position, step.type);
     }
@@ -123,19 +124,23 @@ function component(view: Observations, step: Step): Component {
         return new SavedIndex(is<Id<Slot>>(index) ? view.binding(index) : index, step.type, step.bound);
     }
     if (is<ArmStep>(step)) {
-        return new ArmPath(step.type);
+        const open: borrow<TemplateTypes | null> = view.code.body.rows.template;
+        return new ArmPath(step.type, open !== null && id.position < open.steps ? id.position : null);
     }
     return new Deref(step.type);
 }
 
-function translated(view: Observations, right: ProofSupport, last: boolean): Support {
+function path(view: Observations, place: Place): List<Component> {
     let part = createList<Component>();
-    const place = view.code.body.place(right.at);
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        appendRow(part, component(view, view.code.body.step(view.code.body.at(place.steps, i))));
+        appendRow(part, component(view, view.code.body.at(place.steps, i)));
     }
-    const backing = view.location(right.backing);
-    return new Support(move(part), move(backing), right.access, last, right.reborrow);
+    return move(part);
+}
+
+function translated(view: Observations, right: ProofSupport, last: boolean): Support {
+    const part = path(view, view.code.body.place(right.at));
+    return new Support(move(part), view.location(right.backing), right.access, last, right.reborrow);
 }
 
 function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: BindingRef): void {
@@ -160,9 +165,8 @@ function directOperand(homes: Homes, slot: SlotId, use: Use, code: Verified, mak
     );
 }
 
-// A computation can read its operands before the handoff phase.
-// Those reads have no take there. Index them by the producing child,
-// using the actual read as the end of the observation interval.
+// Index a pre-handoff read by its producing child. With no take at handoff,
+// the read itself ends the observation interval.
 function readObservations(code: Verified, points: PointUses, makers: Fillers, homes: Homes): Uint32Vector {
     const tree = code.body.structure();
     let saves = zeros(rowCount(tree.expressions));
@@ -290,16 +294,11 @@ export class Observations {
 
     location(id: PlaceId): Location {
         const place = this.code.body.place(id);
-        let path = createList<Component>();
-        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-            appendRow(path, component(this, this.code.body.step(this.code.body.at(place.steps, i))));
-        }
         const root = place.root;
-        return new Location(is<Id<Slot>>(root) ? this.binding(root) : root, move(path));
+        return new Location(is<Id<Slot>>(root) ? this.binding(root) : root, path(this, place));
     }
 
-    // Only a length invocation belonging to the check's expression needs
-    // publication. A precomputed pattern count already has its own home.
+    // Publish only this check's length invocation. A precomputed pattern count already has a home.
     measured(check: Point, length: PlaceId): MeasuredLength | null {
         const owner = check.node;
         if (!is<ExpressionRef>(owner)) {
