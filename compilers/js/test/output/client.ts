@@ -263,15 +263,15 @@ export function takeBlock(builder: mut<Builder>): uint32 {
 export function nameBinding(builder: mut<Builder>, wanted: string | null): uint32 {
     return builder.tree.bindings.add(new Binding(wanted ?? "value", wanted === null ? 1 : null)).position;
 }
-export function newLabel(builder: mut<Builder>): uint32 {
-    return builder.tree.labels.add(new Label(null)).position;
+export function newLabel(builder: mut<Builder>, wanted: string | null): uint32 {
+    return builder.tree.labels.add(new Label(wanted)).position;
 }
 
 export function reference(builder: mut<Builder>, id: uint32): uint32 {
     return builder.tree.expressions.add(new Reference(binding(id))).position;
 }
 export function imul(builder: mut<Builder>): uint32 {
-    return builder.tree.expressions.add(intrinsicImul).position;
+    return builder.tree.addExpression(intrinsicImul).position;
 }
 export function nothing(builder: mut<Builder>, empty: boolean): uint32 {
     return builder.tree.expressions.add(empty ? keywordEmpty : keywordNull).position;
@@ -327,7 +327,7 @@ export function self(builder: mut<Builder>): uint32 {
 }
 export function createArray(builder: mut<Builder>): uint32 {
     const items = takeValues(builder);
-    const target = builder.tree.expressions.add(intrinsicArray);
+    const target = builder.tree.addExpression(intrinsicArray);
     return builder.tree.expressions.add(new Create(target, items)).position;
 }
 export function sequence(builder: mut<Builder>): uint32 {

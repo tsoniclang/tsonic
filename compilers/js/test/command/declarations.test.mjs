@@ -253,14 +253,28 @@ test("a keyword can name both a type and a function, including in references", (
     const other = words.map((word, i) =>
         word === "as" ? words.indexOf("from") : word === "from" ? words.indexOf("as") : i,
     );
-    const library = words
+    const files = { "default.ts": words.map((_, i) => `export type T${i} = { field${i}: boolean };`).join("\n") };
+    files["default.ts"] += "\nexport function keep(x: T0): T0 { return x; }";
+    for (const [i, word] of words.entries()) {
+        const type = "T" + other[i];
+        if (i === 0) {
+            files[word + ".ts"] =
+                'import { type T0, keep } from "./default"; export function fn0(x: T0): T0 { return keep(x); }';
+            continue;
+        }
+        files[word + ".ts"] = `import type { ${type} } from "./default";
+            export function fn${i}(x: ${type}): ${type} { return x; }`;
+    }
+    files["main.ts"] = words
         .map(
-            (_, i) => `export type T${i} = { field${i}: boolean };
-        export function fn${i}(x: T${other[i]}): T${other[i]} { return x; }`,
+            (word, i) =>
+                `export { type T${i} as ${word} } from "./default";\nexport { fn${i} as ${word} } from "./${word}";`,
         )
         .join("\n");
-    const root = words.map((word, i) => `export { type T${i} as ${word}, fn${i} as ${word} } from "./lib";`).join("\n");
-    const output = compile({ "main.ts": root, "lib.ts": library }, { names: words });
+    const output = compile(files, { names: words });
+    for (const word of [...words, "default"]) {
+        assert.ok(output.modules.includes("project/" + word + ".mjs"), word);
+    }
     const entry = output.manifest.exports[0];
     const calls = words.map((word, i) => {
         const name = words[other[i]];

@@ -23,6 +23,7 @@ import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
 import { AliasHeader, InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
@@ -279,6 +280,18 @@ function build(
     if (!bodies.finish(0, headers, demand, rows, reports)) {
         return null;
     }
+    publishAliasNames(bindings, headers, rows);
+    publishClassForms(bindings, headers, rows);
+    if (!publishLayouts(bindings, headers, rows, roots, reports)) {
+        return null;
+    }
+    if (reports.hasErrors() || reports.stopped()) {
+        return null;
+    }
+    return new Start(driver.points(main), move(places));
+}
+
+function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
     // An alias can supply a spelling even when it is not an export.
     // Publishing it must not make its layout reachable.
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
@@ -297,14 +310,6 @@ function build(
             rows.aliasNames.add(new AliasName(header.target, id));
         }
     }
-    publishClassForms(bindings, headers, rows);
-    if (!publishLayouts(bindings, headers, rows, roots, reports)) {
-        return null;
-    }
-    if (reports.hasErrors() || reports.stopped()) {
-        return null;
-    }
-    return new Start(driver.points(main), move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {

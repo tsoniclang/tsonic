@@ -209,7 +209,9 @@ export function components(
 }
 
 /**
- * [lld] Pass the project source to cloneBody. Keep the requesting origin and the sealed construct, ordered reads,
+ * [lld] Emit generated bodies through the same BodyOutput as ordinary ones.
+ * A scalar conversion retains its result type and its selected refinement together.
+ * Pass the project source to cloneBody. Keep the requesting origin and the sealed construct, ordered reads,
  * copies or calls, partial installations and completion supplied there. Do not build a second clone description.
  */
 export function generated(
@@ -217,8 +219,7 @@ export function generated(
     demand: mut<Demand>,
     position: uint32,
     reports: mut<Reports>,
-    stamps: mut<BodyStamps>,
-    constants: mut<Arena<Constant>>,
+    output: mut<BodyOutput>,
 ): List<Body> | null {
     design();
 }

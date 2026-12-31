@@ -11,7 +11,7 @@ import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { Writer } from "../printer/writer.js";
 
-/** [lld] Keep generated names distinct from authored ones in this declaration scope. */
+/** [lld] Apply the fixed type spelling of a reserved alias, preserving its public spelling in exports. Keep generated names distinct from authored ones in this declaration scope. */
 export function claim(names: mut<TextIndex>, stem: string): uint32 {
     design();
 }

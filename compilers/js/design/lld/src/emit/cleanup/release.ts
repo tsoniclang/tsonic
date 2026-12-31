@@ -53,10 +53,12 @@ export function environmentEnd(link: mut<Link>, types: Closed, type: TypeId, val
     design();
 }
 
-export function released(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {
+/** [lld] At a direct end, project the only active field through each nonrecursive, hook-free object. Stop at any other shape, multiple active parts, hook, or recursive group. Evaluate the input once. Apply this to direct ends inside queued steps too, including block storage. */
+export function released(link: mut<Link>, types: Closed, start: TypeId, input: ExpressionId): ExpressionId {
     design();
 }
 
+/** [lld] Select free itself for block storage and a named helper for other nonempty releases. */
 export function releaser(link: mut<Link>, program: Program, layout: Layout, type: TypeId): ExpressionId {
     design();
 }

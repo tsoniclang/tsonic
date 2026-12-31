@@ -8,8 +8,8 @@ import type { Stored } from "../frame/address.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Join formatted parts by native addition in evaluation order. Start with an empty string only if the first part is not a string or the list is empty. */
-export function joined(frame: mut<Frame>, parts: List<Stored>, firstString: boolean): ExpressionId {
+/** [lld] Join formatted parts by native addition in evaluation order. The first addition is string addition if either of its operands is already text, including a converted character or float. A single string needs no addition. Start with an empty string in every other case. */
+export function joined(frame: mut<Frame>, parts: List<Stored>, startsAsText: boolean): ExpressionId {
     design();
 }
 

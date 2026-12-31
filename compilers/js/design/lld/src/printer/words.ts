@@ -7,11 +7,22 @@ export function memberName(text: string): boolean {
     design();
 }
 
+/** [lld] Fixed output spelling of a strict module binding, or null if the source spelling is legal. */
+export function escaped(text: string): string | null {
+    design();
+}
+
 export function bindingName(text: string): boolean {
     design();
 }
 
-export function aliasName(text: string): boolean {
+/** [lld] LabelIdentifier permits eval and arguments. All other module restrictions are the same. */
+export function labelEscape(text: string): string | null {
+    design();
+}
+
+/** [lld] TypeScript type names add primitive types, operators, and the global namespace name. */
+export function aliasEscape(text: string): string | null {
     design();
 }
 
