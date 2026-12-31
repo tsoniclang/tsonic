@@ -29,8 +29,19 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { ReturnValue, type StatementKind } from "../../../core/bodies/statements.js";
 import { Widen } from "../../../core/operations/build.js";
-import { ElementStep, TargetStep } from "../../../core/storage/place.js";
+import {
+    ElementStep,
+    FieldStep,
+    type Place,
+    type PlaceId,
+    SharedStep,
+    stepType,
+    TargetStep,
+} from "../../../core/storage/place.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import { type Action, RunEnd } from "../../../core/bodies/release.js";
+import { type Use as ProofUse, type Verified, useEnd, useTake } from "../../../core/bodies/verified.js";
+import { Unpack } from "../../../core/operations/parts.js";
 import { Copy } from "../../../core/operations/transfer.js";
 import { isTemporary, type Slot } from "../../../core/storage/slot.js";
 import { kindUnion } from "../../../types/domains/domains.js";
@@ -575,6 +586,100 @@ export class UnionSuppliers {
     }
 }
 
+export class FieldExtraction implements ImplicitlyCopyable {
+    readonly taken: boolean;
+    readonly ended: boolean;
+    readonly unknown: boolean;
+
+    constructor(taken: boolean, ended: boolean, unknown: boolean) {
+        this.taken = taken;
+        this.ended = ended;
+        this.unknown = unknown;
+    }
+}
+
+export class FieldExtractions {
+    readonly taken: PairIndex;
+    readonly ended: PairIndex;
+
+    constructor(taken: owned<PairIndex>, ended: owned<PairIndex>) {
+        this.taken = move(taken);
+        this.ended = move(ended);
+    }
+}
+
+// Walk back to the storage that owns this part. A dereference or index
+// separates the affected owner from the handle used to reach it.
+function extracted(view: Observations, place: PlaceId, fields: mut<PairIndex>): void {
+    const body: borrow<Body> = view.code.body;
+    const path = body.place(place);
+    const root = path.root;
+    for (let i = path.steps.count; i > 0; i -= 1) {
+        const step = body.step(body.at(path.steps, i - 1));
+        if (is<TargetStep | ElementStep>(step)) {
+            return;
+        }
+        if (i === 1 && is<Id<Slot>>(root)) {
+            const receiver = view.selected.bodies.form(view.program, view.number).receiver;
+            if (receiver !== null && receiver.same(root)) {
+                return;
+            }
+        }
+        if (is<FieldStep>(step)) {
+            const type =
+                i > 1
+                    ? stepType(body.step(body.at(path.steps, i - 2)))
+                    : is<Id<Slot>>(root)
+                      ? body.slot(root).type
+                      : view.program.constant(root).type;
+            fields.insert(type.position, step.position, 1);
+        } else if (is<SharedStep>(step)) {
+            for (let j: uint32 = 0; j < step.fields.count; j += 1) {
+                const item = body.member(body.at(step.fields, j));
+                const position = item.position;
+                if (position !== null) {
+                    fields.insert(item.member.position, position, 1);
+                }
+            }
+        }
+    }
+}
+
+function extractions(view: Observations, taken: mut<PairIndex>, ended: mut<PairIndex>): void {
+    const code: borrow<Verified> = view.code;
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<ProofUse>(i));
+        const place = use.subject;
+        if (!is<Id<Place>>(place) || code.body.place(place).steps.count === 0) {
+            continue;
+        }
+        if (use.action.same(useTake)) {
+            extracted(view, place, taken);
+        } else if (use.action.same(useEnd)) {
+            const site = use.site;
+            if (is<Id<Action>>(site)) {
+                const work = code.action(site).work;
+                if (is<RunEnd>(work) && code.release(work.step).construction) {
+                    continue;
+                }
+            }
+            extracted(view, place, ended);
+        }
+    }
+    for (let i: uint32 = 0; i < view.movedPlaces.count(); i += 1) {
+        extracted(view, new Id<Place>(view.movedPlaces.at(i)), taken);
+    }
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<Unpack>(op)) {
+            const owner = code.body.slot(op.value).type;
+            for (let position: uint32 = 0; position < op.parts.count; position += 1) {
+                taken.insert(owner.position, position, 1);
+            }
+        }
+    }
+}
+
 export class Selection {
     readonly facts: Facts;
     readonly unions: UnionSuppliers;
@@ -584,14 +689,17 @@ export class Selection {
     private readonly environments: Environments;
 
     private readonly independent: PairIndex;
+    private readonly extractions: FieldExtractions;
 
     constructor(
         program: Program,
         facts: owned<Facts>,
         bodies: owned<List<SelectedBody>>,
         independent: owned<PairIndex>,
+        extractions: owned<FieldExtractions>,
     ) {
         this.independent = move(independent);
+        this.extractions = move(extractions);
         let positions = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
             const row = rowAt(bodies, i);
@@ -615,6 +723,12 @@ export class Selection {
 
     independentInput(body: uint32, position: uint32): boolean {
         return this.independent.lookup(body + 1, position) !== null;
+    }
+
+    fieldExtraction(type: TypeId, position: uint32): FieldExtraction {
+        const taken = this.extractions.taken.lookup(type.position, position) !== null;
+        const ended = this.extractions.ended.lookup(type.position, position) !== null;
+        return new FieldExtraction(taken, ended, this.facts.outside.crosses(type));
     }
 
     independentField(field: Id<Field>): boolean {
@@ -667,6 +781,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
     }
     const fields = new TaskFields(program, facts);
     let rows = createList<SelectedBody>();
+    let taken = new PairIndex();
+    let ended = new PairIndex();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
         const count = pass === 0 ? facts.bodies.count + facts.kernels.additionalHosts() : facts.kernels.devices.count();
@@ -676,6 +792,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
                 continue;
             }
             const view = new Observations(program, facts, i, domain, stamps.next());
+            extractions(view, taken, ended);
             const body = publishBody(view, ready, suppliers, fields, facts.storage);
             if (is<SelectionIssue>(body)) {
                 return body;
@@ -687,7 +804,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
         }
     }
     const independent = suppliers.independent(program, facts);
-    return new Selection(program, move(facts), move(rows), move(independent));
+    const observations = new FieldExtractions(move(taken), move(ended));
+    return new Selection(program, move(facts), move(rows), move(independent), move(observations));
 }
 
 function selectedWith(

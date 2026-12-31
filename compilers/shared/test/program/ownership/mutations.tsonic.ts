@@ -443,7 +443,7 @@ export function replacePlan(change: string): boolean {
     if (change === "outer failure" || change === "reinstall on outer failure") {
         const extra = change === "outer failure" ? null : install;
         const later = facts.routes.add(new Route(new Raising(old), extra, new CallerError(old)));
-        const cleanup = facts.releases.add(new Release(place, type, always, false));
+        const cleanup = facts.releases.add(new Release(place, type, always, false, false));
         const end = facts.actions.add(new Action(scope, new RunEnd(cleanup), null, new Possible(later), changes));
         failed = facts.actions.add(new Action(scope, work, end, no, changes));
     }
@@ -456,7 +456,7 @@ export function replacePlan(change: string): boolean {
         guard = new ByFlag(new Id<Flag>(0));
     }
     const release = facts.releases.add(
-        new Release(ended, change === "wrong type" ? new Id<TypeRow>(1) : type, guard, false),
+        new Release(ended, change === "wrong type" ? new Id<TypeRow>(1) : type, guard, false, false),
     );
     const first = facts.actions.add(
         new Action(
@@ -835,7 +835,7 @@ export function indexedUses(change: string): boolean {
             run,
         ),
     );
-    const release = f.releases.add(new Release(place, type, always, false));
+    const release = f.releases.add(new Release(place, type, always, false, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const end = f.actions.add(
         new Action(scope, new RunEnd(release), null, no, new Run<FlagChange, VerifiedPool>(0, 0)),

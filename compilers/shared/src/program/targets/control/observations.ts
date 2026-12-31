@@ -209,6 +209,7 @@ export class Observations {
     readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;
     readonly homes: Homes;
+    readonly movedPlaces: Uint32Vector;
     readonly unresolved: ExpressionRef | null;
     private readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
@@ -234,7 +235,7 @@ export class Observations {
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
-        homes.transferred(transfers);
+        this.movedPlaces = homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
         let unresolved: ExpressionRef | null = null;

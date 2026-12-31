@@ -333,11 +333,14 @@ export class Release implements ImplicitlyCopyable {
     readonly when: Always | ByFlag | IfReady;
     readonly plain: boolean;
 
-    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag | IfReady, plain: boolean) {
+    readonly construction: boolean;
+
+    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag | IfReady, plain: boolean, construction: boolean) {
         this.place = place;
         this.type = type;
         this.when = when;
         this.plain = plain;
+        this.construction = construction;
     }
 }
 

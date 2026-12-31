@@ -10,10 +10,12 @@ import type { SubjectId } from "../state/subjects.js";
 export class OwnerStep implements ImplicitlyCopyable {
     readonly subject: SubjectId;
     readonly flagged: boolean;
+    readonly construction: boolean;
 
-    constructor(subject: SubjectId, flagged: boolean) {
+    constructor(subject: SubjectId, flagged: boolean, construction: boolean) {
         this.subject = subject;
         this.flagged = flagged;
+        this.construction = construction;
     }
 }
 
@@ -115,9 +117,21 @@ export class Lists {
     }
 
     owner(this: mut<Lists>, subject: SubjectId, flagged: boolean): ListId {
-        const next = this.known.count();
-        const known = this.owners.insert(subject.position, flagged ? 1 : 0, next);
-        return this.single(known, new OwnerStep(subject, flagged));
+        return this.release(subject, flagged, false);
+    }
+
+    unfinished(this: mut<Lists>, subject: SubjectId, flagged: boolean): ListId {
+        return this.release(subject, flagged, true);
+    }
+
+    private release(this: mut<Lists>, subject: SubjectId, flagged: boolean, construction: boolean): ListId {
+        const conditional: uint32 = flagged ? 1 : 0;
+        const known = this.owners.insert(
+            subject.position,
+            construction ? conditional + 2 : conditional,
+            this.known.count(),
+        );
+        return this.single(known, new OwnerStep(subject, flagged, construction));
     }
 
     part(this: mut<Lists>, place: PlaceId, plain: boolean): ListId {

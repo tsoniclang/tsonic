@@ -893,7 +893,8 @@ export class Homes {
         this.marks = move(marks);
     }
 
-    transferred(this: mut<Homes>, transfers: Transfers): void {
+    transferred(this: mut<Homes>, transfers: Transfers): Uint32Vector {
+        let movedPlaces = new Uint32Vector(0xffff_ffff);
         const code: borrow<Verified> = transfers.code;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (!transfers.moves(id)) {
@@ -908,10 +909,12 @@ export class Homes {
                     state.readOnlyInput = false;
                     if (place.steps.count !== 0) {
                         state.partial = true;
+                        movedPlaces.append(op.place.position);
                     }
                 }
             }
         }
+        return move(movedPlaces);
     }
 
     immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {

@@ -5,6 +5,7 @@
  * After all transfer choices, record each read-only receiver and parameter by
  * its declared input row. Preserve body numbers, domains and public signatures.
  */
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Field } from "../../../core/storage/layout.js";
@@ -77,6 +78,37 @@ export class UnionSuppliers {
     }
 }
 
+/** [lld] Independent observations for one field of a closed type. Unknown can coexist with known uses. */
+export class FieldExtraction implements ImplicitlyCopyable {
+    readonly taken: boolean;
+    readonly ended: boolean;
+    readonly unknown: boolean;
+
+    constructor(taken: boolean, ended: boolean, unknown: boolean) {
+        design();
+    }
+}
+
+/** [lld]
+ * Index each selected host and device body at publication, after transfer selection.
+ * Keep every enclosing field of a destructive path, indexed by the concrete type
+ * immediately before that step and its layout position. Expand a shared field
+ * through its member positions. A dereference or indexed access starts a new
+ * ownership path. A union arm preserves its enclosing storage.
+ * Include takes, selected transfers, unpacking and the end of an installed field
+ * even if the field is later refilled. Exclude initial installation, cleanup of
+ * incomplete construction and whole owner destruction. Under a constructor
+ * receiver, a nested assembled owner still has its own fields.
+ */
+export class FieldExtractions {
+    readonly taken: PairIndex;
+    readonly ended: PairIndex;
+
+    constructor(taken: owned<PairIndex>, ended: owned<PairIndex>) {
+        design();
+    }
+}
+
 /** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {
     /** [lld] The exact facts borrowed during publication, now owned beside its sealed results. */
@@ -98,7 +130,13 @@ export class Selection {
         facts: owned<Facts>,
         bodies: owned<List<SelectedBody>>,
         independent: owned<PairIndex>,
+        extractions: owned<FieldExtractions>,
     ) {
+        design();
+    }
+
+    /** [lld] Add unknown independently if this type crosses the selected program boundary. */
+    fieldExtraction(type: TypeId, position: uint32): FieldExtraction {
         design();
     }
 
