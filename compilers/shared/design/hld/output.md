@@ -2,6 +2,8 @@
 
 The [shared program](writers.md) selects the meaning of each operation. Each writer expresses that choice in the usual form of its target. Preserve the checked result, evaluation order, identity, lifetime, ownership, failure and performance. A shorter spelling is useful only when it preserves all of them.
 
+Keep any form a careful programmer might write in the target language, even when another spelling is shorter or more idiomatic. Correct forms a programmer would avoid, such as numbered temporary names, nested blocks for a single value, copies of arguments used only for reading, repeated conversions and unreachable branches after an exhaustive test. Correctness, safety, the 2× performance limit and every form prescribed by the 81 rules below remain mandatory.
+
 Read the examples across a row. They show the part that matters, with surrounding declarations, imports and bodies omitted. A name such as `at` or `close` stands for the selected operation. Descriptions in plain text give the required behavior where syntax depends on a provider or on the enclosing program.
 
 ## Names and files
