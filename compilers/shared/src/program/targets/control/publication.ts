@@ -173,6 +173,23 @@ function operands(view: Observations, children: List<Child>): List<Use> {
     return move(result);
 }
 
+// Work backwards only to decide which earlier evaluations precede a
+// saved observation. Hand the original order to every target.
+function strictOperands(view: Observations, children: List<Child>): List<Use> {
+    let pending = createList<Use>();
+    let saved = false;
+    for (let i = rowCount(children); i !== 0; i -= 1) {
+        const item = view.ordered(rowAt(children, i - 1), saved);
+        saved = saved || item.save !== null;
+        appendRow(pending, move(item));
+    }
+    let result = createList<Use>();
+    while (rowCount(pending) !== 0) {
+        appendRow(result, popRow(pending));
+    }
+    return move(result);
+}
+
 function sequence(view: Observations, value: Sequence): Sequence {
     let children = createList<StatementRef>();
     for (let i: uint32 = 0; i < rowCount(value.children); i += 1) {
@@ -637,13 +654,17 @@ function expression(
         return new Cast<Use>(view.use(op.value), op.numeric, op.delivery);
     }
     if (is<Scalar<Child>>(op)) {
-        return new Scalar<Use>(view.use(op.left), op.operation, optional(view, op.right), view.point(op.compute));
+        const right = optional(view, op.right);
+        const left = view.ordered(op.left, right !== null && right.save !== null);
+        return new Scalar<Use>(move(left), op.operation, move(right), view.point(op.compute));
     }
     if (is<Negate<Child>>(op)) {
         return new Negate<Use>(view.use(op.value));
     }
     if (is<Compare<Child>>(op)) {
-        return new Compare<Use>(view.use(op.left), op.relation, op.subject, view.use(op.right));
+        const right = view.use(op.right);
+        const left = view.ordered(op.left, right.save !== null);
+        return new Compare<Use>(move(left), op.relation, op.subject, move(right));
     }
     if (is<Prefix<Child>>(op)) {
         return new Prefix<Use>(operands(view, op.effects), view.use(op.result));
@@ -679,7 +700,7 @@ function expression(
         return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
-        return new Interpolate<Use>(operands(view, op.parts));
+        return new Interpolate<Use>(strictOperands(view, op.parts));
     }
     if (is<FunctionValue<Child>>(op)) {
         return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
@@ -689,11 +710,19 @@ function expression(
         if (call === null || is<SelectionIssue>(call)) {
             return call;
         }
+        const inputs = strictOperands(view, op.inputs);
+        let saved = false;
+        for (let i: uint32 = 0; !saved && i < rowCount(inputs); i += 1) {
+            saved = rowAt(inputs, i).save !== null;
+        }
+        const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
+        saved = saved || (receiver !== null && receiver.save !== null);
+        const callee = op.callee === null ? null : view.ordered(op.callee, saved);
         return new InvocationNode<Use, Invocation>(
             move(call),
-            optional(view, op.callee),
-            optional(view, op.receiver),
-            operands(view, op.inputs),
+            move(callee),
+            move(receiver),
+            move(inputs),
             new CallPoints(
                 view.point(op.handoff),
                 view.point(op.invoke),

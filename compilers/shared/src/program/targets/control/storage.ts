@@ -16,13 +16,15 @@ import {
     Acquire,
     BindingRef,
     ExpressionRef,
+    Point,
     SelectPlace,
     StatementRef,
     sameNode,
     samePoint,
 } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
-import { rowAt, rowCount } from "../../../platform/list.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
@@ -669,6 +671,58 @@ function laterSibling(
     }
     const sibling = points.edge(later);
     return sibling.decision === null && sameNode(sibling.take.node, owner);
+}
+
+// A target may emit a saved observation as a statement. An earlier
+// call, including one nested inside an infallible computation, has to
+// finish before that statement. No effect belongs to an untaken arm.
+function effectful(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
+    const tree = code.body.structure();
+    let pending = createList<ExpressionRef>();
+    appendRow(pending, ref);
+    while (rowCount(pending) !== 0) {
+        const current = popRow(pending);
+        const row = rowAt(tree.expressions, current.position);
+        for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
+            const at = new Point(current, i);
+            for (let j: uint32 = 0; j < points.count(at); j += 1) {
+                const id = points.operation(at, j);
+                if (code.reached(id) && (code.fails(id) || is<Call>(code.body.row(id).operation))) {
+                    return true;
+                }
+            }
+        }
+        const children = expressionInputs(row);
+        for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+            appendRow(pending, rowAt(children, i).expression);
+        }
+    }
+    return false;
+}
+
+export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
+    const row = rowAt(code.body.structure().expressions, ref.position);
+    if (is<Read>(row.kind) || !effectful(code, points, ref)) {
+        return null;
+    }
+    const observed = points.observed(ref);
+    for (let i = observed.phase + 1; i !== 0; i -= 1) {
+        const at = new Point(ref, i - 1);
+        for (let j = points.count(at); j !== 0; j -= 1) {
+            const id = points.operation(at, j - 1);
+            const slot = filled(code.body, code.body.row(id).operation);
+            if (
+                slot !== null &&
+                code.reached(id) &&
+                isTemporary(code.body.slot(slot)) &&
+                code.body.slot(slot).type.same(row.type) &&
+                code.body.slot(slot).content.owned()
+            ) {
+                return slot;
+            }
+        }
+    }
+    return null;
 }
 
 export function requiresSave(

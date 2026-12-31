@@ -110,6 +110,7 @@ import {
     ValueDelivery,
 } from "./events.js";
 import {
+    beforeSavedOperand,
     borrowedCopy,
     requiresSave,
     directSubjects,
@@ -892,6 +893,10 @@ export class Observations {
     }
 
     use(child: Child): ChildUse {
+        return this.ordered(child, false);
+    }
+
+    ordered(child: Child, savedLater: boolean): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
         const place = this.points.place(ref);
@@ -979,6 +984,12 @@ export class Observations {
         }
         if (retained) {
             save = this.acquired(take, traversal, save);
+        }
+        if (savedLater && save === null && stable === null && is<CopyValue | MoveValue>(action)) {
+            const earlier = beforeSavedOperand(this.code, this.points, ref);
+            if (earlier !== null) {
+                save = this.binding(earlier);
+            }
         }
         const saved = this.cleanupSave(ref, save);
         if (is<SelectOnly>(action) && saved !== null && rowCount(support) === 0) {
