@@ -90,13 +90,14 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
     return ordinary(operation);
 }
 
-// Whether the body can wait in this operation, and can be closed while it waits.
-export function suspends(operation: Operation): boolean {
-    if (!is<Advance>(operation)) {
-        return is<Start | Await | Yield>(operation);
-    }
+export function advanceWaits(operation: Advance): boolean {
     const item = operation.item;
     return is<Produce>(item) && item.waits;
+}
+
+// Whether the body can wait in this operation, and can be closed while it waits.
+export function suspends(operation: Operation): boolean {
+    return is<Advance>(operation) ? advanceWaits(operation) : is<Start | Await | Yield>(operation);
 }
 
 // The blocks of an operation as they are written.

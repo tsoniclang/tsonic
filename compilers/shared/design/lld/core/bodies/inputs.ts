@@ -8,6 +8,8 @@ import { IdList } from "../../base/identity/list.js";
 import { type Body, type BodyRows } from "./body.js";
 import type { ModuleConstantId } from "../storage/key.js";
 import type { ConstantId } from "../storage/constant.js";
+import type { Build } from "../operations/build.js";
+import type { Compute } from "../operations/compute.js";
 import type { Operation, OperationId } from "../operations/operation.js";
 import { type Parts } from "../operations/parts.js";
 import { type PlaceId, type Taken } from "../storage/place.js";
@@ -116,6 +118,16 @@ export class OperationInputs {
     of(operation: OperationId): origins<InputRun, this> {
         design();
     }
+}
+
+/** [lld] The unique result of a build, or null for completion of an existing object. */
+export function builtSlot(operation: Build): SlotId | null {
+    design();
+}
+
+/** [lld] The unique result of a computation, or null for a bounds check. */
+export function computedSlot(operation: Compute): SlotId | null {
+    design();
 }
 
 export function resultOf(operation: Operation): SlotId | null {

@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type BuiltIn } from "../../types/builtins/operations.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type OrderChoice, type OrderArgument } from "../../types/builtins/orders.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Kind } from "../../types/domains/domains.js";
@@ -261,7 +261,7 @@ export class MachineTarget implements ImplicitlyCopyable {
     readonly operation: MachineOp;
     readonly type: TypeId;
 
-    constructor(operation: MachineOp, type: TypeId) {
+    constructor(operation: owned<MachineOp>, type: TypeId) {
         design();
     }
 

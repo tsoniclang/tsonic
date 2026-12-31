@@ -171,6 +171,7 @@ class Dependencies {
     }
 
     private value(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, op: Operation, gate: uint32): void {
+        const whole: borrow<Operation> = op;
         if (is<Write>(op)) {
             const root = rows.places.at(op.place).root;
             if (!is<Id<Slot>>(root)) {
@@ -184,7 +185,7 @@ class Dependencies {
                 this.read(rows, nodes, op, nodes.slot(slots.at(i)));
             }
         } else {
-            const result = resultOf(op);
+            const result = resultOf(whole);
             if (result === null) {
                 return;
             }

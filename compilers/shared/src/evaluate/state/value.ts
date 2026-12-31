@@ -1,7 +1,7 @@
 import type { Id } from "../../base/identity/id.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "../../core/storage/key.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { move, type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { Fault } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Scalar } from "../../types/domains/value.js";
@@ -122,8 +122,8 @@ export class Cell implements ImplicitlyCopyable {
     readonly value: Value | null;
     readonly arm: TypeId | null;
 
-    constructor(value: Value | null, arm: TypeId | null) {
-        this.value = value;
+    constructor(value: owned<Value | null>, arm: TypeId | null) {
+        this.value = move(value);
         this.arm = arm;
     }
 }
@@ -135,6 +135,6 @@ export function emptied(cell: Cell): Cell {
     return new Cell(null, cell.arm);
 }
 
-export function plainCell(value: Value): Cell {
-    return new Cell(value, null);
+export function plainCell(value: owned<Value>): Cell {
+    return new Cell(move(value), null);
 }

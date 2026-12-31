@@ -13,7 +13,7 @@ import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { Id } from "../../base/identity/id.js";
 import { type Taken } from "../../core/storage/place.js";
-import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
 import {
@@ -140,8 +140,8 @@ class Expressions {
         this.results = new Results();
     }
 
-    private push(this: mut<Expressions>, task: Task): void {
-        appendRow(this.pending, task);
+    private push(this: mut<Expressions>, task: owned<Task>): void {
+        appendRow(this.pending, move(task));
     }
 
     private fields(this: mut<Expressions>, rows: TypedRows, literal: RecordValue): void {
@@ -766,7 +766,7 @@ class Expressions {
             } else if (is<IndexInput>(task)) {
                 if (this.results.peek() !== null) {
                     const snapshot = this.results.snapshot(frame, rows, this.segments, task);
-                    this.push(snapshot);
+                    this.push(move(snapshot));
                     this.push(Visit.value(task.element.index, ownedPassing));
                 }
             } else if (is<Snapshot>(task)) {

@@ -11,7 +11,7 @@ import { type Call } from "../../core/operations/call.js";
 import type { ClosureId, DeliveryId, InstanceId } from "../../core/storage/key.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import { type Requirement } from "../../core/storage/layout.js";
-import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
@@ -102,7 +102,7 @@ export class TypeEdge implements ImplicitlyCopyable {
      */
     readonly access: PassingMode | null;
 
-    constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
+    constructor(path: owned<PartPath>, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
         design();
     }
 }

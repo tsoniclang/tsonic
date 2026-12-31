@@ -40,4 +40,20 @@ export function supplierReads(check) {
             /cannot construct UnionSupply/,
         );
     });
+    test("writers may read field extractions without minting them or accessing the collection", () => {
+        const reader = `
+            import { type Selection, FieldExtraction } from "@program/targets/control/select";
+            import type { TypeId } from "@types/rows/type-rows";
+            function observed(selection: Selection, type: TypeId) {
+                const value = selection.fieldExtraction(type, 0);
+                return value.taken || value.ended || value.unknown;
+            }
+        `;
+        check(reader);
+        assert.throws(() => check(reader.replace("value.taken", "selection.extractions")), /Selection.extractions/);
+        assert.throws(
+            () => check(reader.replace("value.taken", "new FieldExtraction(false, false, false)")),
+            /cannot construct FieldExtraction/,
+        );
+    });
 }

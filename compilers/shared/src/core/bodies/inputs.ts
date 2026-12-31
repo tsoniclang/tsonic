@@ -386,7 +386,7 @@ function referent(body: BodyRows, place: Place): boolean {
     return place.steps.count !== 0 && is<TargetStep>(body.steps.at(body.pool.at(place.steps, 0)));
 }
 
-function builtSlot(operation: Build): SlotId | null {
+export function builtSlot(operation: Build): SlotId | null {
     if (is<Begin>(operation)) {
         return operation.result;
     }
@@ -411,7 +411,7 @@ function builtSlot(operation: Build): SlotId | null {
     return is<Widen>(operation) ? operation.result : withoutResult(operation);
 }
 
-function computedSlot(operation: Compute): SlotId | null {
+export function computedSlot(operation: Compute): SlotId | null {
     if (is<Arithmetic>(operation)) {
         return operation.result;
     }

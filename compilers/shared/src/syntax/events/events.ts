@@ -77,10 +77,10 @@ export class Completions {
         this.leaf(new Spelling(role, decoded), span);
     }
 
-    leaf(this: mut<Completions>, data: Content, span: Span): void {
+    leaf(this: mut<Completions>, data: owned<Content>, span: Span): void {
         const index = this.count();
         appendRow(this.roots, index);
-        appendRow(this.events, new Completion(data, span, 1));
+        appendRow(this.events, new Completion(move(data), span, 1));
     }
 
     // Takes the last node away. Its children are roots again.

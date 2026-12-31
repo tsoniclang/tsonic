@@ -35,10 +35,15 @@ import {
 } from "../../syntax/nodes/declaration.js";
 import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { externalClass, Identifier, TextLiteral } from "../../syntax/nodes/production.js";
+import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { CaseTest, Local, Uninitialized } from "../../syntax/nodes/statement.js";
 import { TypeSequence } from "../../syntax/nodes/type-syntax.js";
-import { contractClass, contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
+import {
+    contractExternalClass,
+    contractClass,
+    contractInterface,
+    sequenceRecord,
+} from "../../syntax/tokens/declaration-roles.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { AttributeMember, AttributeSubject } from "../rows/attributes.js";
 
@@ -57,7 +62,7 @@ export function subjectOf(bindings: Bindings, id: DeclarationId): AttributeSubje
     }
     if (
         is<Contract>(data) &&
-        (data.role.same(contractClass) || data.role.same(contractInterface) || externalClass(data))
+        (data.role.same(contractClass) || data.role.same(contractInterface) || data.role.same(contractExternalClass))
     ) {
         return new AttributeSubject(id, new Origin(bindings.nameNode(id), roleWritten), attrClass, label, null);
     }

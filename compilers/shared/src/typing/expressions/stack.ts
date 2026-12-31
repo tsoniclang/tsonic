@@ -8,7 +8,7 @@ import { spelling } from "../../names/declarations/declaration.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { Index, Member } from "../../syntax/nodes/expression.js";
 import { IdList } from "../../base/identity/list.js";
-import { move, type mut, type uint32, type ImplicitlyCopyable, is } from "../../platform/core.js";
+import { type owned, move, type mut, type uint32, type ImplicitlyCopyable, is } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypedExpression, type ExpressionId, DirectCall, Faulty } from "../rows/expressions.js";
@@ -132,8 +132,8 @@ export class Stack {
         this.base = null;
     }
 
-    push(this: mut<Stack>, task: Task): void {
-        appendRow(this.pending, task);
+    push(this: mut<Stack>, task: owned<Task>): void {
+        appendRow(this.pending, move(task));
     }
     empty(): boolean {
         return rowCount(this.pending) === 0;

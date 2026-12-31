@@ -6,6 +6,7 @@
  * The working indices die when publication finishes.
  */
 
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyNames } from "../selection/suggestions.js";
 import type { Homes } from "./homes.js";
 import { design } from "../../../design.js";
@@ -54,6 +55,8 @@ export class Observations {
     readonly points: PointUses;
     /** [lld] Share the indexed homes and completion owners with departures and cleanup. */
     readonly homes: Homes;
+    /** [lld] Verified place positions for projections moved by transfer selection. */
+    readonly movedPlaces: Uint32Vector;
 
     /** [lld] First expression lacking a proven access after indexing a valid body. Never publish a partial answer. */
     readonly unresolved: ExpressionRef | null;

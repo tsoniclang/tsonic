@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type TypedExpression } from "../rows/expressions.js";
 import { type Task, Method, ReceiverChoice, FirstElement, Listed } from "./tasks.js";
@@ -25,7 +25,7 @@ export class Stack {
         design();
     }
 
-    push(this: mut<Stack>, task: Task): void {
+    push(this: mut<Stack>, task: owned<Task>): void {
         design();
     }
     empty(): boolean {

@@ -169,8 +169,8 @@ export class Results {
         this.lists = createList<List<ConstructionPart<Child>>>();
     }
 
-    put(this: mut<Results>, value: Taken | null): void {
-        appendRow(this.values, value);
+    put(this: mut<Results>, value: owned<Taken | null>): void {
+        appendRow(this.values, move(value));
     }
 
     take(this: mut<Results>): Taken | null {

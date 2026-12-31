@@ -199,7 +199,7 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, call: mut<
         }
         const need = needOf(records.subjects, held, field);
         if (need.same(dutyPlain)) {
-            plain.append(records.lists.owner(field, !whole(state)));
+            plain.append(records.lists.unfinished(field, !whole(state)));
         }
         if (!need.same(dutyRelease)) {
             continue;

@@ -217,7 +217,8 @@ export function link(summaries: mut<Summaries>, id: BodyId, body: Body, evidence
         if (!is<Call>(row)) {
             continue;
         }
-        const callee = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
+        const target = row.target;
+        const callee = is<MachineTarget>(target) ? cloneOf(target.operation) : bodyOfTarget(row.target);
         if (callee !== null) {
             summaries.relies(id, callee);
         }

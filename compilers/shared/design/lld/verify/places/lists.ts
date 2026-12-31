@@ -13,8 +13,9 @@ import type { SubjectId } from "../state/subjects.js";
 export class OwnerStep implements ImplicitlyCopyable {
     readonly subject: SubjectId;
     readonly flagged: boolean;
+    readonly construction: boolean;
 
-    constructor(subject: SubjectId, flagged: boolean) {
+    constructor(subject: SubjectId, flagged: boolean, construction: boolean) {
         design();
     }
 }
@@ -75,6 +76,11 @@ export class Lists {
     }
 
     owner(this: mut<Lists>, subject: SubjectId, flagged: boolean): ListId {
+        design();
+    }
+
+    /** [lld] Intern an unfinished field separately from an end on an assembled owner with the same guard. */
+    unfinished(this: mut<Lists>, subject: SubjectId, flagged: boolean): ListId {
         design();
     }
 

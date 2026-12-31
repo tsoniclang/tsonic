@@ -237,10 +237,10 @@ export function storage(mode: string): boolean {
     const set = f.changes.add(new FlagChange(at, guard, test, true));
     const type = body.slot(body.at(body.inputs, 0)).type;
     const place = new Id<Place>(0);
-    const step = f.releases.add(new Release(place, type, new ByFlag(test), true));
+    const step = f.releases.add(new Release(place, type, new ByFlag(test), true, false));
     const a = f.actions.add(new Action(scope, new RunEnd(step), null, never, empty));
     const pick = f.actions.add(new Action(scope, new Select(selected, a, null), null, never, empty));
-    const other = f.releases.add(new Release(place, type, always, true));
+    const other = f.releases.add(new Release(place, type, always, true, false));
     const b = f.actions.add(new Action(scope, new RunEnd(other), null, never, empty));
     const code = new Verified(move(body), move(f));
     let kept = createList<Retained>();

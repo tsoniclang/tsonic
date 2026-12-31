@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Parts } from "../../syntax/nodes/parts.js";
@@ -74,7 +74,7 @@ export class Steps {
         context: mut<Context>,
         rows: mut<TypedRows>,
         node: NodeId,
-        action: Action,
+        action: owned<Action>,
         reports: mut<Reports>,
     ): void {
         design();

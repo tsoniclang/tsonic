@@ -233,8 +233,9 @@ export class Homes {
     /** [lld]
      * Account for selected transfers exactly as for destructive loads.
      * An input must own its value and moving a field leaves a partial owner.
+     * Return the projected places whose copies became transfers.
      */
-    transferred(this: mut<Homes>, transfers: Transfers): void {
+    transferred(this: mut<Homes>, transfers: Transfers): Uint32Vector {
         design();
     }
 

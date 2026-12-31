@@ -52,7 +52,7 @@ import {
     ThrowExit,
     Yield,
 } from "../../core/operations/control.js";
-import { resultOf } from "../../core/bodies/inputs.js";
+import { builtSlot, computedSlot } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { NamedElement, OtherElements, type Parts, Unpack, UnpackList } from "../../core/operations/parts.js";
@@ -156,8 +156,7 @@ export class Renumbering {
     slot(id: SlotId): SlotId {
         return renumbered(this.slots, id);
     }
-    private filled(op: Compute | Build): SlotId {
-        const result = resultOf(op);
+    private filled(result: SlotId | null): SlotId {
         if (result === null) {
             throw new Error("An operation without a result");
         }
@@ -266,10 +265,11 @@ export class Renumbering {
     }
 
     private compute(pool: mut<Pool<BodyPool>>, id: OperationId, op: Compute): Compute {
+        const output = computedSlot(op);
         if (is<Bound>(op)) {
             return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);
         }
-        const result = this.filled(op);
+        const result = this.filled(output);
         if (is<Arithmetic>(op)) {
             const pair = new NumericOperation(op.operator, op.domain, op.policy);
             return new Arithmetic(result, pair, this.operand(op.left), this.operand(op.right), op.fails);
@@ -304,10 +304,11 @@ export class Renumbering {
     }
 
     private build(pool: mut<Pool<BodyPool>>, op: Build): Build {
+        const output = builtSlot(op);
         if (is<Complete>(op)) {
             return new Complete(this.slot(op.object));
         }
-        const result = this.filled(op);
+        const result = this.filled(output);
         if (is<Begin>(op)) {
             return new Begin(result, op.type);
         }

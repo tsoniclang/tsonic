@@ -15,7 +15,7 @@ import type { Declaration, DeclarationId } from "../../names/declarations/declar
 import { bodyOf } from "../../names/bindings/locals.js";
 import { evaluation } from "../../names/declarations/destructuring.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
@@ -797,10 +797,10 @@ export class Order {
         this: mut<Order>,
         bindings: Bindings,
         tasks: mut<HeaderTasks>,
-        root: Step,
+        root: owned<Step>,
         reports: mut<Reports>,
     ): boolean {
-        appendRow<Step>(this.work, root);
+        appendRow<Step>(this.work, move(root));
         while (rowCount(this.work) !== 0) {
             const depth = rowCount(this.work);
             const next: Step = rowAt(this.work, depth - 1);

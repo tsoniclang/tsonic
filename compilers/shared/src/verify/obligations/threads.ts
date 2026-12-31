@@ -8,7 +8,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
-import { Call, elementUse } from "../../core/operations/call.js";
+import { Call, machineElementUse } from "../../core/operations/call.js";
 import {
     type BodyId,
     type ExternalId,
@@ -326,7 +326,7 @@ class Reader {
                 if (clone !== null) {
                     this.runs(clone, site);
                 }
-                const access = elementUse(target);
+                const access = machineElementUse(target);
                 const element =
                     access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
                 if (element !== null) {
