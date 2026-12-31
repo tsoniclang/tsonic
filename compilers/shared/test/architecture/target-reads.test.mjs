@@ -21,6 +21,11 @@ test("the bootstrap includes every shared source that a target may import", () =
     );
 });
 
+test("writers can number collisions without importing the producer of suggestions", () => {
+    check('import { numberedName } from "@base/text/digits";');
+    assert.throws(() => check('import { bindingName } from "@program/targets/selection/suggestions";'), /unlisted/);
+});
+
 test("part 24 accepts only installed native files for static relative dependencies", () => {
     mkdirSync(".temp", { recursive: true });
     const dir = mkdtempSync(".temp/target-reads-");
