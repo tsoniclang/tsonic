@@ -862,6 +862,16 @@ export class SelectedBody {
         design();
     }
 
+    /** [lld] Expose the dense range of expression references under this body's stamp, including calls with open contracts. */
+    expressionCount(): uint32 {
+        design();
+    }
+
+    /** [lld] Return the reference at a valid position with this body's stamp. Reject an index outside the expression range. */
+    expressionRef(position: uint32): ExpressionRef {
+        design();
+    }
+
     /** [lld] Read a single expression occurrence with its operand uses. */
     expression(id: ExpressionRef): borrow<Expression, this> {
         design();

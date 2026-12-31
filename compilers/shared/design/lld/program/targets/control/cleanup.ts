@@ -564,6 +564,9 @@ export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean
     design();
 }
 
+export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
+    design();
+}
 /** [lld] Compare local positions only within a proven correspondence between two instances of one template. A projected field or index derives its type from the corresponding root. */
 export function components(a: List<Component>, b: List<Component>): boolean {
     design();
@@ -574,7 +577,25 @@ export function points(a: Point | null, b: Point | null): boolean {
 export function location(a: Location | null, b: Location | null): boolean {
     design();
 }
-/** [lld] Compare region positions, direct installations, guard-free exits and failure destinations. Match storage release at the same local binding after its storage and type correspondence has been required. Decline resource hooks, range and offer ends and chains of actions. */
-export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
+
+/** [lld] Compare selected work within a body or at corresponding template positions. In the latter case derive structural end types from the paired locations. Preserve explicit hook identity. */
+export function sameWork(a: Work, b: Work, template: boolean): boolean {
+    design();
+}
+export function sameChanges(a: List<Change>, b: List<Change>): boolean {
+    design();
+}
+/** [lld] Use exact location identity within a body. Check local positions, phases and occupancy at corresponding template positions. */
+export function sameInstallation(a: InstallValue | null, b: InstallValue | null, template: boolean): boolean {
+    design();
+}
+
+/** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry and destination. Keep unpaired finalizers and suspended transfers concrete. */
+export function sameDeparture(x: Departure, y: Departure): boolean {
+    design();
+}
+
+/** [lld] Match the sites, guards, active points, changes, end work and failure of every ordered duty. */
+export function sameOrdered(a: Ordered, b: Ordered): boolean {
     design();
 }

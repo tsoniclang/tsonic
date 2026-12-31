@@ -13,6 +13,7 @@ import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodie
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
+import { kindList } from "../../../src/types/domains/domains.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import {
@@ -74,6 +75,22 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
                 const declared = field.declared;
                 if (declared !== null) {
                     appendRow(result, declared.position);
+                    const closed = program.types.kind(field.type).same(kindList)
+                        ? program.types.argument(field.type, 0)
+                        : field.type;
+                    const open = definitions.union(closed);
+                    if (open !== null) {
+                        appendRow(result, closed.position);
+                        appendRow(result, open.position);
+                        for (let n: uint32 = 0; n < program.types.memberCount(closed); n += 1) {
+                            const member = program.types.member(closed, n);
+                            const source = definitions.arm(open, member);
+                            const back = source === null ? null : definitions.arm(closed, source);
+                            if (back === null || !back.same(member)) {
+                                throw new Error("Union correspondence did not preserve the arm");
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -88,9 +105,8 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
     if (returned !== null) {
         appendRow(result, returned.position);
     }
-    const tree = program.instance(id).code.body.structure();
-    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
-        const ref = new ExpressionRef(body.owner, i);
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const ref = body.expressionRef(i);
         const call = definitions.call(id, ref);
         const requirement = definitions.requirement(id, ref);
         if (requirement !== null) {
