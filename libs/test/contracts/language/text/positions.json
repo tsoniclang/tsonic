@@ -7,6 +7,22 @@
       "rule": "A position is found and used with its text",
       "cases": [
         {
+          "name": "successive-forward-searches",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                50000
+              ],
+              "gives": 50000
+            }
+          ]
+        },
+        {
           "name": "mismatch-and-overrun-after-a-mark",
           "library": true,
           "accepted": [

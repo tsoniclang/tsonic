@@ -15,10 +15,25 @@ and index. Read error.message directly. Import exchange separately from common:o
   interior unit. Convert foreign widths by counting the prefix once.
   Each selected unit module declares the encoding as a constant.
   Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
-  The platform provides unit access and construction only. Count bytes,
-  validate UTF-8, compare scalars and handle case in the package.
+  The platform provides unit access, unit scans and construction. Count bytes,
+  validate UTF-8 and handle case in the package. For compare, text/scan
+  walks the two scalar streams until they differ or one ends. C# selects
+  the equivalent platform:text comparison on two borrowed spans. Both
+  forms return −1, 0 or 1 and preserve scalar order across the boundary
+  between the basic and supplementary planes.
   Retain the existing Unicode 17 tables and the context for final sigma.
-* Search keeps prefix links for the needle and two advancing positions.
+* Forward find without a position constructs the start once. The overload
+  with a position checks its text even for an empty needle or a start at
+  the end. Both pass a valid position to the same private search. It returns
+  that position for an empty needle and passes a nonempty search to
+  text/scan. Its ordinary implementation
+  uses the same Needle search from the supplied position, including
+  during evaluation. On C# alone, a one-unit needle uses findUnit on
+  the suffix from that position. Return null on a miss. Rebuild a hit
+  with Position.fromUnit on the original text. Wider needles continue
+  through the ordinary search. Never scan from zero to recover an offset.
+* text/needle owns Hit, the prefix links and the two advancing positions
+  shared by ordinary forward search, last, split and replace.
   A hit is a half-open span. Split reuses the needle, accepts adjacent
   hits and keeps the empty ends. Join consumes the parts in order.
   Pattern and text overloads share the same declaration module.

@@ -94,13 +94,24 @@ travels by move and is disposed in place without interface conversion.
   contents. A host resource with an observable end requires an explicit
   release contract.
 * Text.cs exposes UTF-16 length, scalar-at-offset, exact unit slices and
-  scalar construction. For the four synchronous text reads use the
+  scalar construction. For synchronous text reads use the
   borrowed ReadOnlySpan<char> of the visible input. Decode one Rune
   at the offset. Only sliceUnits materializes a string, from the
   requested range. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
   including replacement of an unpaired surrogate. Counts beyond Int32.MaxValue
   bytes exceed the supported platform size. Interior and end offsets yield absence. Reject
-  non-scalar boundaries. Search, traversal and case policy stay in ets.
+  non-scalar boundaries. For findUnit, accept a single non-surrogate
+  UTF-16 unit and a starting offset. Return absence for an invalid unit,
+  a start at or beyond the end or a miss. Use IndexOf(char) on the
+  borrowed suffix and add the starting offset to a hit. Retain neither
+  span. Position checks, choice of search and case policy stay in ets.
+  For compareScalars borrow two visible ReadOnlySpan<char> inputs on any
+  thread. Neither input escapes. The operation cannot fail or reenter.
+  Skip their common UTF-16 prefix with CommonPrefixLength. Order a proper
+  prefix first. At the first mismatch, a high surrogate starts a scalar
+  above every BMP scalar. Matching high surrogates leave two low units
+  whose order is the scalar order. Otherwise compare the two different
+  units directly. Return −1, 0 or 1 without allocating or normalizing.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.
   Inline unitWord aggressively. Read at most two UTF-16 code units by

@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        28,
-        "af23d857ae5bed555a0eb979ce8690900c86526b21f4da657287859bf4d7ba03",
-        "Ada and Juno, 31 December 2026, 16c1b668e5. Borrow UTF-16 input for synchronous text operations.",
+        35,
+        "8536ee05a3a722cfcea3974e7f3152efaf11478f64764cc4284451389d5d0b45",
+        "Ada and Kira, 31 December 2026, f7922272ea. Scan a single UTF-16 unit in the borrowed suffix.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -636,6 +636,13 @@ checkTargetFiles(root, [
         measurements:
             "Two offsets per capture including the full match. Validate each participating boundary in the adapter.",
         tests: "test/contracts/common/patterns.ts and test/contracts/library-classes/pattern/use.ts",
+    },
+    {
+        path: "common/src/text/scan.csharp.ts",
+        decision: "Claude and Ada, 31 December 2026, 447f20a152. Use a borrowed suffix for forward one-unit search.",
+        measurements:
+            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut.",
+        tests: "test/contracts/language/text/positions/successive-forward-searches.ts and compilers/csharp/test/command/native.test.mjs",
     },
     ...["csharp", "js", "mojo", "rust"].map(target => ({
         path: `common/src/text/units.${target}.ts`,
