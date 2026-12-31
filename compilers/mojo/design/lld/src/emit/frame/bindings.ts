@@ -3,6 +3,7 @@
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
 
+import type { Loose } from "../../selection/splits.js";
 import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
 import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";
@@ -59,8 +60,14 @@ export function guardTest(link: mut<Link>, body: SelectedBody, decision: Point, 
     design();
 }
 
-/** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. */
-export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+/** [lld] Call once after the projection of the cleanup and before the frame is made. Give each flagged owner with an explicit end a Keep. Mojo has no drop flag, so a followed value would have to end on both sides of the test. The cleanup itself does not depend on this choice. Enter each flagged field of a record in `loose`. */
+export function guardFlagged(
+    link: mut<Link>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    storage: mut<List<Home>>,
+    loose: mut<Loose>,
+): void {
     design();
 }
 

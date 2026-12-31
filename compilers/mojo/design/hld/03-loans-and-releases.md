@@ -283,6 +283,8 @@ A field that leaves an owned local record for good is different: no later statem
 
 The split stands before the outermost statement that contains the move and that no use of the whole record can follow. A use in the same loop counts as a use that follows. So the arms of a branch and the code behind it read the same variables. If there is no such statement, the split stands before the statement that moves the field out. `selection/splits` decides this once for each routine from the order of the uses (`selection/order`), and `emit/slots/split` writes it. A place whose root is taken apart starts at the variable of its first field.
 
+A field that is there on some ways only has a flag in the cleanup, and Mojo follows no such field. Each of these fields is a `Keep` with the name of the field. A record is taken apart as above, and the field goes into its `Keep`: `value.fill(self^.unpack())`, later `value.take()`. That holds for `self` of a consuming method too. A constructor that can fail in this state writes all its fields into such variables from its start: `var left = Keep[Int32]()`, `left.fill(Int32(2))`. Where the flags say that the object is whole, its end is `Item(Which[1](), left.take(), right.take()).release()`. Where the constructor ends normally, `self.left = left.take()` fills the object. A constructor whose fields are there on every way writes into `self` directly.
+
 A method that gives up one arm of a union consumes the union. It moves the arm out of the payload with `self.payload^.unwrap[T]()` and copies nothing.
 
 **Jumps across loops.** For a break or continue to an outer loop Mojo
