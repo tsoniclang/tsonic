@@ -1,7 +1,7 @@
 import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
-import { callerParameter, externalExecutor } from "../../layout/driver.js";
+import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { receiverJob } from "../operations/job.js";
 import { boundFresh } from "@source/external";
@@ -221,13 +221,16 @@ function scopedBridge(program: Program, id: ExternalId): boolean {
     return receiverJob(program, id, 1);
 }
 
-function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
+function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm, needsCaller: boolean): Id<Expression> {
     const callback = tree.bindings.add(new Binding(null, "callback", false, null));
     const token = tree.bindings.add(new Binding(null, "group", false, null));
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
     args.append(tree.expressions.add(new Variable(token)));
+    if (needsCaller) {
+        callerArgument(tree, args, false);
+    }
     const callee = tree.expressions.add(new Variable(callback));
     const values = tree.expressions.run(args);
     let invoke = new Indirect(callee, values, form.plain ? null : true);
@@ -340,7 +343,8 @@ function argumentsOf(
         if (bound !== null && bound.same(boundFresh)) {
             const form = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));
-            argumentsList.append(fresh(tree, variable, form));
+            const needsCaller = valueExecutor(forms.layout.selection, input.type);
+            argumentsList.append(fresh(tree, variable, form, needsCaller));
             continue;
         }
         if (scoped && i === 1) {
@@ -365,12 +369,14 @@ function argumentsOf(
         }
         argumentsList.append(value);
     }
-    if (externalExecutor(program, id)) {
+    if (externalExecutor(program, forms.layout.selection, id)) {
         const executor = callerParameter(tree, forms.layout, parameters, false);
         if (executor === null) {
             return internal("missing executor type", site);
         }
-        argumentsList.append(tree.read(executor));
+        if (external.rules.effects.needsExecutor) {
+            argumentsList.append(tree.read(executor));
+        }
     }
     const inputs = tree.parameters.run(parameters);
     const values = tree.expressions.run(argumentsList);
