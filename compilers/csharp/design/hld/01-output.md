@@ -111,6 +111,7 @@ Check the remaining files against this list in both directions.
         owners.test.mjs
         places.test.mjs
         entry.test.mjs
+        keywords.test.mjs
         programs.test.mjs
         suppliers.test.mjs
         union-storage.test.mjs
@@ -251,7 +252,9 @@ Keep receiver methods on their structs. Only target support belongs in
 `CompilerServices`, shapes without a source in `Layouts` and check locations
 in `Tsonic.Runtime.FaultSites`. Count output folders in relative source maps.
 
-Preserve authored spelling, using @ for a C# keyword. Reserve authored names
+Preserve authored spelling, using @ for a C# keyword. The leading @ is
+syntax only. Compare module names against methods, types and local names
+by identifier, including when a value hides a module. Reserve authored names
 before generated ones in each C# scope. Use shared plain stems when unique,
 then the shared closed argument spelling for competing applications. Resolve
 remaining conflicts in stable declaration order, skipping reserved siblings.

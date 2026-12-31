@@ -811,6 +811,12 @@ test("source folders, same-stem modules, type homes and counted loops survive C#
     }
     writeFileSync(join(src, "file.ts"), "export function one(): int32 { return 1; }");
     writeFileSync(join(src, "required.ts"), "export function two(): int32 { return 2; }");
+    writeFileSync(join(src, "record.ts"), "export function record(): int32 { return 3; }");
+    writeFileSync(
+        join(src, "reader.ts"),
+        `import { two } from "./required";
+export function required(): int32 { return two(); }`,
+    );
     writeFileSync(join(src, "model/result.ts"), "export type Result = { amount: int32; };");
     writeFileSync(
         join(src, "left/work.ts"),
@@ -840,9 +846,11 @@ export function calculate(start: int32, factor: int64, by: int64): int64 {
         `import { total } from "./left/work";
 import { extra, calculate } from "./right/work";
 import { one } from "./file";
-import { two } from "./required";
+import { required } from "./reader";
+import { record } from "./record";
+function addOne(file: int32): int32 { return file + one(); }
 export function main(): void {
-    if (one() + two() !== 3) throw new Error("keyword");
+    if (one() + required() !== 3 || addOne(record()) !== 4) throw new Error("keyword");
     const result = total(4);
     if (extra(result.amount) !== 14) throw new Error("wrong sum");
     if (calculate(4, 3, 2) !== 10 || calculate(4, -3, 2) !== 9) throw new Error("grouping");
@@ -858,6 +866,10 @@ export function main(): void {
     };
     assert.match(read("file"), /static class @file\b/);
     assert.match(read("required"), /static class @required\b/);
+    assert.match(read("record"), /static class record_2\b/);
+    assert.match(read("reader"), /global::Tsonic\.Generated\.@required\.two\(/);
+    assert.match(read("main"), /global::Tsonic\.Generated\.@file\.one\(/);
+    assert.match(read("main"), /[^.]@file\.one\(/);
     const left = read("left/work");
     const right = read("right/work");
     assert.match(read("model/result"), /struct Result\b[\s\S]*\bint amount\b/);

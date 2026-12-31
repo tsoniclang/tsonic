@@ -96,6 +96,7 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
     }
     if (
         use.save === null &&
+        !use.sourceUnchanged &&
         use.mode.read() &&
         is<CopyValue>(use.access) &&
         use.place !== null &&

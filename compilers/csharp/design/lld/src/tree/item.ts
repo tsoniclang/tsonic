@@ -83,3 +83,8 @@ export class NativeFields {
         design();
     }
 }
+
+/** [lld] Return the C# identifier without a leading verbatim marker for declaration and lookup comparisons. */
+export function identifierKey(name: string): string {
+    design();
+}

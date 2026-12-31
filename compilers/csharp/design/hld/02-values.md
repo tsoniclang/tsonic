@@ -443,7 +443,10 @@ observed copy with a delayed read. For `const n=x.n; edit(x); use(n)`
 emit a local n before editing x and use that value afterward.
 A copied input of a call with `Use.sourceUnchanged` and a read passing
 mode is lent as `in`: shared proves that the source stays as it is
-through the other inputs and the call. Without the proof the copy stays.
+through the other inputs and the call. For a formal already lowered as a
+native read, pass the original unsaved operand directly. Keep any
+explicit save and its cleanup. Only changing a value parameter into a
+read requires `readOnlyInput`. Without the proof the copy stays.
 
 Elide a copy only at the authorized observation. An owning call consumes its prepared owner even when it delegates directly to a reader.
 

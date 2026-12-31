@@ -195,10 +195,16 @@ test("scalar inputs distinguish prepared values, mutable places and result origi
         `
 function fib(n: int32): int32 { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 function pair(old: int32, now: mut<int32>): int32 { now += 1; return old; }
+function same(text: string, other: string): boolean { return text === other; }
+function change(text: mut<string>): string { text = "new"; return "old"; }
+function unchanged(line: string): boolean { return same(line, "old"); }
 function source(other: int32, n: int32): borrow<int32, n> { return n; }
 export function main(): void {
     let n: int32 = 7;
     if (pair(n, n) !== 7 || n !== 8) throw new Error("argument order");
+    let text = "old";
+    if (!unchanged(text)) throw new Error("read");
+    if (!same(text, change(text)) || text !== "new") throw new Error("changed before read");
     const kept: borrow<int32> = source(0, n);
     if (fib(kept) !== 21) throw new Error("recursion");
 }`,
@@ -206,6 +212,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /int fib\(int n\)/);
+    assert.match(code, /\bsame\((?:in )?line,/);
     assert.match(code, /int pair\(int old, ref int now\)/);
     assert.match(code, /int source\(int other, in int n\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {

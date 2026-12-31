@@ -1,6 +1,6 @@
 import { Declare, ForEach, Try } from "../tree/statement.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, available } from "../tree/item.js";
+import { type Struct, distinct, available, identifierKey } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
@@ -247,7 +247,8 @@ export class Symbols {
         if (owner === null) {
             throw new Error("Missing C# static method owner");
         }
-        const prefix = this.scope.contains(owner) || this.hidden.contains(owner) ? "global::Tsonic.Generated." : "";
+        const key = identifierKey(owner);
+        const prefix = this.scope.contains(key) || this.hidden.contains(key) ? "global::Tsonic.Generated." : "";
         return prefix + owner + "." + this.method(id);
     }
 
@@ -329,6 +330,9 @@ export class Symbols {
                 const first: uint32 = taken.contains(stem) ? 2 : repeated.contains(stem) ? slot.firstSuffix : 0;
                 name = available(stem, first, taken);
             }
+            if (name.startsWith("@")) {
+                taken.insert(identifierKey(name));
+            }
             this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : name;
             this.backing[i] = slot.backing;
             if (!slot.backing.isEmpty()) {
@@ -381,12 +385,12 @@ function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
         for (const name of type.names) {
-            hidden.insert(name);
+            hidden.insert(identifierKey(name));
         }
     }
     for (const row of tree.methods) {
         if (!row.authored.isEmpty()) {
-            hidden.insert(row.authored);
+            hidden.insert(identifierKey(row.authored));
         }
     }
     return move(hidden);

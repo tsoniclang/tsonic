@@ -10,7 +10,7 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location, 
     design();
 }
 
-/** [lld] Deliver an observed argument to the selected formal. For an unsaved read between two sums, form the descriptor from the original tagged operand before any change of arm set. Supply the whole descriptor to a sum, project a single member for its own type, and materialize an independent read only where required. */
+/** [lld] Deliver an observed argument to the selected formal. For an unsaved read between two sums, form the descriptor from the original tagged operand before any change of arm set. Supply the whole descriptor to a sum, project a single member for its own type, and materialize an independent read only where required. Omit the extra snapshot of an unsaved copied place for a read with Use.sourceUnchanged. Preserve any prior save, conversion and cleanup. */
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     design();
 }

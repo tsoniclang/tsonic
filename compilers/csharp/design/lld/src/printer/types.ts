@@ -75,7 +75,7 @@ export class Symbols {
         design();
     }
 
-    /** [lld] Qualify static calls with the same module class that declares the method. Receiver calls and lexical calls keep their native syntax. */
+    /** [lld] Qualify static calls with the same module class that declares the method. Use the global namespace when a value hides the owner, including a type-only escaped owner. Receiver calls and lexical calls keep their native syntax. */
     qualified(id: uint32): string {
         design();
     }

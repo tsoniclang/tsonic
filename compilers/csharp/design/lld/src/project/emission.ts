@@ -57,7 +57,7 @@ function safePath(path: string): string {
     design();
 }
 
-/** [lld] Collect reached files including type-only homes. Encode their stems as CLR identifiers and disambiguate both paths and module classes against runtime names, products and members in their scope. */
+/** [lld] Collect reached files including type-only homes. Encode their stems as CLR identifiers and disambiguate both paths and module classes against runtime names, products and members in their scope. Allocate module identifiers before escaping them for type positions. */
 function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFiles {
     design();
 }

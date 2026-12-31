@@ -109,3 +109,10 @@ export class NativeFields {
         return keys !== null && keys.contains(field);
     }
 }
+
+export function identifierKey(name: string): string {
+    if (name.startsWith("@")) {
+        return name.slice(name.start().next() ?? name.end(), name.end());
+    }
+    return name;
+}

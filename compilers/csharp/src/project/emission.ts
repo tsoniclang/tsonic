@@ -14,7 +14,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/machine/pointer.js";
 import { plainSource } from "../printer/plain.js";
-import { type Struct, distinct, available } from "../tree/item.js";
+import { type Struct, distinct, available, identifierKey } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
@@ -405,7 +405,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
         reserved.insert(name);
     }
     for (const item of types) {
-        reserved.insert(item.type.keyword);
+        reserved.insert(identifierKey(item.type.keyword));
         const home = naming.home(new Id<TypeRow>(item.id));
         if (home !== null) {
             homes.set(item.id, home.position);
@@ -424,7 +424,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
     let methodsByFile = new Set<string>();
     for (const row of tree.methods) {
         if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
-            methodsByFile.insert(`${row.sourceModule}/${row.authored}`);
+            methodsByFile.insert(`${row.sourceModule}/${identifierKey(row.authored)}`);
         }
     }
     let owners = new Map<uint32, string>();
@@ -432,7 +432,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
     for (const id of modules) {
         const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
         const parts = path.split("/");
-        const stem = className(parts[parts.len() - 1]);
+        const stem = identifierKey(className(parts[parts.len() - 1]));
         files.set(id, path);
         stems.set(id, stem);
         if (!seen.insert(stem)) {
@@ -444,7 +444,7 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
         const conflict = methodsByFile.contains(`${id}/${stem}`);
         const first: uint32 = conflict || reserved.contains(stem) ? 2 : common.contains(stem) ? 1 : 0;
         const owner = available(stem, first, reserved);
-        owners.set(id, owner);
+        owners.set(id, className(owner));
     }
     return new SourceFiles(move(files), move(owners), move(homes));
 }

@@ -10,11 +10,11 @@ import { temporaryDirectory } from "../support/temporary.mjs";
 // https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/
 // The last four compiler intrinsics are reserved tokens in Roslyn as well.
 const reserved = (
-    "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double " +
-    "else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal " +
-    "is lock long namespace new null object operator out override params private protected public readonly ref return " +
-    "sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked " +
-    "unsafe ushort using virtual void volatile while __arglist __makeref __reftype __refvalue"
+    "@abstract @as @base @bool @break @byte @case @catch @char @checked @class @const @continue @decimal @default @delegate @do @double " +
+    "@else @enum @event @explicit @extern @false @finally @fixed @float @for @foreach @goto @if @implicit @in @int @interface @internal " +
+    "@is @lock @long @namespace @new @null @object @operator @out @override @params @private @protected @public @readonly @ref @return " +
+    "@sbyte @sealed @short @sizeof @stackalloc @static @string @struct @switch @this @throw @true @try @typeof @uint @ulong @unchecked " +
+    "@unsafe @ushort @using @virtual @void @volatile @while @__arglist @__makeref @__reftype @__refvalue"
 ).split(" ");
 const contextual = (
     "add allows alias and ascending args async await by closed descending dynamic equals extension field file from get " +
@@ -27,10 +27,11 @@ test("C# keyword files, types, fields, functions, parameters and locals compile 
     const cwd = temporaryDirectory("keyword coverage ");
     sdkProject(cwd);
     const calls = [];
-    for (const word of [...reserved, ...contextual]) {
+    for (const expected of [...reserved, ...contextual]) {
+        const word = expected.startsWith("@") ? expected.slice(1) : expected;
         const type = api.className(word);
         const member = api.valueName(word);
-        assert.equal(member, reserved.includes(word) ? "@" + word : word);
+        assert.equal(member, expected);
         assert.equal(
             type,
             ["closed", "extension", "file", "record", "required", "scoped"].includes(word) ? "@" + word : member,
