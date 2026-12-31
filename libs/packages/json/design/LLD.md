@@ -72,8 +72,12 @@ At compile time, inspect one level of `ast<T>()` for each closed type. Use
 use the same generic functions. A recursive class containing a list of itself
 therefore reuses its closed instance. Quote field names in
 generated literals. For known fields generate the quoted name and colon
-at compile time. Dynamic map keys
-use the same quoting operation at run time.
+at compile time. Iterate scalar values for generated literals and error
+paths. Share the escape rules and ASCII digit conversion with the
+run-time writer, which copies unescaped runs by position. Determine
+integer signedness from the closed numeric kinds. Generation must work
+with the selected library even when native string positions cannot run
+during evaluation.
 The input document never contributes program text.
 
 ### Generator cases
