@@ -34,4 +34,4 @@ test/runtime/text.mojo	71	4ed20952fe93c0c8247c32a79dc347a16ea3e48e59b78e4379ca45
 test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.
 test/support/boundary/callbacks.mojo	119	4c31bcd48755be3c6c19eeec23634fbc665ac150bb82e69b13f66e99e51f354f	Claude, 29 December 2026, Milo part-241 and reply 506. Owned native callback delivery and the saved callback lifetime.
 test/support/boundary/operations.mojo	206	1e48ad7a1e873312f0e4e667c83a09730238689aa6bc698ad4b0632299024502	Claude, 29 December 2026, Milo part-241 and reply 506. Per-case accounting and the test native signatures.
-test/support/frames.mojo	244	7a3789d088c8cc5188f356ce23be121a926dcf73aad0985152d1b690e88c4363	Claude, 29 December 2026, Milo part-267 and reply 546. Borrow the caller executor on frame registration.
+test/support/frames.mojo	244	0a9e5c4772a7acb564d8c4918a431629486dbfc5b1a1440554f9d24eda3ba8c4	Claude, 31 December 2026, test code, 05-tasks-and-threads. The callback owner holds its executor, so invoke and end take none.
