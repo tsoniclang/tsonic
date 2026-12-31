@@ -87,7 +87,9 @@ export class Counting {
     constructor(code: Verified) {
         const tree = code.body.structure();
         let changes = zeros(code.body.slotCount());
-        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        // A counted loop excludes even writes on unreachable paths.
+        const allOperations = code.body.operationCount();
+        for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
             const op = code.body.row(id).operation;
             const place = is<Write>(op)

@@ -1,29 +1,15 @@
 import { Id } from "../../../src/base/identity/id.js";
-import type { IdList } from "../../../src/base/identity/list.js";
-import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import {
     AbsentConstant,
     AggregateConstant,
     CallableConstant,
-    type ChangedElement,
     type Constant,
     type ConstantId,
     FilledConstant,
     ScalarConstant,
     TextConstant,
 } from "../../../src/core/storage/constant.js";
-import type { Delivery } from "../../../src/core/storage/delivery.js";
-import type { Closure, Instance } from "../../../src/core/bodies/function.js";
-import type {
-    ClosureId,
-    DeliveryId,
-    InstanceId,
-    InstanceKey,
-    ModuleConstantId,
-} from "../../../src/core/storage/key.js";
-import type { Cleanup, CleanupPart, Field } from "../../../src/core/storage/layout.js";
-import type { Run, ProgramPool } from "../../../src/core/storage/run.js";
-import type { Verified } from "../../../src/core/bodies/verified.js";
+import type { InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
 import {
     Account,
     resourceBytes,
@@ -43,135 +29,25 @@ import {
 } from "../../../src/evaluate/state/outcome.js";
 import { constantOf, MutableStorage } from "../../../src/evaluate/control/result.js";
 import { run } from "../../../src/evaluate/control/run.js";
-import type { ConstantRows, Source } from "../../../src/evaluate/state/source.js";
 import type { TrailId } from "../../../src/evaluate/state/value.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
-import type { Descriptions } from "../../../src/types/rows/described.js";
-import type { Quotations } from "../../../src/types/formation/quotations.js";
-import type { Types } from "../../../src/types/formation/formation.js";
-import type { TypeId } from "../../../src/types/rows/type-rows.js";
+import { Error, is, move, type mut, type origins, type owned, type uint32 } from "../../../src/platform/core.js";
+import { Writer } from "../../../src/program/evaluation/values.js";
 import type { Builder } from "./builder.tsonic.js";
-
-// The rows of the test program. What is not marked as ready has to be asked for.
-class Rows implements Source, ConstantRows {
-    private builder: Builder;
-    private body: InstanceId;
-    private lazy: boolean;
-    private instances: Uint32Vector;
-    private constants: Uint32Vector;
-
-    constructor(builder: owned<Builder>, body: uint32, lazy: boolean) {
-        this.builder = move(builder);
-        this.body = new Id<InstanceKey>(body);
-        this.lazy = lazy;
-        this.instances = new Uint32Vector(0xffff_ffff);
-        this.constants = new Uint32Vector(0xffff_ffff);
-    }
-
-    provideInstance(this: mut<Rows>, id: uint32): void {
-        this.instances.append(id);
-    }
-    provideConstant(this: mut<Rows>, id: uint32): void {
-        this.constants.append(id);
-    }
-
-    private given(list: Uint32Vector, id: uint32): boolean {
-        if (!this.lazy) {
-            return true;
-        }
-        for (let position: uint32 = 0; position < list.count(); position += 1) {
-            if (list.at(position) === id) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    request(): borrow<Verified, this> {
-        return this.builder.rows.instances.at(this.body).code;
-    }
-    operand(): boolean {
-        return false;
-    }
-    ready(instance: InstanceId): boolean {
-        return this.given(this.instances, instance.position);
-    }
-    instance(id: InstanceId): borrow<Instance, this> {
-        return this.builder.rows.instances.at(id);
-    }
-    closure(id: ClosureId): borrow<Closure, this> {
-        return this.builder.rows.closures.at(id);
-    }
-    constant(id: ModuleConstantId): ConstantId | null {
-        return this.given(this.constants, id.position) ? this.builder.rows.moduleConstants.at(id).value : null;
-    }
-    value(id: ConstantId): Constant {
-        return this.builder.rows.constants.at(id);
-    }
-    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
-        return this.builder.rows.fieldsOf(type);
-    }
-    shared(type: TypeId): boolean {
-        return this.builder.rows.shared(type);
-    }
-    cleanup(type: TypeId): Cleanup | null {
-        return this.builder.rows.cleanup(type);
-    }
-    delivery(id: DeliveryId): Delivery {
-        return this.builder.rows.deliveries.at(id);
-    }
-    field(run: Run<Field, ProgramPool>, position: uint32): Field {
-        return this.builder.rows.fields.at(this.builder.rows.pool.at(run, position));
-    }
-    part(run: Run<CleanupPart, ProgramPool>, position: uint32): CleanupPart {
-        return this.builder.rows.parts.at(this.builder.rows.pool.at(run, position));
-    }
-    component(run: Run<Constant, ProgramPool>, position: uint32): ConstantId {
-        return this.builder.rows.pool.at(run, position);
-    }
-    change(run: Run<ChangedElement, ProgramPool>, position: uint32): ChangedElement {
-        return this.builder.rows.changes.at(this.builder.rows.pool.at(run, position));
-    }
-    target(delivery: Delivery, position: uint32): InstanceId {
-        return this.builder.rows.pool.at(delivery.functions, position);
-    }
-    className(type: TypeId): string {
-        return this.builder.rows.className(type);
-    }
-    descriptions(): borrow<Descriptions, this> {
-        return this.builder.rows.descriptions;
-    }
-    quotations(): borrow<Quotations, this> {
-        return this.builder.types.quoted.rows;
-    }
-    types(): borrow<Types, this> {
-        return this.builder.types;
-    }
-
-    addConstant(this: mut<Rows>, row: Constant): ConstantId {
-        return this.builder.rows.constants.add(row);
-    }
-    addChange(this: mut<Rows>, row: ChangedElement): Id<ChangedElement> {
-        return this.builder.rows.changes.add(row);
-    }
-    components(this: mut<Rows>, ids: IdList<Constant>): Run<Constant, ProgramPool> {
-        return this.builder.rows.pool.run(ids);
-    }
-    changes(this: mut<Rows>, ids: IdList<ChangedElement>): Run<ChangedElement, ProgramPool> {
-        return this.builder.rows.pool.run(ids);
-    }
-}
+import { ClosedSource, DeferredEntry } from "./closed.tsonic.js";
 
 // One evaluation as Node drives it.
 export class Session {
-    rows: Rows;
+    builder: Builder;
+    entry: InstanceId | DeferredEntry;
     machine: Machine;
     account: Account;
     outcome: Outcome | null;
     constant: ConstantId | null;
 
-    constructor(rows: owned<Rows>, account: owned<Account>) {
-        this.rows = move(rows);
+    constructor(builder: owned<Builder>, body: uint32, lazy: boolean, account: owned<Account>) {
+        this.builder = move(builder);
+        const id = new Id<InstanceKey>(body);
+        this.entry = lazy ? new DeferredEntry(id) : id;
         this.machine = new Machine();
         this.account = move(account);
         this.outcome = null;
@@ -179,9 +55,13 @@ export class Session {
     }
 }
 
+function source(session: Session): origins<ClosedSource, session> {
+    return new ClosedSource(session.builder.rows, session.builder.types, session.entry);
+}
+
 // Evaluates a function of the program. With `lazy` every function and constant has to be asked for.
 export function begin(builder: owned<Builder>, body: uint32, lazy: boolean, account: owned<Account>): Session {
-    return new Session(new Rows(move(builder), body, lazy), move(account));
+    return new Session(move(builder), body, lazy, move(account));
 }
 export function createAccount(steps: uint32, frames: uint32, bytes: uint32): Account {
     return new Account(steps, frames, bytes);
@@ -242,22 +122,27 @@ function label(outcome: Outcome): string {
 
 // Runs to the next outcome and gives its name.
 export function go(session: mut<Session>): string {
-    const outcome = run(session.machine, session.rows, session.account);
+    const input = new ClosedSource(session.builder.rows, session.builder.types, session.entry);
+    const outcome = run(session.machine, input, session.account);
     session.outcome = outcome;
     return label(outcome);
 }
 
 // What was asked for. It is ready from now on.
 export function provide(session: mut<Session>): uint32 {
+    let entry: mut<InstanceId | DeferredEntry> = session.entry;
+    if (!is<DeferredEntry>(entry)) {
+        throw new Error("All rows are already available");
+    }
     const outcome = session.outcome;
     if (is<NeededInstance>(outcome)) {
-        session.rows.provideInstance(outcome.instance.position);
+        entry.instances.append(outcome.instance.position);
         return outcome.instance.position;
     }
     if (!is<NeededConstant>(outcome)) {
         throw new Error("Nothing is needed");
     }
-    session.rows.provideConstant(outcome.constant.position);
+    entry.constants.append(outcome.constant.position);
     return outcome.constant.position;
 }
 
@@ -316,7 +201,8 @@ export function store(session: mut<Session>): string {
     if (!is<Produced>(produced)) {
         throw new Error("There is no value");
     }
-    const result = constantOf(session.machine.memory, session.rows, session.account, produced);
+    let writer = new Writer(session.builder.rows, session.builder.types);
+    const result = constantOf(session.machine.memory, writer, session.account, produced);
     if (is<Prohibited | MutableStorage>(result)) {
         session.outcome = is<Prohibited>(result) ? result : new Prohibited(null, false, null);
         return "prohibited";
@@ -342,7 +228,7 @@ export function stored(session: Session): uint32 {
 
 // Reading a constant.
 function at(session: Session, id: uint32): Constant {
-    return session.rows.value(new Id<Constant>(id));
+    return source(session).value(new Id<Constant>(id));
 }
 export function form(session: Session, id: uint32): string {
     const row = at(session, id);
@@ -398,11 +284,11 @@ export function partCount(session: Session, id: uint32): uint32 {
 export function partAt(session: Session, id: uint32, position: uint32): uint32 {
     const row = at(session, id);
     if (is<AggregateConstant>(row)) {
-        return session.rows.component(row.components, position).position;
+        return source(session).component(row.components, position).position;
     }
-    return is<FilledConstant>(row) ? session.rows.change(row.changes, position).value.position : 0;
+    return is<FilledConstant>(row) ? source(session).change(row.changes, position).value.position : 0;
 }
 export function changeAt(session: Session, id: uint32, position: uint32): uint32 {
     const row = at(session, id);
-    return is<FilledConstant>(row) ? session.rows.change(row.changes, position).position : 0;
+    return is<FilledConstant>(row) ? source(session).change(row.changes, position).position : 0;
 }
