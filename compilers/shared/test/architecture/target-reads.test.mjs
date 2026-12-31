@@ -27,6 +27,11 @@ test("writers can split a definition family without reading its proof rows", () 
         import type { Selection } from "@program/targets/control/select";
         import { Variable } from "@types/rows/type-rows";
         import { is } from "@platform/core";
+        import type { RequirementKey } from "@core/storage/key";
+        function constraint(program: Program, defs: Definitions, id, ref) {
+            const key: RequirementKey | null = defs.requirement(id, ref);
+            return key === null ? null : [key.owner, key.contract, program.name(key.member), key.signature, key.actuals];
+        }
         function binder(program: Program, defs: Definitions, id, ref) {
             const type = defs.binding(id, ref);
             if (type === null) return null;

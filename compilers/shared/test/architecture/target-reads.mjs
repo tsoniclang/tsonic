@@ -92,7 +92,7 @@ allow(
 allow("core/storage/delivery", `Delivery`);
 allow(
     "core/storage/key",
-    `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
+    `InstanceKey RequirementKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
     ExternalId ModuleConstantId`,
 );
 allow("core/storage/packed", `PackedPlacement PackedField PackedProjection arrayBytes`);

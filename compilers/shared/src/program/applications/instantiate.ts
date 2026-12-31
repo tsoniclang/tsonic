@@ -11,7 +11,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
-import { Call, type Target, type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
+import { Call, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import {
     AbsentConstant,
@@ -29,6 +29,7 @@ import {
     ExternalKey,
     type InstanceId,
     InstanceKey,
+    RequirementKey,
     ModuleConstantKey,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -54,7 +55,7 @@ import { shapeField } from "../../signatures/relations/shapes.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -547,7 +548,20 @@ class Filling {
                 i,
             ).kind;
             const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
-            appendRow(template.calls, is<Id<InstanceKey>>(key) ? this.shared.applications.at(key) : null);
+            if (is<RequirementTarget>(key)) {
+                const head = key.head;
+                if (is<Id<TypeRow>>(head)) {
+                    appendRow<InstanceKey | RequirementKey | null>(
+                        template.calls,
+                        new RequirementKey(key.owner, head, key.requirement, key.actuals, key.signature),
+                    );
+                    continue;
+                }
+            }
+            appendRow<InstanceKey | RequirementKey | null>(
+                template.calls,
+                is<Id<InstanceKey>>(key) ? this.shared.applications.at(key) : null,
+            );
         }
     }
 
