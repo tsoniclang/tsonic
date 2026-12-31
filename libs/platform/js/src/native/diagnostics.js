@@ -44,9 +44,12 @@ export function fault(error) {
     const saved = field(field(error, "report"), "detail");
     if (saved != null) return new Fault(field(saved, "nativeCode"));
     if (types.isProxy(error)) return new Fault(null);
-    if (Object.hasOwn(error, "cause")) return new Fault(field(field(error, "cause"), "code"));
     const code = field(error, "code");
-    return code === undefined ? null : new Fault(code);
+    if (code != null) return new Fault(code);
+    if (Object.hasOwn(error, "cause")) {
+        return new Fault(code === undefined ? field(field(error, "cause"), "code") : null);
+    }
+    return field(error, "kind") == null ? null : new Fault(null);
 }
 
 export function claim(error) {

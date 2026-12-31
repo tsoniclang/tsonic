@@ -139,8 +139,12 @@ between isolates. These guarantees allow the owner to move and shared
 readers to take turns on that isolate (Send and Sync). Test a fresh
 search after each of the three exits.
 
-Read fault facts at delivery from a retained native cause or an existing
-detail. Preserve the raw code and classify it using the numeric table
+Read fault facts at delivery from an existing detail or the error's
+own code snapshot. An absent or null code without a native cause or
+host kind means a local error. A host error without a code still has
+detail. Read a retained cause only when no snapshot was taken. Never
+invoke an accessor or proxy to classify it. Preserve zero and the empty
+string. Classify the raw code using the numeric table
 in libs/common/design/LLD-text-and-graphs.md. A message is never a classifier.
 Keep the single delivery flag on the original report. Host handles
 retain their underlying identity on explicit clone.
