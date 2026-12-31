@@ -251,6 +251,9 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
     if (is<Binary>(item)) {
         return binaryExpression(symbols, row, item, false, true);
     }
+    if (is<Conditional>(item) && !item.byRef) {
+        return choiceCode(symbols, row, item, true);
+    }
     return childCode(symbols, row, index);
 }
 
@@ -278,9 +281,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return receiver + "." + name;
     }
     if (is<Conditional>(value)) {
-        const condition = childCode(symbols, row, value.condition);
-        const access = value.byRef ? "ref " : "";
-        return `(${condition} ? ${access}${childCode(symbols, row, value.yes)} : ${access}${childCode(symbols, row, value.no)})`;
+        return choiceCode(symbols, row, value, false);
     }
     if (is<BoundFailure>(value)) {
         return `${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.Bounds)`;
@@ -479,6 +480,102 @@ function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site:
     return value;
 }
 
+function choiceCode(symbols: Symbols, row: Routine, value: Conditional, grouped: boolean): string {
+    const test = is<Conditional>(row.expressions[value.condition])
+        ? childCode(symbols, row, value.condition)
+        : directCode(symbols, row, value.condition);
+    const yes = value.byRef ? "ref " + childCode(symbols, row, value.yes) : directCode(symbols, row, value.yes);
+    const no = value.byRef ? "ref " + childCode(symbols, row, value.no) : directCode(symbols, row, value.no);
+    const text = test + " ? " + yes + " : " + no;
+    return grouped ? text : "(" + text + ")";
+}
+
+function precedence(operator: string): uint32 {
+    switch (operator) {
+        case "*":
+        case "/":
+        case "%":
+            return 10;
+        case "+":
+        case "-":
+            return 9;
+        case "<<":
+        case ">>":
+        case ">>>":
+            return 8;
+        case "<":
+        case ">":
+        case "<=":
+        case ">=":
+            return 7;
+        case "==":
+        case "!=":
+            return 6;
+        case "&":
+            return 5;
+        case "^":
+            return 4;
+        case "|":
+            return 3;
+        case "&&":
+            return 2;
+        case "||":
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+function binaryOperand(
+    symbols: Symbols,
+    row: Routine,
+    value: Operand,
+    wrapped: boolean,
+    parent: string,
+    right: boolean,
+): string {
+    if (is<Child>(value)) {
+        const child: borrow<Expression> = row.expressions[value.index];
+        if (is<Binary>(child)) {
+            const outer = precedence(parent);
+            const inner = precedence(child.operator);
+            const grouped = outer !== 0 && (inner > outer || (inner === outer && !right));
+            return binaryExpression(symbols, row, child, wrapped, grouped);
+        }
+    }
+    return arithmeticOperand(symbols, row, value, wrapped);
+}
+
+export function declarationCode(symbols: Symbols, row: Routine, index: uint32, target: string): string {
+    const cast: borrow<Expression> = row.expressions[index];
+    if (
+        is<Cast>(cast) &&
+        cast.type.keyword === target &&
+        !cast.truncating &&
+        cast.via.isEmpty() &&
+        cast.symbol.isEmpty()
+    ) {
+        const value: borrow<Operand> = cast.value;
+        if (is<Child>(value)) {
+            const from = row.expressionTypes[value.index].keyword;
+            const narrow = from === "byte" || from === "sbyte" || from === "short" || from === "ushort";
+            const whole = narrow || from === "int" || from === "uint";
+            const wide = whole || from === "long" || from === "ulong";
+            const widening =
+                (target === "int" && narrow) ||
+                (target === "long" && whole) ||
+                ((target === "uint" || target === "ulong") &&
+                    (from === "byte" || from === "ushort" || from === "uint")) ||
+                (target === "float" && wide) ||
+                (target === "double" && (wide || from === "float"));
+            if (widening) {
+                return directCode(symbols, row, value.index);
+            }
+        }
+    }
+    return directCode(symbols, row, index);
+}
+
 function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
     if (wrapped && is<Child>(value)) {
         const part: borrow<Expression> = row.expressions[value.index];
@@ -530,7 +627,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     const cast = value.cast;
     const inside = value.modular;
-    const first = arithmeticOperand(symbols, row, value.left, inside);
+    const first = binaryOperand(symbols, row, value.left, inside, value.operator, false);
     const a: borrow<Operand> = value.left;
     const b: borrow<Operand> = value.right;
     if (
@@ -564,7 +661,7 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         const prefix = value.operator === "==" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, row, value.right)})`;
     }
-    const second = arithmeticOperand(symbols, row, value.right, inside);
+    const second = binaryOperand(symbols, row, value.right, inside, value.operator, true);
     const operation = `${first} ${value.operator} ${second}`;
     const inner = "(" + operation + ")";
     if (cast !== null && cast.small()) {

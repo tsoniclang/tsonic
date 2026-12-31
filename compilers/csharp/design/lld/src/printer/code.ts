@@ -3,7 +3,15 @@ import { MachineUnit, type View, type OptionalElement } from "../tree/expression
 import { type Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
-import { type Expression, Invoke, type Operand, Reference, type Binary, type Cast } from "../tree/expression.js";
+import {
+    type Expression,
+    Invoke,
+    type Operand,
+    Reference,
+    type Binary,
+    type Cast,
+    type Conditional,
+} from "../tree/expression.js";
 
 /** [lld] Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
 /** [lld] Use the native Text.Literal descriptor directly over a quoted CLR literal. It has no per-use allocation or failing operation. */
@@ -51,6 +59,33 @@ function viewBinding(symbols: Symbols, value: View): string {
 
 /** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. For a single representation such as never[] popped as null, return the element directly when present and default on empty. Only a tagged result has a payload field. */
 function optionalElement(symbols: Symbols, value: OptionalElement): string {
+    design();
+}
+
+/** [lld] Omit the outer pair only at a whole expression. In the test keep a nested conditional grouped. Preserve both arms of a ref conditional as places. */
+function choiceCode(symbols: Symbols, row: Routine, value: Conditional, grouped: boolean): string {
+    design();
+}
+
+/** [lld] Rank the C# binary operations used by the numeric writer. Return zero for unknown operators, which always keep explicit grouping. */
+function precedence(operator: string): uint32 {
+    design();
+}
+
+/** [lld] Keep a child grouped when it binds more weakly than the parent or is a right child of equal precedence. Never reassociate arithmetic or let an unchecked context reach unprotected operands. */
+function binaryOperand(
+    symbols: Symbols,
+    row: Routine,
+    value: Operand,
+    wrapped: boolean,
+    parent: string,
+    right: boolean,
+): string {
+    design();
+}
+
+/** [lld] At an explicit scalar declaration, use C# implicit widening for a direct operand of the same built-in conversion. Preserve truncation, intermediate widths, user conversions and unary operations. */
+export function declarationCode(symbols: Symbols, row: Routine, index: uint32, target: string): string {
     design();
 }
 

@@ -274,6 +274,12 @@ preserves order, trapping, lifetime and evaluation count. Retain storage for
 a changed value, a durable reference, cleanup or a suspension. A typed local
 needs no cast around a literal already implicitly convertible there. Preserve
 overload resolution and the selected arithmetic width in other contexts.
+A scalar local initialization may use an implicit widening conversion when
+the operand type, conversion and result are identical to the explicit form.
+For an ordinary numeric update with no intervening emitted statements,
+C# evaluation of the left operand snapshots the old value before the right.
+Keep the separate snapshot when the right operand needs a statement or
+the old value needs its own location.
 
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or

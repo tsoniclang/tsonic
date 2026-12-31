@@ -829,15 +829,20 @@ export function total(count: int32): Result {
         `export function extra(executor: int32): int32 {
     const small: uint8 = 8;
     return executor + int32(small);
+}
+export function calculate(start: int32, factor: int64, by: int64): int64 {
+    const baseValue: int64 = int64(start);
+    return factor > 0 ? baseValue + factor * by : baseValue - (factor - by);
 }`,
     );
     writeFileSync(
         join(src, "main.ts"),
         `import { total } from "./left/work";
-import { extra } from "./right/work";
+import { extra, calculate } from "./right/work";
 export function main(): void {
     const result = total(4);
     if (extra(result.amount) !== 14) throw new Error("wrong sum");
+    if (calculate(4, 3, 2) !== 10 || calculate(4, -3, 2) !== 9) throw new Error("grouping");
 }`,
     );
     invoke(cwd, "build", 0);
@@ -857,6 +862,9 @@ export function main(): void {
     assert.match(left, /sum \+= i;/);
     assert.match(right, /\bextra\(int executor\)/);
     assert.match(right, /byte small = 8;/);
+    assert.match(right, /long baseValue = start;/);
+    assert.match(right, /baseValue \+ factor \* by/);
+    assert.match(right, /baseValue - \(factor - by\)/);
     assert.deepEqual([left, right].map(text => /static class (work_\d+)\b/.exec(text)?.[1]).sort(), [
         "work_1",
         "work_2",

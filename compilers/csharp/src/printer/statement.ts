@@ -4,7 +4,7 @@ import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import { Reference, Literal, FieldAccess, Binary, Child, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { operand, childCode, directCode } from "./code.js";
+import { operand, childCode, directCode, declarationCode } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -186,8 +186,11 @@ function component(symbols: Symbols, row: Routine, value: Statement): string {
             return `${prefix}${type} ${name}`;
         }
         const item: borrow<Expression> = row.expressions[initial];
-        const source =
-            byref.isEmpty() && is<Literal>(item) ? initializer(item, symbols, type) : directCode(symbols, row, initial);
+        const source = !byref.isEmpty()
+            ? directCode(symbols, row, initial)
+            : is<Literal>(item)
+              ? initializer(item, symbols, type)
+              : declarationCode(symbols, row, initial, type);
         const bind = byref.isEmpty() ? "" : "ref ";
         return `${prefix}${type} ${name} = ${bind}${source}`;
     }
