@@ -328,7 +328,18 @@ export class Submissions {
     }
 }
 
+export class Narrowing implements ImplicitlyCopyable {
+    readonly decision: Point;
+    readonly taken: boolean;
+
+    constructor(decision: Point, taken: boolean) {
+        this.decision = decision;
+        this.taken = taken;
+    }
+}
+
 export class ExpressionSite {
+    narrowing: Narrowing | null;
     readonly site: SourceSite;
     readonly type: TypeId;
     place: Location | null;
@@ -343,6 +354,7 @@ export class ExpressionSite {
         preferred: Suggestion,
     ) {
         this.preferred = preferred;
+        this.narrowing = null;
         this.reachable = reachable;
         this.site = site;
         this.type = type;
@@ -351,6 +363,7 @@ export class ExpressionSite {
 }
 
 export class Expression {
+    readonly narrowing: Narrowing | null;
     readonly suggestion: string;
     readonly firstSuffix: uint32;
     readonly names: Suggestion;
@@ -373,6 +386,7 @@ export class Expression {
         this.site = source.site;
         this.type = source.type;
         this.reachable = source.reachable;
+        this.narrowing = source.narrowing;
         this.suggestion = source.preferred.stem;
         this.names = source.preferred;
         this.firstSuffix = source.preferred.firstSuffix;
