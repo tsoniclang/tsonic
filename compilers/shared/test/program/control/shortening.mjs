@@ -1,3 +1,4 @@
+import { compileEntries, readBody } from "../bodies.mjs";
 import assert from "node:assert/strict";
 import { readFileOfCases } from "../../cases/read.mjs";
 import { selection } from "../bodies/readings.mjs";
@@ -130,5 +131,33 @@ export function zeroFill(api) {
         const row = api.eventAt(event, 0);
         assert.equal(row.failed, null);
         assert.equal(row.replacement, null);
+    }
+}
+
+export function suggestedStorage(api) {
+    const sample = compileEntries(
+        api,
+        [
+            "function nested(count: int32): int32 {return count;}",
+            "export function sum(count: int32, line: {amount: int32}): int32 {return nested(count) + line.amount;}",
+        ].join("\n"),
+    )("sum");
+    const body = readBody(api, sample);
+    const stems = body.expressions.map(({ row }) => [row.suggestion, row.firstSuffix]);
+    for (const [stem, suffix] of [
+        ["count", 2],
+        ["line", 2],
+        ["nested", 1],
+        ["amount", 1],
+    ]) {
+        assert.ok(
+            stems.some(([name, n]) => name === stem && n === suffix),
+            JSON.stringify(stems),
+        );
+    }
+    for (const { value } of body.named("read")) {
+        const binding = api.bindingAt(sample, value.root.value);
+        assert.equal(binding.suggestion, binding.name);
+        assert.equal(binding.firstSuffix, 2);
     }
 }

@@ -16,7 +16,7 @@ import {
     statementChoices,
     foldedStatement,
 } from "./specialization.mjs";
-import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
+import { partialConstructor, listOperations, zeroFill, suggestedStorage } from "./shortening.mjs";
 import {
     acknowledgement,
     emissionCoverage,
@@ -36,6 +36,7 @@ before(async () => {
     ]);
 });
 
+test("storage suggestions preserve the origin of each read, field and call", () => suggestedStorage(api));
 test("async sequence releases carry the wait permission through both projections", () => endPermissions(api));
 test("closing a suspended body cannot wait for a second close", () => closePermission(api));
 test("only waiting end protocols cross live guards and loans in release order", () => endSafety(api));

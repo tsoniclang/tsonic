@@ -1,3 +1,4 @@
+import type { Suggestion } from "../selection/suggestions.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { appendNumber } from "../../../base/text/digits.js";
 import { appendText, createText, finishText } from "../../../platform/unicode.js";
@@ -329,7 +330,15 @@ export class ExpressionSite {
     place: Location | null;
     readonly reachable: boolean;
 
-    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>, reachable: boolean) {
+    readonly preferred: Suggestion;
+    constructor(
+        site: SourceSite,
+        type: TypeId,
+        place: owned<Location | null>,
+        reachable: boolean,
+        preferred: Suggestion,
+    ) {
+        this.preferred = preferred;
         this.reachable = reachable;
         this.site = site;
         this.type = type;
@@ -338,6 +347,8 @@ export class ExpressionSite {
 }
 
 export class Expression {
+    readonly suggestion: string;
+    readonly firstSuffix: uint32;
     readonly site: SourceSite;
     readonly type: TypeId;
     readonly place: Location | null;
@@ -357,6 +368,8 @@ export class Expression {
         this.site = source.site;
         this.type = source.type;
         this.reachable = source.reachable;
+        this.suggestion = source.preferred.stem;
+        this.firstSuffix = source.preferred.firstSuffix;
         this.place = move(source.place);
         source.place = null;
         this.kernel = move(kernel);
@@ -474,14 +487,14 @@ export class Storage {
 export class DeclarationSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
-    readonly name: string | null;
+    readonly name: string | Suggestion;
     readonly scope: ScopeRef;
     readonly supplier: DeviceSupplier | null;
 
     constructor(
         site: SourceSite,
         declaration: StatementRef | null,
-        name: string | null,
+        name: string | Suggestion,
         scope: ScopeRef,
         supplier: DeviceSupplier | null,
     ) {
@@ -494,6 +507,8 @@ export class DeclarationSite implements ImplicitlyCopyable {
 }
 
 export class Binding {
+    readonly suggestion: string;
+    readonly firstSuffix: uint32;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
     readonly name: string | null;
@@ -508,7 +523,10 @@ export class Binding {
         this.site = source.site;
         this.declaration = source.declaration;
         this.supplier = source.supplier;
-        this.name = source.name;
+        const name = source.name;
+        this.name = is<string>(name) ? name : null;
+        this.suggestion = is<string>(name) ? name : name.stem;
+        this.firstSuffix = is<string>(name) ? 2 : name.firstSuffix;
         this.type = type;
         this.scope = source.scope;
         this.mode = mode;

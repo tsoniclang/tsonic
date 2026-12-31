@@ -88,7 +88,15 @@ export function publishInterface(
             throw new Error("Missing interface receiver");
         }
         const contract = declaredSignature(headers, promises.signatureOfSlot(type, slot), type, access, rows);
-        functions.append(rows.requirements.add(new Requirement(externalId(bindings, member), contract)));
+        functions.append(
+            rows.requirements.add(
+                new Requirement(
+                    spelling(bindings.syntax(), bindings.nameNode(member)),
+                    externalId(bindings, member),
+                    contract,
+                ),
+            ),
+        );
     }
     const run = rows.pool.run(functions);
     rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, externalId(bindings, owner), run));

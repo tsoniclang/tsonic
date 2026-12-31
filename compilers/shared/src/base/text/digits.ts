@@ -1,6 +1,6 @@
 import type { SourceText } from "../../platform/text.js";
 import type { mut, uint32 } from "../../platform/core.js";
-import { appendScalar, type TextPieces } from "../../platform/unicode.js";
+import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 
 export function digit(scalar: uint32 | null): uint32 | null {
     if (scalar === null) {
@@ -52,6 +52,14 @@ export function appendNumber(output: mut<TextPieces>, value: uint32): void {
         left = rest;
         scale = scale / 10;
     }
+}
+
+export function numberedName(stem: string, number: uint32): string {
+    let text = createText();
+    appendText(text, stem);
+    appendScalar(text, 95);
+    appendNumber(text, number);
+    return finishText(text);
 }
 
 function decimals(source: SourceText, begin: uint32): uint32 {

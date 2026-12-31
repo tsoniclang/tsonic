@@ -852,6 +852,24 @@ test("an alias reaches the layout behind an interface result without creating bo
     assert.equal(api.copies(program, types(program).get("Item<int32>")), false);
 });
 
+test("logical paths, declarations and argument names survive selection", () => {
+    const files = {
+        "a/leaf.ts": "type Line = {key: string}; export function line(): Line {return {key:'one'};}",
+        "b/leaf.ts": "export function pair(): {qty: int32, amount: int32} {return {qty:3, amount:5};}",
+        "box.ts":
+            "class Box<T> { constructor() {} } function wrap<T>(x: T): Box<T> {return new Box<T>();} export function box(): Box<int32> {return wrap<int32>(2);}",
+    };
+    const names = () => [...api.outputNames(compile(files, Object.keys(files)).program)];
+    const actual = names();
+    assert.deepEqual(names(), actual);
+    assert.deepEqual(actual.slice(0, 5), ["app/a/leaf", "line", "Line", "Line", "app/a/leaf"]);
+    const pair = "Record_amount_qty";
+    assert.deepEqual(actual.slice(5, 10), ["app/b/leaf", "pair", pair, pair, ""]);
+    assert.deepEqual(actual.slice(10, 15), ["app/box", "box", "Box", "Box_int32", "app/box"]);
+    assert.ok(actual.includes("wrap_int32"));
+    assert.equal(actual.at(-1), "count_2");
+});
+
 test("public type codes and selected aliases are independent of the other entries", () => {
     const source = [
         "export type Row = { grams: uint32 };",
