@@ -26,6 +26,7 @@ import {
     Start,
     Suspend,
     type SupportId,
+    type Support,
 } from "../../../core/bodies/release.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useChange, useTake, useRead, usePut, type Verified } from "../../../core/bodies/verified.js";
@@ -42,6 +43,7 @@ import {
     selector,
     ElementStep,
     FieldStep,
+    SharedStep,
     Place,
     type PlaceId,
 } from "../../../core/storage/place.js";
@@ -795,8 +797,59 @@ function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
     return true;
 }
 
-// Return the checked read for a dependent loan, otherwise its direct place.
-// A named read loan has its own slot as well as the granted backing.
+// The holder is the address we use. The grant certifies its backing,
+// which can be further away than the place borrowed from its parent.
+function readGrant(code: Verified, right: Support, holder: SlotId): boolean {
+    const grant = right.grant;
+    if (
+        !right.access.read() ||
+        !is<Id<Slot>>(code.body.place(right.backing).root) ||
+        grant === null ||
+        !code.reached(grant)
+    ) {
+        return false;
+    }
+    const loan = code.body.row(grant).operation;
+    const slot = code.body.slot(holder);
+    if (is<Call>(loan)) {
+        const result = loan.result;
+        if (result === null || (isTemporary(slot) && !holder.same(result))) {
+            return false;
+        }
+        const content = code.body.slot(result).content;
+        return content.read() || (content.owned() && slot.content.owned());
+    }
+    if (!is<Borrow>(loan) || !loan.access.read() || (isTemporary(slot) && !holder.same(loan.result))) {
+        return false;
+    }
+    const parent = right.parent;
+    return loan.place.same(right.backing) || (parent !== null && loan.place.same(code.support(parent).at));
+}
+
+// A constant can carry a loan directly or inside a field. A temporary
+// must itself hold the read loan. A second dereference needs its own proof.
+function readHolder(code: Verified, root: SlotId, place: PlaceId): boolean {
+    const slot = code.body.slot(root);
+    const named = is<SlotUse>(slot.role) && slot.role.same(constantSlot);
+    if (!((named && slot.content.owned()) || ((named || isTemporary(slot)) && slot.content.read()))) {
+        return false;
+    }
+    const steps = code.body.place(place).steps;
+    let target = false;
+    for (let i: uint32 = 0; i < steps.count; i += 1) {
+        const step = code.body.step(code.body.at(steps, i));
+        if (is<TargetStep>(step)) {
+            if (target || (i === 0) !== slot.content.read()) {
+                return false;
+            }
+            target = true;
+        }
+    }
+    return target;
+}
+
+// Keep all the dependencies of one checked read, even when several
+// grants can supply it. A direct input instead protects its own place.
 function protectedRoot(code: Verified, from: OperationId, place: PlaceId): PlaceId | Id<Use> | null {
     const view = code.body.place(place);
     const root = view.root;
@@ -805,7 +858,8 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
     let supported = false;
     let read = false;
     for (let j: uint32 = 0; j < inputs.count; j += 1) {
-        const use = code.use(code.at(inputs, j));
+        const key = code.at(inputs, j);
+        const use = code.use(key);
         if (use.support.count === 0) {
             if (use.until.count !== 0) {
                 return null;
@@ -822,48 +876,19 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
             }
             const baseSlot = wholeSlot(code.body, right.backing);
             if (baseSlot === null || !baseSlot.same(root)) {
-                const slot = code.body.slot(root);
-                const grant = right.grant;
-                if (
-                    !is<Id<Slot>>(code.body.place(right.backing).root) ||
-                    supported ||
-                    use.support.count !== 1 ||
-                    !right.access.read() ||
-                    !is<SlotUse>(slot.role) ||
-                    !slot.role.same(constantSlot) ||
-                    !slot.content.read() ||
-                    view.steps.count === 0 ||
-                    !is<TargetStep>(code.body.step(code.body.at(view.steps, 0))) ||
-                    grant === null ||
-                    !code.reached(grant)
-                ) {
+                if (supported || !readGrant(code, right, root)) {
                     return null;
                 }
-                for (let n: uint32 = 1; n < view.steps.count; n += 1) {
-                    if (!is<FieldStep | ArmStep>(code.body.step(code.body.at(view.steps, n)))) {
-                        return null;
-                    }
-                }
-                const loan = code.body.row(grant).operation;
-                if (is<Call>(loan)) {
-                    // A returned loan may point inside its supporting owner.
-                    // Keep the holder itself, without replaying its producer.
-                    const result = loan.result;
-                    if (result === null || !code.body.slot(result).content.read()) {
-                        return null;
-                    }
-                } else if (!is<Borrow>(loan) || !loan.access.read() || !loan.place.same(right.backing)) {
-                    return null;
-                }
-                // Later reads of this grant do not retain the call's copy.
-                // The interval protects every owner and selector of the grant.
-                local = code.at(inputs, j);
+                local = key;
                 continue;
             }
-            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
-                return null;
-            }
-            if (use.until.count !== 0) {
+            if (
+                local !== null ||
+                right.parent !== null ||
+                right.needsParent ||
+                right.through.count !== 0 ||
+                use.until.count !== 0
+            ) {
                 return null;
             }
             supported = true;
@@ -872,9 +897,8 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
             }
         }
     }
-    // A Copy also publishes the put into its result.
-    if (local !== null) {
-        return local;
+    if (local !== null && is<Id<Slot>>(root)) {
+        return readHolder(code, root, place) ? local : null;
     }
     if (!is<Id<Slot>>(root)) {
         return place;
@@ -883,10 +907,7 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
     if (slot.content.owned()) {
         return supported ? null : place;
     }
-    if (!is<InputSlot>(slot.role) || view.steps.count === 0) {
-        return null;
-    }
-    if (!slot.content.read() && !supported) {
+    if (!is<InputSlot>(slot.role) || view.steps.count === 0 || (!slot.content.read() && !supported)) {
         return null;
     }
     for (let i: uint32 = 0; i < view.steps.count; i += 1) {
@@ -895,7 +916,11 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
             if (!is<TargetStep>(step)) {
                 return null;
             }
-        } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {
+        } else if (
+            !is<ArmStep | FieldStep | SharedStep>(step) &&
+            !(read && is<TargetStep>(step)) &&
+            !(supported && is<ElementStep>(step))
+        ) {
             return null;
         }
     }
@@ -936,9 +961,24 @@ export function stableRead(
         return false;
     }
     if (is<Id<Use>>(backing)) {
+        const root = code.body.place(copy.place).root;
+        if (!is<Id<Slot>>(root)) {
+            return false;
+        }
+        const holder = code.body.slot(root);
+        if (
+            !outline.within(outline.scope(holder.scope), handoff) ||
+            (isTemporary(holder) && !is<Call>(code.body.row(handoff).operation))
+        ) {
+            return false;
+        }
         const needed = points.supporting(backing);
         for (let j: uint32 = 0; j < needed.count(); j += 1) {
-            if (is<CaptureSlot>(code.body.slot(needed.at(j)).role)) {
+            const slot = code.body.slot(needed.at(j));
+            // Following a declaration's initializer can also find a forwarding
+            // temporary that ended before this read. Its source is protected.
+            const block = outline.scope(slot.scope);
+            if (is<CaptureSlot>(slot.role) || (outline.within(block, source) && !outline.within(block, handoff))) {
                 return false;
             }
         }
