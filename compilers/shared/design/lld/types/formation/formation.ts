@@ -143,6 +143,11 @@ export class Types {
         design();
     }
 
+    /** [lld] Only a known true answer discharges a required boolean calculation. */
+    satisfied(term: TypeId): boolean {
+        design();
+    }
+
     /** [lld] Intern by base, full selection and ordered typed inputs.
      * Keep the selection's receiver and actuals in the openness and key.
      * Never include a source alias, site or supplied run-time value.

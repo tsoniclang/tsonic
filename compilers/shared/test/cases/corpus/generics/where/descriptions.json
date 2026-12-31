@@ -216,6 +216,40 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A Plain bound and a predicate on its type description must both hold.",
+      "cases": [
+        {
+          "name": "unpacked",
+          "library": true,
+          "graph": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "upload<{ x: uint32 }>()",
+              "start": 379,
+              "end": 402,
+              "reason": "isPacked({ x: uint32 }) returned false",
+              "related": [
+                {
+                  "at": "where<isPacked, T>",
+                  "start": 291,
+                  "end": 309
+                }
+              ],
+              "applications": [
+                {
+                  "name": "upload<{ x: uint32 }>",
+                  "at": "upload<{ x: uint32 }>()",
+                  "start": 379,
+                  "end": 402
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

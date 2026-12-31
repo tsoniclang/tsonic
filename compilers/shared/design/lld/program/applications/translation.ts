@@ -175,6 +175,7 @@ export function declareCheck(
     bindings: Bindings,
     headers: mut<Headers>,
     node: NodeId,
+    marker: NodeId | null,
     reports: mut<Reports>,
 ): boolean | Unresolved {
     design();

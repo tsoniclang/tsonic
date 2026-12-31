@@ -16,7 +16,10 @@ export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId
     design();
 }
 
-/** [lld] Format one typed interpolation operand using its scalar domain. */
+/** [lld] Format one typed interpolation operand using its scalar domain.
+ * A character contributes the Unicode scalar as text. Use chr on an Int
+ * without changing the representation or making a second read.
+ */
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {
     design();
 }
