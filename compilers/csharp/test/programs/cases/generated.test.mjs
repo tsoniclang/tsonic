@@ -138,3 +138,6 @@ export function run(): int32[] {
 check("nested finalizer paths preserve releases and errors", async () =>
     (await load("generated/finalizers")).compareFinalizers(tool, options, true),
 );
+check("strict operands keep their order through each failing prefix", async () =>
+    (await load("generated/operand-order")).compareOperandOrder(tool, options),
+);

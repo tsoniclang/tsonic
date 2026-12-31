@@ -410,19 +410,20 @@ export function writeConditional(
     if (stored || !frame.routine.expressionTypes[first].listForm.isEmpty()) {
         frame.type = frame.routine.expressionTypes[first];
     }
+    const returning = frame.returnPlace !== null && frame.returnPlace === id.position;
     const places =
         !stored &&
         (writable ||
             (addressable(source, node.yes) &&
                 addressable(source, node.no) &&
-                (!frame.type.union || frame.returnPlace === id.position) &&
+                (!frame.type.union || returning) &&
                 !frame.type.view));
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
         choice.byRef = places;
         return frame.add(move(choice));
     }
-    if (places && frame.returnPlace !== null && frame.returnPlace === id.position) {
+    if (places && returning) {
         // Each reference stays within the arm that evaluated its owner.
         frame.routine.enter(yes);
         frame.emit(new Return(first, true));
