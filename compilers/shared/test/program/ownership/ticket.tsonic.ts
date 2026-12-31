@@ -2,6 +2,7 @@ import { BodyStamps, Point } from "../../../src/core/bodies/structure.js";
 import { TicketTree, record } from "./ticket/tree.tsonic.js";
 import { proofBody, proofOperation, proofRows } from "../../lowering/proof.tsonic.js";
 import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -527,7 +528,15 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
         types.ownedBinding(),
     );
     const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
-    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
+    rows.externals.append(
+        new External(
+            source,
+            new Overload(null, 0, null, zeros(signature.inputs.count + 1)),
+            application,
+            signature,
+            move(rules),
+        ),
+    );
 }
 
 export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null): ProgramRows {
