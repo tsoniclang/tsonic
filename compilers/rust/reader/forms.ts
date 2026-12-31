@@ -53,10 +53,12 @@ export class Forms {
     readonly implicit: Set<string>;
     choice: AddressChoice;
     plainSelf: boolean;
+    copiedSelf: boolean;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
         this.choice = new AddressChoice("");
         this.plainSelf = false;
+        this.copiedSelf = false;
         this.implicit = defaults(doc, doc.json.get(parent, "generics"));
         this.doc = doc;
         this.homes = homes;
@@ -225,7 +227,18 @@ export class Forms {
             return primitive(this.owner, side);
         }
         if (name === "Self") {
-            return this.owner.isEmpty() ? missing("unbound Self") : direct(this.owner, false);
+            if (this.owner.isEmpty()) {
+                return missing("unbound Self");
+            }
+            let owner = direct(this.owner, false);
+            const tree: borrow<Json> = this.doc.json;
+            for (const param of tree.children(tree.get(tree.get(this.parent, "generics"), "params"))) {
+                const name = tree.field(param, "name");
+                if (tree.get(tree.get(param, "kind"), "type") !== 0 && !this.implicit.contains(name)) {
+                    owner.typeArguments.push(spelling(name));
+                }
+            }
+            return move(owner);
         }
         const text = spelling(name);
         let value = direct(text, false);
@@ -533,6 +546,7 @@ export class Forms {
         }
         let paths: string[] = [this.homes.paths.get(item) ?? ""];
         let parameters: string[] = [];
+        let carried: string[] = [];
         let position: uint32 = 0;
         for (const arg of args) {
             const slot = position < slots.len() ? slots[position] : "";
@@ -578,10 +592,16 @@ export class Forms {
                 paths.push(path);
             }
             parameters.push(part.text);
+            if (!part.binder.isEmpty()) {
+                carried.push(part.binder);
+            }
+            for (const binder of part.typeArguments) {
+                carried.push(binder);
+            }
         }
         const suffix = parameters.len() === 0 ? "" : "<" + parameters.join(", ") + ">";
         let result = this.ownerForm(row, spelling(local) + suffix, side);
-        result.typeArguments = move(parameters);
+        result.typeArguments = move(carried);
         result.dependencies = move(paths);
         return move(result);
     }

@@ -520,6 +520,15 @@ handle can lend hidden storage from a copied receiver. With only
 Rust Copy evidence, omit the direct method that would lend it and
 retain its binding shape for the authored contract.
 
+Distinguish a loan of receiver storage from a returned value carrying
+an open part of that receiver. For example, returning Self by value
+from &self preserves the origins of its type arguments, even for a
+Copy declaration. Read Self with the same type parameters as the
+declaring owner. Neither constant parameters nor erased defaults carry
+loans. A method's independent type parameter does not come from this.
+Report the input origins and their escape facts together. A constructor
+still derives its sources from the initialized fields.
+
 Translate the receiver of a primitive method to the first argument
 of a static call. Use that same name for every origin in its result.
 For a scalar alias, follow the selected target's rustdoc definition

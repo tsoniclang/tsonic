@@ -536,7 +536,7 @@ fn main() {
     use tsonic_runtime::Text;
     let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
     let start = heap::ALLOCATIONS.load(Relaxed);
-    assert!(library::look(&value, &value).unwrap());
+    assert!(library::look(&value, &value));
     let search = heap::ALLOCATIONS.load(Relaxed) - start;
     let count = library::cut(&value, &value).unwrap();
     assert_eq!(heap::ALLOCATIONS.load(Relaxed) - start, 2 * search);
