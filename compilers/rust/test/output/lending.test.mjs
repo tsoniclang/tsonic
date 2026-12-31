@@ -827,3 +827,49 @@ export function run(): int32 {
     assert.equal(diagnostic, null);
     checkClient(project, "assert_eq!(library::run(), 25);");
 });
+
+test("arm bindings named after their field retain shared and mutable shorthand", () => {
+    const { project, diagnostic } = emit(`
+        type Found = { payload: int32, other: int32 };
+        export function inspect(value: mut<Found | null>): int32 {
+            if (value === null) return 0;
+            return value.payload;
+        }
+        export function clear(value: mut<Found | null>): void {
+            if (value !== null) value.payload = 0;
+        }`);
+    assert.equal(diagnostic, null);
+    const source = project.files.map(file => file.text).join("\n");
+    assert.match(source, /\{ ref payload, \.\. \}/);
+    assert.match(source, /\{ ref mut payload, \.\. \}/);
+    assert.doesNotMatch(source, /payload: ref (mut )?payload\b/);
+    checkClient(project, "");
+});
+
+test("discarding a borrowed copy observes its call once and preserves failure", () => {
+    const { project, diagnostic } = emit(`
+        import { Copy } from "lang:capabilities";
+        class Packet implements Copy {
+            text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function inspect(p: Packet, count: mut<int32>, fail: boolean): borrow<Packet, p> {
+            count += 1;
+            if (fail) throw new Error("stop");
+            return p;
+        }
+        export function run(fail: boolean): int32 {
+            const p = new Packet("kept");
+            let count: int32 = 0;
+            try {
+                inspect(p, count, fail);
+            } catch (error) {
+                count += 10;
+            }
+            return count;
+        }`);
+    assert.equal(diagnostic, null);
+    const source = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.doesNotMatch(source, /Clone::clone\([^;]*::inspect\(/);
+    checkClient(project, "assert_eq!(library::run(false), 1); assert_eq!(library::run(true), 11);");
+});

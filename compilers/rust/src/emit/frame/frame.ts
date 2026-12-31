@@ -50,7 +50,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { Address, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
+import { Address, Cloned, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -426,7 +426,15 @@ export class Frame {
     }
     // Keeps the effects of a value that nothing reads.
     discard(this: mut<Frame>, value: ExpressionId): void {
-        if (!this.tree.quiet(value)) {
+        if (this.tree.quiet(value)) {
+            return;
+        }
+        const row = this.tree.expressionAt(value);
+        if (is<Cloned>(row)) {
+            const place = row.value;
+            const loan = this.expression(new Address(place, false, true));
+            this.statement(new Evaluate(loan));
+        } else {
             this.statement(new Evaluate(value));
         }
     }
