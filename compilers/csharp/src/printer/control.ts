@@ -393,7 +393,7 @@ class Piece {
 }
 
 function alternative(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
-    const body = row.blocks[block];
+    const body: borrow<Block> = row.blocks[block];
     if (body.nodes.len() === 1 && body.label.isEmpty() && body.advance.isEmpty()) {
         const id = body.nodes[0];
         if (is<If>(row.statements[id]) && !row.statementNotes.containsKey(id)) {
