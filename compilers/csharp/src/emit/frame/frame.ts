@@ -9,7 +9,7 @@ import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal, SourceSite } from "@program/targets/refusal";
 import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
-import { distinct } from "../../tree/item.js";
+import { distinct, identifierKey } from "../../tree/item.js";
 import {
     type Expression,
     Invoke,
@@ -315,7 +315,14 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     ) {
         return;
     }
-    const backing = distinct(local.name, frame.routine.taken);
+    let formal = frame.routine.receiver === slot;
+    for (const input of frame.routine.inputs) {
+        if (input === slot) {
+            formal = true;
+            break;
+        }
+    }
+    const backing = formal ? distinct(identifierKey(local.name) + "Cell", frame.routine.taken) : local.name;
     frame.routine.variables[slot].backing = backing;
 }
 
@@ -325,7 +332,7 @@ export function factoryHome(frame: mut<Frame>, slot: uint32): void {
     if (!local.backing.isEmpty() || local.type.address || local.type.indirect || local.type.stackOnly) {
         return;
     }
-    const backing = distinct(local.name, frame.routine.taken);
+    const backing = local.name;
     frame.routine.variables[slot].backing = backing;
     frame.routine.explicitReceiver = true;
     frame.requests.runtime.addresses = true;
