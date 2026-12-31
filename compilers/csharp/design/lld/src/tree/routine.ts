@@ -7,6 +7,11 @@ import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 /** [lld] Lexical C# block. Children are appended directly by the statement writer. */
+/** [lld] Map transparent ref locals to stable source slots. Reject any slot rebound with = ref, projected reference, retained descriptor, source declaration, comment, backing, capture or conversion. */
+export function stableAliases(row: Routine): Map<uint32, uint32> {
+    design();
+}
+
 export class Block {
     readonly parent: uint32;
     /** [lld] Whether the last appended statement leaves on every C# path. Empty blocks fall through. */

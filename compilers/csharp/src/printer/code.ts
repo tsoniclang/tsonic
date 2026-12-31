@@ -111,7 +111,13 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
     }
     const armIndex = value.armIndex;
     if (armIndex !== null) {
-        return tagged(symbols, value.type, armIndex, operand(symbols, row, value.items[0]));
+        const item: borrow<Operand> = value.items[0];
+        const raw = operand(symbols, row, item);
+        const text = armIndex === 0 ? raw : armInput(symbols, row, item, raw);
+        return tagged(symbols, value.type, armIndex, text);
+    }
+    if (value.items.len() === 0) {
+        return "new " + symbols.spelling(value.type.keyword) + "()";
     }
     let items: string[] = [];
     for (let i: uint32 = 0; i < value.items.len(); i += 1) {
@@ -119,6 +125,35 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
         items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
     }
     return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
+}
+
+// A default expression must select a present source value. Leaving it
+// target typed would instead create an absent union. A collection literal
+// also needs its own target before a user-defined conversion can apply.
+function armInput(symbols: Symbols, row: Routine | null, item: Operand, text: string): string {
+    if (is<Child>(item) && row !== null) {
+        const source: borrow<Expression> = row.expressions[item.index];
+        if (is<DefaultValue>(source) && source.keyword.isEmpty()) {
+            return "default(" + symbols.spelling(typeName(row.expressionTypes[item.index])) + ")";
+        }
+        if (is<Aggregate>(source) && source.extent !== null && source.type.listForm === "list") {
+            return "(" + symbols.spelling(typeName(source.type)) + ")" + text;
+        }
+    }
+    if (is<Aggregate>(item) && item.extent !== null && item.type.listForm === "list") {
+        return "(" + symbols.spelling(typeName(item.type)) + ")" + text;
+    }
+    return text;
+}
+
+function selectedArm(symbols: Symbols, row: Routine, value: Aggregate, lead: string, indent: string | null): string {
+    const arm = value.armIndex;
+    if (arm === null || arm === 0) {
+        throw new Error("Missing present union arm");
+    }
+    const item: borrow<Operand> = value.items[0];
+    const text = is<Child>(item) ? lineValue(symbols, row, item.index, lead, indent) : operand(symbols, row, item);
+    return presentArm(symbols, value.type, arm, armInput(symbols, row, item, text), true);
 }
 
 function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32): string {
@@ -130,6 +165,23 @@ function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32):
     }
     if (mode === "loan" && is<Reference>(arg)) {
         return retainedPlace(symbols, arg);
+    }
+    if (
+        mode.isEmpty() &&
+        value.direct &&
+        !value.native &&
+        !value.lexical &&
+        value.slot === null &&
+        !symbols.overloaded.contains(value.method)
+    ) {
+        if (is<Child>(arg)) {
+            const child: borrow<Expression> = row.expressions[arg.index];
+            if (is<Aggregate>(child) && child.armIndex !== null && child.armIndex !== 0) {
+                return selectedArm(symbols, row, child, "", null);
+            }
+        } else if (is<Aggregate>(arg) && arg.armIndex !== null && arg.armIndex !== 0) {
+            return selectedArm(symbols, row, arg, "", null);
+        }
     }
     const text = operand(symbols, row, arg);
     if (mode === "readList") {
@@ -144,6 +196,9 @@ export function parameterList(head: string, inputs: string[], tail: string, inde
         return "(" + joined + ")";
     }
     const next = "\n" + indent + "    ";
+    if (!joined.contains("\n") && (indent + "    " + joined + ")" + tail).characterCount() <= 120) {
+        return "(" + next + joined + ")";
+    }
     return "(" + next + inputs.join("," + next) + ")";
 }
 
@@ -228,6 +283,9 @@ export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: s
     if (is<Invoke>(value)) {
         return invocation(symbols, row, value, lead, indent);
     }
+    if (is<Aggregate>(value) && value.armIndex !== null && value.armIndex !== 0) {
+        return selectedArm(symbols, row, value, lead, indent);
+    }
     const flat = directCode(symbols, row, index);
     if (indent === null || (indent + lead + flat).characterCount() < 120) {
         return flat;
@@ -248,17 +306,6 @@ export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: s
     }
     if (is<Widening>(value)) {
         return convert(symbols, operand(symbols, row, value.source), value.destination, value.tags, indent);
-    }
-    if (is<Aggregate>(value)) {
-        const arm = value.armIndex;
-        if (arm !== null && arm !== 0) {
-            const item: borrow<Operand> = value.items[0];
-            const member = value.type.separate ? "Item" : symbols.arm(arm);
-            const content = is<Child>(item)
-                ? lineValue(symbols, row, item.index, member + " = ", next + "    ")
-                : operand(symbols, row, item);
-            return presentArm(symbols, value.type, arm, content, indent);
-        }
     }
     return flat;
 }
@@ -511,28 +558,16 @@ export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: st
     if (armIndex === 0) {
         return symbols.absent.contains(type.keyword) ? symbols.qualifier(type.keyword) + ".Absent" : `default(${name})`;
     }
-    return presentArm(symbols, type, armIndex, value, null);
+    return presentArm(symbols, type, armIndex, value, false);
 }
 
-function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, indent: string | null): string {
+function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, contextual: boolean): string {
     const name = symbols.spelling(type.keyword);
-    const kind = type.separate ? `.Case${arm}` : "";
-    const member = type.separate ? "Item" : symbols.arm(arm);
-    const tag = symbols.tag(arm);
-    if (indent === null) {
-        return `new ${name} { Tag = ${tag}, Data = new ${name}.Payload${kind} { ${member} = ${value} } }`;
+    const factory = symbols.constructorsByArm[type.keyword][arm];
+    if (!factory.isEmpty()) {
+        return symbols.qualifier(type.keyword) + "." + factory + "(" + value + ")";
     }
-    const next = indent + "    ";
-    return [
-        "new " + name,
-        indent + "{",
-        next + "Tag = " + tag + ",",
-        next + "Data = new " + name + ".Payload" + kind,
-        next + "{",
-        next + "    " + member + " = " + value,
-        next + "}",
-        indent + "}",
-    ].join("\n");
+    return contextual ? value : "(" + name + ")(" + value + ")";
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {
@@ -545,15 +580,7 @@ function convert(symbols: Symbols, source: string, type: Type | null, tags: uint
     for (const armIndex of tags) {
         const item = armIndex === 0 ? "(byte)0" : `${local}.Data.${symbols.arm(armIndex)}`;
         const pattern = `{ Tag: ${symbols.tag(armIndex)} } ${local} => `;
-        let value = type === null ? item : tagged(symbols, type, armIndex, item);
-        if (
-            indent !== null &&
-            type !== null &&
-            armIndex !== 0 &&
-            (indent + pattern + value).characterCount() + 5 > 120
-        ) {
-            value = presentArm(symbols, type, armIndex, item, indent + "    ");
-        }
+        const value = type === null ? item : tagged(symbols, type, armIndex, item);
         arms.push(pattern + value);
     }
     arms.push("_ => throw new global::System.Diagnostics.UnreachableException()");
@@ -943,7 +970,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
             : value.tags.len() === 0
               ? tagged(symbols, value.type, value.armIndex, item)
               : convert(symbols, item, value.type, value.tags, null);
-        return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
+        return `(${source}.Count > 0 ? ${arm} : default(${symbols.spelling(value.type.keyword)}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
     const name = index === null ? "RemoveKnown" : "TakeAt";
@@ -953,7 +980,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
         : value.tags.len() === 0
           ? tagged(symbols, value.type, value.armIndex, item)
           : convert(symbols, item, value.type, value.tags, null);
-    return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
+    return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${symbols.spelling(value.type.keyword)}))`;
 }
 
 function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean, grouped: boolean): string {

@@ -50,6 +50,8 @@ export class Struct {
     names: string[];
     fields: Type[];
     tags: uint32[];
+    /** [lld] Arms whose source interface or shared native spelling requires a distinct factory. */
+    namedArms: Set<uint32>;
     /** [lld] All mapped arms allow public by-value extraction. */
     unionPattern: boolean;
 

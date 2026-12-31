@@ -742,3 +742,44 @@ does not own the shared declaration. Resolve that home once for the
 declaration and for every reference, including an open reference in a
 routine signature or nested field. A separate concrete application may
 keep the name of its closed alias.
+
+### Constructing unions and wrapping argument lists
+
+Place construction of a present union arm on the destination value
+type. A unique, concrete CLR arm admits an implicit conversion. Use a
+named static factory for an interface arm or if different source arms
+have the same CLR type. Both forms set the selected tag and initialize
+only the active payload, with exactly the same storage and ownership.
+An absent value still has the zero representation.
+
+Omit the union name at a typed assignment, return or unambiguous
+ordinary call. Retain the destination at sites where inference, overload
+choice or further operations require the union as an expression. Ensure
+a default arm value stays present. Evaluation order, transfers and
+cleanup belong to the selected expression and cannot change here.
+
+If a parameter or argument list exceeds the line limit, put it on a
+single indented continuation when that fits. Otherwise use one line
+per argument. Measure the closing delimiter and suffix as well.
+
+### Direct reference names
+
+Use the original local in place of a generated writable reference that
+only renames it. Keep both names if either reference can be rebound.
+Ordinary writes through the reference do not change its identity.
+Preserve authored bindings, comments, captures, projections, backing
+storage, materializations and every initializer with observable work.
+
+### Type declarations and same-name imports
+
+Allocate an authored type name in the namespace of its source directory.
+Two modules in different namespaces can declare the same simple name.
+Within a namespace a type has priority over the file's function container.
+Use the file stem plus Functions for that container on collision. Preserve
+the logical layout key for lookup across translation units.
+
+Resolve each reference in the consuming file. Prefer the local type, then
+an explicit source alias. For ambiguous imports use a distinguishing
+namespace component or qualification. Use the same name resolution for
+constructors, type arguments, policies and storage members. Emit aliases
+against declarations, never against a different file's local spelling.

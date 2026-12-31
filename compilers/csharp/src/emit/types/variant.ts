@@ -1,3 +1,4 @@
+import { kindInterface } from "@types/domains/domains";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -11,6 +12,7 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
     result.id = type.position;
     const facts: borrow<Facts> = layout.shapes.selected.facts;
     let names = new Set<string>();
+    let first = new Map<string, uint32>();
     let eligible = !result.type.separate && !result.type.retained && !facts.hasDuty(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
@@ -21,6 +23,17 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         result.tags.push(armIndex);
         result.names.push(layout.shapes.table.payloads[armIndex]);
         let field = armType(layout.shapes, arm);
+        const key = field.indirect ? "global::Tsonic.Runtime.Owner" : field.keyword;
+        const prior = first.get(key);
+        if (prior !== null) {
+            result.namedArms.insert(prior);
+            result.namedArms.insert(armIndex);
+        } else {
+            first.set(key, armIndex);
+        }
+        if (program.types.kind(arm).same(kindInterface)) {
+            result.namedArms.insert(armIndex);
+        }
         if (
             field.storage() ||
             field.stackOnly ||

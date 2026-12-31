@@ -38,7 +38,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     const stored = item.type.retained && item.type.copyMethod();
     const policy = stored
-        ? ` : StoredValue<${item.definition}>`
+        ? ` : StoredValue<${symbols.spelling(item.definition)}>`
         : item.unionPattern
           ? " : global::System.Runtime.CompilerServices.IUnion"
           : "";
@@ -48,7 +48,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${item.definition}${bases}${item.constraints}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition)}${bases}${item.constraints}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -79,7 +79,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push(`    private ${width} alignment;`);
     }
     if (stored) {
-        const name = item.definition;
+        const name = symbols.spelling(item.definition);
         lines.push(
             `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
         );
@@ -88,7 +88,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         );
     }
     if (item.type.retained && item.tags.len() === 0) {
-        recordStorage(lines, item);
+        recordStorage(lines, item, symbols);
     }
     if (members !== null) {
         for (const body of members) {
@@ -138,7 +138,7 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     lines.push("    internal uint Tag" + (copyable ? ";" : access));
     lines.push("    internal Payload Data" + (!copyable && item.type.separate ? access : ";"));
     if (symbols.absent.contains(item.type.keyword)) {
-        lines.push(`    internal static ${item.type.keyword} Absent => default;`);
+        lines.push(`    internal static ${symbols.spelling(item.type.keyword)} Absent => default;`);
     }
     lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
@@ -165,11 +165,12 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         for (const tag of item.tags) {
             tags.push(symbols.tag(tag));
         }
-        unionMembers(lines, item.type.keyword, tags, item.names, types);
+        unionMembers(lines, symbols.spelling(item.type.keyword), tags, item.names, types);
     }
+    armConstructors(lines, item, symbols);
     materialize(lines, item, true, symbols);
     if (item.fields.len() === 1) {
-        const name = item.type.keyword;
+        const name = symbols.spelling(item.type.keyword);
         const armIndex = item.tags[0];
         const field = symbols.spelling(typeName(item.fields[0]));
         lines.push("    " + inlineHint());
@@ -178,8 +179,37 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
 }
 
+function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition);
+    for (let i: uint32 = 0; i < item.tags.len(); i += 1) {
+        const arm = item.tags[i];
+        const factory = symbols.constructorsByArm[item.type.keyword][arm];
+        const field = symbols.spelling(typeName(item.fields[i]));
+        const declaration = factory.isEmpty()
+            ? "public static implicit operator " + name
+            : "internal static " + name + " " + factory;
+        const mode = item.fields[i].scalar || item.unionPattern ? "" : "in ";
+        const head = `    ${declaration}(${mode}${field} value) =>`;
+        if (item.unionPattern) {
+            lines.push(head + " new(value);");
+            continue;
+        }
+        const kind = item.type.separate ? `.Case${arm}` : "";
+        const member = item.type.separate ? "Item" : item.names[i];
+        const data = `new Payload${kind} { ${member} = value }`;
+        const tag = symbols.tag(arm);
+        const body = `new() { Tag = ${tag}, Data = ${data} };`;
+        if ((head + " " + body).characterCount() <= 120) {
+            lines.push(head + " " + body);
+        } else {
+            lines.push(head);
+            lines.push("        " + body);
+        }
+    }
+}
+
 function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = item.type.keyword;
+    const name = symbols.spelling(item.type.keyword);
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     materialize(lines, item, false, symbols);
     lines.push("    internal void End()");
@@ -210,7 +240,7 @@ function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
     lines.push("    }");
     lines.push("    private global::System.Runtime.CompilerServices.StrongBox<Storage> data;");
-    lines.push(`    public ${item.type.keyword}() { data = new(); }`);
+    lines.push(`    public ${symbols.spelling(item.type.keyword)}() { data = new(); }`);
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = symbols.spelling(typeName(item.fields[i]));
         const after = fieldComment(lines, item, i);
@@ -241,8 +271,8 @@ function endCondition(item: Struct): string {
     return tests.len() > 1 ? tests.join(" | ") : "";
 }
 
-function recordStorage(lines: mut<string[]>, item: Struct): void {
-    const name = item.definition;
+function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition);
     lines.push(
         `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
     );
@@ -289,7 +319,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
 // Write only the chosen field. Constructing a Payload and then a union
 // makes NativeAOT move the largest alternative twice, even for a byte.
 function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols: Symbols): void {
-    const name = item.type.keyword;
+    const name = symbols.spelling(item.type.keyword);
     const tag = loan ? "loan.Tag" : "Tag";
     if (loan) {
         lines.push(`    internal static ${name} Read(global::Tsonic.Runtime.UnionLoan loan)`);
@@ -311,8 +341,8 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols:
         reachesTail = true;
         const source = loan
             ? part.scalar
-                ? `loan.Read<${typeName(part)}>()`
-                : `loan.As<${typeName(part)}>()`
+                ? `loan.Read<${symbols.spelling(typeName(part))}>()`
+                : `loan.As<${symbols.spelling(typeName(part))}>()`
             : `Data.${item.names[i]}`;
         const copy = part.storage() ? part.operation("Copy") : "";
         const store = item.type.separate
@@ -350,7 +380,7 @@ export function unionLoans(declarations: Struct[], symbols: Symbols): string {
 }
 
 function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boolean, symbols: Symbols): void {
-    const name = `global::${space}.${item.type.keyword}`;
+    const name = `global::${space}.${symbols.modules.declared.get(item.type.keyword) ?? item.type.keyword}`;
     const signature = snapshot
         ? `Snapshot(in ${name} source) => source.Tag`
         : `From(Loan<${name}> source) => source.Value.Tag`;

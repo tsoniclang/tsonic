@@ -140,6 +140,7 @@ export class Tree {
 export class SourceFiles {
     readonly files: Map<uint32, string>;
     spaces: Map<uint32, string>;
+    declared: Map<string, string>;
     products: Map<string, string>;
     families: Map<string, string>;
     owners: Map<uint32, string>;
@@ -151,6 +152,7 @@ export class SourceFiles {
     ) {
         this.files = move(files);
         this.spaces = new Map<uint32, string>();
+        this.declared = new Map<string, string>();
         this.products = new Map<string, string>();
         this.families = new Map<string, string>();
         this.owners = move(owners);

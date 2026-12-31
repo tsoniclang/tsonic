@@ -1,3 +1,4 @@
+import { stableAliases } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
@@ -36,6 +37,8 @@ export class Symbols {
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     readonly tags: Map<uint32, string>;
+    constructorsByArm: Map<string, Map<uint32, string>>;
+    overloaded: Set<uint32>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
@@ -60,6 +63,7 @@ export class Symbols {
     received: string;
     lists: Map<uint32, string>;
     policies: Map<uint32, string>;
+    aliases: Map<uint32, uint32>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
@@ -173,6 +177,7 @@ export class Symbols {
         this.received = "received";
         this.lists = new Map<uint32, string>();
         this.policies = new Map<uint32, string>();
+        this.aliases = new Map<uint32, uint32>();
         this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
@@ -183,6 +188,8 @@ export class Symbols {
         this.constantCells = new Set<uint32>();
         this.supportImports = "";
         this.defineConstants(tree, scopes);
+        this.overloaded = overloads(tree);
+        this.constructorsByArm = new Map<string, Map<uint32, string>>();
         this.installTypes(types);
         this.positions(tree);
     }
@@ -206,6 +213,19 @@ export class Symbols {
                 this.cellFields.set(type.type.keyword, move(backed));
             }
             this.products.set(type.id, type.type.keyword);
+            if (type.tags.len() !== 0) {
+                let factories = new Map<uint32, string>();
+                let reserved = new Set<string>();
+                reserved.insert(type.type.keyword);
+                for (const tag of type.tags) {
+                    if (type.namedArms.contains(tag)) {
+                        factories.set(tag, distinct("From" + this.tags[tag], reserved));
+                    } else {
+                        factories.set(tag, "");
+                    }
+                }
+                this.constructorsByArm.set(type.type.keyword, move(factories));
+            }
             let members: string[] = [];
             let names = new Set<string>();
             if (type.type.retained) {
@@ -365,7 +385,14 @@ export class Symbols {
         }
         for (const product of this.modules.products) {
             support.usingNames.insert(product.value);
-            if (product.value !== "Tsonic.Generated" && hosts.contains(identifierKey(product.key))) {
+            const declared = this.modules.declared.get(product.key);
+            if (declared !== null) {
+                support.declared.set(product.key, declared);
+            }
+            if (
+                product.value !== "Tsonic.Generated" &&
+                (declared !== null || hosts.contains(identifierKey(product.key)))
+            ) {
                 support.products.set(product.key, product.value);
                 support.aliases.set(product.key, product.key);
             }
@@ -382,6 +409,9 @@ export class Symbols {
         for (const item of types) {
             const home = this.modules.homes.get(item.id);
             if (home !== null) {
+                if (this.modules.declared.containsKey(item.type.keyword)) {
+                    files[home].products.set(item.type.keyword, this.modules.spaces[home]);
+                }
                 for (const field of item.fields) {
                     importType(files[home], this.modules, field.keyword);
                 }
@@ -483,7 +513,7 @@ export class Symbols {
         if (
             active !== null &&
             owner !== null &&
-            name === type &&
+            name === (this.modules.declared.get(type) ?? type) &&
             (this.scope.contains(identifierKey(name)) || this.imports[active].bindings.containsKey(name))
         ) {
             return "global::" + owner + "." + name;
@@ -570,6 +600,10 @@ export class Symbols {
                 taken.remove(slot.name);
             }
         }
+        this.aliases = stableAliases(row);
+        for (const alias of this.aliases) {
+            visible.remove(alias.key);
+        }
         const chosen = localNames(row, visible, taken);
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
@@ -600,6 +634,10 @@ export class Symbols {
             if (!item.listForm.isEmpty() && item.listForm !== "slice") {
                 this.lists.set(i, item.listForm);
             }
+        }
+        for (const alias of this.aliases) {
+            this.slots[alias.key] = this.slots[alias.value];
+            this.defaults[alias.key] = this.defaults[alias.value];
         }
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);
@@ -822,6 +860,32 @@ function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
         scopes.set(owner.key, move(scope));
     }
     return move(scopes);
+}
+
+function overloads(tree: Tree): Set<uint32> {
+    let seen = new Map<string, uint32>();
+    let repeated = new Set<uint32>();
+    for (const row of tree.methods) {
+        if (row.method !== row.representative || row.receiver === null || row.explicitReceiver) {
+            continue;
+        }
+        const owner = row.variables[row.receiver].type.keyword;
+        const name = row.constructs ? ".ctor" : row.authored;
+        const key = `${owner}.${name}/${row.inputs.len()}`;
+        const other = seen.get(key);
+        if (other === null) {
+            seen.set(key, row.method);
+        } else {
+            repeated.insert(other);
+            repeated.insert(row.method);
+        }
+    }
+    for (const row of tree.methods) {
+        if (repeated.contains(row.representative)) {
+            repeated.insert(row.method);
+        }
+    }
+    return move(repeated);
 }
 
 function tagNames(payloads: Map<uint32, string>): Map<uint32, string> {

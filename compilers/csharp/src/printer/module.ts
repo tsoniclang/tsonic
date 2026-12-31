@@ -106,7 +106,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") +
-              (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
+              (row.constructorName.isEmpty()
+                  ? symbols.spelling(row.variables[receiver].type.keyword)
+                  : row.constructorName)
             : `${modifiers}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
@@ -363,7 +365,8 @@ function contracts(symbols: mut<Symbols>, shared: mut<Part>, tree: Tree): void {
                 throw new Error("Missing selected C# interface receiver");
             }
             const owner = row.variables[receiver].type.keyword;
-            const applied = contract.exact ? name + "<" + owner + ">" : name;
+            const declared = symbols.modules.declared.get(owner) ?? owner;
+            const applied = contract.exact ? name + "<" + declared + ">" : name;
             if (owners.insert(owner)) {
                 if (!symbols.interfaces.containsKey(owner)) {
                     let bases: string[] = [];
@@ -376,7 +379,7 @@ function contracts(symbols: mut<Symbols>, shared: mut<Part>, tree: Tree): void {
                     let body: string[] = [];
                     symbols.bodies.set(owner, move(body));
                 }
-                const forward = requirementMember(symbols, row, owner, applied);
+                const forward = requirementMember(symbols, row, declared, applied);
                 symbols.bodies[owner].push(forward);
             } else {
                 symbols.implementations.insert(row.method);

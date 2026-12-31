@@ -6,6 +6,7 @@ import type { Struct } from "../tree/item.js";
 /** [lld] Store the fields of a separate record in a single strongly typed CLR box. Each ref projection goes to the same storage, and a cleared record has no box. Noncopyable payloads need only value access to their tag and reference, never to their inline fields. */
 /** [lld] List admitted nominal interfaces beside any native storage policy before type constraints. */
 /** [lld] Implement StoredValue.Duplicate and StoredValue.Release explicitly on the value. Keep valid overloads of storage helpers on the receiver. */
+/** [lld] Declare the unique conversion or named factory on the union. Reuse the ordinary typed constructor of a pattern union. Indirect storage creates one active payload. Inline storage initializes one selected slot. */
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     design();
 }

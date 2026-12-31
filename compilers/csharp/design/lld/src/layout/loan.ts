@@ -21,6 +21,11 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
+/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. All widening payloads must fit the small-copy budget. */
+export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
+    design();
+}
+
 /** [lld] Accept only the shared supplier class consisting of complete unions of this layout. Escape affects the lifetime and never proves the layout. */
 export function wholeUnion(supply: UnionSupply | null): boolean {
     design();

@@ -10,7 +10,7 @@ import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified, type Declarations } from "./platform.js";
-import { distinct, identifierKey, reserveStorage } from "../tree/item.js";
+import { distinct, identifierKey } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -209,7 +209,6 @@ export function prepareShapes(
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
-    reserveStorage(used, "");
     let products: TypeId[] = [];
     let carriers: TypeId[] = [];
     let aliases = new Map<uint32, TypeId>();
@@ -733,10 +732,8 @@ export function managedType(): Type {
     return new Type("global::Tsonic.Runtime.Managed");
 }
 
-function productName(name: string, taken: mut<Set<string>>): string {
-    // Only generated siblings or a product's own nested declarations
-    // share its declaration space. The names of the runtime are taken already.
-    if (
+export function reservedProduct(name: string): boolean {
+    return (
         name === "CompilerServices" ||
         name === "Start" ||
         name === "ExportCalls" ||
@@ -748,8 +745,15 @@ function productName(name: string, taken: mut<Set<string>>): string {
         name === "Absent" ||
         name === "Payload" ||
         name === "Storage" ||
-        name === "Fields"
-    ) {
+        name === "Fields" ||
+        name === "Take" ||
+        name === "End" ||
+        name === "Copy"
+    );
+}
+
+function productName(name: string, taken: mut<Set<string>>): string {
+    if (reservedProduct(name)) {
         taken.insert(name);
     }
     return distinct(className(name), taken);

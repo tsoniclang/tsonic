@@ -25,6 +25,9 @@ export class Symbols {
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     readonly tags: Map<uint32, string>;
+    /** [lld] By destination then canonical tag, a factory name or the empty string for a legal implicit conversion. An overloaded call retains a concrete argument type. */
+    constructorsByArm: Map<string, Map<uint32, string>>;
+    overloaded: Set<uint32>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
@@ -54,6 +57,8 @@ export class Symbols {
     received: string;
     lists: Map<uint32, string>;
     policies: Map<uint32, string>;
+    /** [lld] Generated ref aliases mapped to their stable source slots for this routine. Exclude aliases from lexical name allocation and reuse the source spelling for all reads and writes. */
+    aliases: Map<uint32, uint32>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
@@ -143,6 +148,7 @@ export class Symbols {
     /** [lld] Keep a generated name only when unique in the declaration space. Apply C# spelling to shared alternatives in order. For synthetic names prefer an unescaped alternative before using a keyword. Keep authored names first. Number only after exhausting spellings. The initializer does not supply new candidates. Names for implicit copies come from the closed owner. Count caught error bindings as declarations before allocating the catch temporary. */
     /** [lld] Reserve fixed names first. Allocate the surviving declarations by native block, respecting enclosing scopes and permitting reuse in sibling branches. */
     /** [lld] Plan declaration spaces from the reachable native tree. Discard assembly blocks that contributed only a prefix. */
+    /** [lld] Include declarations from the local module as well as imported types in the spelling map. The shared helper scope has no local products and imports their declared names. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }

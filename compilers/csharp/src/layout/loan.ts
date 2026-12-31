@@ -66,6 +66,39 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
     );
 }
 
+// Binding facts include locals and results. Only a read input can use a
+// temporary whose lifetime ends with the invocation.
+export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
+    const supply = shapes.selected.unions.binding(body.number, id.position);
+    if (wholeUnion(supply)) {
+        return true;
+    }
+    if (
+        supply === null ||
+        supply.lent ||
+        supply.unknown ||
+        supply.escapes ||
+        !(supply.whole || supply.copied || supply.moved || supply.narrower)
+    ) {
+        return false;
+    }
+    const input = body.binding(id);
+    if (
+        retainedLoan(input.storage) ||
+        input.storage.escapes ||
+        is<SequenceBody | AsyncSequence>(body.form) ||
+        (is<Task>(body.form) && body.canSuspend)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        if (rowAt(body.signature.parameters, i).position === id.position) {
+            return !supply.narrower;
+        }
+    }
+    return false;
+}
+
 export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
     const stored = result.storedLoan || result.interfaceLoan;
     if (type.union && result.mode.read() && wholeUnion(supply)) {

@@ -2,6 +2,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
+import { reservedProduct } from "../layout/shape.js";
 import { className, title } from "../layout/platform.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
@@ -446,6 +447,44 @@ function methodHomes(tree: mut<Tree>, declarations: Map<string, uint32>, modules
     }
 }
 
+function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: TypeNames, style: boolean): Set<string> {
+    let occupied = new Set<string>();
+    let owners = new Map<uint32, string>();
+    let repeated = new Set<string>();
+    let choices = new Map<uint32, string>();
+    for (const item of types) {
+        const home = files.homes.get(item.id);
+        if (home === null || item.duplicate) {
+            continue;
+        }
+        const file = files.files[home];
+        const base = file.slice(file.start(), file.findLast("/") ?? file.start()) + "/";
+        owners.set(item.id, base);
+        const key = item.type.keyword;
+        const stem = item.definition.split("<")[0];
+        occupied.insert(base + identifierKey(stem));
+        if (key !== item.definition) {
+            continue;
+        }
+        const plain = className(title(naming.plainType(new Id<TypeRow>(item.id)), style));
+        if (key !== plain && !reservedProduct(plain)) {
+            const name = base + identifierKey(plain);
+            if (repeated.insert(name)) {
+                choices.set(item.id, plain);
+            } else {
+                occupied.insert(name);
+            }
+        }
+    }
+    for (const item of types) {
+        const plain = choices.get(item.id);
+        if (plain !== null && occupied.insert(owners[item.id] + identifierKey(plain))) {
+            files.declared.set(item.type.keyword, plain);
+        }
+    }
+    return move(occupied);
+}
+
 function sourceFiles(
     tree: mut<Tree>,
     types: Struct[],
@@ -492,15 +531,7 @@ function sourceFiles(
     }
     let result = new SourceFiles(move(files), move(owners), move(homes));
     let occupied = new Set<string>();
-    let products = new Set<string>();
-    for (const item of types) {
-        const home = result.homes.get(item.id);
-        if (home !== null) {
-            const file = result.files[home];
-            const base = file.slice(file.start(), file.findLast("/") ?? file.start());
-            products.insert(base + "/" + identifierKey(item.type.keyword));
-        }
-    }
+    const products = declarationNames(result, types, naming, style);
     for (const file of result.files) {
         const parts = file.value.split("/");
         let space = "";
@@ -531,7 +562,7 @@ function sourceFiles(
             if (item.definition.contains("<")) {
                 result.families.set(item.definition.split("<")[0], space);
             }
-            occupied.insert(space + "." + item.type.keyword);
+            occupied.insert(space + "." + (result.declared.get(item.type.keyword) ?? item.definition.split("<")[0]));
         }
     }
     let pending: uint32[] = [];
@@ -548,7 +579,7 @@ function sourceFiles(
     for (const id of pending) {
         const pieces = result.files[id].split("/");
         const space = result.spaces[id];
-        const host = identifierKey(pieces[pieces.len() - 1]) + "Module";
+        const host = identifierKey(pieces[pieces.len() - 1]) + "Functions";
         let name = host;
         let index = pieces.len() - 1;
         while (!occupied.insert(space + "." + name)) {
@@ -596,20 +627,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
     for (const item of types) {
         indices.set(item.type.keyword, item.id);
     }
-    for (const product of symbols.modules.products) {
-        declareIn(scopes, product.value, product.key);
-        declareIn(exports, product.value, product.key);
-    }
-    for (const file of symbols.modules.owners) {
-        const space = symbols.modules.spaces[file.key];
-        declareIn(scopes, space, file.value);
-        declareIn(exports, space, file.value);
-        let parent = "";
-        for (const word of space.split(".")) {
-            declareIn(scopes, parent, word);
-            parent = parent.isEmpty() ? word : parent + "." + word;
-        }
-    }
+    declarationScopes(symbols, scopes, exports);
     for (const file of symbols.modules.files) {
         const id = file.key;
         const space = symbols.modules.spaces[id];
@@ -650,7 +668,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].bind(key, "");
         }
         for (const item of symbols.imports[id].products) {
-            taken.insert(identifierKey(item.key));
+            taken.insert(identifierKey(symbols.modules.declared.get(item.key) ?? item.key));
             productKeys.push(item.key);
         }
         for (const name of taken) {
@@ -658,27 +676,30 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
         }
         for (const key of productKeys) {
             const target = symbols.imports[id].products[key];
+            const plain = symbols.modules.declared.get(key) ?? key;
+            if (plain !== key) {
+                symbols.imports[id].declared.set(key, plain);
+            }
             if (target === space) {
                 continue;
             }
             const product = new Id<TypeRow>(indices[key]);
             const authored = program.importName(new Id<ModuleKey>(id), product);
-            let alias = key;
+            let alias = plain;
             if (authored !== null && authored.renamed) {
                 alias = className(title(authored.text, style));
             }
-            if (alias === key && !scopes[space].contains(key)) {
+            if (alias === plain && !scopes[space].contains(plain)) {
                 let ambiguous = false;
                 for (const imported of symbols.imports[id].usingNames) {
-                    if (imported !== target && scopes.containsKey(imported) && scopes[imported].contains(key)) {
+                    if (imported !== target && scopes.containsKey(imported) && scopes[imported].contains(plain)) {
                         ambiguous = true;
                         break;
                     }
                 }
-                if (ambiguous) {
-                    symbols.imports[id].aliases.set(key, key);
+                if (!ambiguous) {
+                    continue;
                 }
-                continue;
             }
             const pieces = target.split(".");
             let at = pieces.len();
@@ -689,7 +710,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
                     alias = className(word + identifierKey(alias));
                 }
             }
-            if (alias === key) {
+            if (alias === plain) {
                 alias = identifierKey(alias) + "Type";
             }
             const local = distinct(alias, taken);
@@ -711,4 +732,26 @@ function hidesSupport(symbols: Symbols, id: uint32, taken: Set<string>): boolean
         }
     }
     return false;
+}
+
+function declarationScopes(
+    symbols: Symbols,
+    scopes: mut<Map<string, Set<string>>>,
+    exports: mut<Map<string, Set<string>>>,
+): void {
+    for (const product of symbols.modules.products) {
+        const name = symbols.modules.declared.get(product.key) ?? product.key;
+        declareIn(scopes, product.value, name);
+        declareIn(exports, product.value, name);
+    }
+    for (const file of symbols.modules.owners) {
+        const space = symbols.modules.spaces[file.key];
+        declareIn(scopes, space, file.value);
+        declareIn(exports, space, file.value);
+        let parent = "";
+        for (const word of space.split(".")) {
+            declareIn(scopes, parent, word);
+            parent = parent.isEmpty() ? word : parent + "." + word;
+        }
+    }
 }

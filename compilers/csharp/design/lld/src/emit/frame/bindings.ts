@@ -103,7 +103,7 @@ function memberKey(row: Routine, receiver: uint32): string {
     design();
 }
 
-/** [lld] Select the concrete binding by its host ordinal. A read supplied only as the complete union uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. */
+/** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. */
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     design();
 }

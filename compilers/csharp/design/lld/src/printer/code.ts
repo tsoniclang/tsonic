@@ -113,7 +113,7 @@ function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: b
     design();
 }
 
-/** [lld] Print a parenthesized list from individual arguments. Count the supplied surrounding text, including indentation and the suffix, before deciding to break after the opening delimiter and each comma. Indent continuation lines one level beyond the opening statement. */
+/** [lld] Measure the head and suffix around a parameter list. Try the whole list on one indented continuation before expanding to individual arguments. */
 export function parameterList(head: string, inputs: string[], tail: string, indent: string): string {
     design();
 }
@@ -123,7 +123,7 @@ export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: s
     design();
 }
 
-/** [lld] The tag and data of a present union are one initializer. In a broken initializer put each field on its own line, with the payload field one level deeper. Preserve separate-class and inline payload layouts. */
-function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, indent: string | null): string {
+/** [lld] Print only the active arm expression where its target is known. Otherwise supply the destination conversion explicitly. For an interface or ambiguous arm invoke the corresponding named factory. */
+function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, contextual: boolean): string {
     design();
 }

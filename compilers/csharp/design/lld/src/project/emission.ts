@@ -49,6 +49,7 @@ export class CSharpEmission {
 }
 
 /** [lld] Use a single set of module owners for entry, exported calls, callbacks and definitions. Deliver source parts by logical path. Only unowned shapes and width or address helpers go into Layouts.cs. */
+/** [lld] Resolve plain product names per source directory before choosing child namespaces and file hosts. Retain physical identity across files, populate every referencing scope with the declaration name, and distinguish conflicting imports by source or directory alias. A colliding function host uses Functions. */
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     design();
 }

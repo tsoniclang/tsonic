@@ -16,7 +16,7 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
-import { retainedLoan, storedInput, copiedInput, wholeUnion } from "../../layout/loan.js";
+import { retainedLoan, storedInput, copiedInput, unionInput } from "../../layout/loan.js";
 import type { Shapes } from "../../layout/size.js";
 import { kindList, kindNever } from "@types/domains/domains";
 import { type List, createList, rowCount, rowAt, appendRow } from "@platform/list";
@@ -436,8 +436,7 @@ function memberKey(row: Routine, receiver: uint32): string {
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     const row = body.binding(id);
     const actual = listHome(layout, row, type);
-    const whole =
-        actual.union && row.mode.read() && wholeUnion(layout.shapes.selected.unions.binding(body.number, id.position));
+    const whole = actual.union && row.mode.read() && unionInput(layout.shapes, body, id);
     let local = whole
         ? new Variable(actual, "in ", row.scope.position)
         : parameter(

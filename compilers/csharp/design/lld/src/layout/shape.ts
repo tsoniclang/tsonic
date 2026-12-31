@@ -119,3 +119,8 @@ export function errorType(): Type {
 export function managedType(): Type {
     design();
 }
+
+/** [lld] A plain product name must leave generated siblings, nested payloads and storage methods available, also after import qualification. */
+export function reservedProduct(name: string): boolean {
+    design();
+}

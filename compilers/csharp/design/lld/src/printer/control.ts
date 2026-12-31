@@ -61,6 +61,7 @@ function inputHome(symbols: Symbols, lines: mut<string[]>, input: Variable, inde
 
 /** [lld] Render native children of the requested block in insertion order. Use a work stack for arbitrary nesting. */
 /** [lld] Elide only a final unannotated bare return at the outer end of a direct void method. */
+/** [lld] Omit the declaration of a transparent ref alias identified during local naming. Do not start a source span for an omitted declaration. Recompute the alias map on entering any other routine. */
 export function control(
     symbols: mut<Symbols>,
     lines: mut<string[]>,

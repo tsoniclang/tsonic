@@ -971,7 +971,7 @@ class Probe {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
-test("file hosts keep a sibling directory, authored product and existing Module host distinct", () => {
+test("file hosts keep a sibling directory, authored product and existing Functions host distinct", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
     const src = join(cwd, "src/catalog");
     mkdirSync(join(src, "report"), { recursive: true });
@@ -983,7 +983,7 @@ test("file hosts keep a sibling directory, authored product and existing Module 
 }
 export function make(): Report { return new Report(1); }`,
     );
-    writeFileSync(join(src, "report-module.ts"), "export function another(): int32 { return 2; }");
+    writeFileSync(join(src, "report-functions.ts"), "export function another(): int32 { return 2; }");
     writeFileSync(join(src, "report/extra.ts"), "export function extra(): int32 { return 3; }");
     writeFileSync(join(src, "estimate.ts"), "export function estimate(): int32 { return 4; }");
     writeFileSync(join(src, "rate.ts"), "export const rate: int32 = 5;");
@@ -1001,8 +1001,8 @@ export function main(): void {
     const base = join(cwd, "out/csharp/generated/project/Catalog");
     const read = name => readFileSync(join(base, name + ".cs"), "utf8");
     assert.match(read("Report"), /struct Report\b/);
-    assert.match(read("Report"), /static class CatalogReportModule\b/);
-    assert.match(read("ReportModule"), /static class ReportModule\b/);
+    assert.match(read("Report"), /static class CatalogReportFunctions\b/);
+    assert.match(read("ReportFunctions"), /static class ReportFunctions\b/);
     assert.match(read("Report/Extra"), /namespace Catalog\.ReportNamespace;/);
     assert.match(read("Estimate"), /int EstimateFunc\(\)/);
     assert.match(read("Rate"), /int RateValue\b/);

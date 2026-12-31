@@ -181,10 +181,10 @@ export function main(): void {
     assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
     assert.match(code, /return new Rows<T, TItems>\(\);/);
     assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
-    assert.match(code, /void Append<T, TItems>\(\n {8}ref Rows<T, TItems> rows,\n {8}T item\)/);
+    assert.match(code, /void Append<T, TItems>\(\n {8}ref Rows<T, TItems> rows, T item\)/);
     // A read of a scalar returns the value, even when its source is borrowed.
     assert.doesNotMatch(code, /ref readonly (?:T|int|bool) (?:First|At)/);
-    assert.match(code, /T At<T, TItems>\(\n {8}in Rows<T, TItems> rows,\n {8}uint position\)/);
+    assert.match(code, /T At<T, TItems>\(\n {8}in Rows<T, TItems> rows, uint position\)/);
     assert.match(code, /return rows\._data\.At\(/);
 });
 
@@ -212,11 +212,11 @@ export function main(): void {
 }`);
     assert.match(
         code,
-        /ref readonly T GetEntry\w*<T, TItems>\(\n {8}in ItemsBox<T, TItems> box,\n {8}uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref readonly T GetEntry\w*<T, TItems>\(\n {8}in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
     assert.match(
         code,
-        /ref T EditEntry\w*<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box,\n {8}uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref T EditEntry\w*<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
     const edit = code.match(/ref T EditEntry\w*<T, TItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
@@ -568,7 +568,7 @@ export function main(): void {
     assert.match(code, /internal static int Combine\(int left, int right\)/);
     assert.match(
         code,
-        /internal static int AddContributions\(\n {8}int northernContribution,\n {8}int southernContribution,\n {8}int easternContribution,\n {8}int westernContribution\)/,
+        /internal static int AddContributions\(\n {8}int northernContribution, int southernContribution, int easternContribution, int westernContribution\)/,
     );
 });
 
@@ -613,7 +613,8 @@ export function main(): void {
     const body = code.match(/\bChoose\(\n[^]*?\n    \}/)?.[0];
     assert.ok(body, code);
     assert.match(body, /\|\|\n {12}secondContributionIncludingAdjustments/);
-    assert.match(body, /\n +Tag = [^\n]+,\n +Data = new /);
+    assert.doesNotMatch(body, /Tag = |Data = new /);
+    assert.match(code, /public static implicit operator \w+\(int value\)/);
     assert.match(body, /\n +\? [^]*?\n +: /);
     assert.deepEqual(
         body.split("\n").filter(line => line.length > 120),
@@ -807,4 +808,71 @@ export function second(): Second { return new Key<int32>(2); }`,
     assert.match(code, /namespace Domain;[^]*?internal struct Key<T>/);
     assert.match(code, /uint Read<T>\(in Key<T> value\)/);
     assert.doesNotMatch(code, /struct (First|Second)</);
+});
+
+test("source-local type names and ambiguous imports use the two original type declarations", () => {
+    const code = run(
+        `import { Parcel as Western } from "./west/parcel";
+import { Parcel as Eastern } from "./east/parcel";
+export function main(): void {
+    const first = new Western(2);
+    const second = new Eastern(3);
+    if (first.n + second.n !== 5) throw new Error("parcel");
+}`,
+        false,
+        undefined,
+        {
+            "west/parcel.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+            "east/parcel.ts": "export class Parcel { n: int32; constructor(n: int32) { this.n = n; } }",
+        },
+    );
+    assert.equal(code.match(/internal struct Parcel\b/g)?.length, 2);
+    assert.match(code, /using Western = West\.Parcel;/);
+    assert.match(code, /using Eastern = East\.Parcel;/);
+    assert.doesNotMatch(code, /struct Parcel_\d+/);
+});
+
+test("present union arguments and returns use the destination conversion exactly once", () => {
+    const code = run(`class Left { n: int32; constructor(n: int32) { this.n = n; } }
+class Right { n: int32; constructor(n: int32) { this.n = n; } }
+type Choice = Left | Right;
+function choose(n: int32): Choice { if (n < 0) return new Left(n); return new Right(n); }
+function value(x: owned<Choice>): int32 { if (is<Left>(x)) return x.n; return x.n + 1; }
+export function main(): void {
+    if (value(new Left(2)) !== 2 || value(choose(4)) !== 5) throw new Error("conversion");
+}`);
+    assert.match(code, /return new Left\(n\);/);
+    assert.match(code, /Value\(new Left\(2\)\)/);
+    assert.doesNotMatch(code, /return new Choice \{ Tag =/);
+    assert.equal(code.match(/implicit operator Choice\(/g)?.length, 2);
+});
+
+test("an unchanged ref argument stays on the original local while another argument runs", () => {
+    const code = run(`class Acc { n: int32; constructor() { this.n = 1; } }
+function update(value: mut<Acc>, n: int32): void { value.n += n; }
+function count(n: mut<int32>): int32 { n += 1; return n; }
+function step(value: mut<Acc>, n: mut<int32>): void { update(value, count(n)); }
+export function main(): void {
+    let result = new Acc();
+    let n: int32 = 2;
+    step(result, n);
+    if (result.n !== 4 || n !== 3) throw new Error("alias");
+}`);
+    assert.doesNotMatch(code, /ref Acc \w+ = ref value;/);
+    assert.match(code, /Update\(ref value,/);
+});
+
+test("a nonescaping read accepts a whole union and a copied argument without a descriptor", () => {
+    const code = run(`class Other { n: int32; constructor(n: int32) { this.n = n; } }
+type Either = int32 | Other;
+function read(item: Either): int32 {
+    if (is<Other>(item)) return item.n;
+    return item;
+}
+export function main(): void {
+    const x: Either = new Other(7);
+    if (read(x) + read(4) !== 11) throw new Error("read");
+}`);
+    assert.match(code, /int Read\(in Either item\)/);
+    assert.doesNotMatch(code, /Read\(UnionLoan/);
 });

@@ -7,6 +7,8 @@ export class Imports {
     usingClasses: Set<string>;
     bindings: Map<string, string>;
     products: Map<string, string>;
+    /** [lld] A shortened declaration name is independent of an import alias. Resolve either at an identifier boundary, including inside a constructed type. */
+    declared: Map<string, string>;
     aliases: Map<string, string>;
     visible: Set<string>;
     /** [lld] Record runtime type heads used in the module including nested arguments. */

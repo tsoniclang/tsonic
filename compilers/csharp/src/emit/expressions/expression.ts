@@ -69,7 +69,7 @@ import {
     dispatchLocation,
     recordOrigin,
 } from "./calls.js";
-import { retainedLoan, storedInput, wholeUnion } from "../../layout/loan.js";
+import { retainedLoan, storedInput, unionInput } from "../../layout/loan.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
@@ -771,8 +771,8 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         if (storedInput(source.layout.shapes, body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.union && input.mode.read() && wholeUnion(selection.unions.binding(body.number, id.position))) {
-            return writeUse(frame, source, use);
+        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, id)) {
+            return writeInto(frame, source, use, type);
         }
         if (!use.mode.owned() && formal.view) {
             const original = writeUse(frame, source, use);

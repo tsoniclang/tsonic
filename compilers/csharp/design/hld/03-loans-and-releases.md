@@ -190,7 +190,7 @@ operand, the corresponding binding for a capture, the concrete field
 for stored data and the selected result for a return. The binding of
 an input and its signature position denote the same supplier node.
 
-Use the union type itself only when every supplier gives the whole
+Borrow the original union location only when every supplier gives the whole
 value of that layout. Require a whole supplier and exclude moved,
 copied or lent payloads, narrower alternatives and unknown suppliers.
 Decide lifetime separately. Pass a confined read as `in U`. Use
@@ -207,6 +207,19 @@ the same whole layout, including a loan bound to a readonly local.
 A conversion to a different arm set produces a value. A direct ref
 return selects the original place.
 A test of a narrowed set of alternatives reads the existing tag directly.
+
+An ordinary synchronous read may take the complete union by readonly
+reference when every incoming alternative is a whole value, moved value,
+copy or a sufficiently small widening. The selected value lives through
+the call. Never substitute a temporary for a location lent by a caller,
+an unknown source, an escaping, stored or suspended read. A narrower
+source qualifies only when each possible payload fits in 16 bytes.
+Retain existing whole-value storage for a read proved to have only
+complete suppliers. Field and result storage require their own proof.
+
+The formal and each argument use one choice. Materialize the selected
+arm at the existing evaluation point. A value supplied as a whole remains
+in place. No read introduces another transfer or end.
 
 All other union reads use the typed view `UnionLoan`. Its
 tag uses the shared arm type number plus one, reserving zero for absence.

@@ -3,6 +3,7 @@ export class Imports {
     usingClasses: Set<string>;
     bindings: Map<string, string>;
     products: Map<string, string>;
+    declared: Map<string, string>;
     aliases: Map<string, string>;
     visible: Set<string>;
     referencedSupport: Set<string>;
@@ -13,6 +14,7 @@ export class Imports {
         this.usingClasses = new Set<string>();
         this.bindings = new Map<string, string>();
         this.products = new Map<string, string>();
+        this.declared = new Map<string, string>();
         this.aliases = new Map<string, string>();
         this.visible = new Set<string>();
         this.runtimeAlias = "";
@@ -35,17 +37,23 @@ export class Imports {
         for (const alias of this.aliases) {
             insertUsing(
                 lines,
-                "using " + alias.value + " = global::" + this.products[alias.key] + "." + alias.key + ";",
+                "using " +
+                    alias.value +
+                    " = global::" +
+                    this.products[alias.key] +
+                    "." +
+                    (this.declared.get(alias.key) ?? alias.key) +
+                    ";",
             );
         }
         return lines.len() === 0 ? "" : lines.join("\n") + "\n";
     }
 
     spelling(type: string): string {
-        if (this.aliases.len() === 0) {
+        if (this.aliases.len() === 0 && this.declared.len() === 0) {
             return type;
         }
-        const direct = this.aliases.get(type);
+        const direct = this.aliases.get(type) ?? this.declared.get(type);
         if (direct !== null) {
             return direct;
         }
@@ -58,13 +66,13 @@ export class Imports {
             const c = character.code;
             const unit = fromCode(c) ?? "";
             if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
-                result += (this.aliases.get(name) ?? name) + unit;
+                result += (this.aliases.get(name) ?? this.declared.get(name) ?? name) + unit;
                 name = "";
             } else {
                 name += unit;
             }
         }
-        return result + (this.aliases.get(name) ?? name);
+        return result + (this.aliases.get(name) ?? this.declared.get(name) ?? name);
     }
 
     private path(name: string): string {
@@ -89,7 +97,7 @@ export class Imports {
             insertUsing(lines, "using static " + this.path(name) + ";");
         }
         for (const alias of this.aliases) {
-            const target = this.products[alias.key] + "." + alias.key;
+            const target = this.products[alias.key] + "." + (this.declared.get(alias.key) ?? alias.key);
             insertUsing(lines, "using " + alias.value + " = " + this.path(target) + ";");
         }
         if (lines.len() !== 0) {

@@ -55,6 +55,7 @@ export class Struct {
     names: string[];
     fields: Type[];
     tags: uint32[];
+    namedArms: Set<uint32>;
     unionPattern: boolean;
 
     constructor(type: Type) {
@@ -74,6 +75,7 @@ export class Struct {
         this.names = [];
         this.fields = [];
         this.tags = [];
+        this.namedArms = new Set<uint32>();
         this.unionPattern = false;
     }
 }
