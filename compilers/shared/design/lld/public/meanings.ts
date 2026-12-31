@@ -96,6 +96,8 @@ export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32
 }
 
 // [lld] Read the scalar base and predicate from the checked refinement.
+// [lld] An open BaseProjection has kind base and its subject as its sole part.
+// [lld] Read the projected type of each closed context as supplied by the type table.
 // Keep fixed inputs in order and omit each occurrence of the base value.
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     design();

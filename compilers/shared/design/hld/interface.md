@@ -155,6 +155,13 @@ name is for display. Only the checked type handle identifies the type.
 Other kinds have a null `base` and no conditions. These fields leave
 `parts` unchanged.
 
+For `base(k)` in a generic definition where `k` has type `K`, an
+unresolved `base(K)` has kind `base`. Its single entry in `parts`
+is the existing type handle for `K`. A closed context exposes the
+resolved scalar type. For example, a named `uint8` gives `uint8`,
+and `base` on `uint16` gives `uint16`. A scalar identity stays the
+same type even in the definition.
+
 Each row uses the corresponding owner's alternatives. An absent property
 of one alternative is not an inference from a spelling. For a call through
 a value expose the checked signature and value dispatch. A call through
