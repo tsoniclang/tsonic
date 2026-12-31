@@ -275,6 +275,10 @@ export function protectedValue(
     }
     const body = frame.routine.child();
     const type = frame.routine.expressionTypes[call];
+    // The protected result and references to it have the call's actual
+    // form. A range of a span can differ from the enclosing expression.
+    const enclosing = frame.type;
+    frame.type = type;
     let result = call;
     if (type.keyword === "void") {
         frame.routine.enter(body);
@@ -296,6 +300,7 @@ export function protectedValue(
         frame.emit(new Assign(result, call, "="));
     }
     frame.routine.leave();
+    frame.type = enclosing;
     let guarded = new Try(body, null, handler, null);
     guarded.closing = closing;
     frame.emit(move(guarded));

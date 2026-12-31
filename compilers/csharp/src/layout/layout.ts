@@ -39,6 +39,7 @@ export class Layout {
     cells: Set<uint32>;
     locals: Map<uint32, string[]>;
     executor: string;
+    locations: Map<string, Set<uint32>>;
     detached: Set<uint32>;
     members: Set<string>;
     symbols: Set<string>;
@@ -75,6 +76,7 @@ export class Layout {
         this.cells = new Set<uint32>();
         this.locals = new Map<uint32, string[]>();
         this.executor = "";
+        this.locations = new Map<string, Set<uint32>>();
         this.detached = new Set<uint32>();
         this.members = new Set<string>();
         this.symbols = new Set<string>();

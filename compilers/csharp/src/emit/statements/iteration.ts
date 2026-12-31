@@ -22,6 +22,7 @@ import { completeAt } from "../cleanup/entries.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
 import { depart } from "./exits.js";
+import { armType } from "../../layout/shape.js";
 import { retainedLoan } from "../../layout/loan.js";
 import { elementOf, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
@@ -127,10 +128,19 @@ export function traversalElement(
 ): uint32 {
     const binding = source.body.binding(loop.item);
     const home = frame.homes.local(loop.item);
+    const item = frame.routine.variables[home];
+    // An iteration reads the same element as a subscript. A local union
+    // view can use that place directly, without constructing a descriptor.
+    if (item.type.keyword === "global::Tsonic.Runtime.UnionLoan" && !retainedLoan(binding.storage)) {
+        let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
+        local.name = item.name;
+        frame.routine.variables[home] = local;
+    }
     const type = frame.routine.expressionTypes[collection];
+    const union = frame.routine.variables[home].type.keyword === "global::Tsonic.Runtime.UnionLoan";
     if (
         !retainedLoan(binding.storage) ||
-        frame.routine.variables[home].mode.isEmpty() ||
+        (!union && frame.routine.variables[home].mode.isEmpty()) ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
         type.listForm === "list"
@@ -139,11 +149,15 @@ export function traversalElement(
         return elementOf(frame, collection, index, is<MoveValue>(loop.deliver.access), binding.mode.mutable());
     }
     frame.type = frame.routine.variables[home].type;
-    frame.type.address = true;
+    // A retained union loan carries the location of its active arm.
+    // Project it from the indexed owner before the next iteration.
+    frame.type.address = !union;
     const part = type.listForm === "array" ? "a[(int)i]" : "a.Element(i)";
+    const prefix = union ? "global::Tsonic.Runtime.UnionLoan.From(" : "";
+    const suffix = union ? "))" : ")";
     return frame.add(
         new Syntax(
-            ["global::Tsonic.Runtime.Loan.Index(", ", (uint)", `, static (a, i) => ref ${part})`],
+            [prefix + "global::Tsonic.Runtime.Loan.Index(", ", (uint)", `, static (a, i) => ref ${part}${suffix}`],
             [collection, index],
         ),
     );

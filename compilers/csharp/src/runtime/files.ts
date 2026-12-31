@@ -59,6 +59,9 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.small) {
         files.push("numbers/SmallFloat.cs");
     }
+    if (used.readJoin) {
+        files.push("storage/Ref.cs");
+    }
     if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) {
         files.push("storage/Loan.cs");
     }

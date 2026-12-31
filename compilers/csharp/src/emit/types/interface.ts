@@ -49,11 +49,12 @@ export function delivery(
             return null;
         }
         row.receivers.push(new Receiver(tag, concrete, mode(first.content, concrete.interior)));
-        row.targets.push(id.position);
-        const body = choices.selected.body(id.position, new Host());
+        const method = choices.selected.facts.bodies.instance(id);
+        row.targets.push(method);
+        const body = choices.selected.body(method, new Host());
         const receiver = body.signature.receiver;
         if (receiver !== null && storedInput(body, receiver, armType(layout.shapes, item.concrete))) {
-            row.receiversKept.insert(id.position);
+            row.receiversKept.insert(method);
         }
     }
     return move(row);

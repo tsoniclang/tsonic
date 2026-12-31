@@ -107,6 +107,25 @@ class Mapping {
     }
 }
 
+function inputHome(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    row: Routine,
+    indent: string,
+    id: uint32,
+    implicit: boolean,
+): void {
+    const input = row.variables[id];
+    if (input.backing.isEmpty()) {
+        return;
+    }
+    const type = symbols.spelling(typeName(input.type));
+    const value = implicit ? "this" : input.name;
+    lines.push(
+        `${indent}var ${input.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${value}));`,
+    );
+}
+
 export function control(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
@@ -114,14 +133,12 @@ export function control(
     indent: string,
     tree: Tree | null,
 ): void {
+    const receiver = row.receiver;
+    if (!row.constructs && receiver !== null && (row.inputs.len() === 0 || row.inputs[0] !== receiver)) {
+        inputHome(symbols, lines, row, indent, receiver, !row.explicitReceiver);
+    }
     for (const id of row.inputs) {
-        const input = row.variables[id];
-        if (!input.backing.isEmpty()) {
-            const type = symbols.spelling(typeName(input.type));
-            lines.push(
-                `${indent}var ${input.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${input.name}));`,
-            );
-        }
+        inputHome(symbols, lines, row, indent, id, false);
     }
     let stack: Piece[] = [];
     pushNodes(stack, row, indent, 0);
@@ -352,7 +369,7 @@ function localHeader(symbols: Symbols, row: Routine): string {
     for (const index of row.inputs) {
         const slot = row.variables[index];
         const name = symbols.spelling(typeName(slot.type));
-        args.push(`${slot.mode}${name} ${slot.name}`);
+        args.push(`${slot.scoped ? "scoped " : ""}${slot.mode}${name} ${slot.name}`);
     }
     const result = symbols.spelling(typeName(row.result));
     return `${result} ${row.authored}(${args.join(", ")})`;

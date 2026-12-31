@@ -185,6 +185,7 @@ export class Variable implements ImplicitlyCopyable {
     type: Type;
     optional: string;
     readonly mode: string;
+    scoped: boolean;
     captured: boolean;
     localStorage: boolean;
     conditional: boolean;
@@ -200,6 +201,7 @@ export class Variable implements ImplicitlyCopyable {
         this.conditional = false;
         this.backing = "";
         this.mode = mode;
+        this.scoped = false;
         this.scope = scope;
     }
 

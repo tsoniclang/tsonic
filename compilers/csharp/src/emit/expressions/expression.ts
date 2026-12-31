@@ -62,6 +62,8 @@ import {
     type Submissions,
     signalFailed,
     type Target,
+    Callable,
+    DispatchSlot,
     Host,
 } from "@program/targets/control/bodies";
 import { completeAt, completedAt } from "../cleanup/entries.js";
@@ -75,6 +77,7 @@ import {
     invoke,
     argumentBody,
 } from "./calls.js";
+import { dispatchKey } from "../../layout/view.js";
 import { retainedLoan, storedInput } from "../../layout/loan.js";
 import { constantOperand, zeroArray } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
@@ -98,14 +101,14 @@ import { extentOf, elementOf, beginAggregate, array, sliceOf } from "../values/a
 import { conversion, binaryNumber, unaryNumber } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
-import { If, Declare, Assign, Evaluate, Try } from "../../tree/statement.js";
+import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
 import { addressable, requireLocation, storedLocation, inputPlace } from "./places.js";
 import { installField, appendRange, stageGroup, groupValue } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { growsList, growsText, growText } from "../values/growth.js";
 import { suspend } from "../suspension/resume.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { MachineTarget, ReplaceValue } from "@core/operations/machine";
+import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
 import type { Selection } from "@program/targets/control/select";
 import { listHome, bindingSlot } from "../frame/bindings.js";
@@ -418,16 +421,46 @@ export function writeConditional(
     if (stored || !frame.routine.expressionTypes[first].listForm.isEmpty()) {
         frame.type = frame.routine.expressionTypes[first];
     }
+    const places = !stored && (writable || (addressable(source, node.yes) &&
+        addressable(source, node.no) && !frame.type.union && !frame.type.view));
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
-        choice.byRef =
-            !stored &&
-            (writable ||
-                (addressable(source, node.yes) &&
-                    addressable(source, node.no) &&
-                    !frame.type.union &&
-                    !frame.type.view));
+        choice.byRef = places;
         return frame.add(move(choice));
+    }
+    if (places && frame.returnPlace !== null && frame.returnPlace === id.position) {
+        // Each reference stays within the arm that evaluated its owner.
+        frame.routine.enter(yes);
+        frame.emit(new Return(first, true));
+        frame.routine.leave();
+        frame.routine.enter(no);
+        frame.emit(new Return(second, true));
+        frame.routine.leave();
+        frame.emit(new If(condition, yes, no));
+        frame.returnPlace = null;
+        return frame.add(new DefaultValue());
+    }
+    if (places && !writable && node.yes.mode.read() && node.no.mode.read()) {
+        const type = frame.type;
+        const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
+        frame.type.stackOnly = true;
+        frame.requests.runtime.readJoin = true;
+        const slot = frame.temporary(frame.type, "choice");
+        frame.routine.variables[slot].scoped = true;
+        frame.emit(new Declare(slot, null, false));
+        const local = frame.add(new Reference(slot));
+        frame.routine.enter(yes);
+        const a = frame.add(new Syntax(["new(in ", ")"], [first]));
+        frame.emit(new Assign(local, a, "="));
+        frame.routine.leave();
+        frame.routine.enter(no);
+        const b = frame.add(new Syntax(["new(in ", ")"], [second]));
+        frame.emit(new Assign(local, b, "="));
+        frame.routine.leave();
+        frame.emit(new If(condition, yes, no));
+        frame.type = type;
+        return frame.add(new Syntax(["", ".At"], [local]));
     }
     const result = chosen(frame, yes, first, no, second);
     frame.emit(new If(condition, yes, no));
@@ -701,7 +734,13 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
 }
 
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
-    const value = target === null ? writeStoredLoan(frame, source, use) : writeInto(frame, source, use, target);
+    // Both branches of a borrowed union must supply the same descriptor, even if one is narrowed.
+    const value =
+        target !== null
+            ? writeInto(frame, source, use, target)
+            : frame.type.union && use.mode.read()
+              ? writeUnionLoan(frame, source, use)
+              : writeStoredLoan(frame, source, use);
     const reference = target !== null && use.mode.mutable() && !frame.type.view ? "ref " : "";
     return finishValue(frame, source, point, value, reference);
 }
@@ -724,10 +763,8 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     const signature = node.target.signature;
     const target: borrow<Target> = node.target.target;
     if (is<MachineTarget>(target)) {
-        if (index === 1 && is<ReplaceValue>(target.operation)) {
-            return writeInto(frame, source, use, target.type);
-        }
-        return writeUse(frame, source, use);
+        const destination = target.storedInput(source.program.types, index);
+        return destination === null ? writeUse(frame, source, use) : writeInto(frame, source, use, destination);
     }
     // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
     const receives = is<CallSignature>(signature) && signature.receiver;
@@ -755,6 +792,15 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
                 callOnly(frame, original);
             }
             return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
+        }
+    } else if (!use.mode.owned() && is<Callable | DispatchSlot>(target)) {
+        const binding: borrow<Use | null> = is<DispatchSlot>(target) ? node.receiver : node.callee;
+        if (binding !== null) {
+            const identity = source.body.expression(binding.expression).type.position;
+            const key = dispatchKey(identity, is<DispatchSlot>(target) ? target.position : null);
+            if (source.layout.locations.containsKey(key) && source.layout.locations[key].contains(index)) {
+                return writeStoredLoan(frame, source, use);
+            }
         }
     }
     if (use.mode.owned()) {
