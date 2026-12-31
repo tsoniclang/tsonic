@@ -17,7 +17,7 @@ export function splitRecords(reading: Reading, frame: mut<Frame>, statement: Sta
     design();
 }
 
-/** [lld] Call once at the start of a routine. For the object of a constructor with a flag on one of its parts, declare a Keep for each field and give the places to the frame. Do nothing when a statement uses the whole object, when a field is a loan or packed, or on a device. */
+/** [lld] Call once at the start of a routine. For the object of a constructor with a flag on one of its parts, declare a Keep for each field and give the places to the frame. Do nothing when the object has a whole use without a known statement before which it is whole, when a field is a loan or packed, or on a device. */
 export function openParts(reading: Reading, frame: mut<Frame>): void {
     design();
 }
@@ -32,7 +32,7 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
     design();
 }
 
-/** [lld] Call where a constructor ends normally. Move each Keep into the field of `self`. */
+/** [lld] Call where a constructor ends normally. splitRecords calls it before the statement `Order.whenWhole`. Move each Keep into the field of `self`. */
 export function joinParts(reading: Reading, frame: mut<Frame>): void {
     design();
 }

@@ -13,10 +13,8 @@ import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
-type PrintBlock = (out: mut<Writer>, tree: Tree, rows: Block) => void;
-
 export class MachinePrinter {
-    constructor(expression: owned<Print>, block: owned<PrintBlock>) {
+    constructor(expression: owned<Print>) {
         design();
     }
 
