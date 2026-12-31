@@ -14,16 +14,16 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/machine/pointer.js";
 import { plainSource } from "../printer/plain.js";
-import { type Struct, distinct, available, identifierKey } from "../tree/item.js";
+import { type Struct, distinct, identifierKey } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
-import type { Adapter } from "../tree/binding.js";
+import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
-import { encoded } from "../selection/public/names.js";
+import { packageSpace } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/control/select";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
@@ -112,7 +112,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (wordIssue !== null) {
         return refused(wordIssue);
     }
-    const space = "Tsonic.Exports." + (options.identity.isEmpty() ? "Unnamed" : "Package" + encoded(options.identity));
+    const space = packageSpace(options.identity);
     let exports: Publication[] | Refusal =
         selection.main === null && !options.internalOnly ? publications(shapes, selected.facts.entries, space) : [];
     if (is<Refusal>(exports)) {
@@ -188,11 +188,23 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.text || used.collections) {
         project.files.push(messages());
     }
-    const modules = sourceFiles(tree, types, selected.facts.names);
+    const modules = sourceFiles(tree, types, selected.facts.names, exports.len() === 0 ? "" : space);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
+    symbols.collect(tree, types);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
-    if (!storage(project, layout, types, tree, used.pointerIdentity)) {
-        return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
+    if (layout.rawAddress) {
+        const rows = plainRows(layout, types);
+        if (rows === null) {
+            return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
+        }
+        for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
+            let row: mut<Adapter> = tree.adapters[i];
+            if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
+                const count = layout.requests.retained.get(row.id);
+                row.retainedRange = count !== null && count !== 0;
+            }
+        }
+        storage(project, rows, tree, symbols.supportImports, used.pointerIdentity);
     }
     if (selection.main !== null) {
         project.files.push(
@@ -209,7 +221,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, new Notices(tree, types));
-        publish(project, space, exports, api);
+        publish(project, space, exports, symbols.supportImports + api);
     }
     // Only the files selected above contribute to Tsonic.Runtime.
     if (used.bounded) {
@@ -226,7 +238,7 @@ function writeTypes(
     symbols: Symbols,
     compare: boolean,
 ): void {
-    const loans = unionLoans(types);
+    const loans = unionLoans(types, symbols.modules.products);
     if (!loans.isEmpty()) {
         project.files.push(new CSharpFile("generated/UnionLoans.cs", loans));
     }
@@ -242,51 +254,33 @@ function writeTypes(
         }
     }
     if (layouts.len() !== 0) {
-        const header = programScope(project.runtime.len() !== 0) + "#pragma warning disable CS0649, CS8981\n";
+        const header =
+            symbols.supportImports +
+            programScope(project.runtime.len() !== 0) +
+            "#pragma warning disable CS0649, CS8981\n";
         project.files.push(new CSharpFile("generated/Layouts.cs", header + layouts.join("\n")));
     }
 }
 
-function storage(
-    project: mut<CSharpProject>,
-    layout: Layout,
-    types: Struct[],
-    tree: mut<Tree>,
-    compare: boolean,
-): boolean {
-    if (!layout.rawAddress) {
-        return true;
-    }
-    const rows = plainRows(layout, types);
-    if (rows === null) {
-        return false;
-    }
+function storage(project: mut<CSharpProject>, rows: PlainRow[], tree: Tree, imports: string, compare: boolean): void {
     if (rows.len() === 0) {
-        return true;
+        return;
     }
-    project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
-    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
-        let row: mut<Adapter> = tree.adapters[i];
-        if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
-            const count = layout.requests.retained.get(row.id);
-            row.retainedRange = count !== null && count !== 0;
-        }
-    }
+    project.files.push(new CSharpFile("generated/RawLayouts.cs", imports + plainSource(rows)));
     const raw = rawSource(tree.adapters, rows, compare);
     if (!raw.isEmpty()) {
-        project.files.push(new CSharpFile("generated/RawStorage.cs", raw));
+        project.files.push(new CSharpFile("generated/RawStorage.cs", imports + raw));
     }
-    return true;
 }
 
 function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {
     const stubs = nativeSymbols(symbols, tree.methods);
     if (!stubs.isEmpty()) {
-        project.files.push(new CSharpFile("generated/NativeSymbols.cs", stubs));
+        project.files.push(new CSharpFile("generated/NativeSymbols.cs", symbols.supportImports + stubs));
     }
     const imports = foreignCalls(tree.adapters);
     if (!imports.isEmpty()) {
-        project.files.push(new CSharpFile("generated/ForeignCalls.cs", imports));
+        project.files.push(new CSharpFile("generated/ForeignCalls.cs", symbols.supportImports + imports));
     }
 }
 
@@ -294,11 +288,11 @@ function publish(project: mut<CSharpProject>, space: string, exports: Publicatio
     let seen = new Set<string>();
     for (const item of exports) {
         for (const type of item.types) {
-            if (seen.insert(type.name)) {
+            if (seen.insert(type.qualified)) {
                 project.types.push(type.copy());
             }
         }
-        project.exports.push(new Exported(item, space + "." + item.owner));
+        project.exports.push(new Exported(item, (space + "." + item.owner).split("@").join("")));
     }
     project.files.push(new CSharpFile("generated/Exports.cs", api));
 }
@@ -359,9 +353,7 @@ function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
 function writeParts(project: mut<CSharpProject>, parts: Part[]): void {
     for (const part of parts) {
         if (part.lines.len() !== 0 || part.members.len() !== 0) {
-            project.files.push(
-                new CSharpFile("generated/" + part.path + ".cs", part.text(project.runtime.len() !== 0)),
-            );
+            project.files.push(new CSharpFile("generated/" + part.path + ".cs", part.text()));
         }
     }
 }
@@ -394,7 +386,7 @@ function safePath(path: string): string {
     return parts.join("/");
 }
 
-function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFiles {
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string): SourceFiles {
     let homes = new Map<uint32, uint32>();
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
@@ -406,7 +398,6 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
         reserved.insert(name);
     }
     for (const item of types) {
-        reserved.insert(identifierKey(item.type.keyword));
         const home = naming.home(new Id<TypeRow>(item.id));
         if (home !== null) {
             homes.set(item.id, home.position);
@@ -419,33 +410,63 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFile
         }
     }
     let files = new Map<uint32, string>();
-    let stems = new Map<uint32, string>();
-    let seen = new Set<string>();
-    let common = new Set<string>();
-    let methodsByFile = new Set<string>();
-    for (const row of tree.methods) {
-        if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
-            methodsByFile.insert(`${row.sourceModule}/${identifierKey(row.authored)}`);
+    for (const item of tree.constants) {
+        const module = item.module;
+        if (module !== null) {
+            modules.insert(module);
         }
     }
     let owners = new Map<uint32, string>();
     let paths = new Set<string>();
+    let inner = "inner";
     for (const id of modules) {
         const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
-        const parts = path.split("/");
-        const stem = identifierKey(className(parts[parts.len() - 1]));
         files.set(id, path);
-        stems.set(id, stem);
-        if (!seen.insert(stem)) {
-            common.insert(stem);
+        if (path.startsWith("project/inner/")) {
+            inner = "implementation";
         }
     }
-    for (const id of modules) {
-        const stem = stems[id];
-        const conflict = methodsByFile.contains(`${id}/${stem}`);
-        const first: uint32 = conflict || reserved.contains(stem) ? 2 : common.contains(stem) ? 1 : 0;
-        const owner = available(stem, first, reserved);
-        owners.set(id, className(owner));
+    let result = new SourceFiles(move(files), move(owners), move(homes));
+    let occupied = new Set<string>();
+    for (const file of result.files) {
+        const parts = file.value.split("/");
+        let space = "";
+        let start: uint32 = 0;
+        if (parts[0] === "project") {
+            start = 1;
+            if (!library.isEmpty()) {
+                space = library + "." + inner;
+            }
+        }
+        for (let i = start; i + 1 < parts.len(); i += 1) {
+            const part = parts[i];
+            const name = i === 0 && part.startsWith("@") ? identifierKey(part) : part;
+            const child = className(name);
+            occupied.insert(space + "." + child);
+            space = space.isEmpty() ? child : space + "." + child;
+        }
+        result.spaces.set(file.key, space.isEmpty() ? "Tsonic.Generated" : space);
     }
-    return new SourceFiles(move(files), move(owners), move(homes));
+    for (const item of types) {
+        const home = result.homes.get(item.id);
+        if (home !== null) {
+            const space = result.spaces[home];
+            result.products.set(item.type.keyword, space);
+            occupied.insert(space + "." + item.type.keyword);
+        }
+    }
+    for (const file of result.files) {
+        const pieces = file.value.split("/");
+        const stem = className(pieces[pieces.len() - 1]);
+        const space = result.spaces[file.key];
+        let name = stem;
+        if (reserved.contains(identifierKey(stem)) || occupied.contains(space + "." + stem)) {
+            name = identifierKey(stem) + "Module";
+        }
+        while (!occupied.insert(space + "." + name)) {
+            name += "Module";
+        }
+        result.owners.set(file.key, name);
+    }
+    return move(result);
 }

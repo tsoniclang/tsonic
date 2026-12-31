@@ -380,7 +380,7 @@ export function get(): event { return { event: 7 }; }`,
     const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const [type] = types;
     assert.equal(type.name, "event");
-    assert.equal(type.type, "Tsonic.Exports.Unnamed.event");
+    assert.equal(type.type, "Unnamed.event");
     assert.deepEqual(type.aliases, [{ instance: "project", module: "other.ts", name: "event" }]);
     assert.deepEqual(type.parts, ["Encoded_Field_101_118_101_110_116: int"]);
     writeFileSync(
@@ -388,7 +388,7 @@ export function get(): event { return { event: 7 }; }`,
         `using Api = ${exports[0].type};
 class Probe {
     static void Main() {
-        Tsonic.Exports.Unnamed.@event item = Api.get();
+        Unnamed.@event item = Api.get();
         if (item.Encoded_Field_101_118_101_110_116 != 7 ||
             item.GetType().FullName != "${type.type}") throw new System.Exception();
     }

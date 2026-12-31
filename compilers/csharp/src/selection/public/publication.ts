@@ -36,7 +36,7 @@ import { Publication, Projection, PublicRoot } from "../../tree/publication.js";
 import { identity, ownStruct, fieldAt, fieldRun } from "../../layout/class.js";
 import { transport } from "../arguments.js";
 
-import { Names, encoded, memberName } from "./names.js";
+import { Names, memberName } from "./names.js";
 import type { PublicType } from "../../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
@@ -123,7 +123,9 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         return forms.error(program, payload, "Return a value with a public CLR representation.");
     }
     let row = new Publication(root, entry.name, owner, entry.instance.position, result);
-    row.native = memberName(entry.name);
+    const leaf = owner.split(".");
+    const native = memberName(entry.name);
+    row.native = native === leaf[leaf.len() - 1].split("@").join("") ? native + "Func" : native;
     if (read && result.handleId !== null) {
         return forms.error(
             program,
@@ -210,13 +212,19 @@ export function publications(shapes: Shapes, entries: List<Entry>, space: string
     }
     let names = new Names(shapes.selected.facts.names, space);
     const ownership: borrow<TypeContents> = shapes.selected.facts.contents;
-    const first = selected(shapes, entries, names, ownership);
+    let first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) {
         return first;
     }
     if (names.qualify(first)) {
-        return selected(shapes, entries, names, ownership);
+        let rows = selected(shapes, entries, names, ownership);
+        if (is<Refusal>(rows)) {
+            return rows;
+        }
+        reserveMethods(rows);
+        return move(rows);
     }
+    reserveMethods(first);
     return move(first);
 }
 
@@ -291,7 +299,7 @@ class Forms {
         const description = this.names.describe(shapes.program, id, true);
         const type = aggregateType(shapes, id);
         let slot = new Transport(type, type, 0, description.name);
-        this.names.expose(slot, description.name);
+        this.names.expose(slot, description);
         slot.handleId = id.position;
         this.types.push(move(description));
         return slot;
@@ -433,7 +441,7 @@ class Forms {
         let shape = new Projection(slot);
         let description = this.names.describe(program, id, false);
         let published = slot;
-        this.names.expose(published, description.name);
+        this.names.expose(published, description);
         shape.slot = published;
         shape.unionPattern = true;
         let names = new Map<string, TypeId>();
@@ -514,7 +522,7 @@ class Forms {
         let shape = new Projection(slot);
         let description = this.names.describe(program, id, false);
         let slotCopy = slot;
-        this.names.expose(slotCopy, description.name);
+        this.names.expose(slotCopy, description);
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: Field = fieldAt(program, id, i);
@@ -551,7 +559,7 @@ class Forms {
             }
             let name = memberName(field.name);
             if (name === description.name) {
-                name = "Encoded_Field" + encoded(field.name);
+                name += "Value";
             }
             this.path = path;
             description.parts.push(name + ": " + part.native);
@@ -593,4 +601,22 @@ function remedy(program: Program, id: TypeId): string {
         return "Pass this reference as a separate handle outside the aggregate.";
     }
     return "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
+}
+
+function reserveMethods(rows: mut<Publication[]>): void {
+    let used = new Set<string>();
+    for (const row of rows) {
+        if (row.native === row.method) {
+            used.insert(row.owner + "." + row.native);
+        }
+    }
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        if (rows[i].native !== rows[i].method) {
+            let name = rows[i].native;
+            while (!used.insert(rows[i].owner + "." + name)) {
+                name += "Func";
+            }
+            rows[i].native = name;
+        }
+    }
 }

@@ -9,7 +9,7 @@ import type { Layout } from "../../layout/layout.js";
 import { Aggregate, type Operand } from "../../tree/expression.js";
 import { type Tree } from "../../tree/tree.js";
 
-/** [lld] Reserve demanded cells once in Layout.cells as each constant enters the module. */
+/** [lld] Reserve demanded cells once in Layout.cells. Keep the module and authored name with its single definition. Anonymous lent values remain support storage. */
 export function constants(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     design();
 }

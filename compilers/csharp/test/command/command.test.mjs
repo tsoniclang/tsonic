@@ -773,9 +773,11 @@ test("source modules keep stable paths and call order without line directives", 
     const worker = before.find(([path]) => path.endsWith("/worker.cs"));
     assert.match(main[0], /\/main\.cs$/);
     assert.match(worker[0], /\/worker\.cs$/);
-    assert.match(main[1], /internal static class main_2\b/);
+    assert.match(main[1], /internal static class main\b/);
     assert.match(worker[1], /internal static class worker\b/);
-    assert.match(main[1], /worker\.first\(\);/);
+    assert.match(main[1], /static void mainFunc\(\)/);
+    assert.match(main[1], /using static global::Tsonic\.Generated\.worker;/);
+    assert.match(main[1], /\sfirst\(\);/);
     for (const [, code] of before) {
         assert.doesNotMatch(code, /^\s*#line\b/m);
     }
@@ -860,10 +862,11 @@ export function main(): void {
     };
     assert.match(read("file"), /static class @file\b/);
     assert.match(read("required"), /static class @required\b/);
-    assert.match(read("record"), /static class record_2\b/);
-    assert.match(read("reader"), /global::Tsonic\.Generated\.@required\.two\(/);
-    assert.match(read("main"), /global::Tsonic\.Generated\.@file\.one\(/);
-    assert.match(read("main"), /[^.]@file\.one\(/);
+    assert.match(read("record"), /static class @record\b/);
+    assert.match(read("reader"), /using static global::Tsonic\.Generated\.@required;/);
+    assert.match(read("main"), /using static global::Tsonic\.Generated\.@file;/);
+    assert.match(read("main"), /\sone\(/);
+    assert.match(read("record"), /int recordFunc\(/);
     const left = read("left/work");
     const right = read("right/work");
     assert.match(read("model/result"), /struct Result\b[\s\S]*\bint amount\b/);
@@ -876,10 +879,10 @@ export function main(): void {
     assert.match(right, /long baseValue = start;/);
     assert.match(right, /baseValue \+ factor \* by/);
     assert.match(right, /baseValue - \(factor - by\)/);
-    assert.deepEqual([left, right].map(text => /static class (work_\d+)\b/.exec(text)?.[1]).sort(), [
-        "work_1",
-        "work_2",
-    ]);
+    assert.match(left, /namespace left;[\s\S]*static class work\b/);
+    assert.match(right, /namespace right;[\s\S]*static class work\b/);
+    assert.match(read("main"), /using static global::left\.work;/);
+    assert.match(read("main"), /using static global::right\.work;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 

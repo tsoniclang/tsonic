@@ -162,22 +162,24 @@ export function programScope(runtime: boolean): string {
 
 export class Part {
     members: string[];
+    readonly header: string;
     readonly path: string;
     readonly owner: string;
     lines: string[];
-    constructor(path: string, owner: string) {
+    constructor(path: string, owner: string, header: string) {
+        this.header = header;
         this.path = path;
         this.owner = owner;
         this.lines = [];
         this.members = [];
     }
-    text(runtime: boolean): string {
-        let text = programScope(runtime) + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\n";
+    text(): string {
+        let text = this.header + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\n";
         if (this.lines.len() !== 0) {
             const modifier = this.owner === "CompilerServices" ? "partial " : "";
             text += "internal static " + modifier + "class " + this.owner + "\n{\n" + this.lines.join("\n") + "\n}\n";
         }
-        return text + this.members.join("\n");
+        return text + (this.lines.len() !== 0 && this.members.len() !== 0 ? "\n" : "") + this.members.join("\n");
     }
 }
 
@@ -192,10 +194,42 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     let positions = new Map<uint32, uint32>();
     for (const file of symbols.modules.files) {
         positions.set(file.key, parts.len());
-        parts.push(new Part(file.value, symbols.modules.owners[file.key]));
+        const header = symbols.imports[file.key].header(symbols.modules.spaces[file.key], symbols.runtime);
+        parts.push(new Part(file.value, symbols.modules.owners[file.key], header));
     }
     const shared = parts.len();
-    parts.push(new Part("CompilerServices", "CompilerServices"));
+    parts.push(
+        new Part("CompilerServices", "CompilerServices", symbols.supportImports + programScope(symbols.runtime)),
+    );
+    for (const item of tree.constants) {
+        const home = item.module;
+        if (home === null) {
+            continue;
+        }
+        const position = positions[home];
+        const name = symbols.constants[item.id];
+        const type = symbols.spelling(typeName(item.type));
+        const value = operand(symbols, null, item.value);
+        if (parts[position].lines.len() !== 0) {
+            parts[position].lines.push("");
+        }
+        if (
+            item.type.scalar &&
+            (type === "int" ||
+                type === "uint" ||
+                type === "bool" ||
+                type === "long" ||
+                type === "ulong" ||
+                type === "byte" ||
+                type === "short" ||
+                type === "sbyte" ||
+                type === "ushort")
+        ) {
+            parts[position].lines.push(`    internal const ${type} ${name} = ${value};`);
+        } else {
+            parts[position].lines.push(`    internal static readonly ${type} ${name} = ${value};`);
+        }
+    }
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {
@@ -237,6 +271,8 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             parts[positions[home]].members.push(printType(item, members));
         }
     }
+    symbols.active = null;
+    symbols.host = "";
     symbols.sourceRoot = root;
     return move(parts);
 }
@@ -254,6 +290,9 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     }
     append(parts, shared, lines);
     for (const item of tree.constants) {
+        if (item.module !== null) {
+            continue;
+        }
         lines = [];
         const type = symbols.spelling(typeName(item.type));
         lines.push(`    internal static class C${item.id}`);

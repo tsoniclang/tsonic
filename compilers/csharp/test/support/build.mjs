@@ -14,22 +14,39 @@ const profile = out =>
 
 // Share only identical runtime closures. Each case has a child namespace.
 // Rewrite generated declarations and qualifications, never source literals.
-function scoped(text, space, local = space) {
-    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)@?Tsonic\.@?(Runtime|Generated)\b/g;
+function scoped(text, space, local = space, namespaces = new Set()) {
+    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)([\p{L}\p{N}_@.]+)/gu;
     return text.replace(scopes, (token, kind) => {
         if (!kind) {
             return token;
         }
         const prefix = token.startsWith("namespace ") ? "namespace " : "global::";
-        return prefix + (kind === "Generated" ? local : space);
+        const provider = kind.match(/^@?Tsonic\.@?(Runtime|Generated)\b/);
+        if (provider) {
+            return prefix + (provider[1] === "Generated" ? local : space) + kind.slice(provider[0].length);
+        }
+        let stem = kind;
+        while (stem) {
+            if (namespaces.has(stem)) {
+                return prefix + local + "." + kind;
+            }
+            const dot = stem.lastIndexOf(".");
+            if (dot < 0) {
+                break;
+            }
+            stem = stem.slice(0, dot);
+        }
+        return token;
     });
 }
 
 function stage(cwd, row, space) {
     const local = space + ".C" + row.id;
-    const published = "Cases.C" + row.id;
-    const owner = name => name.replace(/^Tsonic\.Exports\./, published + ".");
+    const owner = name => local + "." + name;
     const out = row.output;
+    const namespaces = new Set(
+        out.files.flatMap(file => [...file.text.matchAll(/^namespace ([\p{L}\p{N}_@.]+)/gmu)].map(match => match[1])),
+    );
     const folder = join(cwd, "C" + row.id);
     mkdirSync(folder);
     for (const file of out.files) {
@@ -44,14 +61,7 @@ function stage(cwd, row, space) {
         ) {
             throw Error(file.path);
         }
-        let source = scoped(file.text, space, local);
-        if (file.path === "generated/Exports.cs") {
-            source = source
-                .replace(/^namespace Tsonic\.Exports\./m, "namespace " + published + ".")
-                .replace(/"(?:[^"\\]|\\.)*"|global::Tsonic\.Exports\./g, token =>
-                    token.startsWith('"') ? token : "global::" + published + ".",
-                );
-        }
+        const source = scoped(file.text, space, local, namespaces);
         const destination = join(folder, file.path.slice("generated/".length));
         mkdirSync(dirname(destination), { recursive: true });
         writeFileSync(destination, source);

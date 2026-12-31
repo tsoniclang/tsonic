@@ -265,7 +265,7 @@ only for actual identifier collisions. Tags remain the numeric values
 selected by shared. Names do not affect layout, narrowing or public
 conversion methods.
 
-Preserve authored spelling, using @ for a C# keyword. The leading @ is
+Apply [N13](01b-source-forms.md) before escaping C# keywords with @. The leading @ is
 syntax only. Compare module names against methods, types and local names
 by identifier, including when a value hides a module. Reserve authored names
 before generated ones in each C# scope. Use shared plain stems when unique,
@@ -368,15 +368,23 @@ parses or looks up a site. C# diagnostics refer to the generated code.
 Do not promise source lines in native stack
 traces. Capture the language message independently of debug symbols.
 
-Use `Tsonic.Exports.Package` followed by each package name scalar encoded as an underscore and decimal digits. For unnamed libraries use the fixed
-`Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
-Use the file stem for the generated module class. On a module collision or a method matching its class name use Module and the encoded module path. Only for a path shared by
-distinct packages add a double underscore and the encoded instance. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
+Use the package components as namespaces. For example, @acme/my-lib
+uses acme.my_lib and text/parse.ts exposes acme.my_lib.text.parse.parseFunc.
+Each directory adds its own component. Preserve type spelling, escape
+keywords and remove the package scope marker before forming identifiers.
+Use Unnamed for the unnamed library. Use a distinguishing source word
+for package collisions or report both identities with CSHARP_EXPORT.
+Bind the manifest, client, entry and implementations to the same plan.
+A private implementation behind a converting public wrapper uses the
+inner namespace of the package to avoid declaring the same CLR type
+twice. Reserve authored directories first. Use a free name for inner.
+Without public wrappers emit no extra namespace.
 Include part 5’s Host in this namespace only where required.
 
 ## 7. Runtime
 
-Keep runtime types in Tsonic.Runtime and user products in Tsonic.Generated.
+Keep runtime types in Tsonic.Runtime and support in Tsonic.Generated.
+Place user products in the directory namespace of their definition.
 Qualify any type hidden by an authored name. Preserve Socket, Registration,
 Block, Text, List, Task and String even when the runtime needs those names.
 Select runtime files from the actual operations, closed fields and nested

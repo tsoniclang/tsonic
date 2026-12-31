@@ -112,9 +112,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
     if (value.arm !== null && !value.scalarArm) {
         return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     }
-    const base = value.constant
-        ? (symbols.constants.get(value.slot) ?? `CompilerServices.C${value.slot}.Storage`)
-        : symbols.slots[value.slot];
+    const base = value.constant ? symbols.constant(value.slot) : symbols.slots[value.slot];
     if (!value.constant && symbols.nullable.contains(value.slot) && value.fields.len() !== 0) {
         return base + ".GetValueOrDefault()";
     }

@@ -318,7 +318,7 @@ namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
     static Fault Read(uint i, uint j) {
-        try { main_2.read(i, j); }
+        try { main.read(i, j); }
         catch (Fault f) when (f.Message == "The index is out of range" && f.Origin == null) {
             return f;
         }
@@ -326,7 +326,7 @@ internal static class Probe {
     }
     static void Main() {
         bool explicitFault = false;
-        try { main_2.fail(); }
+        try { main.fail(); }
         catch (Fault f) when (f.Message == "explicit" && f.Origin == null) {
             explicitFault = true;
         }

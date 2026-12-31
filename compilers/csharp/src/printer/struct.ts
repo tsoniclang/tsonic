@@ -306,7 +306,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     lines.push("    }");
 }
 
-export function unionLoans(declarations: Struct[]): string {
+export function unionLoans(declarations: Struct[], products: Map<string, string>): string {
     let lines: string[] = [];
     for (const item of declarations) {
         if (item.tags.len() === 0) {
@@ -317,15 +317,16 @@ export function unionLoans(declarations: Struct[]): string {
         }
         lines.push("internal readonly partial struct UnionLoan");
         lines.push("{");
-        lend(lines, item, false);
-        lend(lines, item, true);
+        const space = products.get(item.type.keyword) ?? "Tsonic.Generated";
+        lend(lines, item, space, false);
+        lend(lines, item, space, true);
         lines.push("}");
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-function lend(lines: mut<string[]>, item: Struct, snapshot: boolean): void {
-    const name = `global::Tsonic.Generated.${item.type.keyword}`;
+function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boolean): void {
+    const name = `global::${space}.${item.type.keyword}`;
     const signature = snapshot
         ? `Snapshot(in ${name} source) => source.Tag`
         : `From(Loan<${name}> source) => source.Value.Tag`;

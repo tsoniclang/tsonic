@@ -16,7 +16,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
  * field for Loan.Snapshot or projects the existing indirect payload with Loan.From. Tag zero returns default.
  * Keep the original tag even for an empty record. No reference to the input escapes.
  */
-export function unionLoans(declarations: Struct[]): string {
+export function unionLoans(declarations: Struct[], products: Map<string, string>): string {
     design();
 }
 

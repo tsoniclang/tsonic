@@ -141,9 +141,9 @@ class Output {
     api: string[];
     calls: string[];
     readonly notices: borrow<Notices, notices>;
-    constructor(space: string, runtime: boolean, notices: Notices) {
+    constructor(runtime: boolean, notices: Notices) {
         this.notices = notices;
-        this.api = ["using Encoded_Program = global::Tsonic.Generated;", `namespace ${space} {`];
+        this.api = ["using Encoded_Program = global::Tsonic.Generated;"];
         this.calls = ["namespace Tsonic.Generated {"];
         if (runtime) {
             this.calls.push("using global::Tsonic.Runtime;");
@@ -247,12 +247,12 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
 }
 
 export function library(symbols: Symbols, namespaceName: string, rows: Publication[], notices: Notices): string {
-    let output = new Output(namespaceName, symbols.runtime, notices);
+    let output = new Output(symbols.runtime, notices);
     let handles = new Set<uint32>();
     for (const row of rows) {
-        handle(output.api, handles, row.result, notices);
+        handle(output.api, handles, row.result, notices, symbols);
         for (const input of row.inputs) {
-            handle(output.api, handles, input, notices);
+            handle(output.api, handles, input, notices, symbols);
         }
     }
     let owners = new Set<string>();
@@ -260,7 +260,12 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
         if (!owners.insert(row.owner)) {
             continue;
         }
-        output.api.push(`public static class ${row.owner.startsWith("@") ? "" : "@"}${row.owner}`);
+        const path = row.owner.split(".");
+        const file = path[path.len() - 1];
+        const directory = row.owner.slice(row.owner.start(), row.owner.findLast(".") ?? row.owner.start());
+        const space = directory.isEmpty() ? namespaceName : namespaceName + "." + directory;
+        output.api.push(`namespace ${space} {`);
+        output.api.push(`public static class ${file.startsWith("@") ? "" : "@"}${file}`);
         output.api.push("{");
         for (let i: uint32 = 0; i < rows.len(); i += 1) {
             const item: borrow<Publication> = rows[i];
@@ -274,25 +279,35 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
             method(symbols, output, item, i);
         }
         output.api.push("}");
+        output.api.push("}");
     }
     output.calls.push("}");
     projections(symbols, output.api, output.calls, rows, notices);
-    output.api.push("}");
     output.calls.push("}");
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
-function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, notices: Notices): void {
+function handle(
+    lines: mut<string[]>,
+    seen: mut<Set<uint32>>,
+    slot: Transport,
+    notices: Notices,
+    symbols: Symbols,
+): void {
     const id = slot.handleId;
     if (id === null || !seen.insert(id)) {
         return;
     }
     const name = slot.spelling;
+    const full = slot.native.split("global::")[1];
+    const space = full.slice(full.start(), full.findLast(".") ?? full.start());
+    lines.push(`namespace ${space} {`);
     lines.push(
         `${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`,
     );
     lines.push(`    private ${name}() {}`);
-    const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "Encoded_Program." + typeName(slot.type);
+    const home = symbols.modules.products.get(slot.type.keyword) ?? "Tsonic.Generated";
+    const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "global::" + home + "." + typeName(slot.type);
     const gate = slot.type.indirect ? ", global::Tsonic.Runtime.ReferenceHandles.Gate" : "";
     lines.push(
         `    internal global::Tsonic.Runtime.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`,
@@ -313,5 +328,6 @@ function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, n
         `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.R${id}.End(ref value);`,
     );
     lines.push("    }");
+    lines.push("}");
     lines.push("}");
 }

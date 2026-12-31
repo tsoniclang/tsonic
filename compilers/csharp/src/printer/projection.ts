@@ -155,6 +155,12 @@ export function projections(
             if (!seen.insert(slot.conversion)) {
                 continue;
             }
+            const declared = slot.type.union || (slot.type.item.isEmpty() && !slot.type.block);
+            if (declared) {
+                const full = slot.native.split("global::")[1];
+                const space = full.slice(full.start(), full.findLast(".") ?? full.start());
+                api.push(`namespace ${space} {`);
+            }
             if (slot.type.union) {
                 publicUnion(api, shape);
             } else if (slot.type.item.isEmpty() && !slot.type.block) {
@@ -165,6 +171,9 @@ export function projections(
                     const notice = notices.types.get(`${slot.type.keyword}.f${i}`) ?? "";
                     api.push(`    ${notice}public ${shape.fields[i].native} @${shape.names[i]} { get; set; }`);
                 }
+                api.push("}");
+            }
+            if (declared) {
                 api.push("}");
             }
             lines.push(`internal static class ${slot.conversion} {`);

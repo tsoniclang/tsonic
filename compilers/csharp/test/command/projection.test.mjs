@@ -190,7 +190,7 @@ export function box(x:Box):int32 { return x.n; }`,
 }`,
         );
         const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
-        assert.match(exports[0].type, /\.Main$/);
+        assert.match(exports[0].type, /\.main$/);
         assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
         assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [
             { instance: "project", module: "main.ts", name: "Mass" },
@@ -641,7 +641,7 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
 
 test("a compiled public client keeps its named result type after an earlier export is added", () => {
     for (const pkg of ["", "pkg"]) {
-        const space = pkg ? "Tsonic.Exports.Package_112_107_103" : "Tsonic.Exports.Unnamed";
+        const space = pkg || "Unnamed";
         let client;
         for (const more of [false, true]) {
             const names = more ? ["earlier", "f"] : ["f"];
@@ -653,7 +653,7 @@ test("a compiled public client keeps its named result type after an earlier expo
             writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: pkg, version: more ? "1.1.0" : "1.0.0" }));
             run(cwd, manifest => {
                 const owner = manifest.exports.find(row => row.name === "f").type;
-                assert.equal(owner, space + ".Main");
+                assert.equal(owner, space + ".main");
                 const record = manifest.types.find(t => t.parts.includes("n: int"));
                 assert.ok(record);
                 const source = `class Client {
@@ -808,8 +808,8 @@ export function update(Text: mut<int32>, a0: int32): void { Text += a0; }`,
         cwd,
         `class Probe {
     static void Main() {
-        var value = Api.show(@params:3, Encoded_36_120:5, M0:2, result:"sum",
-            Encoded_69_110_99_111_100_101_100_95_120:4);
+        var value = Api.show(@params:3, _x:5, M0:2, result:"sum",
+            Encoded_x:4);
         if (value != "sum-14") throw new Exception(value);
         int n = 9;
         Api.update(a0:5, Text:ref n);

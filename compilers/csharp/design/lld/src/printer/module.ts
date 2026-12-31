@@ -11,13 +11,14 @@ export function programScope(runtime: boolean): string {
 
 export class Part {
     members: string[];
+    readonly header: string;
     readonly path: string;
     readonly owner: string;
     lines: string[];
-    constructor(path: string, owner: string) {
+    constructor(path: string, owner: string, header: string) {
         design();
     }
-    text(runtime: boolean): string {
+    text(): string {
         design();
     }
 }

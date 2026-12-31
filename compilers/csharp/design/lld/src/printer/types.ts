@@ -1,3 +1,4 @@
+import { Imports } from "../tree/names.js";
 import { design } from "../../design.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct } from "../tree/item.js";
@@ -17,10 +18,10 @@ export class Symbols {
     scope: Set<string>;
     nullable: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
-    readonly cellFields: Map<string, Set<uint32>>;
+    cellFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
-    readonly products: Map<uint32, string>;
-    readonly fields: Map<string, string[]>;
+    products: Map<uint32, string>;
+    fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
@@ -31,6 +32,9 @@ export class Symbols {
     readonly methods: Map<uint32, string>;
     readonly modules: SourceFiles;
     readonly containers: Map<uint32, string>;
+    active: uint32 | null;
+    host: string;
+    imports: Map<uint32, Imports>;
     /** [lld] Index a native routine by its selected method number for lexical printing. */
     rows: Map<uint32, uint32>;
     /** [lld] The active routine’s native loan spellings for captured owners. */
@@ -44,6 +48,8 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    constantOwners: Map<uint32, string>;
+    supportImports: string;
 
     /** [lld] Seed each member scope with its container, then resolve all uses against the same module and member names. */
     constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
@@ -85,6 +91,15 @@ export class Symbols {
     }
 
     /** [lld] Qualify static calls with the same module class that declares the method. Use the global namespace when a value hides the owner, including a type-only escaped owner. Receiver calls and lexical calls keep their native syntax. */
+    /** [lld] Collect direct callees, types of expressions, inputs and fields by file. Record all names made visible by static imports before resolving any call in the file. */
+    collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
+        design();
+    }
+
+    /** [lld] Resolve the constant in the scope that actually owns its storage. */
+    constant(id: uint32): string {
+        design();
+    }
     qualified(id: uint32): string {
         design();
     }

@@ -5,7 +5,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Transport } from "../../tree/binding.js";
 import { PublicRoot, PublicType, type Publication } from "../../tree/publication.js";
 
-export function encoded(name: string): string {
+/** [lld] Map a scoped package to its top namespaces. Use each logical directory and file as a C# identifier. */
+export function packageSpace(name: string): string {
     design();
 }
 
@@ -27,7 +28,7 @@ export class Names {
         design();
     }
 
-    expose(slot: mut<Transport>, name: string): void {
+    expose(slot: mut<Transport>, description: PublicType): void {
         design();
     }
 

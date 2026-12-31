@@ -58,6 +58,6 @@ function safePath(path: string): string {
 }
 
 /** [lld] Collect reached files including type-only homes. Reserve directory namespaces before file classes. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
-function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFiles {
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string): SourceFiles {
     design();
 }

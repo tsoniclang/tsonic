@@ -40,6 +40,8 @@ export class Data {
     readonly id: uint32;
     readonly type: Type;
     readonly value: Operand;
+    module: uint32 | null;
+    name: string;
     constructor(id: uint32, type: Type, value: owned<Operand>) {
         design();
     }
@@ -89,6 +91,8 @@ export class Tree {
 /** [lld] File paths and C# containers by module and the declaring module of each named product. No compiler handles survive project planning. */
 export class SourceFiles {
     readonly files: Map<uint32, string>;
+    spaces: Map<uint32, string>;
+    products: Map<string, string>;
     readonly owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
     constructor(

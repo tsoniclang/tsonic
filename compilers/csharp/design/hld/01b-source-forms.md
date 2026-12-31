@@ -33,7 +33,7 @@ failure, lifetime, identity, rights and performance take precedence. The
 | 24 | Text parts | One interpolation or Concat preserving conversion and order. |
 | 25 | Async and await | Async method and await. |
 | 26 | Import | Sorted using directives, wrapping long groups. No source initialization on import. |
-| 27 | Authored name | Exact spelling and case with the fixed C# escaping rules. |
+| 27 | Authored name | Default C# casing under N13, preserving spelling when disabled. Escape C# keywords. |
 | 28 | Invented name | A noun for the value. Use a number only after distinguishing words run out. |
 | 29 | Number | Exact literal without redundant suffixes or casts. |
 | 30 | Fault location | No added source location or line directive by default. Preserve existing native origins on rethrow. |
@@ -111,3 +111,46 @@ before the declaration changes (42e4207e01, 894 project files) has zero
 line directives (30), 14,170 partial struct openings (4), 380 explicit
 loan receiver parameters (6), 7,784 numbered constant references (8) and
 897 warning pragmas (32). These are syntactic counts pending classification.
+
+## C# naming and layout decisions
+
+N1–N9. A directory distinguishes declaring scopes. A file using two
+equal type names uses the shortest distinguishing directory or file word
+as an alias. Replace illegal path characters by underscores. Preserve
+closed aliases. Use one readable public and internal name plan, including
+the file and member conflicts above. Public wrappers alone require an
+inner implementation scope. Reserve existing directories first.
+
+N10–N12. Use the authored import alias for a type. C# cannot alias one
+method or field, so use its real member name and qualify only on conflict.
+Preserve named constants. Name union cases for their payloads.
+
+F1–F10. Prefer a call on its receiver. Reuse the proved binding and
+avoid a duplicate check. Keep native conditions and direct record
+construction. Use null for native absence, a typed borrowed input for a
+confined read and only the necessary grouping and numeric conversions.
+Group declarations and imports once. Omit source locations by default.
+
+L1–L8. Limit visibility and mutability. Preserve order in each container
+and place the file class at the first free member. Preserve member and
+body spacing. Use standard C# indentation and braces, wrap at 120 columns
+except indivisible tokens or comments and infer an obvious local with var.
+Keep early returns.
+
+L9–L18. Use direct booleans and text. Avoid unnecessary nesting.
+Name helpers by operation, generated environments by function and role.
+Emit only used imports, bindings, support and project files. Permit CS8981
+once for the project to preserve lowercase authored names. Other generated
+warning causes must be corrected. Add only a short comment for a surprising
+departure.
+
+N13. Before resolving conflicts apply the shared word boundaries and the
+target spelling table. Default to PascalCase for namespaces, file classes,
+types, methods, constants, properties and public fields. Use camelCase for
+locals and parameters, _camelCase for private and internal fields. Prefix
+interfaces with I and type parameters with T only when needed. Preserve
+native bindings and spellings exposed as data. Without style conversion
+retain authored spelling. Keep a matching authored spelling on a collision,
+distinguish the other by a word or report both conflicting public names.
+Place imports inside the file-scoped namespace. A type hidden by a child
+namespace of the current scope needs a distinct alias.

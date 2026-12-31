@@ -52,10 +52,14 @@ export class Data {
     readonly id: uint32;
     readonly type: Type;
     readonly value: Operand;
+    module: uint32 | null;
+    name: string;
     constructor(id: uint32, type: Type, value: owned<Operand>) {
         this.id = id;
         this.type = type;
         this.value = move(value);
+        this.module = null;
+        this.name = "";
     }
 }
 
@@ -120,6 +124,8 @@ export class Tree {
 
 export class SourceFiles {
     readonly files: Map<uint32, string>;
+    spaces: Map<uint32, string>;
+    products: Map<string, string>;
     readonly owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
     constructor(
@@ -128,6 +134,8 @@ export class SourceFiles {
         homes: owned<Map<uint32, uint32>>,
     ) {
         this.files = move(files);
+        this.spaces = new Map<uint32, string>();
+        this.products = new Map<string, string>();
         this.owners = move(owners);
         this.homes = move(homes);
     }

@@ -1,3 +1,5 @@
+import { Invoke, Reference } from "../tree/expression.js";
+import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
 import { Declare, ForEach, Try } from "../tree/statement.js";
 import { ExecutorInputs } from "./runtime/executor.js";
@@ -18,10 +20,10 @@ export class Symbols {
     readonly hidden: Set<string>;
     scope: Set<string>;
     nullable: Set<uint32>;
-    readonly cellFields: Map<string, Set<uint32>>;
+    cellFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
-    readonly products: Map<uint32, string>;
-    readonly fields: Map<string, string[]>;
+    products: Map<uint32, string>;
+    fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
@@ -30,6 +32,9 @@ export class Symbols {
     readonly methods: Map<uint32, string>;
     readonly modules: SourceFiles;
     readonly containers: Map<uint32, string>;
+    active: uint32 | null;
+    host: string;
+    imports: Map<uint32, Imports>;
     rows: Map<uint32, uint32>;
     backing: string[];
     patternLocal: string;
@@ -41,10 +46,15 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    constantOwners: Map<uint32, string>;
+    supportImports: string;
 
     constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
         let scopes = memberScopes(modules);
         this.modules = move(modules);
+        this.active = null;
+        this.host = "";
+        this.imports = new Map<uint32, Imports>();
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
         this.runtime = runtime;
@@ -53,30 +63,10 @@ export class Symbols {
         this.hidden = conflicts(tree, types);
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
-        let cellFields = new Map<string, Set<uint32>>();
-        let products = new Map<uint32, string>();
-        let fields = new Map<string, string[]>();
-        for (const type of types) {
-            let backed = new Set<uint32>();
-            for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
-                if (type.fields[i].cell && !type.fields[i].address) {
-                    backed.insert(i);
-                }
-            }
-            if (backed.len() !== 0) {
-                cellFields.set(type.type.keyword, move(backed));
-            }
-            products.set(type.id, type.type.keyword);
-            let members: string[] = [];
-            for (const name of type.names) {
-                members.push(name);
-            }
-            fields.set(type.type.keyword, move(members));
-        }
-        this.cellFields = move(cellFields);
-        this.products = move(products);
+        this.cellFields = new Map<string, Set<uint32>>();
+        this.products = new Map<uint32, string>();
         this.payloads = payloadFields(types);
-        this.fields = move(fields);
+        this.fields = new Map<string, string[]>();
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
         let storedReceivers = new Set<uint32>();
@@ -90,8 +80,9 @@ export class Symbols {
                 if (owner === null) {
                     throw new Error("Missing C# module");
                 }
-                containers.set(row.method, owner);
-                const key = owner + "." + row.authored;
+                const full = this.modules.spaces[row.sourceModule] + "." + owner;
+                containers.set(row.method, full);
+                const key = full + "." + row.authored;
                 if (!scopedNames.insert(key)) {
                     repeated.insert(key);
                 }
@@ -124,7 +115,16 @@ export class Symbols {
                     throw new Error("Missing C# declaration scope");
                 }
                 const extended = repeated.contains(owner + "." + row.authored) && !row.application.isEmpty();
-                names.set(row.method, distinct(extended ? row.application : row.authored, scopes[row.sourceModule]));
+                const stem = extended ? row.application : row.authored;
+                if (identifierKey(stem) !== identifierKey(this.modules.owners[row.sourceModule])) {
+                    names.set(row.method, distinct(stem, scopes[row.sourceModule]));
+                }
+            }
+        }
+        for (const row of tree.methods) {
+            if (!row.authored.isEmpty() && !names.containsKey(row.method)) {
+                const stem = identifierKey(row.authored) + "Func";
+                names.set(row.method, distinct(stem, scopes[row.sourceModule]));
             }
         }
         for (const row of tree.methods) {
@@ -155,10 +155,52 @@ export class Symbols {
         this.backing = [""];
         this.defaults = ["value = default!"];
         this.constants = new Map<uint32, string>();
-        for (const item of tree.constants) {
-            this.constants.set(item.id, `CompilerServices.C${item.id}.Storage`);
-        }
+        this.constantOwners = new Map<uint32, string>();
+        this.supportImports = "";
+        this.defineConstants(tree, scopes);
+        this.installTypes(types);
         this.positions(tree);
+    }
+
+    private installTypes(this: mut<Symbols>, types: Struct[]): void {
+        for (const type of types) {
+            let backed = new Set<uint32>();
+            for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
+                if (type.fields[i].cell && !type.fields[i].address) {
+                    backed.insert(i);
+                }
+            }
+            if (backed.len() !== 0) {
+                this.cellFields.set(type.type.keyword, move(backed));
+            }
+            this.products.set(type.id, type.type.keyword);
+            let members: string[] = [];
+            for (const name of type.names) {
+                members.push(name);
+            }
+            this.fields.set(type.type.keyword, move(members));
+        }
+    }
+
+    private defineConstants(this: mut<Symbols>, tree: Tree, scopes: mut<Map<uint32, Set<string>>>): void {
+        for (const item of tree.constants) {
+            const module = item.module;
+            if (module === null) {
+                this.constants.set(item.id, `CompilerServices.C${item.id}.Storage`);
+            } else {
+                const owner = this.modules.owners[module];
+                this.constantOwners.set(item.id, this.modules.spaces[module] + "." + owner);
+                if (identifierKey(owner) !== identifierKey(item.name)) {
+                    this.constants.set(item.id, distinct(item.name, scopes[module]));
+                }
+            }
+        }
+        for (const item of tree.constants) {
+            const module = item.module;
+            if (module !== null && !this.constants.containsKey(item.id)) {
+                this.constants.set(item.id, distinct(identifierKey(item.name) + "Value", scopes[module]));
+            }
+        }
     }
 
     private positions(this: mut<Symbols>, tree: Tree): void {
@@ -246,14 +288,112 @@ export class Symbols {
             : `(root, independent) => CompilerServices.AdmitRoot(${this.executor.caller}, root, independent)`;
     }
 
+    collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
+        let files = new Map<uint32, Imports>();
+        let classes = new Map<string, string[]>();
+        let support = new Imports();
+        for (const product of this.modules.products) {
+            support.usingNames.insert(product.value);
+        }
+        this.supportImports = support.directives();
+        for (const name of this.modules.owners) {
+            files.set(name.key, new Imports());
+            let members: string[] = [];
+            classes.set(this.modules.spaces[name.key] + "." + name.value, move(members));
+        }
+        for (const member of this.containers) {
+            classes[member.value].push(this.method(member.key));
+        }
+        for (const item of types) {
+            const home = this.modules.homes.get(item.id);
+            if (home !== null) {
+                for (const field of item.fields) {
+                    importType(files[home], this.modules, field.keyword);
+                }
+            }
+        }
+        for (const item of tree.constants) {
+            const home = item.module;
+            if (home !== null) {
+                importType(files[home], this.modules, item.type.keyword);
+                classes[this.modules.spaces[home] + "." + this.modules.owners[home]].push(this.constants[item.id]);
+            }
+        }
+        for (const row of tree.methods) {
+            const id = row.sourceModule;
+            importType(files[id], this.modules, row.result.keyword);
+            for (const input of row.variables) {
+                importType(files[id], this.modules, input.type.keyword);
+            }
+            for (const type of row.expressionTypes) {
+                importType(files[id], this.modules, type.keyword);
+            }
+            const current = this.containers.get(row.method);
+            for (const expression of row.expressions) {
+                if (is<Reference>(expression) && expression.constant) {
+                    const source = this.constantOwners.get(expression.slot);
+                    if (source !== null && source !== current) {
+                        files[id].usingClasses.insert(source);
+                    }
+                }
+                if (
+                    is<Invoke>(expression) &&
+                    expression.direct &&
+                    !expression.lexical &&
+                    !expression.native &&
+                    expression.slot === null
+                ) {
+                    const owner = this.containers.get(expression.method);
+                    if (owner !== null && owner !== current) {
+                        files[id].usingClasses.insert(owner);
+                    }
+                }
+            }
+        }
+        for (const name of this.modules.owners) {
+            const id = name.key;
+            const local = this.modules.spaces[id] + "." + name.value;
+            for (const member of classes[local]) {
+                files[id].bind(member, local);
+            }
+            let imports: string[] = [];
+            for (const other of files[id].usingClasses) {
+                imports.push(other);
+            }
+            for (const other of imports) {
+                for (const member of classes[other]) {
+                    files[id].bind(member, other);
+                }
+            }
+        }
+        this.imports = move(files);
+    }
+
+    constant(id: uint32): string {
+        const name = this.constants[id];
+        const owner = this.constantOwners.get(id);
+        return owner === null ? name : this.reference(owner, name);
+    }
+
     qualified(id: uint32): string {
         const owner = this.containers.get(id);
         if (owner === null) {
             throw new Error("Missing C# static method owner");
         }
-        const key = identifierKey(owner);
-        const prefix = this.scope.contains(key) || this.hidden.contains(key) ? "global::Tsonic.Generated." : "";
-        return prefix + owner + "." + this.method(id);
+        return this.reference(owner, this.method(id));
+    }
+
+    private reference(owner: string, name: string): string {
+        const active = this.active;
+        if (active !== null && !this.scope.contains(identifierKey(name))) {
+            if (
+                owner === this.host ||
+                (this.imports[active].usingClasses.contains(owner) && this.imports[active].bindings.get(name) === owner)
+            ) {
+                return name;
+            }
+        }
+        return "global::" + owner + "." + name;
     }
 
     method(id: uint32): string {
@@ -265,6 +405,8 @@ export class Symbols {
     }
 
     enter(this: mut<Symbols>, row: Routine): void {
+        this.active = row.sourceModule;
+        this.host = this.containers.get(row.method) ?? "";
         this.executor.caller = row.caller;
         this.lists.clear();
         this.policies.clear();
@@ -423,4 +565,31 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
+}
+
+// Only type spellings enter here, including CLR array and generic arguments.
+function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
+    const exact = modules.products.get(type);
+    if (exact !== null) {
+        file.usingNames.insert(exact);
+        return;
+    }
+    if (!type.contains("<") && !type.contains("[") && !type.contains("?")) {
+        return;
+    }
+    let name = "";
+    for (const character of type) {
+        const c = character.code;
+        if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
+            if (!name.isEmpty()) {
+                const space = modules.products.get(name);
+                if (space !== null) {
+                    file.usingNames.insert(space);
+                }
+                name = "";
+            }
+        } else {
+            name += fromCode(c) ?? "";
+        }
+    }
 }
