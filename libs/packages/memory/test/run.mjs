@@ -40,7 +40,8 @@ function install(cwd, directory) {
 
 function javascript(cwd) {
     install(cwd, library);
-    install(cwd, "common");
+    install(cwd, "../common");
+    install(cwd, "../platform/js");
     const data = { private: true, type: "module", dependencies: { [pkg.name]: pkg.version } };
     writeFileSync(join(cwd, "package.json"), JSON.stringify(data));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
@@ -81,8 +82,8 @@ async function run(group, name, expected, check) {
         assert.equal(result.ok, false, text);
         assert.equal(result.buildCode, 1, text);
         assert.deepEqual(text.match(/\b[A-Z]+\d{2}\b/g), expected, text);
-        if (expected[0] === "LINK07") {
-            assert.match(text, /@tsonic\/pointers.*not made for js/);
+        if (expected[0] === "LINK09") {
+            assert.match(text, /@tsonic\/pointers.*unavailable on a required target/);
         }
     } else {
         assert.ok(result.ok && result.code === 0, text);
@@ -92,7 +93,7 @@ async function run(group, name, expected, check) {
 }
 
 if (library === "pointers" && !native) {
-    await run("cases", "raw", ["LINK07"]);
+    await run("cases", "raw", ["LINK09"]);
 } else {
     assert.deepEqual(sources("refused"), Object.keys(refusals).sort());
     const clients = sources("cases");

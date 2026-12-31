@@ -66,9 +66,11 @@ function run([program, ...inputs], cwd) {
 async function runJavaScript(folder) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
+    const common = "@tsonic/common";
+    symlinkSync(resolve(root, "../../../common"), join(folder, "node_modules", common), "dir");
     writeFileSync(
         join(folder, "package.json"),
-        JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }),
+        JSON.stringify({ private: true, type: "module", dependencies: { [common]: "*", [library]: "*" } }),
     );
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(command, folder);

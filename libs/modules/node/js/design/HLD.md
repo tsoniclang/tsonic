@@ -88,7 +88,8 @@ Names beginning with an underscore are private to Node.
 
 `test/architecture/api/scope.mjs` compares declarations and exports in both directions.
 `test/support/run.mjs` builds clients from `../test/cases` against the installed
-library and compares their output. Section 6 of the common design specifies
+library and compares their output. Clients declare every package they import
+directly, including globals and common. Section 6 of the common design specifies
 the comparisons between targets and with Node.
 
 ## Transport and native source rules

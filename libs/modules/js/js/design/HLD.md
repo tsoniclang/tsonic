@@ -27,6 +27,7 @@ cannot be expressed as portable globals. No module changes the process, starts
 work or installs listeners when loaded.
 
 The same installed clients check each target against the full contract.
+A client declares each package it imports directly, including common.
 For each client the runner checks the build, the exit status and the
 observable results on that target. Resolved uses of declarations come
 only from clients that pass all these checks. A missing declaration

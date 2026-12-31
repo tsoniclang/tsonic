@@ -361,7 +361,8 @@ and error channels. Their input ends after any fixture bytes.
 ### Installed clients
 
 `test/support/run.mjs` owns the client list, sources, fixtures, controls and
-comparisons. By default it installs this library and runs `tsonic build js`.
+comparisons. By default it links this library, globals and common into each
+client, declares all three as direct dependencies and runs `tsonic build js`.
 With `TSONIC_JS` it runs that JavaScript start file directly with `build`.
 For another target, `TSONIC_PROVIDER` names the package root to check and
 `TSONIC_DRIVER` names the module that exports

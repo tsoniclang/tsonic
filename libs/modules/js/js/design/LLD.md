@@ -145,7 +145,9 @@ Check encoded length and bytes and decoded text.
 `../test/cases/<module>/<name>.ts` has `main`, and `<name>.out` its output. `../test/cases/console` has longer programs that use many parts of the language together, such as a parser, a table and undo and redo. The first line says what each of them covers. `test/support/run.mjs` builds each program with the JavaScript library installed.
 
 The [installed client protocol](https://github.com/tsoniclang/tsonic/blob/main/libs/modules/node/js/design/LLD.md#installed-clients)
-applies here. `TSONIC_DRIVER` and `TSONIC_PROVIDER` select another installed
+applies here. The JavaScript runner links the globals and common packages
+in the client and declares both as direct dependencies.
+`TSONIC_DRIVER` and `TSONIC_PROVIDER` select another installed
 target. The same runner generates `url/platform.ts` and its expected results
 from Node. `test/platform/date.mjs` supplies `date/zone.ts` and its direct Node
 control for the active time zone and its transitions. Only the JavaScript runner also generates `javascript/date-zone.ts` at the host range edges.
