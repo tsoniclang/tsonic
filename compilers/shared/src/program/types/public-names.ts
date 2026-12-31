@@ -479,10 +479,11 @@ export class TypeNames {
             let base = baseName(program, type);
             const exported = this.alias(type);
             const position = local.at(i);
-            if (origin === null && exported !== null) {
+            const namedClass = (exported !== null || position !== 0) && is<ClassType>(program.types.at(type).shape);
+            if ((origin === null || namedClass) && exported !== null) {
                 base = exported.name;
                 origin = exported.origin;
-            } else if (origin === null && position !== 0) {
+            } else if ((origin === null || namedClass) && position !== 0) {
                 const alias = program.rows.aliasNames.at(new Id<AliasName>(position - 1));
                 base = program.rows.nameOfDeclaration(alias.declaration);
                 origin = program.rows.declarationOrigin(alias.declaration);
@@ -490,7 +491,7 @@ export class TypeNames {
             appendRow<ModuleId | null>(this.modules, origin === null ? null : program.site(origin).module);
             appendRow(this.short, base);
             const args: uint32 =
-                program.types.applied(type) && !program.types.kind(type).same(kindRecord)
+                !namedClass && program.types.applied(type) && !program.types.kind(type).same(kindRecord)
                     ? program.types.argumentCount(type)
                     : 0;
             if (args === 0) {
