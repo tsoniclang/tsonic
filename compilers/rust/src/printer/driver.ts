@@ -30,11 +30,19 @@ function release(out: mut<Writer>, action: DriverAction): void {
     }
 }
 
+// Cancellation may run after the caller that admitted the task has returned.
+function stopType(out: mut<Writer>, stop: DriverAction): void {
+    out.text(stop.path);
+    if (stop.form.borrowed) {
+        out.text("<'static>");
+    }
+}
+
 // Only cancellation calls the ordinary stop. A completed registration
 // also has an action to end. Its end failure takes precedence.
 function cancellation(out: mut<Writer>, stop: DriverAction): void {
     out.text("fn cancellation(action: ");
-    out.text(stop.path);
+    stopType(out, stop);
     const caller = stop.caller || stop.form.executor !== null;
     out.text(caller ? ", executor: &Executor) -> Stop { let owner = executor.clone(); " : ", _: &Executor) -> Stop { ");
     out.text("Box::new(move |live| { let result = if live { ");
@@ -59,7 +67,7 @@ function retention(out: mut<Writer>, independent: boolean): void {
 
 function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean, independent: boolean, background: boolean): void {
     out.text("type Action = ");
-    out.text(row.stop.action.path);
+    stopType(out, row.stop.action);
     out.text(";");
     out.line();
     out.text("fn admit(poll: PollRoot, end: EndRoot, independent: bool, ");

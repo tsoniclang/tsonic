@@ -13,6 +13,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Forms } from "../types/typing.js";
 
 /** [lld] Bind one selected provider. Give the Rust bridge its selected caller parameter. Forward the parameter to the provider only for the declared native effect. Give a callback with a fresh region token its selected value caller after the token. Preserve the closed ArrowForm of a boxed job or worker through printing. Keep native iterator conversion at the declared result, using the same cursor for every request and close. */
+/** [lld] For task suspension the retained callback inputs use the same permanent lifetime as their installation. The immediate registration remains bounded. */
 export function foreign(
     tree: mut<Tree>,
     forms: Forms,

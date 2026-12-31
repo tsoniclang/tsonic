@@ -2,6 +2,10 @@
  * Owns: Native forms for selected types, loans and ends.
  * Seed physical recursion at owning indirections and propagate via selected ownership only.
  * For static bounds propagate actual stored loans and slice storage through named parts. Runtime jobs own their execution.
+ * Derive the Rust storage graph from owned and support edges. Omit only a field
+ * certified by Selection.independentField. Propagate support for hidden native
+ * storage and captured values and use the same graph for actual Rust addresses.
+ * Count no environment name for the certified field. Preserve address names.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 

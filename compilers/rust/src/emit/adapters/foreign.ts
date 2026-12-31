@@ -4,6 +4,7 @@ import { satisfies } from "../../selection/arguments.js";
 import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { receiverJob } from "../operations/job.js";
+import { roleTaskSuspend } from "@source/facts";
 import { boundFresh } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
@@ -317,7 +318,10 @@ function argumentsOf(
         if (bare === null) {
             return internal("native argument", site);
         }
-        const type = lentType(tree, bare, lending, lending.input(i));
+        let type = lentType(tree, bare, lending, lending.input(i));
+        if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
+            type.permanent = true;
+        }
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {

@@ -274,9 +274,17 @@ export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position
     if (fields === null) {
         return null;
     }
-    const field = forms.program.field(forms.program.at(fields, position));
+    const key = forms.program.at(fields, position);
+    const field = forms.program.field(key);
     let type = contentType(tree, forms, field.type, field.content, false);
-    if (type === null || forms.layout.lifetimeCount(owner) < 2) {
+    if (type === null) {
+        return null;
+    }
+    if (forms.layout.selection.independentField(key)) {
+        type.permanent = true;
+        return type;
+    }
+    if (forms.layout.lifetimeCount(owner) < 2) {
         return type;
     }
     const names = fieldLifetimes(forms.program, forms.layout, owner, position);
