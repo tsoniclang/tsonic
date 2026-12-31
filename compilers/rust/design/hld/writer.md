@@ -74,9 +74,22 @@ Shared accepts a use of the backing of a loan while another field of the holder 
     print(row[0]);
     print(key);
 
-frame/separated.ts keeps one row for each field with its root, position, native name and event. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. The write of a store is the access of its install event. The fields that this event names therefore leave their holder before the native write, together with those of the replace event. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
+frame/separated.ts keeps one row for each field with its root, position and native name. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. The write of a store is the access of its install event. The fields that this event names therefore leave their holder before the native write, together with those of the replace event. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
 
-A name can be written only as a statement. When the value of the event has already been formed and its effect changes the same root, the value gets a name first. A use with Use.separated and no row, a holder kept in an Option and a receiver under construction are errors of the writer. None of them may fall back to the holder.
+A name can be written only as a statement. When the value of the event has already been formed and its effect changes the same root, the value gets a name first. A use with Use.separated and no row and a separation of an unassembled receiver are writer errors. Neither can fall back to the holder.
+
+Use every entry before Event.releaseFrom. In the remaining entries keep
+only fields whose type has a physical end in this target. These entries
+protect the original scheduled release even without a source read.
+
+When a holder occupies an Option, its selected fields have the same
+occupancy at separation. Reserve their empty slots together. Take the
+holder once if present and put its selected fields into those slots.
+An earlier consuming arm leaves all slots empty. A later read or write
+projects the occupied field. A move or scheduled release takes it.
+Retain the original guards, reverse field order, failure routing and
+replacement boundary. Neither separation nor a missing field on a
+vacant arrival is an additional end.
 
 When the ends of two or more fields can fail, every one of them runs and the last failure is the result, as for a whole holder. endFields then writes an Endings of its own around them: each field ends with Remember, and the failure block of the holder follows. Inside an Endings that is already open the fields record there. An installation that is common to a success and a failure needs one Result of the old value, so a separated holder with two failing fields takes the two ways apart.
 
@@ -616,7 +629,8 @@ When a read input has Use.sourceUnchanged, the selected source can
 supply that read through invocation. Apply this evidence to both an
 implicit copy and a transferable final read. An intermediate binding
 for receiver activation keeps a reference to the place, or its read
-view. Moving a final occurrence into that binding can invalidate an
+view. The frame allocates that home according to the actual argument
+representation, including an address held through a deferred input. Moving a final occurrence into that binding can invalidate an
 earlier loan of the same place. Keep scalar arguments by value. This
 permission covers no saved snapshot, owned argument or later mutation.
 

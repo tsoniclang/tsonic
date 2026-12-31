@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Typed expression recursion and the consumption of each operand at its use.
+ * Project a separated field from its slot and take the slot only on a selected move.
  * Record a reference returned by a field projection or call at its production.
  * Coalescing to a read of a payload converts an owned optional into its read view before the match.
  * Mark a saved fallback owner before entering its arm. Preserve acquire and installation events.
@@ -210,7 +211,7 @@ function writeWait(
     design();
 }
 
-/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
+/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. Use inputHome for a prepared argument that needs to wait. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     frame: mut<Frame>,
     page: Source,

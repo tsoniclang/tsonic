@@ -390,7 +390,7 @@ export class Frame {
     }
     // A name for the field, which every later use in this block starts at.
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
-        const name = this.tree.bindings.add(new Binding(null, "field", false, null));
+        const name = this.tree.bindings.add(new Binding(null, "field", this.optionalSlot(root), null));
         this.separated.add(root.position, field, name);
         return name;
     }
@@ -477,6 +477,10 @@ export class Frame {
     }
     openChoice(this: mut<Frame>): void {
         this.choices += 1;
+    }
+    optionalSlot(id: BindingRef): boolean {
+        const binding = this.tree.bindings.at(this.name(id));
+        return binding.manual && (binding.local !== null || binding.capture !== null || this.guardedSave(id));
     }
     guardedSave(id: BindingRef): boolean {
         return this.guardedSaves.lookup(id.position, 0) !== null;

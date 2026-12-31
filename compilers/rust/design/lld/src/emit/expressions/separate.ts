@@ -11,7 +11,9 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 /** [lld] Declare Event.separations once, before the first operation of the event. A value already formed for this event is
- * handed in and comes back as a name when its effect changes one of the holders. */
+ * handed in and comes back as a name when its effect changes one of the holders.
+ * From releaseFrom onward require layout.ends for a field. For a guarded holder reserve one optional slot per
+ * retained field and populate all slots on the same present branch, taking the holder once. */
 export function separate(
     frame: mut<Frame>,
     page: Source,

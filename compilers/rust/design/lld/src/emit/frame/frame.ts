@@ -181,7 +181,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Name a field that leaves its holder in the current block. Every later use in the block starts at the name. */
+    /** [lld] Name a field in the current block. Its slot has the same occupancy representation as its holder at this boundary. */
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         design();
     }
@@ -222,6 +222,10 @@ export class Frame {
     }
     /** [lld] Start a conditional result in the current expression. Nested choices share one declaration boundary. */
     openChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Whether a checked local, capture or reserved save occupies an Option at this point. */
+    optionalSlot(id: BindingRef): boolean {
         design();
     }
     /** [lld] Whether the anonymous save received a native occupancy slot for this choice. */

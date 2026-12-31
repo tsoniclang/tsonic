@@ -1,3 +1,4 @@
+import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -181,7 +182,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return result;
     }
     if (is<Projection<Use>>(node)) {
-        const result = writeProjection(frame, page, id, node);
+        const result = writeProjection(frame, page, use, node);
         if (result !== null && readAddress(frame, page, use, result)) {
             frame.tree.referenceResult(result);
         }
@@ -257,12 +258,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
     return moduleConstant(frame, page, root);
 }
 
-function writeProjection(
-    frame: mut<Frame>,
-    page: Source,
-    id: ExpressionRef,
-    node: Projection<Use>,
-): ExpressionId | null {
+function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
     const value = operand(frame, page, node.base);
     const type = page.body.expression(node.base.expression).type;
     const part: borrow<Member | SharedField | ArmValue | SharedElement<Use> | ThroughLoan> = node.part;
@@ -281,7 +277,7 @@ function writeProjection(
         if (is<Read>(base) && is<BindingRef>(base.root)) {
             const home = frame.separated.find(base.root.position, part.position);
             if (home !== null) {
-                return frame.tree.read(home);
+                return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
         return fieldPlace(frame.tree, forms, value, type, part.position);
@@ -976,11 +972,8 @@ export function prepareCall(
             through !== null &&
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
-            const name = frame.fresh();
             const input = heldInput(frame, page, use, value);
-            if (frame.tree.isReference(input)) {
-                frame.tree.markReference(name);
-            }
+            const name = inputHome(frame.tree, input);
             frame.statement(new Hold(name, input));
             const observed = frame.tree.read(name);
             values.append(jobAt(frame, page, call, i, observed));

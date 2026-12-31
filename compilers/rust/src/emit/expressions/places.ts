@@ -68,11 +68,16 @@ export function indexedPlace(
     return frame.expression(new Element(owner, index, fixed));
 }
 
-export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
-    const slot = frame.name(root);
+export function ownerValue(
+    frame: mut<Frame>,
+    root: BindingRef | Id<Binding>,
+    take: boolean,
+    write: boolean,
+): ExpressionId {
+    const slot = is<BindingRef>(root) ? frame.name(root) : root;
     const home = frame.tree.receiverUse(slot, take, write);
-    const binding = frame.tree.bindings.at(slot);
-    if (!binding.manual || (binding.local === null && binding.capture === null && !frame.guardedSave(root))) {
+    const optional = is<BindingRef>(root) ? frame.optionalSlot(root) : frame.tree.bindings.at(root).manual;
+    if (!optional) {
         return home;
     }
     if (take || write) {
@@ -138,7 +143,7 @@ export function selectPlace(
                 }
                 const home = frame.separated.find(root.position, part.index) ?? frame.existingPart(root, part.index);
                 if (home !== null) {
-                    result = frame.tree.read(home);
+                    result = ownerValue(frame, home, false, write);
                     type = part.type;
                     continue;
                 }

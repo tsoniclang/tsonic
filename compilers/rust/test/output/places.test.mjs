@@ -653,3 +653,40 @@ test("nested fixed mutable arguments split a repeated outer index only once", ()
     assert.doesNotMatch(body, /&raw|\.get_unchecked/);
     checkClient(project, "assert_eq!(library::run(), 447);");
 });
+
+test("the fields of a conditional holder retain one release after the last use of its loan", () => {
+    const { project, body } = example(`import { drop } from "lang:classes";
+        class Part {
+            count: mut<int32, count>;
+            constructor(count: mut<int32>) { this.count = count; }
+            @drop close(this: mut<Part>): void { this.count += 1; }
+        }
+        class Holder {
+            source: mut<int32, source>;
+            left: Part;
+            right: Part;
+            constructor(source: mut<int32>, left: owned<Part>, right: owned<Part>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+            bump(this: mut<Holder>): void { this.source += 2; }
+        }
+        function consume(h: owned<Holder>): int32 { return h.source; }
+        export function run(early: boolean): int32 {
+            let n: int32 = 3;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let prior: int32 = 0;
+            {
+                let h = new Holder(n, new Part(a), new Part(b));
+                h.bump();
+                if (early) prior = consume(move(h));
+                n += 1;
+            }
+            return 100 * n + 10 * a + b + prior;
+        }`);
+    assert.match(body, /h\.is_some\(\)/);
+    assert.doesNotMatch(body, /unsafe \{/);
+    checkClient(project, "assert_eq!(library::run(false), 611); assert_eq!(library::run(true), 616);");
+});

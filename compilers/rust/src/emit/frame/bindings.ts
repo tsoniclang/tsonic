@@ -5,6 +5,7 @@ import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
+import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -64,4 +65,12 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
         }
     }
     return move(result);
+}
+
+export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
+    const name = tree.bindings.add(new Name(null, null, false, null));
+    if (tree.isReference(value)) {
+        tree.markReference(name);
+    }
+    return name;
 }

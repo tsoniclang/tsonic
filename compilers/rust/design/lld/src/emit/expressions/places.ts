@@ -49,8 +49,13 @@ export function indexedPlace(
     design();
 }
 
-/** [lld] Use the occupancy slot for a guarded local, reserved save or movable capture. An end or move takes the owner, a loan projects in place. */
-export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
+/** [lld] Use the occupancy slot for a guarded local, reserved save, movable capture or separated field. A field supplies its native name directly. An end or move takes the owner, a loan projects in place. */
+export function ownerValue(
+    frame: mut<Frame>,
+    root: BindingRef | Id<Binding>,
+    take: boolean,
+    write: boolean,
+): ExpressionId {
     design();
 }
 
