@@ -1,4 +1,8 @@
 /** [lld]
+ * When a delayed range forms, return its ordered applications to the caller.
+ * A missing annotation after successful formation is an internal error.
+ * Resolve the atom of each written conjunct. Preserve its own outer parentheses
+ * as the source of that obligation, including when another bound precedes it.
  * Mark an interface with a static requirement before considering a value template.
  * Data and work: Form annotations from resolved sites under an owner, receiver and allowed role
  * Excludes: inferring a call
@@ -11,6 +15,8 @@
  * and evaluation dependencies for headers, without inspecting suppliers here.
  */
 
+import type { Application, ConstructorUse } from "../inputs/kinds.js";
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { SignatureWork, type BodyAnnotation } from "./requests.js";
@@ -127,7 +133,7 @@ export class SignatureFormation {
         root: NodeId,
         terms: TypeList,
         reports: mut<Reports>,
-    ): boolean {
+    ): List<Application | ConstructorUse> | null {
         design();
     }
 

@@ -53,7 +53,7 @@ allow(
     kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
-    produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
+    produces insideAt scalarDomain libraryKind convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`,
 );
 allow("types/domains/integers", "whole");
@@ -154,7 +154,7 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Type TypeId TypeRow TypeRange Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
 allow("types/builtins/open-numbers", "OpenNumber");
 allow("names/declarations/core", "CoreMarker");
@@ -248,7 +248,7 @@ allow(
     OrderedEnd Ordered General Region Cleanup NativeGroup`,
 );
 
-allow("program/rows/comments", "SourceComment");
+allow("program/rows/comments", "SourceComment CommentGroup");
 allow("program/rows/program", "Assembly Program SourceSite");
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
@@ -277,6 +277,7 @@ allow("program/types/outside", "Outside");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
+allow("program/targets/definitions", "Definitions Representatives");
 
 // The command has its own roots. The platform declarations come from the host.
 export function targetSources() {
@@ -284,7 +285,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
@@ -292,10 +293,12 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present stored pending")],
     ["program/rows/program.Refusal", words("code message site related")],
+    ["program/rows/comments.CommentGroup", words("blankBefore items")],
     ["program/rows/comments.SourceComment", words("doc trailing lines")],
     ["program/rows/program.SourceSite", words("source instance start end")],
     ["program/rows/demand.Demand", words("subject reason origin home source body")],
     ["program/rows/demand.Source", words("origin position")],
+    ["program/targets/control/bodies.Narrowing", words("decision taken")],
     ["program/targets/selection/facts.ById", words("entry")],
     ["program/targets/selection/facts.ByName", words("root name")],
     ["program/targets/selection/facts.SelectionIssue", words("position reason site related")],

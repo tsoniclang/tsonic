@@ -296,7 +296,7 @@ export class Layouts {
         }
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
-        const declaration = new FieldDeclaration(origin, info.frozen, info.restricted);
+        const declaration = new FieldDeclaration(origin, info.type, info.frozen, info.restricted);
         return new Field(
             declaration,
             declaredStep(id),

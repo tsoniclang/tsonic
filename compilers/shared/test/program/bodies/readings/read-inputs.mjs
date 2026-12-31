@@ -43,11 +43,11 @@ function stableSources(api) {
             .flatMap(row => row.kind.value.inputs);
         const stable = argumentsOfCalls.filter(input => input.sourceUnchanged);
         if (name === "read") {
-            // Only the last use transfers the field outright. No read needs a copy.
+            // Both reads keep the same field available through the second call.
             const reads = argumentsOfCalls.slice(-3);
             assert.deepEqual(
                 reads.map(input => api.variantAccess(input.access)),
-                ["CopyValue", "CopyValue", "MoveValue"],
+                ["CopyValue", "CopyValue", "CopyValue"],
             );
             assert.deepEqual(
                 reads.map(input => input.sourceUnchanged),
@@ -65,7 +65,7 @@ function stableSources(api) {
             assert.equal(stable.length, 0, name);
         }
         for (const input of stable) {
-            assert.ok(["CopyValue", "MoveValue"].includes(api.variantAccess(input.access)), name);
+            assert.equal(api.variantAccess(input.access), "CopyValue", name);
             assert.equal(input.save, null, name);
         }
     }
@@ -98,13 +98,69 @@ function lastRead(api) {
         );
         assert.deepEqual(
             args.map(arg => api.variantAccess(arg.access)),
-            ["CopyValue", "MoveValue"],
+            ["CopyValue", "CopyValue"],
+            text,
+        );
+        assert.deepEqual(args[0].handoff, args[1].handoff, text);
+        assert.ok(
+            body.rows.expressions[args[0].expression.position].site.start <
+                body.rows.expressions[args[1].expression.position].site.start,
             text,
         );
         for (const input of args) {
             if (input.sourceUnchanged) {
                 assert.equal(input.save, null, text);
+                assert.ok(input.place && input.support.length > 0, text);
+                assert.deepEqual(input.observe.node.value, input.expression, text);
             }
+        }
+    }
+}
+
+function delayedOwners(api) {
+    const header = `
+        type Item = { name: string, other: string };
+        function see(s: string): boolean { return s === "one"; }
+        function consume(i: owned<Item>): boolean { return i.other === "two"; }
+        function consumeText(s: owned<string>): boolean { return s === "two"; }
+        function read(s: string, ok: boolean): boolean { return ok && s === "one"; }
+    `;
+    for (const [label, declaration, value, later, access] of [
+        ["direct", "", "original.name", "consume(original)", "CopyValue"],
+        ["saved", "const saved = original.name;", "saved", "consume(original)", "CopyValue"],
+        ["chain", "const saved = original.name; const again = saved;", "again", "consume(original)", "CopyValue"],
+        ["disjoint", "", "original.name", "consumeText(original.other)", "MoveValue"],
+        ["solo", "", "original.name", null, null],
+        ["owned", "", null, "consume(original)", "MoveValue"],
+    ]) {
+        const result = value === null ? later : later === null ? `see(${value})` : `read(${value}, ${later})`;
+        const source =
+            header + `export function run(original: owned<Item>): boolean { ${declaration} return ${result}; }`;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const calls = body.rows.expressions.filter(e => api.variantExpression(e.kind) === "Call");
+        assert.equal(calls.length, value !== null && later !== null ? 2 : 1, label);
+        const args = n => calls.find(e => e.kind.value.inputs.length === n).kind.value.inputs;
+        if (declaration) {
+            for (const name of value === "again" ? ["saved", "again"] : ["saved"]) {
+                assert.equal(body.bindings.find(b => b.name === name).lendInitial, true, label);
+            }
+        }
+        if (value !== null) {
+            const [first, second] = args(later === null ? 1 : 2);
+            assert.equal(api.variantAccess(first.access), "CopyValue", label);
+            assert.equal(first.sourceUnchanged, true, label);
+            assert.equal(first.save, null, label);
+            assert.ok(first.place && first.support.length > 0, label);
+            assert.deepEqual(first.observe.node.value, first.expression, label);
+            if (second) {
+                assert.deepEqual(first.handoff, second.handoff, label);
+            }
+        }
+        if (later !== null) {
+            const [input] = args(1);
+            assert.equal(api.variantAccess(input.access), access, label);
+            assert.equal(input.sourceUnchanged, false, label);
         }
     }
 }
@@ -152,7 +208,192 @@ function arrayReads(api) {
     }
 }
 
+function heldReads(api, header) {
+    const cases = [
+        ["temporary", "row: Row, s: string", "", "check(pick(row).text, s)", [true, true]],
+        ["temporary owner replaced", "row: mut<Row>", "", "check(pick(row).text, reset(row))", [false, false]],
+        ["mutable result", "row: mut<Row>, s: string", "", "check(edit(row).text, s)", [false, true]],
+        [
+            "two owners",
+            "a: Row, b: Row, yes: boolean, s: string",
+            "const item = either(a, b, yes);",
+            "check(item.text, s)",
+            [true, true],
+        ],
+        [
+            "second owner replaced",
+            "a: Row, b: mut<Row>, yes: boolean",
+            "",
+            "check(either(a, b, yes).text, reset(b))",
+            [false, false],
+        ],
+        [
+            "loan in record",
+            "row: Row, s: string",
+            "const pair: Pair = { item: row.item };",
+            "check(pair.item.text, s)",
+            [true, true],
+        ],
+        ["union field", "row: Item | Other, s: string", "", "check(row.text, s)", [true, true]],
+        [
+            "element",
+            "rows: Item[], i: uint32, s: string",
+            "const items: borrow<Item[]> = rows;",
+            "check(items[i].text, s)",
+            [true, true],
+        ],
+        ["mutable array", "rows: mut<Item[]>, i: uint32, s: string", "", "check(rows[i].text, s)", [true, true]],
+        [
+            "element changes",
+            "rows: mut<Item[]>, i: uint32",
+            "",
+            "check(rows[i].text, replace(rows[i]))",
+            [false, false],
+        ],
+        [
+            "index changes",
+            "rows: Item[]",
+            "let i: uint32 = 0; const items: borrow<Item[]> = rows;",
+            "check(items[i].text, advance(i))",
+            [false, false],
+        ],
+    ];
+    assertProjected(api, header, cases);
+
+    const source =
+        header +
+        `
+        export function run(rows: Item[], s: string): boolean {
+            for (const item of rows) {
+                if (check(item.text, s)) return true;
+            }
+            return false;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const [read] = body.rows.expressions.filter(
+        e =>
+            api.variantExpression(e.kind) === "Call" &&
+            source.slice(e.site.start, e.site.end) === "check(item.text, s)",
+    );
+    const first = read.kind.value.inputs[0];
+    assert.equal(first.sourceUnchanged, true);
+    assert.equal(first.save, null);
+    assert.ok(first.support.length);
+}
+
+function projectedReads(api) {
+    const header = `
+        class Item implements Copy {
+            text: string;
+            constructor(text: string) { this.text = text; }
+            set(this: mut<Item>, old: string): boolean { this.text = "b"; return old === "a"; }
+        }
+        class Row { item: Item; constructor(s: string) { this.item = new Item(s); } }
+        function check(x: string, y: string): boolean { return x === y; }
+        function replace(x: mut<Item>): string { x.text = "b"; return x.text; }
+        function reset(r: mut<Row>): string { r.item = new Item("new"); return r.item.text; }
+        function pick(r: Row): borrow<Item, r> { return r.item; }
+        function edit(r: mut<Row>): mut<Item, r> { return r.item; }
+        function advance(i: mut<uint32>): string { i += 1; return "b"; }
+        type Pair = { item: borrow<Item> };
+        type Other = { text: string; count: int32 };
+        function either(a: Row, b: Row, yes: boolean): borrow<Item, a | b> {
+            if (yes) return a.item;
+            return b.item;
+        }
+        function at(rows: Item[], i: uint32): borrow<Item, rows> { return rows[i]; }
+    `;
+    const cases = [
+        ["field", "row: Row", "const item: borrow<Item> = row.item;", "check(item.text, item.text)", [true, true]],
+        [
+            "array",
+            "rows: Item[], i: uint32",
+            "const item: borrow<Item> = rows[i];",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        [
+            "parent",
+            "row: Row",
+            "const ref: borrow<Row> = row; const item: borrow<Item> = ref.item;",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        ["returned", "row: Row", "const item = pick(row);", "check(item.text, item.text)", [true, true]],
+        [
+            "indexed result",
+            "rows: Item[], i: uint32",
+            "const item = at(rows, i);",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        ["owner replaced", "row: mut<Row>", "const item = pick(row);", "check(item.text, reset(row))", [false, false]],
+        [
+            "first owner changes",
+            "a: mut<Row>, b: Row, yes: boolean",
+            "const item = either(a, b, yes);",
+            "check(item.text, replace(a.item))",
+            [false, false],
+        ],
+        [
+            "second owner changes",
+            "a: Row, b: mut<Row>, yes: boolean",
+            "const item = either(a, b, yes);",
+            "check(item.text, replace(b.item))",
+            [false, false],
+        ],
+        ["returned receiver", "row: mut<Row>", "const item = pick(row);", "row.item.set(item.text)", [false]],
+        [
+            "returned later",
+            "row: mut<Row>",
+            "const item = pick(row);",
+            "check(item.text, replace(row.item))",
+            [false, false],
+        ],
+        ["receiver", "row: mut<Row>", "const item: borrow<Item> = row.item;", "row.item.set(item.text)", [false]],
+        [
+            "later",
+            "row: mut<Row>",
+            "const item: borrow<Item> = row.item;",
+            "check(item.text, replace(row.item))",
+            [false, false],
+        ],
+    ];
+    heldReads(api, header);
+    assertProjected(api, header, cases);
+}
+
+function assertProjected(api, header, cases) {
+    for (const [name, parameters, declarations, result, expected] of cases) {
+        const source = header + `export function run(${parameters}): boolean { ${declarations} return ${result}; }`;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const calls = body.rows.expressions.filter(
+            e => api.variantExpression(e.kind) === "Call" && source.slice(e.site.start, e.site.end) === result,
+        );
+        assert.equal(calls.length, 1, name);
+        const args = calls[0].kind.value.inputs;
+        assert.deepEqual(
+            args.map(arg => arg.sourceUnchanged),
+            expected,
+            name,
+        );
+        if (expected[0]) {
+            assert.ok(
+                args.every(arg => arg.save === null),
+                name,
+            );
+        } else {
+            assert.ok(args[0].save, name);
+        }
+    }
+}
+
 export function readInputs(api) {
+    projectedReads(api);
+    delayedOwners(api);
     argumentNames(api);
     arrayReads(api);
     stableSources(api);

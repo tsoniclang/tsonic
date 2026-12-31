@@ -19,25 +19,11 @@ import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/stora
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type Subject, usePut, type Verified } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { written } from "../rows/order.js";
 import type { Outline } from "../rows/outline.js";
 import type { Program } from "../rows/program.js";
 import type { TypeContents } from "../types/type-contents.js";
-
-// Whether an origin names the input. It counts the parameters without the receiver.
-function names(binding: ResultBinding, receiver: boolean, position: uint32): boolean {
-    for (let row: uint32 = 0; row < binding.count(); row += 1) {
-        const parameter = binding.at(row).parameter;
-        const before: uint32 = receiver ? 1 : 0;
-        const input: uint32 = parameter === null ? 0 : parameter + before;
-        if (input === position) {
-            return true;
-        }
-    }
-    return false;
-}
 
 // The loans of one body as edges between its slots.
 class SlotLoans {
@@ -167,7 +153,7 @@ class LoanSlots {
     // Whether the result can have a loan from this input. The function of an interface can have any of them.
     private named(target: Target, position: uint32): boolean {
         if (is<ValueTarget>(target)) {
-            return names(this.program.types.resultBinding(this.callee(target.callee)), false, position);
+            return this.program.types.resultBinding(this.callee(target.callee)).namesInput(false, position);
         }
         if (!is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
             return true;
@@ -175,7 +161,7 @@ class LoanSlots {
         const signature = is<Id<InstanceKey>>(target)
             ? this.program.rows.instances.at(target).signature
             : this.program.rows.externals.at(target).signature;
-        return names(this.program.types.binding(signature.origins), signature.receiver, position);
+        return this.program.types.binding(signature.origins).namesInput(signature.receiver, position);
     }
 
     private called(this: mut<LoanSlots>, call: Call): void {

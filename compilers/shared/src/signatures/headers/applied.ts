@@ -3,7 +3,7 @@
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { type ExternalRules, type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";

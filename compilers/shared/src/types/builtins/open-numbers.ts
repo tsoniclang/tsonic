@@ -70,6 +70,10 @@ export class ScalarSet implements ImplicitlyCopyable {
     numeric(): boolean {
         return this.bits >> numericTypes === 0;
     }
+    numericOrText(): boolean {
+        const text = ScalarSet.member(kindString);
+        return text !== null && new ScalarSet(this.bits & ~text.bits).numeric();
+    }
     withMembers(other: ScalarSet): ScalarSet {
         return new ScalarSet(this.bits | other.bits);
     }

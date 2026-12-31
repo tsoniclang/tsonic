@@ -31,6 +31,7 @@ import { TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
+import { Calculations } from "../../types/rows/environments.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
 import { declaredField } from "../../types/domains/steps.js";
 import {
@@ -472,6 +473,10 @@ export function compile(
     let types = move(tasks).intoTypes(reports, evidence.headers);
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
+    const published = new Calculations();
+    const calculations = move(types.calculations);
+    types.calculations = move(published);
+    move(calculations).publish(types.calculations);
     rows.closeThreadBounds(types);
     names(bindings, types, rows);
     let program = new Program(

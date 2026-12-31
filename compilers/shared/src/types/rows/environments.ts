@@ -7,7 +7,7 @@ import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange, TypeRow } from "./type-rows.js";
 
 export class Environment implements ImplicitlyCopyable {
@@ -214,6 +214,13 @@ export class Calculations {
         this.origins = new PairIndex();
         this.resolving = false;
         this.blocked = null;
+    }
+
+    publish(this: owned<Calculations>, target: mut<Calculations>): void {
+        const empty = new PairIndex();
+        const answers = move(this.answers);
+        this.answers = move(empty);
+        target.answers = move(answers);
     }
 
     // The node identifies the initializer path. It does not key a value.

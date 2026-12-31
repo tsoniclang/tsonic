@@ -19,20 +19,38 @@ export class SourceComment {
     }
 }
 
+export class CommentGroup {
+    readonly blankBefore: boolean;
+    items: List<SourceComment>;
+
+    constructor(blankBefore: boolean) {
+        design();
+    }
+}
+
 export class Comments {
     constructor() {
         design();
     }
 
-    /** [lld] Append once per authored comment. The declaration and its name share a group. */
-    add(this: mut<Comments>, key: ModuleKey, site: Site, name: Site | null, comment: owned<SourceComment>): void {
+    /** [lld] Index the first leading comment or gap at its statement. The first
+     * attachment fixes the gap. A null item records only a gap. Append real
+     * comments in order. Share the site with its name. */
+    add(
+        this: mut<Comments>,
+        key: ModuleKey,
+        site: Site,
+        name: Site | null,
+        blankBefore: boolean,
+        comment: owned<SourceComment | null>,
+    ): void {
         design();
     }
 
     /** [lld] Resolve the package instance, module and both UTF-16 endpoints.
      * Keep only populated groups. Never retain syntax or source input here.
      */
-    at(instance: string, source: string, start: uint32, end: uint32): borrow<List<SourceComment>, this> {
+    at(instance: string, source: string, start: uint32, end: uint32): borrow<CommentGroup, this> {
         design();
     }
 }

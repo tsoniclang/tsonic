@@ -28,9 +28,10 @@ import {
     entriesOf,
     nextBinder,
     requiredCount,
+    requiredOf,
     writtenCount,
 } from "../../names/bindings/arguments.js";
-import { conjunct, typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
+import { Conjunct, typeParameterCount, typeParameters, headOf } from "../../names/bindings/inputs.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { routineRequirement } from "../../syntax/tokens/declaration-roles.js";
 import { StaticInput, TypeBinder } from "../../names/declarations/symbol.js";
@@ -364,7 +365,7 @@ export class Kinds {
             const root = boundAt(syntax, binder, i);
             const end = syntax.subtreeEnd(root);
             for (let next = root.position; next < end;) {
-                const atom = conjunct(syntax, next);
+                const atom = new Conjunct(syntax, next).atom;
                 next = syntax.subtreeEnd(atom);
                 const role = inputs.bindings.coreType(headOf(syntax, atom));
                 if (role !== null && role.isWhere()) {
@@ -476,6 +477,11 @@ export class Kinds {
             throw new Error("Missing kind parameters");
         }
         const count = writtenCount(syntax, target);
+        // A bare constructor offers its parameters to the consumer. Only a value
+        // type with a complete set of defaults is an application without arguments.
+        if (count === 0 && (this.binder(target) !== null || requiredOf(syntax, parameters) !== 0)) {
+            return true;
+        }
         if (count > syntax.childCount(parameters)) {
             return true;
         }

@@ -24,6 +24,7 @@ import type { Access, Separation } from "./events.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 
 /** [lld]
+ * Publish a proved read of both installations as one conditional loan.
  * Establish the access of a child from its own acquisition and operand
  * uses. Take the named point when present and the observation otherwise.
  * For the base of a transferring view check the operation at the
@@ -81,6 +82,21 @@ export function unchangedElements(
  * determines the demand for storage at observation and the location named by the end.
  */
 export function endedSlot(code: Verified, id: ActionId): SlotId | null {
+    design();
+}
+
+/** [lld]
+ * Index each unique temporary loan of an implicit copy at its sole read call.
+ * Record the one-based operation only after proving stability and no retention.
+ * Share this interval with transfer selection and publication. It grants no move.
+ */
+export function readHandoffs(
+    code: Verified,
+    outline: Outline,
+    points: PointUses,
+    makers: Fillers,
+    counts: Uint32Vector,
+): Uint32Vector | null {
     design();
 }
 
@@ -187,5 +203,16 @@ export function requiresSave(
  * Count only earlier source separations at that projected phase.
  */
 export function separated(code: Verified, points: PointUses, ref: ExpressionRef): Separation | null {
+    design();
+}
+
+/** [lld] Locate the actual filled temporary, including a widening at the parent before handoff. */
+export function producedBacking(
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    ref: ExpressionRef,
+    slot: SlotId | null,
+): SlotId | null {
     design();
 }

@@ -68,7 +68,7 @@ import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import { Stays } from "../../../src/program/targets/control/stays.js";
+import { Stays } from "../../../src/program/targets/selection/stays.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 

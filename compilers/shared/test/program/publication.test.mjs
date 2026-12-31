@@ -665,13 +665,78 @@ test("a store requires its recorded destination and rejects a different place fr
     });
 });
 
-function commentsAt(program, source, text, instance = "app", module = "entry.ts") {
+function attachment(program, source, text, instance = "app", module = "entry.ts") {
     const start = source.indexOf(text);
     assert.ok(start >= 0, text);
-    return client
-        .sourceComments(program, instance, module, start, start + text.length)
-        .map(({ doc, trailing, lines }) => [doc, trailing, [...lines]]);
+    return client.sourceComments(program, instance, module, start, start + text.length);
 }
+
+function commentsAt(program, source, text, instance, module) {
+    return attachment(program, source, text, instance, module).items.map(({ doc, trailing, lines }) => [
+        doc,
+        trailing,
+        [...lines],
+    ]);
+}
+
+test("source gaps survive without comments and collapse at a statement", () => {
+    for (const newline of ["\n", "\r\n", "\r", "\u2028", "\u2029"]) {
+        const source = [
+            "export function run(n: int32): int32 {",
+            "    let result = n;",
+            "    result += 1;",
+            "  \t",
+            "",
+            "    result += 2;",
+            "    return result;",
+            "}",
+        ].join(newline);
+        const program = candidate(source);
+        assert.equal(attachment(program, source, "result += 1;").blankBefore, false);
+        const group = attachment(program, source, "result += 2;");
+        assert.equal(group.blankBefore, true, JSON.stringify(newline));
+        assert.deepEqual([...group.items], []);
+        assert.equal(attachment(program, source, "return result;").blankBefore, false);
+        assert.equal(attachment(program, source, "result += 2;", "other").blankBefore, false);
+    }
+});
+
+test("a gap belongs to the first leading comment or the statement and never to a literal interior", () => {
+    const source = [
+        "export function run(n: int32): int32 {",
+        "    let result = n; // line",
+        "",
+        "    // read",
+        "    // twice",
+        "    result += 1; // last",
+        "    /* inside",
+        "",
+        "       paragraph */",
+        "    result += 2;",
+        "    // one",
+        "",
+        "    result += 3;",
+        "    const label = `first",
+        "",
+        "last`;",
+        "    return result;",
+        "}",
+    ].join("\r\n");
+    const program = candidate(source);
+    const group = attachment(program, source, "result += 1;");
+    assert.equal(group.blankBefore, true);
+    assert.deepEqual(
+        group.items.map(note => [note.trailing, note.lines[0]]),
+        [
+            [false, "read"],
+            [false, "twice"],
+            [true, "last"],
+        ],
+    );
+    assert.equal(attachment(program, source, "result += 2;").blankBefore, false);
+    assert.equal(attachment(program, source, "result += 3;").blankBefore, false);
+    assert.equal(attachment(program, source, "return result;").blankBefore, false);
+});
 
 test("source comments follow declarations, their names, parameters and statements", () => {
     const source = [

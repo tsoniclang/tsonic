@@ -2,6 +2,10 @@
 
 The [shared program](writers.md) selects the meaning of each operation. Each writer expresses that choice in the usual form of its target. Preserve the checked result, evaluation order, identity, lifetime, ownership, failure and performance. A shorter spelling is useful only when it preserves all of them.
 
+Either of two usual forms in the target language is acceptable when both are equally correct and equally clear. Name both forms before closing a finding on that basis. Correct any inferior, needlessly long or exceptional form, and treat doubtful cases as faults.
+
+Correctness, safety, the 2× performance limit and all 81 rules below remain mandatory.
+
 Read the examples across a row. They show the part that matters, with surrounding declarations, imports and bodies omitted. A name such as `at` or `close` stands for the selected operation. Descriptions in plain text give the required behavior where syntax depends on a provider or on the enclosing program.
 
 ## Names and files
@@ -123,6 +127,32 @@ Read the examples across a row. They show the part that matters, with surroundin
 | 78. Emit no unused import, variable, parameter copy, type or helper. Discard an unused result directly while preserving effects and its selected end. Discard immediately only if its end belongs there. | `pop(rows)` for effect | `pop(rows);` | `Pop(rows);` | `pop(rows);` or `let _ = pop(rows);` if required | `pop(rows)` or direct discard |
 | 79. Produce no compiler warnings. Never hide a defect. Only a warning entailed solely by policy may be disabled once by identifier at project level in C# or Rust. Limit it to authored code where possible. | keep lowercase type `parse` when style conversion is off | no suppression | `CS8981` if needed | `non_camel_case_types` if needed, likewise `non_snake_case` or `non_upper_case_globals` for their respective names | no suppression |
 | 80. Keep project files short and limited to necessary settings and dependencies. Use descriptive project names without invented numbers. | project `reader` | `package.json` for `reader` | `Reader.csproj` | `Cargo.toml` for `reader` | package `reader` |
+
+## Generic definitions (rule 62)
+
+Close, verify and select every application. Only the written definition can be shared. Retain the type before
+substitution at each position. In `pair<A, B>(a: A, b: B)`, both actuals can be text. Looking up a closed type
+cannot tell the writer which parameter to put on `b`. Keep the open origin of a field, slot, result and
+expression alongside its closed selection. Never reinterpret a checked type or restore a discarded branch.
+
+Start with one family per declaration and retained template. A different compile-time choice, device body,
+export with a fixed signature, missing correspondence or unsupported operation keeps its own definition.
+Compare rows in order with their original parameters. For example, a copy in place of a move, an extra
+saved argument, a different checked index, a different failure edge or a different release requires a split.
+A field of type `List<T>` depends on the selected List definition. A call depends on the selected callee.
+Split dependants until stable, including recursive calls. Keep all actuals, type identities and call sites.
+Only the representative supplies text. Every use supplies its own arguments.
+
+Shared computes these groups once without a target. The groups describe equivalent instances under
+substitution. Each writer decides which permissions to use. To request separate copies, give the shared
+refinement function opaque keys indexed by closed layout and routine. Unequal keys force separation.
+Equal keys can never join distinct groups. Refinement returns a separate result for that writer and
+propagates splits through field types and calls. For example, a split in g<T> also splits f<T> calling g<T>.
+
+For JavaScript preserve residual operations and constructor identity under erasure. C# distinguishes
+value, reference, byref-like and null forms and required constraints. Rust includes bounds, moves and
+lifetime relations. Mojo includes origins and required capabilities. A writer keeps concrete copies when
+it cannot express the operation at the required cost. No representation choice enters the program.
 
 ## Departures
 

@@ -261,6 +261,159 @@ function refused(text, code, marked, member) {
     }
 }
 
+test("each scalar supplies exactly its arithmetic interfaces", () => {
+    const numbers = [
+        "int8",
+        "uint8",
+        "int16",
+        "uint16",
+        "int32",
+        "uint32",
+        "int64",
+        "uint64",
+        "int128",
+        "uint128",
+        "float16",
+        "bfloat16",
+        "float32",
+        "float64",
+    ];
+    for (const bound of ["Add", "Subtract", "Multiply", "Divide", "Remainder"]) {
+        for (const type of [...numbers, "boolean", "string", "char"]) {
+            const imports = type === "bfloat16" ? 'import { bfloat16 } from "lang:numbers";' : "";
+            const source =
+                imports +
+                `
+                import { ${bound} } from "lang:capabilities";
+                function need<T extends ${bound}>(): void {}
+                export function run(): void { need<${type}>(); }
+            `;
+            if (numbers.includes(type) || (type === "string" && bound === "Add")) {
+                accepted(source, null);
+            } else {
+                refused(source, "BOUND01", type);
+            }
+        }
+    }
+});
+
+test("a named text or boolean read requires a call on a value with that exact base", () => {
+    for (const [base, value] of [
+        ["string", "5"],
+        ["boolean", "0"],
+    ]) {
+        const start = `export function run(): ${base} { return `;
+        refused(start + `${base}(${value}); }`, "CALL03", value);
+        refused(start + `${base}; }`, "BIND04", base);
+        refused(start + `${base}.missing(); }`, "BIND04", base);
+    }
+});
+
+test("a bare constructor keeps its input bound even when every position has a default", () => {
+    const header = `
+        import { typefn } from "lang:comptime";
+        class Box<T extends int32 | string = int32> {}
+        type Use<F extends typefn<[int32 | string]>> = F<string>;
+    `;
+    accepted(
+        header +
+            "export function run(): void { const x: Use<Box> = new Box<string>(); const y: Box = new Box<int32>(); }",
+        null,
+    );
+    refused(
+        header.replace("typefn<[int32 | string]>", "typefn<1>") + "type X = Use<Box>; export function run(): void {}",
+        "KIND02",
+        "Box",
+    );
+});
+
+test("delayed application checks run when the written argument is ready", () => {
+    const header = `
+        import { base, comptime, where } from "lang:comptime";
+        function even(n: uint32): boolean { return n % 2 === 0; }
+        type Count<N extends comptime<uint32> & where<even, N>> = int32;
+    `;
+    const read = "export function run(): int32 { const a: Count<chosen> = 1; return a; }";
+    const label = "Count<chosen>";
+    for (const value of [4, 5]) {
+        const direct = `const chosen: uint32 = ${value};`;
+        const derived = `const first: uint32 = ${value - 1}; const chosen: uint32 = first + 1;`;
+        for (const [source, native] of [
+            [direct, undefined],
+            [derived, undefined],
+            ['import { chosen } from "./native.ts";', { text: "export " + direct, named: [] }],
+        ]) {
+            const text = header + source + read;
+            if (value === 4) {
+                accepted(text, null, native);
+            } else {
+                const result = check(text, native);
+                assert.equal(result.issue, null);
+                assert.equal(result.limit, null);
+                assert.equal(result.assembly, null);
+                assert.deepEqual(
+                    result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end), d.reason]),
+                    [["CONST03", label, "even(5) returned false"]],
+                );
+            }
+        }
+    }
+});
+
+test("a delayed static input keeps plain and named-base bounds on the other arguments", () => {
+    const header = `
+        import { base, comptime, where } from "lang:comptime";
+        const chosen: uint32 = 4;
+        function small(n: uint8): boolean { return n < 10; }
+        function large(n: uint16): boolean { return n > 10; }
+        type Small = uint8 & where<small, _>;
+        type Large = uint16 & where<large, _>;
+    `;
+    for (const [bound, yes, no] of [
+        ["int32 | string", "int32", "boolean"],
+        ["base<uint8>", "Small", "Large"],
+    ]) {
+        const source = type =>
+            header +
+            `
+            type Bound<N extends comptime<uint32>, T extends ${bound}> = int32;
+            export function run(): int32 {const n: Bound<chosen, ${type}> = 7; return n;}
+        `;
+        accepted(source(yes), null);
+        refused(source(no), "BOUND01", no);
+    }
+});
+
+test("a bound sees the type formed from a delayed argument, including a named scalar", () => {
+    const header = `
+        import { base, comptime, where } from "lang:comptime";
+        const chosen: uint32 = 4;
+        function small(n: uint8, limit: uint32): boolean { return uint32(n) < limit; }
+        function large(n: uint16, limit: uint32): boolean { return uint32(n) > limit; }
+        type Small<N extends comptime<uint32>> = uint8 & where<small, _, N>;
+        type Large<N extends comptime<uint32>> = uint16 & where<large, _, N>;
+        type NumberOf<N extends comptime<uint32>> = int32;
+        type FlagOf<N extends comptime<uint32>> = boolean;
+    `;
+    for (const [bound, yes, no] of [
+        ["int32 | string", "NumberOf<chosen>", "FlagOf<chosen>"],
+        ["base<uint8>", "Small<chosen>", "Large<chosen>"],
+    ]) {
+        const source = type =>
+            header +
+            `
+            type Bound<T extends ${bound}> = int32;
+            export function run(): int32 {
+                const a: Bound<${yes}> = 3;
+                const b: Bound<${type}> = 4;
+                return a + b;
+            }
+        `;
+        accepted(source(yes), null);
+        refused(source(no), "BOUND01", no);
+    }
+});
+
 test("evaluation checks both sides of the surrogate interval and the Unicode ceiling", () => {
     accepted(
         `

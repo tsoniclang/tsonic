@@ -4,6 +4,7 @@ import {
     type borrow,
     Error,
     invalidRange,
+    move,
     type ImplicitlyCopyable,
     type mut,
     type uint32,
@@ -28,13 +29,13 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
 import { kindVariable } from "../../types/domains/domains.js";
-import { ConstructorUse, Kinds } from "../inputs/kinds.js";
+import { type Application, ConstructorUse, Kinds } from "../inputs/kinds.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
 import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Annotations } from "../inputs/type-syntax.js";
@@ -111,10 +112,12 @@ export class BodyAnnotation implements ImplicitlyCopyable {
     readonly written: WrittenRange;
     readonly first: uint32;
     readonly count: uint32;
+    readonly applicationsEnd: uint32;
 
-    constructor(position: uint32, written: WrittenRange, first: uint32, count: uint32) {
+    constructor(position: uint32, written: WrittenRange, first: uint32, count: uint32, end: uint32) {
         this.position = position;
         this.written = written;
+        this.applicationsEnd = end;
         this.first = first;
         this.count = count;
     }
@@ -122,18 +125,27 @@ export class BodyAnnotation implements ImplicitlyCopyable {
 
 export class Requests {
     private delayed: List<BodyAnnotation>;
+    private held: List<Application | ConstructorUse>;
     private byRoot: PairIndex;
     private active: Uint32Vector;
     inputs: NodeList;
 
     constructor() {
         this.delayed = createList<BodyAnnotation>();
+        this.held = createList<Application | ConstructorUse>();
         this.byRoot = new PairIndex();
         this.active = new Uint32Vector(0xffff_ffff);
         this.inputs = new IdList<Node>();
     }
 
-    delay(this: mut<Requests>, written: WrittenRange, first: uint32, count: uint32): void {
+    delay(
+        this: mut<Requests>,
+        written: WrittenRange,
+        first: uint32,
+        count: uint32,
+        applications: mut<List<Application | ConstructorUse>>,
+        start: uint32,
+    ): void {
         if (written.role === null) {
             throw new Error("Missing delayed annotation role");
         }
@@ -141,7 +153,20 @@ export class Requests {
         if (this.byRoot.insert(written.root.position, 0, position) !== null) {
             throw new Error("Duplicate delayed annotation");
         }
-        appendRow(this.delayed, new BodyAnnotation(position, written, first, count));
+        // Store each suffix backwards so moving it needs no intermediate list.
+        while (rowCount(applications) > start) {
+            appendRow(this.held, popRow(applications));
+        }
+        appendRow(this.delayed, new BodyAnnotation(position, written, first, count, rowCount(this.held)));
+    }
+
+    applications(range: BodyAnnotation): List<Application | ConstructorUse> {
+        let ordered = createList<Application | ConstructorUse>();
+        const start: uint32 = range.position === 0 ? 0 : rowAt(this.delayed, range.position - 1).applicationsEnd;
+        for (let end = range.applicationsEnd; end > start; end -= 1) {
+            appendRow(ordered, rowAt(this.held, end - 1));
+        }
+        return move(ordered);
     }
 
     deferred(root: NodeId): BodyAnnotation | null {

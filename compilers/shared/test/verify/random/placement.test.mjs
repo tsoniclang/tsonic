@@ -38,15 +38,16 @@ async function runner(whole = false) {
     };
 }
 
-test("FirstStore is exact across branches, loop visits, moves and a failed old end", async () => {
+test("replacement occupancy is exact across branches, loop visits, moves and a failed old end", async () => {
     const trace = await runner();
     const { stores } = await client;
     const owner = "class Box { constructor() {} @drop close(this: mut<Box>): void {} } ";
     const failures = [];
     for (const [text, expected] of [
         ['export function f():void { let x = "a"; x = "b"; }', "FO"],
-        ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FO"],
-        ["export function f(b:boolean):void { let x:int32; while (b) x = 1; }", "O"],
+        // The old value exists only on the taken branch or after the first loop visit.
+        ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FC"],
+        ["export function f(b:boolean):void { let x:int32; while (b) x = 1; }", "C"],
         [owner + "export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }", "FF"],
         [
             "type F = () => void; export function f(a:owned<F>,b:owned<F>,c:owned<F>):void {" +

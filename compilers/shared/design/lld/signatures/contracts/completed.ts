@@ -1,5 +1,7 @@
 import type { ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
+ * Return the applications of a delayed annotation only after fitting its arguments.
+ * The caller submits them to the same relation as applications formed in headers.
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
  *   The optional index of native lenders is available only after all external sources are known.
  *   Before publication and on an unresolved source every native owner remains a possible lender.
@@ -41,7 +43,7 @@ import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
-import type { Application } from "../inputs/kinds.js";
+import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
 /** [lld] Index distinct declared results by native source. Null source means any owner.
@@ -169,7 +171,13 @@ export class Headers {
     input(root: NodeId, position: uint32): NodeId {
         design();
     }
-    resolve(this: mut<Headers>, bindings: Bindings, root: NodeId, terms: TypeList, reports: mut<Reports>): boolean {
+    resolve(
+        this: mut<Headers>,
+        bindings: Bindings,
+        root: NodeId,
+        terms: TypeList,
+        reports: mut<Reports>,
+    ): List<Application | ConstructorUse> | null {
         design();
     }
 

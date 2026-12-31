@@ -8,6 +8,7 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../.
 import {
     Action,
     Arrive,
+    simpleCleanup,
     startsHere,
     Cleanup,
     type End,
@@ -843,6 +844,10 @@ export class CleanupPlan {
         this.unfiltered = layouts(all, null);
         this.all = move(all);
         this.acquisitions = move(acquisitions);
+    }
+
+    equivalent(other: CleanupPlan): boolean {
+        return simpleCleanup(this.all, other.all);
     }
 
     project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {

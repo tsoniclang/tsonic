@@ -1,3 +1,4 @@
+import { checkApplications } from "../../signatures/relations/constructor-bounds.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { CalculationSite, Request as CalculationRequest } from "../../types/rows/environments.js";
@@ -668,7 +669,14 @@ export function resolve(context: mut<Context>, site: NodeId, reports: mut<Report
         }
         terms.append(term);
     }
-    return context.headers.resolve(context.bindings, site, terms, reports);
+    const applications = context.headers.resolve(context.bindings, site, terms, reports);
+    if (applications === null) {
+        return false;
+    }
+    const before = reports.findingCount();
+    return (
+        checkApplications(context.bindings, context.headers, applications, reports) && reports.findingCount() === before
+    );
 }
 
 // Candidates can have different static arguments and proof scopes.

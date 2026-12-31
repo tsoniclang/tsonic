@@ -61,7 +61,7 @@ import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { assumes, explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
-import { Comments, type SourceComment } from "./comments.js";
+import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -658,7 +658,7 @@ export class Program {
         return pattern.module.same(site.module) && pattern.start <= pattern.end;
     }
 
-    comments(site: SourceSite): borrow<List<SourceComment>, this> {
+    comments(site: SourceSite): borrow<CommentGroup, this> {
         return this.rows.comments.at(site.instance, site.source, site.start, site.end);
     }
 

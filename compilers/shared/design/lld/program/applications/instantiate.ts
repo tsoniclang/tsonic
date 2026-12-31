@@ -1,4 +1,5 @@
 /** [lld]
+ * Preserve the unsubstituted application of each direct call at its expression position. A call projected to a different application has no correspondence. A compacted body has no positional proof.
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Excludes: Typing its syntax

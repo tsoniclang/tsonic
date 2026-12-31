@@ -179,10 +179,6 @@ export function staticKind(kind: Kind): boolean {
     design();
 }
 
-export function atomicDomain(kind: Kind): boolean {
-    design();
-}
-
 class ConversionRule implements ImplicitlyCopyable {
     readonly label: ConversionName;
 

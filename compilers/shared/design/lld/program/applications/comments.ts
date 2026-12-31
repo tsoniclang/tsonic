@@ -1,7 +1,10 @@
 /** [lld]
  * Owns: Attaching authored comments to the constructs a writer receives
  * Excludes: Rendering, generated sources and tool directives
- * Walk original files in source order. Skip files without comments. An
+ * Walk original files in source order including files without comments.
+ * At each statement look for two line boundaries separated by spaces or
+ * tabs before its first leading comment, otherwise before the statement.
+ * Treat CRLF as one boundary. Do not scan through non-whitespace. An
  * ordinary comment on the line of a completed sibling follows it. Bind
  * documentation and other leading comments to the next construct within
  * the same enclosing construct. At the end of a scope use its last child

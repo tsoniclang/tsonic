@@ -9,7 +9,6 @@ import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 export class BodyPool {}
 export class VerifiedPool {}
 export class ProgramPool {}
-export class ReadPool {}
 export class DirectRows {}
 
 export class Run<Row, Family> implements ImplicitlyCopyable {

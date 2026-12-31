@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep the original template stamp and the ordered open types of slots, expressions and the result during substitution. These describe spelling only. Never use them to change the checked operations or to recover an inferred call choice.
  * Owns: `BodyRows`, which lowering fills, and `Body`, which owns them afterwards
  * Excludes: facts found by verify
  * Only a template associates an inferred binder with a prepared input row. During selection the same row can also carry the closed members still live. Do not copy either into a published body.
@@ -10,7 +11,7 @@ import type { ExpressionRow, Link, Local, ScopeRow, StatementRow, Structure } fr
 import type { List } from "../../platform/list.js";
 import type { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
-import type { IdList } from "../../base/identity/list.js";
+import { IdList } from "../../base/identity/list.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Block } from "../storage/block.js";
 import type { Capture } from "../operations/build.js";
@@ -20,14 +21,28 @@ import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
+import type { InstanceKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+
+export class TemplateTypes {
+    calls: List<InstanceKey | null>;
+    readonly owner: BodyStamp;
+    readonly slots: IdList<TypeRow>;
+    readonly expressions: IdList<TypeRow>;
+    readonly result: TypeId | null;
+
+    constructor(source: Body) {
+        design();
+    }
+}
 
 /** [lld]
  * A build, a substitution and a compaction each own a distinct set of rows.
  * Only the producer can seal them. No partially filled Structure escapes.
  */
 export class BodyRows {
+    template: TemplateTypes | null;
     /** [lld] Fresh project stamp shared by the structure and all its links. */
     readonly owner: BodyStamp;
     slots: Arena<Slot>;

@@ -139,7 +139,7 @@ list or claim one of its roles.
 | --- | --- |
 | `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64` |
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `clone`, `once` |
-| `lang:basics` | `char`, `is`, `Task`, `Error` |
+| `lang:basics` | `char`, `string`, `boolean`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice` |
 | `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull` |
 | `lang:classes` | `reference`, `drop`, `finish` |
@@ -158,7 +158,7 @@ must see the types `TypeAst`, `TypeReference` and
 `FunctionAst` of one module, by an import or through `autoImport`. The compiler
 names no library. `common:prelude` supplies the three.
 
-The table lists the 88 declarations of the language.
+The table lists the 90 declarations of the language.
 `lang:capabilities` also exports the five ordinary [arithmetic interfaces](GENERICS.md#operator-bounds).
 Each is defined using the public `operators` keys. Their names carry no compiler privilege.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
@@ -181,7 +181,9 @@ export function next(n: Word): Word { return add(n, 1); }
 and use `await` to read the result. A task has no public constructor or
 static methods.
 
-`boolean`, `string`, `void`, `never` and `null` are syntax.
+In type positions `boolean`, `string`, `void`, `never` and `null` are syntax.
+The value names `boolean` and `string` in `lang:basics` can only head a
+[read of the exact base](VALUES.md#construction-and-extraction) of a named scalar.
 Use `null` for absence, both as a type and as a value. Use a named function such as `fromCode` for text construction.
 
 `_` ignores a position in a type pattern, leaves one argument open in a

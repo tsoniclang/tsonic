@@ -66,18 +66,6 @@ export function admitsMethod(
     design();
 }
 
-// [lld] Use the enclosing and local actuals of the written application
-// [lld] when projecting the promised result on the arbitrary tuple.
-export function takesAll(
-    bindings: Bindings,
-    headers: mut<Headers>,
-    use: Filled,
-    site: NodeId,
-    reports: mut<Reports>,
-): boolean {
-    design();
-}
-
 // [lld] Use the projected claim and the original formal entries. Bind the
 // [lld] static member only if the result head fixes a concrete supplier. Never
 // [lld] turn a proof about each possible entry into a single supplier for them all.
@@ -118,6 +106,8 @@ export function missingBound(
 }
 
 // [lld] Check one completed argument of a written application or a call.
+// [lld] For a constructor, use the enclosing and local actuals of the written
+// [lld] application when projecting the promised result on the arbitrary tuple.
 // [lld] Report at its origin. False stops the traversal.
 export function checkArgument(
     bindings: Bindings,

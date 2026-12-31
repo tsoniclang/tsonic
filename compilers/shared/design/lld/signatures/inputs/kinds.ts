@@ -1,4 +1,7 @@
 /** [lld]
+ * An unadorned type name supplies an application only when defaults fill all
+ * positions and no constructor was requested. Keep the obligations of a constructor
+ * with its consumer, including when every entry has a default.
  * A kind declaration must be the whole bound. Reject a kind inside
  * a conjunction or disjunction at the kind itself and do not turn
  * its contents into separate value or capability requirements.

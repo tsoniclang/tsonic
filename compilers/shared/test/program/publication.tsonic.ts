@@ -10,8 +10,8 @@ import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { Definition } from "../../src/core/storage/signature.js";
 import { Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { type borrow, move, type uint32 } from "../../src/platform/core.js";
-import { createList, type List } from "../../src/platform/list.js";
-import type { SourceComment } from "../../src/program/rows/comments.js";
+import { createList } from "../../src/platform/list.js";
+import type { CommentGroup } from "../../src/program/rows/comments.js";
 import { type Program, SourceSite } from "../../src/program/rows/program.js";
 import { validateProgram } from "../../src/program/assembly/validation.js";
 import { External, Overload } from "../../src/program/rows/boundary.js";
@@ -72,6 +72,6 @@ export function sourceComments(
     source: string,
     start: uint32,
     end: uint32,
-): borrow<List<SourceComment>, program> {
+): borrow<CommentGroup, program> {
     return program.comments(new SourceSite(instance, source, start, end));
 }
