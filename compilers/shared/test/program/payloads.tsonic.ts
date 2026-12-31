@@ -1,3 +1,4 @@
+import type { ClassLayout } from "../../src/core/storage/layout.js";
 import { appendNumber } from "../../src/base/text/digits.js";
 import { Cursor, Destructure, PatternCheck, Declare, Traversal } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
@@ -625,4 +626,35 @@ export function cursorStorage(program: Program, owner: BodyStamp): boolean {
         );
     }
     return false;
+}
+
+export function outsideTrace(program: Program): string {
+    const facts = select(program);
+    const suppliers = new Suppliers(program, facts);
+    const independent = suppliers.independent(program, facts);
+    for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
+        const layout = program.rows.classes.at(new Id<ClassLayout>(i));
+        if (layout.name !== "Reader") {
+            continue;
+        }
+        const field = program.at(layout.fields, 0);
+        let trace = createText();
+        if (facts.outside.crosses(layout.type)) {
+            appendText(trace, "crosses ");
+        }
+        if (facts.outside.gives(layout.type)) {
+            appendText(trace, "incoming ");
+        }
+        if (facts.outside.retained(layout.type)) {
+            appendText(trace, "retained ");
+        }
+        if (facts.outside.supplies(layout.type)) {
+            appendText(trace, "supplied ");
+        }
+        if (independent.lookup(0, field.position) !== null) {
+            appendText(trace, "independent ");
+        }
+        return finishText(trace);
+    }
+    throw new Error("Missing Reader layout");
 }
