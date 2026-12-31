@@ -1,4 +1,5 @@
 /** [lld]
+ * A copied native handle names storage retained independently of that copy. Its stored arguments remain in the containment graph for escape, suspension, finish and thread checks. They do not give the copy a result loan. Keep pending deliveries and the stored values of owners and by-value aggregates in the loan layout.
  * Start the fixed point with each hidden type parameter whose value can carry
  * a loan and is held by the class, including a result pending delivery. Exposed
  * and absent arguments contribute nothing. Propagate held parameters through
