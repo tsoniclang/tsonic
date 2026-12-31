@@ -154,6 +154,27 @@ export function hiddenStorageTests(compile) {
             compile(entry, { native, named: named(storage), refused: held ? [] : ["ORIGIN01"] });
         });
     }
+    test("hidden storage behind a copied handle does not borrow a factory or its scope", () => {
+        const native = "export declare class Address<T> implements Copy {}";
+        const named = [
+            {
+                name: "Address",
+                facts: { category: "handle", identity: true, types: [{ takes: "any", storage: "stored" }] },
+            },
+        ];
+        const entry = `import { Address } from "./native.ts";
+            class Ticket<T> implements Copy {
+                readonly address: Address<T>;
+                constructor(address: Address<T>) { this.address = address; }
+            }
+            function choose<T>(a: Ticket<T>, b: Ticket<T>, first: boolean): Ticket<T> {
+                return first ? a : b;
+            }
+            export function run(a: Address<() => void>, b: Address<() => void>): void {
+                const chosen = choose(new Ticket<() => void>(a), new Ticket<() => void>(b), true);
+            }`;
+        compile(entry, { native, named, refused: [] });
+    });
     test("hidden storage follows a nested alias through an opaque container", () => {
         const text = native
             .replace("export declare class Builder", "type Nested<T> = Handle<T>[]; export declare class Builder")
