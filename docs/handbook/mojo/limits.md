@@ -45,7 +45,7 @@ aliases denote the same type. A shape with no declaring module lives
 in `tsonic_types`.
 
 An anonymous record with fields `cost` and `item` gets the name
-`Record_cost_item`. A single instance of a generic class keeps its
+`RecordCostItem`. A single instance of a generic class keeps its
 class name. Additional instances in the same module include argument
 names. Use the spelling recorded in the manifest when importing.
 

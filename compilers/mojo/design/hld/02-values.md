@@ -18,7 +18,7 @@ Each array element with an existing temporary stays there until construction. If
     var message: Optional[String] = String(reason)
     var selected = local.copy() if local is not None else other^
 
-A named compile-time text becomes a native String at an owned read. Copying the compile-time descriptor alone leaves the wrong type. A coalescing expression whose result remains optional gives the selected container to its destination. Copy it when the source remains live and the result owns its value. A loan stays a loan, and a transfer remains a single transfer.
+A named compile-time text becomes a native String at an owned read. Copying the compile-time descriptor alone leaves the wrong type. A coalescing expression whose result remains optional gives the selected container to its destination. Copy it when the source remains live and the result owns its value. A loan stays a loan, and a transfer remains a single transfer. A newly computed owned optional with no other home can move intact to an optional destination even if its content has no release plan.
 
 ## 1. Files
 
@@ -353,3 +353,11 @@ An owned rest of an object or an array contains only the parts that no other nam
 ### Positions in packed arrays
 
 The runtime counts packed elements with the native `Int`. An index of another width is converted at this call, after its bounds check.
+
+## Growing a live value
+
+    var output: String = ""
+    for piece in pieces:
+        output.write(piece)
+
+The selected permission to reuse the old content belongs to one store. A direct local or a field of the receiver needs no extra reference for its address. A single unconditional install of that same content, without any earlier or later cleanup work, is the append itself. Preserve its completion event. Compute other operands before appending. Keep the ordinary replacement path for guards, other actions, changing routes, conversions and conditional arms.

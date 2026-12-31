@@ -1,3 +1,4 @@
+import { typeName } from "./spelling.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -120,7 +121,9 @@ export class OutputStructs {
             const type = new Id<TypeRow>(position);
             if (emitted(program, order, type)) {
                 const module = codes.home(type);
-                stems.request(module === null ? common : module.position, codes.plainType(type), codes.type(type));
+                const authored = module === null ? "" : codes.plainType(type);
+                const plain = typeName(authored, codes.plainType(type));
+                stems.request(module === null ? common : module.position, plain, typeName(authored, codes.type(type)));
             }
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
@@ -130,7 +133,9 @@ export class OutputStructs {
             }
             const module = codes.home(type);
             const group = module === null ? common : module.position;
-            const name = stems.choose(names, group, codes.plainType(type), codes.type(type));
+            const authored = module === null ? "" : codes.plainType(type);
+            const plain = typeName(authored, codes.plainType(type));
+            const name = stems.choose(names, group, plain, typeName(authored, codes.type(type)));
             const alias = codes.alias(type);
             const origin = declared(program, type) ?? (alias === null ? null : alias.origin);
             this.add(new StructName(type, module, name, origin, false));

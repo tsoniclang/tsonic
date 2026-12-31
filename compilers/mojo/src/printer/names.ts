@@ -1,3 +1,5 @@
+import { rowAt } from "@platform/list";
+import type { Tree } from "../tree/tree.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -153,26 +155,47 @@ export class Names {
         this.planned.append(id);
     }
 
-    allocate(this: mut<Names>, bindings: Rows<Binding>): void {
-        for (let i: uint32 = 0; i < this.planned.count(); i += 1) {
-            const id = this.planned.at(i);
-            this.give(id, bindings);
+    allocate(this: mut<Names>, tree: Tree): void {
+        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+            for (let i: uint32 = 0; i < this.planned.count(); i += 1) {
+                const id = this.planned.at(i);
+                const authored = tree.bindings.at(id).wanted !== null;
+                if (authored === (pass === 0)) {
+                    this.give(id, tree);
+                }
+            }
         }
         while (this.planned.count() !== 0) {
             const id = this.planned.pop();
-            const word = this.word(stemOf(bindings.at(id)));
+            const word = this.word(stemOf(tree.bindings.at(id)));
             this.requests.replace(word, 0);
         }
     }
 
-    give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
-        const binding = bindings.at(id);
-        const stem = stemOf(binding);
-        const base = this.word(stem);
+    give(this: mut<Names>, id: Id<Binding>, tree: Tree): void {
+        const binding = tree.bindings.at(id);
+        let stem = stemOf(binding);
+        let base = this.word(stem);
+        const alternatives = binding.alternatives;
+        if (this.taken.at(base) !== 0) {
+            for (let i: uint32 = 0; i < alternatives.count; i += 1) {
+                const other = rowAt(tree.alternatives, alternatives.first + i);
+                if (binding.capture && !plain(other)) {
+                    continue;
+                }
+                const key = this.word(other);
+                if (this.requests.at(key) === 0) {
+                    stem = other;
+                    base = key;
+                    if (this.taken.at(base) === 0) {
+                        break;
+                    }
+                }
+            }
+        }
         this.bases.append(base);
         this.numbers.append(this.next.at(base));
-        const shared = binding.wanted === null && this.requests.at(base) > 1;
-        const word = shared || this.taken.at(base) !== 0 ? this.free(stem, base, binding.firstSuffix) : base;
+        const word = this.taken.at(base) !== 0 ? this.free(stem, base, binding.firstSuffix) : base;
         this.taken.replace(word, 1);
         this.given.replace(id.position, word + 1);
         this.open.append(id);

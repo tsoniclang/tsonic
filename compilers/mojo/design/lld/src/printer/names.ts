@@ -1,4 +1,5 @@
-/** [lld] Before allocating each scope, count generated stems and reserve all authored spellings. A unique stem takes its plain form when free. Number competing generated stems from firstSuffix, skipping occupied and reserved words. Release counts and choices with the scope. Use one allocated name at every reference to the binding. */
+import type { Tree } from "../tree/tree.js";
+/** [lld] Before allocating each scope, count generated stems and reserve all authored spellings. Take authored bindings first. For a generated binding try the preferred spelling and every stored alternative in order before numbering it from firstSuffix. Skip occupied and reserved words. Release counts and choices with the scope. Use one allocated name at every reference to the binding. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import { type mut, type uint32 } from "@platform/core";
@@ -44,11 +45,11 @@ export class Names {
         design();
     }
 
-    allocate(this: mut<Names>, bindings: Rows<Binding>): void {
+    allocate(this: mut<Names>, tree: Tree): void {
         design();
     }
 
-    give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
+    give(this: mut<Names>, id: Id<Binding>, tree: Tree): void {
         design();
     }
 

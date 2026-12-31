@@ -167,6 +167,11 @@ needs only a typed view. Resolve it once before output. Keep the
 source owner live through every read. Never take the address of a copy
 of an object or of a temporary slice descriptor.
 
+    struct Reader[origin_r: ImmOrigin, origin_m: MutOrigin](Movable, TrivialRegisterPassable):
+        var subject: Pointer[Source[Self.origin_m], Self.origin_r]
+
+The origin parameters of a read-only interface wrapper come from the same layout as its uses. A read pointer to a receiver whose fields retain a mutable loan needs both the pointer origin and the mutable origin of the receiver.
+
 One delivery needs just its receiver. Store a typed read pointer to
 the existing object with the receiver origin, or the read span itself
 for a slice. Use the ordinary checked pointer constructor. For several

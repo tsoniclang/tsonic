@@ -1,3 +1,6 @@
+import { Run } from "../../tree/run.js";
+import type { Suggestion } from "@program/targets/selection/suggestions";
+import { valueName } from "../../selection/spelling.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -228,15 +231,27 @@ export class Frame {
         this.body.binding(id);
         return rowAt(this.storage, id.position).arrow;
     }
+    proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
+        let binding = temporary(valueName(names, 0), names.firstSuffix);
+        const count = names.count();
+        if (count > 1) {
+            const start = rowCount(this.link.tree.alternatives);
+            for (let i: uint32 = 1; i < count; i += 1) {
+                appendRow(this.link.tree.alternatives, valueName(names, i));
+            }
+            binding.alternatives = new Run<string>(start, count - 1);
+        }
+        return this.link.tree.bindings.add(binding);
+    }
+
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         const row = this.body.binding(id);
         const known = this.names.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const name = this.link.tree.bindings.add(
-            row.name === null ? temporary(row.suggestion, row.firstSuffix) : new Binding(row.name),
-        );
+        const choices = row.names;
+        const name = row.name === null ? this.proposed(choices) : this.link.tree.bindings.add(new Binding(row.name));
         this.names.replace(id.position, name.position + 1);
         return name;
     }

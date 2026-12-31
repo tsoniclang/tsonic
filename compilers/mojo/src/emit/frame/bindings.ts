@@ -1,3 +1,4 @@
+import { valueName } from "../../selection/spelling.js";
 import {
     type Cleanup,
     EndValue,
@@ -64,7 +65,8 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
             continue;
         }
         const rights: borrow<Storage> = row.storage;
-        const field: string | null = suspended && frameField(body, position) ? (row.name ?? row.suggestion) : null;
+        const field: string | null =
+            suspended && frameField(body, position) ? (row.name ?? valueName(row.names, 0)) : null;
         if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
             appendRow(result, new Home(null, null, false, false, null));
             continue;
@@ -426,8 +428,6 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
             names.take(0, flagField(key.scope.position, key.position));
         }
     }
-    let seen = new TakenNames();
-    let repeated = new TakenNames();
     for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
         const field = rowAt(storage, i).field;
         if (field === null) {
@@ -437,14 +437,17 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
             const chosen = names.suggested(0, field, 2, false);
             let home = editRow(storage, i);
             home.field = chosen;
-        } else if (!seen.take(0, field)) {
-            repeated.take(0, field);
         }
     }
     for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
         const field = rowAt(storage, i).field;
         if (field !== null && rowAt(body.bindings, i).name === null) {
-            const chosen = names.suggested(0, field, rowAt(body.bindings, i).firstSuffix, repeated.has(0, field));
+            const choices = rowAt(body.bindings, i).names;
+            let chosen = field;
+            for (let j: uint32 = 1; j < choices.count() && names.has(0, chosen); j += 1) {
+                chosen = valueName(choices, j);
+            }
+            chosen = names.suggested(0, chosen, choices.firstSuffix, false);
             let home = editRow(storage, i);
             home.field = chosen;
         }

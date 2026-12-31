@@ -107,7 +107,6 @@ import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar, onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
-import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -480,7 +479,11 @@ function writeCoalesce(
     // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
     const computed = computedValue(reading, node.left);
     const planned = frame.link.layout.releasing.requiresPlan(type);
-    const given = computed && !kept && payload !== null && (planned || loanForm(reading.program, payload, false).whole);
+    const given =
+        computed &&
+        !kept &&
+        payload !== null &&
+        (target.same(type) || planned || loanForm(reading.program, payload, false).whole);
     const lentLeft = source !== null && !reading.body.binding(source).mode.owned();
     const ownedLeft = (node.left.mode.owned() && !lentLeft) || (given && !reading.program.implicit(type));
     const value = !hasFallback || kept || followed(frame.link.tree, first) ? first : frame.temporary(first, !ownedLeft);
@@ -1007,7 +1010,7 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
             items.append(item);
         } else {
             const expression = reading.body.expression(part.value.expression);
-            const name = frame.link.tree.bindings.add(temporary(expression.suggestion, expression.firstSuffix));
+            const name = frame.proposed(expression.names);
             frame.statement(new Variable(name, form, item));
             const place = reference(frame.link.tree, name);
             items.append(movedOut(frame.link, element, place));

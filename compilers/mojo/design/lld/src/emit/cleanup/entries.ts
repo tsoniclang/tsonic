@@ -185,3 +185,8 @@ export function caughtFailure(
 export function assignPlace(frame: mut<Frame>, place: ExpressionId, value: ExpressionId): void {
     design();
 }
+
+/** [lld] Is the first operation this entry's own install, with no guard, changes, samples or failure handler? When alone is required there may be no subsequent step or cleanup entry either. */
+export function immediateInstall(reading: Reading, entry: Entry, alone: boolean): boolean {
+    design();
+}

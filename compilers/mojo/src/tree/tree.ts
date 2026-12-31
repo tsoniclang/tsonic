@@ -1,3 +1,4 @@
+import { createList, type List } from "@platform/list";
 import { Comments } from "./comments.js";
 import { Arena } from "@base/identity/arena";
 import { PairIndex } from "@base/identity/pair-index";
@@ -49,6 +50,7 @@ export class Tree {
     properties: Comments<StructField>;
     remarks: Comments<Statement>;
     bindings: Rows<Binding>;
+    alternatives: List<string>;
     expressions: Rows<Expression>;
     private forms: Arena<NativeForm>;
     private texts: PairIndex;
@@ -75,6 +77,7 @@ export class Tree {
         this.properties = new Comments<StructField>();
         this.remarks = new Comments<Statement>();
         this.bindings = new Rows<Binding>();
+        this.alternatives = createList<string>();
         this.expressions = new Rows<Expression>();
         this.forms = new Arena<NativeForm>();
         this.texts = new PairIndex();

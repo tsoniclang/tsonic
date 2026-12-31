@@ -1,3 +1,4 @@
+/** [lld] Retain declared type names as the prefix and combine generated type components in upper camel case before checking collisions. */
 /** [lld] Read the declaring home and type stem from shared names. Reserve authored names in that module. Declare each structural alias at its chosen home and reexport secondary spellings. Use the common module for a type with no source home. A read companion and all uses refer to the same selected definition. */
 import { design } from "../../design.js";
 import { type Uint32Vector } from "@base/identity/uint32-vector";

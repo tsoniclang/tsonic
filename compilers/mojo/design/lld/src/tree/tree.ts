@@ -1,3 +1,4 @@
+import type { List } from "@platform/list";
 import { Comments } from "./comments.js";
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
@@ -40,6 +41,7 @@ export class Tree {
     properties: Comments<StructField>;
     remarks: Comments<Statement>;
     bindings: Rows<Binding>;
+    alternatives: List<string>;
     expressions: Rows<Expression>;
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;

@@ -529,3 +529,19 @@ export function assignPlace(frame: mut<Frame>, place: ExpressionId, value: Expre
         frame.statement(new Evaluate(put, true));
     }
 }
+
+export function immediateInstall(reading: Reading, entry: Entry, alone: boolean): boolean {
+    const start = entry.start;
+    if (!is<StepRef>(start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
+        return false;
+    }
+    const step = rowAt(rowAt(reading.cleanup.generals, start.plan.position).steps, start.position);
+    if (is<Guarded>(step) || rowCount(step.before) !== 0 || step.failure !== null) {
+        return false;
+    }
+    if (alone && (step.success !== null || is<EntryKey>(entry.success))) {
+        return false;
+    }
+    const work: borrow<Work> = step.work;
+    return is<Install>(work) && work.entry.position === entry.key.position;
+}

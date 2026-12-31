@@ -69,7 +69,7 @@ export class Code {
     }
 
     declare(this: mut<Code>, binding: Id<Binding>): void {
-        this.text.names.give(binding, this.tree.bindings);
+        this.text.names.give(binding, this.tree);
     }
     name(this: mut<Code>, binding: Id<Binding>): void {
         this.text.name(binding);
@@ -291,7 +291,7 @@ export class Code {
             const parameter = this.tree.parameters.at(this.tree.parameters.item(routine.parameters, i));
             this.text.names.plan(parameter.binding, this.tree.bindings);
         }
-        this.text.names.allocate(this.tree.bindings);
+        this.text.names.allocate(this.tree);
         for (let position: uint32 = 0; position < routine.parameters.count; position += 1) {
             if (position !== 0 || method !== null) {
                 this.text.out.text(", ");
@@ -461,7 +461,7 @@ export class Code {
                 }
             }
         }
-        this.text.names.allocate(this.tree.bindings);
+        this.text.names.allocate(this.tree);
         let empty = true;
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);

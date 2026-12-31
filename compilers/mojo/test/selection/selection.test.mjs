@@ -574,7 +574,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         assert.match(row.origin, /^entry:/);
         assert.equal(row.extended, false);
         const pair = only.find(type => type !== row);
-        assert.equal(pair.name, "Record_cost_item");
+        assert.equal(pair.name, "RecordCostItem");
         assert.equal(pair.module, "tsonic_types");
         assert.equal(pair.origin, null);
         const union = manifest.types.find(type => type.kind === "Union");
@@ -603,7 +603,7 @@ test("a unit step becomes a range only with an isolated counter and stable bound
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /for i in range\(Int32\(0\), count\):/);
+    assert.match(text, /for i in range\(count\):/);
     assert.match(text, /while j < bound:/);
     assert.match(text, /while k < count:/);
     assert.doesNotMatch(text, /var i:|i \+=|[a-z]_[0-9a-f]{8}\b/);
@@ -690,4 +690,38 @@ export function run(value: int32): int32 { const box = new Box(value); return bo
     assert.match(code, /    # Current value\.\n    var value:/);
     assert.match(code, /    # Start here\.\n    def __init__\(/);
     assert.match(code, /    # Read once\.\n    def get\(/);
+});
+
+test("a direct local and a field grow in place when the only replacement is installation", () => {
+    const program = checked(`class Writer {
+        output: string;
+        constructor() { this.output = ""; }
+        put(this: mut<Writer>, piece: string): void { this.output += piece; }
+    }
+    export function run(piece: string): string {
+        let writer = new Writer();
+        let output = "";
+        output += piece;
+        writer.put(output);
+        return writer.output;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /\n    output\.write\(piece\)/);
+    assert.match(code, /\n        self\.output\.write\(piece\)/);
+    assert.doesNotMatch(code, /exchangeplace\(/);
+});
+
+test("an interface read view declares the mutable origin of its receiver's content", () => {
+    const program = checked(`interface Reader { read(): int32; }
+class Cell { value: int32; constructor(value: int32) { this.value = value; } }
+class Source implements Reader {
+    private cell: mut<Cell, cell>;
+    constructor(cell: mut<Cell>) { this.cell = cell; }
+    read(): int32 { return this.cell.value; }
+}
+function fetch(reader: Reader): int32 { return reader.read(); }
+export function run(value: int32): int32 { let cell = new Cell(value); const source = new Source(cell); return fetch(source); }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
+    assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
 });
