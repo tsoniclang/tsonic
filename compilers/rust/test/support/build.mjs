@@ -132,10 +132,14 @@ export function buildAuthored(folder, files) {
 // One diagnostic can name several unread fields. Require all its spans to
 // point at recorded item declarations, including the actual spelling in each span.
 function unusedItems(primary, folder, files) {
-    if (primary.length === 0) return null;
+    if (primary.length === 0) {
+        return null;
+    }
     const sites = [];
     for (const span of primary) {
-        if (span.expansion || span.text?.length !== 1 || span.line_start !== span.line_end) return null;
+        if (span.expansion || span.text?.length !== 1 || span.line_start !== span.line_end) {
+            return null;
+        }
         const word = Array.from(span.text[0].text)
             .slice(span.column_start - 1, span.column_end - 1)
             .join("");
@@ -143,7 +147,9 @@ function unusedItems(primary, folder, files) {
         const matches = file?.authored?.filter(
             row => row.item && row.declaration && row.line === span.line_start && row.word === word,
         );
-        if (matches?.length !== 1) return null;
+        if (matches?.length !== 1) {
+            return null;
+        }
         sites.push({ file: file.path, line: span.line_start, column: span.column_start, word });
     }
     return { code: "dead_code", sites };
@@ -161,7 +167,9 @@ export function sourceWarning(message, folder, files) {
         return null;
     }
     const primary = message.spans.filter(span => span.is_primary);
-    if (code === "dead_code") return unusedItems(primary, folder, files);
+    if (code === "dead_code") {
+        return unusedItems(primary, folder, files);
+    }
     // rustc reports the parameter of an async function inside its own desugaring. A macro is another matter.
     const expanded = primary[0]?.expansion?.macro_decl_name;
     if (primary.length !== 1 || (expanded !== undefined && !expanded.startsWith("desugaring of "))) {
