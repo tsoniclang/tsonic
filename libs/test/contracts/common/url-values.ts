@@ -17,13 +17,19 @@ export function main(): void {
         throw new Error("search parameter order");
     }
     const query = writeForm(entries);
-    if (query !== "k=a+b&k=%2B&blank=") throw new Error("form");
+    if (query !== "k=a+b&k=%2B&blank=") {
+        throw new Error("form");
+    }
     let url = required("https://EXAMPLE.org:9443/a/../b", null);
     setPort(url, "443");
     setHash(url, "#two words");
-    if (origin(url) !== "https://example.org") throw new Error("default port");
+    if (origin(url) !== "https://example.org") {
+        throw new Error("default port");
+    }
     if (serialize(url, query) !== "https://example.org/b?k=a+b&k=%2B&blank=#two%20words") {
         throw new Error("serialized URL");
     }
-    if (encodeText("a b", pathSet) !== "a%20b") throw new Error("path escape");
+    if (encodeText("a b", pathSet) !== "a%20b") {
+        throw new Error("path escape");
+    }
 }

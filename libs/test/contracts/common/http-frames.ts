@@ -9,15 +9,23 @@ export function main(): void {
     nativeSubmit(server, empty);
     const request = nativeOutput(client);
     const response = nativeOutput(server);
-    if (request.len() !== 39 || response.len() !== 9) throw new Error("preface and settings");
+    if (request.len() !== 39 || response.len() !== 9) {
+        throw new Error("preface and settings");
+    }
     nativeFeed(server, request.slice(0, 26));
     nativeFeed(server, request.slice(26));
     nativeFeed(client, response);
     const remote = nativeSettings(server, true);
-    if (remote[2] !== 25) throw new Error("remote setting");
+    if (remote[2] !== 25) {
+        throw new Error("remote setting");
+    }
     const ack = nativeOutput(server);
-    if (ack.len() !== 9 || ack[3] !== 4 || ack[4] !== 1) throw new Error("settings acknowledgement");
+    if (ack.len() !== 9 || ack[3] !== 4 || ack[4] !== 1) {
+        throw new Error("settings acknowledgement");
+    }
     nativeFeed(client, ack);
     const local = nativeSettings(client, false);
-    if (local[2] !== 25) throw new Error("acknowledged setting");
+    if (local[2] !== 25) {
+        throw new Error("acknowledged setting");
+    }
 }
