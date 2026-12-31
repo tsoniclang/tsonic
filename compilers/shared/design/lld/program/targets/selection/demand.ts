@@ -1,4 +1,5 @@
 /** [lld]
+ * Defer receiver-bound job entry until supplier demand is known. Always demand the submission itself.
  * Owns: Close selected uses and keep their reasons, homes and first sites
  *   and select the frame for retained starts and either form of background handoff
  *   and request report only for a reached core Background statement

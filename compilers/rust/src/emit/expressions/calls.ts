@@ -154,7 +154,14 @@ export function handoff(
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
         }
-        const job = i < offset ? null : jobAt(frame, page, call, i - offset, values.at(i));
+        const worker = call.target.scopedWorker;
+        let operand = values.at(i);
+        if (worker !== null && i >= offset) {
+            const inputs = page.program.instance(worker).signature.inputs;
+            const parameter = page.program.input(page.program.at(inputs, i - offset));
+            operand = deliverUnion(frame, page, use, operand, parameter.type);
+        }
+        const job = i < offset ? null : jobAt(frame, page, call, i - offset, operand);
         if (job !== null) {
             values.replace(i, job);
         } else if (wanted !== null) {

@@ -164,9 +164,14 @@ export class DemandIndex {
         this.jobs.insert(body, operation.position, target.position);
     }
 
-    target(body: uint32, operation: OperationId, call: Call): Target {
+    job(body: uint32, operation: OperationId): InstanceId | null {
         const choice = this.jobs.lookup(body, operation.position);
-        return choice === null ? call.target : new Id<InstanceKey>(choice);
+        return choice === null ? null : new Id<InstanceKey>(choice);
+    }
+
+    target(body: uint32, operation: OperationId, call: Call): Target {
+        // Bounded jobs have an entry on the worker. The submitting operation stays external.
+        return is<Id<InstanceKey>>(call.target) ? (this.job(body, operation) ?? call.target) : call.target;
     }
 
     call(body: uint32, operation: OperationId, row: Call): Call {

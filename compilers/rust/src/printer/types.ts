@@ -16,10 +16,11 @@ import {
     lifetimeArguments,
     lifetimeName,
     origin,
+    routinePath,
     typeSpelling,
 } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
-import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
@@ -685,6 +686,26 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
             out.text('.expect("fresh task cannot fail before admission")');
         }
     }
+}
+
+export function jobStart(out: mut<Writer>, consuming: boolean, exclusive: boolean): void {
+    const action = consuming ? "consuming(" : exclusive ? "exclusive(" : "new(";
+    out.text(concat("tsonic_runtime::scope::Job::", action));
+}
+
+export function jobCall(out: mut<Writer>, row: JobValue): void {
+    const worker = row.worker;
+    out.text(", |job| ");
+    if (worker !== null) {
+        openCall(out, row.fails);
+        routinePath(out, worker);
+        out.text("(job)");
+        closeCall(out, row.fails, null);
+    } else {
+        const call = row.form.pointer ? "job()" : "job.call()";
+        out.text(row.form.plain ? concat("{ ", concat(call, "; Ok(()) }")) : call);
+    }
+    out.text(row.form.pointer ? ", |_| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
 }
 
 export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {

@@ -1,4 +1,4 @@
-import { roleTaskBackground } from "../../../source/facts.js";
+import { boundReceiver, roleTaskBackground } from "../../../source/facts.js";
 import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Id } from "../../../base/identity/id.js";
@@ -567,7 +567,8 @@ export class Invocations {
                     this.graph.connect(this.nodes.release(input.type), node);
                 }
                 const rule = external.rules.input(position);
-                if (callerDemand && rule.executor !== null) {
+                const region = rule.bound;
+                if (callerDemand && (rule.executor !== null || (region !== null && region.same(boundReceiver)))) {
                     continue;
                 }
                 const immediate = rule.calls.stated && !rule.calls.later && !rule.retained;

@@ -37,6 +37,15 @@ export function jobAt(
         return null;
     }
     const use = rowAt(call.inputs, input);
+    const worker = call.target.scopedWorker;
+    if (worker !== null) {
+        const facts = page.layout.selection.facts;
+        const inputs = page.program.instance(worker).signature.inputs;
+        const parameter = page.program.input(page.program.at(inputs, input));
+        const delivered = page.layout.arrow(page.program, parameter.type);
+        const fails = facts.failures.body(facts.bodies.instance(worker));
+        return frame.expression(new JobValue(value, delivered, page.layout.routines.at(worker), fails));
+    }
     const item = frame.tree.expressionAt(value);
     const type = page.body.expression(use.expression).type;
     const form = page.layout.arrow(page.program, type);
@@ -52,7 +61,7 @@ export function jobAt(
                 : form.exclusive;
         return frame.expression(new Captured(jobEntry(item.entry, changes), item.name, item.object, item.local));
     }
-    return frame.expression(new JobValue(value, form));
+    return frame.expression(new JobValue(value, form, null, false));
 }
 
 function jobEntry(entry: FunctionValue, changes: boolean): FunctionValue {

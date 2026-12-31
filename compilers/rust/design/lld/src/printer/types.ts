@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 
@@ -41,6 +41,19 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
 }
 
 export function functionItem(out: mut<Writer>, row: FunctionValue): void {
+    design();
+}
+
+/** [lld] Choose one of the consuming, exclusive and shared job constructors. */
+export function jobStart(out: mut<Writer>, consuming: boolean, exclusive: boolean): void {
+    design();
+}
+
+/** [lld] Finish the job constructor after printing its supplied value. A selected worker
+ * consumes the job and owns its cleanup. The caller ends it only on refusal.
+ * A direct call borrows the job and cleanup follows on either outcome.
+ */
+export function jobCall(out: mut<Writer>, row: JobValue): void {
     design();
 }
 
