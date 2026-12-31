@@ -128,11 +128,12 @@ export class SlotState {
     }
 
     /** [lld]
-     * Require one demand with no competing right, backing, conditional
-     * presence, partial use, capture, escape or suspension. This only
-     * admits the interval proof. It does not establish the consumer.
+     * Require one demand with no backing duty, conditional presence,
+     * partial use, capture, escape or suspension. For a separate store
+     * require no rights as well. For an operand require directRights.
+     * These conditions only admit the interval and consumer proof.
      */
-    direct(): boolean {
+    singleDemand(): boolean {
         design();
     }
 }

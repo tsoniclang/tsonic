@@ -35,6 +35,7 @@ import { Call } from "../../../core/operations/call.js";
 import { Choose, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
+import type { Block } from "../../../core/storage/block.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
 import {
@@ -65,7 +66,7 @@ import {
     type owned,
     type uint32,
 } from "../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { kindBoolean, kindChar, kindUnion } from "../../../types/domains/domains.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
@@ -697,10 +698,7 @@ export class Transfers {
             for (let i: uint32 = 0; i < candidates.count(); i += 1) {
                 const id = new Id<OperationRow>(candidates.at(i));
                 const op = code.body.row(id).operation;
-                if (!is<Copy>(op)) {
-                    continue;
-                }
-                if (through.at(id.position) !== 0) {
+                if (!is<Copy>(op) || through.at(id.position) !== 0) {
                     continue;
                 }
                 const handoff = sites.direct.at(op.result.position);
@@ -990,15 +988,38 @@ export function stableRead(
         if (joined && first.position >= last.position) {
             return false;
         }
-        const limit = joined ? last.position + 1 : outline.size(first.block);
-        for (let i = first.position + 1; i < limit; i += 1) {
-            const by = outline.operation(code.body, new Spot(first.block, i));
+        // Preservation must hold independently in every reached arm.
+        // Only choices encountered after acquisition add alternatives.
+        let pending: List<Block> | null = null;
+        let arm: Block | null = null;
+        let i = first.position + 1;
+        let limit = joined ? last.position + 1 : outline.size(first.block);
+        while (true) {
+            if (i === limit) {
+                if (pending === null || rowCount(pending) === 0) {
+                    break;
+                }
+                arm = popRow(pending);
+                limit = arm.count;
+                i = 0;
+                continue;
+            }
+            const by =
+                arm === null ? outline.operation(code.body, new Spot(first.block, i)) : code.body.operation(arm, i);
+            i += 1;
             if (!code.reached(by)) {
                 continue;
             }
             const op = code.body.row(by).operation;
-            if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {
+            if (suspends(op) || is<Loop | Scope | Protect>(op)) {
                 return false;
+            }
+            if (is<Choose>(op)) {
+                if (pending === null) {
+                    pending = createList<Block>();
+                }
+                appendRow(pending, op.no);
+                appendRow(pending, op.yes);
             }
             if (is<Id<Use>>(backing)) {
                 const needed = points.supporting(backing);
