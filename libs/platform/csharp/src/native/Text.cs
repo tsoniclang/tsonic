@@ -15,6 +15,13 @@ public static class Text
         offset < text.Length && Rune.DecodeFromUtf16(text[(int)offset..], out Rune scalar, out _) == OperationStatus.Done
             ? (uint)scalar.Value : null;
 
+    public static uint? findUnit(ReadOnlySpan<char> text, ReadOnlySpan<char> part, uint from)
+    {
+        if (part.Length != 1 || char.IsSurrogate(part[0]) || from >= text.Length) return null;
+        int hit = text[(int)from..].IndexOf(part[0]);
+        return hit < 0 ? null : from + (uint)hit;
+    }
+
     public static string sliceUnits(ReadOnlySpan<char> text, uint first, uint last)
     {
         if (first > last || last > text.Length ||

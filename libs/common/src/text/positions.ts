@@ -7,7 +7,7 @@ function width(code: uint32, utf16: boolean): uint32 {
     return utf16 ? width16(code) : utf8Width(code);
 }
 
-function unitWidth(code: uint32): uint32 {
+export function unitWidth(code: uint32): uint32 {
     return width(code, usesUtf16());
 }
 

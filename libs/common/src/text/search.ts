@@ -1,6 +1,8 @@
 import { Copy } from "lang:capabilities";
 import { Position, start as first, end, slice } from "./positions";
 import { join } from "./join";
+import { findUnit } from "./scan";
+import { unitLength } from "./units";
 
 export function startsWith(this: string, part: string): boolean {
     return first(this).after(part) !== null;
@@ -98,6 +100,10 @@ export function find(this: string, part: string, from: Position): Position | nul
     from.compare(first(this));
     if (part === "") {
         return from;
+    }
+    if (unitLength(part) === 1) {
+        const offset = findUnit(this, part, from.unit());
+        return offset === null ? null : Position.fromUnit(this, offset);
     }
     const needle = new Needle(part);
     const found = needle.search(from, false);

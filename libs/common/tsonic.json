@@ -140,6 +140,7 @@
         "text/letters",
         "text/positions",
         "text/scalars",
+        "text/scan",
         "text/search",
         "text/singlebyte",
         "text/tables",

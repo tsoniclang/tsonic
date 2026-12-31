@@ -760,6 +760,48 @@ export function main(): void {
     });
 });
 
+test("forward find keeps validated positions across one-unit and wider needles", () => {
+    const cwd = temporaryDirectory("forward find ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { find, end, offset16 } from "common:text";
+function wrongOwner(text: string, part: string): void {
+    const other = "other";
+    try { text.find(part, other.end()); }
+    catch (error) {
+        if (error.message === "The position belongs to another text") return;
+        throw move(error);
+    }
+    throw new Error("missing position check");
+}
+export function main(): void {
+    const text = "é🌙海é!";
+    const moon = text.find("🌙");
+    if (moon === null || text.offset16(moon) !== 1) throw new Error("wide");
+    const match = text.find("é", moon);
+    if (match === null || text.offset16(match) !== 4) throw new Error("offset");
+    const same = text.find("é", match);
+    if (same === null || text.offset16(same) !== 4) throw new Error("inclusive");
+    const pair = text.find("海é", moon);
+    if (pair === null || text.offset16(pair) !== 3) throw new Error("pair");
+    const empty = text.find("", text.end());
+    if (empty === null || text.offset16(empty) !== 6) throw new Error("empty");
+    if (text.find("x") !== null || text.find("!", text.end()) !== null) throw new Error("absent");
+    wrongOwner(text, "é");
+    wrongOwner(text, "");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    assert.match(moduleSource(cwd), /\bfindUnit\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
+});
+
 test("common text counts kept and temporary slices and signed and unsigned decimal widths", () => {
     const cwd = temporaryDirectory("placed counts ");
     application(cwd);
