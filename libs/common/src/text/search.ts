@@ -50,7 +50,7 @@ export function findLast(this: string, part: string): Position | null {
 }
 
 export function contains(this: string, part: string): boolean {
-    return find(this, part, first(this)) !== null;
+    return find(this, part) !== null;
 }
 
 export function splitText(text: string, separator: string): string[] {
