@@ -67,6 +67,11 @@ export class HeaderTasks {
         design();
     }
 
+    /** [lld] Form the scalar and type each unnamed operand before ordinary selection. */
+    prepareRefinement(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+
     editFormation(this: mut<HeaderTasks>): mut<SignatureFormation> {
         design();
     }

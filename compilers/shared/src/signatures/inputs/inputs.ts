@@ -1,5 +1,5 @@
 import type { Request } from "../../types/rows/environments.js";
-import { FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { IntersectionType, FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Call } from "../../syntax/nodes/expression.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -23,6 +23,25 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Dimension } from "../../platform/vocabulary.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+
+export function refinement(bindings: Bindings, owner: DeclarationId): NodeId | null {
+    const syntax = bindings.syntax();
+    const definition = bindings.definition(owner);
+    const alias = syntax.production(definition);
+    if (!is<TypeAlias>(alias)) {
+        return null;
+    }
+    const root = alias.target.of(definition);
+    if (!is<IntersectionType>(syntax.production(root)) || syntax.childCount(root) !== 2) {
+        return null;
+    }
+    const site = syntax.child(root, 1);
+    if (!is<TypeApplication>(syntax.production(site))) {
+        return null;
+    }
+    const role = bindings.coreType(syntax.child(site, 0));
+    return role !== null && role.isWhere() ? site : null;
+}
 
 export type HeaderId = Id<HeaderTask>;
 
@@ -638,6 +657,13 @@ export class HeaderInputs {
         if (domain !== null) {
             this.add(subject, new NeedHeader(bindings.nameNode(id), domain));
         }
-        return this.collect(bindings, subject, bindings.definition(id).position, bindings.extent(id), reports);
+        if (!this.collect(bindings, subject, bindings.definition(id).position, bindings.extent(id), reports)) {
+            return false;
+        }
+        const node = refinement(bindings, id);
+        if (node !== null) {
+            this.add(subject, new NeedExpression(node, id));
+        }
+        return true;
     }
 }

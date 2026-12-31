@@ -333,7 +333,7 @@ class CalculationTerms {
 
 // Queue the use even when another site has already named this term.
 // The evaluation driver decides whether a closed answer can be shared.
-export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+export function demand(context: mut<Context>, node: NodeId, term: TypeId, requireTrue: boolean): void {
     const application = context.application;
     const site = context.bindings.syntax().span(node);
     const declaration = context.declaration;
@@ -349,7 +349,7 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId): void 
         }
     }
     const environment = application ?? types.environment(declaration, argumentsList, null);
-    types.calculations.request(new CalculationRequest(term, environment, node, site, false));
+    types.calculations.request(new CalculationRequest(term, environment, node, site, requireTrue));
 }
 
 // Both argument and expression reads use the projected identity.
@@ -366,7 +366,7 @@ export function associated(context: mut<Context>, node: NodeId, term: TypeId, re
     }
     const known = context.headers.types().calculations.answer(projected) ?? projected;
     if (!is<StaticValue>(context.headers.types().at(known).shape)) {
-        demand(context, node, projected);
+        demand(context, node, projected, false);
     }
     return known;
 }
@@ -403,7 +403,7 @@ export function remember(
     const type = rows.locals.at(local).type;
     const term = termOf(context, rows, type, node, id);
     if (term !== null && is<Required>(rows.expressions.at(id).meaning) && context.bindings.inputLocal(node)) {
-        demand(context, rows.expressions.at(id).node, term);
+        demand(context, rows.expressions.at(id).node, term, false);
     }
     if (term === null && !rows.known.settled(id)) {
         return;

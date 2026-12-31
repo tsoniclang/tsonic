@@ -46,7 +46,7 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
 
 // [lld] Register a demand at its use, including a direct read of an
 // [lld] associated constant. The evaluation driver owns sharing the answer.
-export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+export function demand(context: mut<Context>, node: NodeId, term: TypeId, requireTrue: boolean): void {
     design();
 }
 

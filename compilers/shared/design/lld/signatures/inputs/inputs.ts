@@ -22,6 +22,12 @@ import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Dimension } from "../../platform/vocabulary.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
+/** [lld] Recognize a scalar alias by its resolved check marker. The marker
+ * is a signature dependency after the base and the fixed input dependencies. */
+export function refinement(bindings: Bindings, owner: DeclarationId): NodeId | null {
+    design();
+}
+
 export type HeaderId = Id<HeaderTask>;
 
 export class HeaderPart implements ImplicitlyCopyable {

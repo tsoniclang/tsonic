@@ -15,7 +15,7 @@ import {
 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Siblings } from "../../syntax/nodes/children.js";
-import { ComputedFunction, Constructor, Parameter, Routine } from "../../syntax/nodes/declaration.js";
+import { ComputedFunction, Constructor, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import {
     ordinaryParameter,
     restParameter,
@@ -333,7 +333,16 @@ export class Resolver {
         }
         const key = nameId(this.names.syntax, site);
         const binder = this.names.rows.inputs.variable(this.names.syntax, owner, key);
-        return binder === null ? value : new BinderValue(binder.declaration.site);
+        if (binder !== null) {
+            return new BinderValue(binder.declaration.site);
+        }
+        if (value === null && call) {
+            const alias = this.names.typeMeaning(owner, site);
+            if (is<DeclaredType>(alias) && is<TypeAlias>(this.names.syntax.production(alias.site))) {
+                return new BinderValue(alias.site);
+            }
+        }
+        return value;
     }
 
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
@@ -571,6 +580,10 @@ export class Resolver {
                 const binding = this.names.syntax.definition(target.first.position);
                 const formals = typeParameters(this.names.syntax, binding);
                 this.argumentsOf(owner, site, formals, 0);
+                return;
+            }
+            if (is<BinderValue>(target) && is<TypeAlias>(this.names.syntax.production(target.site))) {
+                this.argumentsOf(owner, site, typeParameters(this.names.syntax, target.site), 0);
                 return;
             }
             if (is<CoreDeclaration>(target) && target.isPatternOperation()) {

@@ -24,6 +24,7 @@ import {
     NeedCalculation,
     NeedConstant,
     NeedExpression,
+    refinement,
     NeedHeader,
     PrerequisiteAnswer,
 } from "../../signatures/inputs/inputs.js";
@@ -684,6 +685,16 @@ export class Order {
             const term = tasks.view().learned(need.site);
             if (term !== null) {
                 answer = new ConstantAnswer(need.owner, term);
+            } else if (refinement(bindings, need.owner) !== null && bindings.staticInput(need.site) === null) {
+                if (!tasks.prepareRefinement(bindings, need.owner, reports)) {
+                    return false;
+                }
+                let headers = tasks.view();
+                const selected = declareCheck(bindings, headers, need.site, reports);
+                if (is<Unresolved>(selected)) {
+                    return this.wait(tasks, selected);
+                }
+                return selected;
             } else if (this.answered.lookup(need.site.position, 0) !== null) {
                 if (reports.findingCount() === 0) {
                     reports.report(Finding.plain(issueKIND03, bindings.syntax().span(need.site), null));

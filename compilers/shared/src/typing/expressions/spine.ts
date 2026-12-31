@@ -359,6 +359,14 @@ class Spine {
         const known = this.calls.typed(node);
         if (known !== null) {
             this.calls.stack.results.append(known);
+        } else if (context.asked && context.bindings.checkInput(node) && context.bindings.hole(node)) {
+            const base = context.headers.typeAt(node);
+            if (base === null) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+                return;
+            }
+            this.calls.stack.results.append(rows.expression(node, base, new StaticRead(base, node)));
         } else if (context.asked && context.bindings.checkInput(node) && context.bindings.pointed(node)) {
             const family = context.bindings.value(node);
             const subject = context.headers.typeAt(node);
@@ -785,7 +793,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         if (!is<Required | StaticRead>(meaning)) {
             rows.expression(node, type, new Required(first, id, false));
         }
-        demand(context, node, term);
+        demand(context, node, term, false);
     }
 }
 

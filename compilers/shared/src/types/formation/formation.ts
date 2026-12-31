@@ -438,7 +438,7 @@ export class Types {
 
     baseOf(this: mut<Types>, subject: TypeId): TypeId {
         const shape = this.at(subject).shape;
-        if (is<BaseProjection>(shape) || !this.open(subject)) {
+        if (is<Refinement | BaseProjection>(shape) || !this.open(subject)) {
             return this.representation(subject);
         }
         const known = this.projections.insert(subject.position, 0, this.count());

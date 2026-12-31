@@ -104,6 +104,7 @@ export const attrDeprecated = new CoreMarker("deprecated", 3);
 export const attrNative = new CoreMarker("native", 4);
 export const attrPacked = new CoreMarker("packed", 5);
 
+const baseOperation = new Operation("base");
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
 const wrappingAdd = new WrappingOperator("wrappingAdd", opAdd);
@@ -118,6 +119,8 @@ const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const cloneOperation = new Operation("clone");
 const replaceOperation = new Operation("replace");
+const textRead = new Operation("string");
+const booleanRead = new Operation("boolean");
 const character = new Operation("char");
 
 class Qualifier implements ImplicitlyCopyable {
@@ -304,6 +307,15 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean {
         return this.qualifier(quotedAccess);
     }
+    isTextRead(): boolean {
+        return this.operation(textRead);
+    }
+    isBooleanRead(): boolean {
+        return this.operation(booleanRead);
+    }
+    isBase(): boolean {
+        return this.operation(baseOperation);
+    }
     isWhere(): boolean {
         return this.qualifier(whereMarker);
     }
@@ -356,7 +368,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
     if (is<Decoration | CoreMarker | Primitive | WrappingOperator>(meaning)) {
         return null;
     }
-    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {
+    if (is<Operation>(meaning) && !binding.isCharacter() && !binding.isBase() && !meaning.same(comptimeOperation)) {
         return null;
     }
     return binding;
@@ -429,6 +441,7 @@ export class CoreCatalog {
         this.declare(cloneOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
+        this.declare(baseOperation, "lang:comptime");
         this.declare(whereMarker, "lang:comptime");
         this.declare(conditionKind, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");
@@ -454,6 +467,8 @@ export class CoreCatalog {
         this.declare(librarySequence, "lang:sequences");
         this.declare(libraryAsyncSequence, "lang:sequences");
         this.declare(libraryError, "lang:basics");
+        this.declare(textRead, "lang:basics");
+        this.declare(booleanRead, "lang:basics");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

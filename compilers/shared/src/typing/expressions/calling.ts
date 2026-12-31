@@ -978,8 +978,8 @@ export class Calls {
                 this.stack.push(new Request(node, null, false));
             } else if (is<CharacterCall>(target)) {
                 this.stack.push(new Request(node, target.codeInput(context, node), false));
-            } else if (is<ScalarCall>(target) && writtenNumber(context.bindings.syntax(), node) !== null) {
-                const request = new Request(node, target.target, false);
+            } else if (is<ScalarCall>(target) && target.target !== null && writtenNumber(context.bindings.syntax(), node) !== null) {
+                const request = new Request(node, context.headers.types().representation(target.target), false);
                 this.stack.results.append(request.number(context, rows, reports, true));
             } else {
                 this.stack.push(new Request(node, null, false));

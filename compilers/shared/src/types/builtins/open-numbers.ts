@@ -14,7 +14,7 @@ import { hashPair } from "../../platform/words.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
-import { floating, Kind, kindBoolean, kindString } from "../domains/domains.js";
+import { floating, Kind, kindBoolean, kindString, kindChar } from "../domains/domains.js";
 import { arithmeticFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
 import { encodeLiteral, widthOf } from "../domains/numbers.js";
@@ -27,13 +27,13 @@ function bitOf(domain: NumericDomain): uint32 {
     return one << domain.position;
 }
 
-export const scalarCount: uint32 = numericTypes + 2;
+export const scalarCount: uint32 = numericTypes + 3;
 
 export function scalarKind(position: uint32): Kind {
     if (position < numericTypes) {
         return new Kind(domainAt(position));
     }
-    return position === numericTypes ? kindBoolean : kindString;
+    return position === numericTypes ? kindBoolean : position === numericTypes + 1 ? kindString : kindChar;
 }
 
 // The catalog order is also the diagnostic order. A set describes a
@@ -57,6 +57,9 @@ export class ScalarSet implements ImplicitlyCopyable {
         const one: uint32 = 1;
         if (kind.same(kindBoolean)) {
             return new ScalarSet(one << numericTypes);
+        }
+        if (kind.same(kindChar)) {
+            return new ScalarSet(one << (numericTypes + 2));
         }
         if (kind.same(kindString)) {
             return new ScalarSet(one << (numericTypes + 1));

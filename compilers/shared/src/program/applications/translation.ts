@@ -1,3 +1,4 @@
+import { refinement } from "../../signatures/inputs/inputs.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
@@ -12,7 +13,7 @@ import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import { type TypeId, type TypeRow, StaticCalculation } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, SelectedCall, StaticCalculation } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -370,6 +371,31 @@ export function declareCheck(
         }
     }
     traces.keep(context.headers, reports);
+    const marker = refinement(bindings, owner);
+    if (marker !== null && marker.same(node)) {
+        const row = context.headers.types().at(term).shape;
+        if (!is<StaticCalculation>(row) || !is<SelectedCall>(row.operation)) {
+            throw new Error("Missing predicate selection");
+        }
+        let base: TypeId | null = null;
+        for (let i: uint32 = 0; i < row.operands.count; i += 1) {
+            const input = syntax.child(node, i + 2);
+            const argument = context.headers.types().argument(row.operands, i);
+            if (bindings.hole(input)) {
+                base = argument;
+            } else if (context.headers.types().staticDomain(argument) === null) {
+                reports.report(Finding.plain(issueKIND01, syntax.span(input), null));
+                return false;
+            }
+        }
+        if (base === null) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+            return false;
+        }
+        const type = context.headers.editTypes().refined(base, row.operation, row.operands);
+        context.headers.learn(node, type);
+        return true;
+    }
     let inputs = new IdList<TypeRow>();
     for (let i: uint32 = 0; ; i += 1) {
         const parameter = context.headers.types().parameterAt(owner, i);

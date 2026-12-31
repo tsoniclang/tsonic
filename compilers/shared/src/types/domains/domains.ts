@@ -65,7 +65,8 @@ export class Kind implements ImplicitlyCopyable {
         return this.id.position >= numericTypes && this.id.position < standardTypes;
     }
     open(): boolean {
-        return this.id.position >= kindVariable.id.position && this.id.position <= kindApplication.id.position;
+        return this.same(kindBaseProjection) ||
+            (this.id.position >= kindVariable.id.position && this.id.position <= kindApplication.id.position);
     }
     same(other: Kind): boolean {
         return this.id.same(other.id);

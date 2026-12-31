@@ -32,13 +32,13 @@ import { type ExpressionId } from "../rows/expressions.js";
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
-    readonly target: TypeId;
+    readonly target: TypeId | null;
 
-    constructor(site: NodeId, callee: NodeId, target: TypeId) {
+    constructor(site: NodeId, callee: NodeId, target: TypeId | null) {
         design();
     }
 
-    select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         design();
     }
 }

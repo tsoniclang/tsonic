@@ -1,4 +1,5 @@
-import { numericChoices } from "../../types/formation/scalar-choices.js";
+import { checkedTerm, demand } from "../inputs/static.js";
+import { scalarChoices, numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { builtCharacter } from "../../types/builtins/operations.js";
 import { oneCharacter, Scalar, scalarValue } from "../../types/domains/value.js";
@@ -9,15 +10,15 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { domainAt, numericTypes } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type mut, type uint32, is } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindChar, kindUInt32, numeric } from "../../types/domains/domains.js";
+import { kindBoolean, kindChar, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { conversionFails } from "../../types/builtins/faults.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { OpenNumber, OpenOperation, type ScalarSet } from "../../types/builtins/open-numbers.js";
 import { convertingTo, type NumericConversion } from "../../types/domains/operators.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, Refinement, StaticCalculation } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Conversion, type ExpressionId, OpenCalculation, type TypedExpression } from "../rows/expressions.js";
+import { ScalarView, Conversion, type ExpressionId, OpenCalculation, type TypedExpression } from "../rows/expressions.js";
 import { term } from "../places/findings.js";
 import { writtenNumber } from "./literals.js";
 
@@ -58,25 +59,62 @@ function mayFail(
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
-    readonly target: TypeId;
+    readonly target: TypeId | null;
 
-    constructor(site: NodeId, callee: NodeId, target: TypeId) {
+    constructor(site: NodeId, callee: NodeId, target: TypeId | null) {
         this.site = site;
         this.callee = callee;
         this.target = target;
     }
 
-    select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const types = context.headers.types();
         const value = rows.expressions.at(operand);
+        const origin = types.at(value.type).shape;
+        const target = this.target;
+        if (target === null) {
+            const projected = context.headers.editTypes().baseOf(value.type);
+            if (scalarChoices(context.headers.types(), context.declared(projected)) === null) {
+                const syntax = context.bindings.syntax();
+                reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee), "Scalar", term(context, value.type)));
+                return null;
+            }
+            return rows.expression(this.site, projected, new ScalarView(operand, null));
+        }
+        if (is<Refinement>(origin) && origin.base.same(target)) {
+            return rows.expression(this.site, target, new ScalarView(operand, null));
+        }
+        const result = types.at(target).shape;
+        if (is<Refinement>(result)) {
+            if (!value.type.same(result.base)) {
+                const syntax = context.bindings.syntax();
+                reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee),
+                    term(context, result.base), term(context, value.type)));
+                return null;
+            }
+            const known = rows.known.settled(operand) ? checkedTerm(context, rows, operand) : null;
+            let required: TypeId | null = null;
+            if (known !== null) {
+                let inputs = new IdList<TypeRow>();
+                for (let i: uint32 = 0; i < result.inputs.count; i += 1) {
+                    const input = context.headers.types().argument(result.inputs, i);
+                    inputs.append(input.same(result.base) ? known : input);
+                }
+                const values = context.headers.editTypes().list(inputs);
+                const domain = context.headers.types().existingPrimitive(kindBoolean);
+                required = context.headers.editTypes().computation(new StaticCalculation(result.call, values, domain));
+                demand(context, this.site, required, true);
+            }
+            return rows.expression(this.site, target, new ScalarView(operand, required));
+        }
         const from = numeric(types.kind(value.type));
-        const to = numeric(types.kind(this.target));
+        const to = numeric(types.kind(target));
         if (from !== null && to !== null) {
             const selected = conversion(rows, convertingTo(from, to), operand);
-            return rows.expression(this.site, this.target, selected);
+            return rows.expression(this.site, target, selected);
         }
         const sources = numericChoices(types, context.declared(value.type), false);
-        const targets = numericChoices(types, context.declared(this.target), false);
+        const targets = numericChoices(types, context.declared(target), false);
         if (sources === null || targets === null) {
             const syntax = context.bindings.syntax();
             reports.report(
@@ -95,12 +133,12 @@ export class ScalarCall implements ImplicitlyCopyable {
         const fails = mayFail(
             sources,
             targets,
-            value.type.same(this.target),
+            value.type.same(target),
             literal,
             rows.known.bits(rows.expressions, operand),
         );
-        const open = new OpenOperation(this.target, value.type);
-        return rows.expression(this.site, this.target, new OpenCalculation(open, operand, null, fails));
+        const open = new OpenOperation(target, value.type);
+        return rows.expression(this.site, target, new OpenCalculation(open, operand, null, fails));
     }
 }
 
@@ -127,6 +165,10 @@ export class CharacterCall implements ImplicitlyCopyable {
         const types = context.headers.types();
         const result = types.existingPrimitive(kindChar);
         const value: TypedExpression = rows.expressions.at(operand);
+        const origin = types.at(value.type).shape;
+        if (is<Refinement>(origin) && origin.base.same(result)) {
+            return rows.expression(this.site, result, new ScalarView(operand, null));
+        }
         const node = value.node;
         const written = syntax.production(node);
         if (is<TextLiteral>(written)) {

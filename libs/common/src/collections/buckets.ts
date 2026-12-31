@@ -1,3 +1,4 @@
+import { base } from "lang:comptime";
 import { Key, hash, keyed, Integers } from "./hash";
 import { seed } from "./seed";
 import { Rows, Placement } from "./rows";
@@ -31,7 +32,7 @@ export class KeyIndex<K extends Key> {
     }
 
     hashOf(key: K): uint32 {
-        return mixed(key, this.salt);
+        return mixed(base(key), this.salt);
     }
 
     find<V>(key: K, h: uint32, rows: Rows<K, V>): uint32 | null {

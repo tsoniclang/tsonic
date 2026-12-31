@@ -169,6 +169,15 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         design();
     }
 
+    isTextRead(): boolean {
+        design();
+    }
+    isBooleanRead(): boolean {
+        design();
+    }
+    isBase(): boolean {
+        design();
+    }
     isWhere(): boolean {
         design();
     }

@@ -29,6 +29,7 @@ import {
     Capability,
     Claim,
     Equal,
+    BaseSet,
     Fields,
     Together,
     Either,
@@ -689,6 +690,16 @@ class Proof {
                     new Goal(goal.type, this.headers.types().argument(terms, end - 1), goal.branch),
                 );
             }
+        } else if (is<BaseSet>(shape)) {
+            const underlying = this.headers.types().representation(goal.type);
+            for (let i: uint32 = 0; i < shape.members.count; i += 1) {
+                if (this.headers.types().argument(shape.members, i).same(underlying)) {
+                    this.submit(yes);
+                    return;
+                }
+            }
+            const answer = this.unknown(goal);
+            this.submit(answer);
         } else if (is<Equal>(shape)) {
             const answer = this.compare(goal.type, shape.expected);
             this.submit(answer);

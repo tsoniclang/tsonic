@@ -24,6 +24,7 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { scalarCount, scalarKind } from "../../types/builtins/open-numbers.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
+    BaseProjection,
     noArguments,
     ParameterList,
     type TypeId,
@@ -56,7 +57,8 @@ export class Substitutions {
         if (set === null) {
             return;
         }
-        const variable = types.variable(type);
+        const shape = types.at(type).shape;
+        const variable = types.variable(is<BaseProjection>(shape) ? shape.subject : type);
         let i = this.parameters.count();
         for (let j: uint32 = 0; j < i; j += 1) {
             if (this.parameters.at(j).same(type)) {
@@ -69,7 +71,8 @@ export class Substitutions {
         this.domains.append(set.bits);
         while (i > 0) {
             const previous = this.parameters.at(i - 1);
-            const other = types.variable(previous);
+            const prior = types.at(previous).shape;
+            const other = types.variable(is<BaseProjection>(prior) ? prior.subject : previous);
             if (
                 other.declaration.position < variable.declaration.position ||
                 (other.declaration.same(variable.declaration) && other.position < variable.position)

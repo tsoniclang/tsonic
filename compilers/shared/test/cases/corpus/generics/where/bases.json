@@ -1,0 +1,124 @@
+{
+  "rules": [
+    {
+      "rule": "Base membership projects a scalar for reading without granting arithmetic or construction on the key.",
+      "cases": [
+        {
+          "name": "named",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "scalar",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        },
+        {
+          "name": "alias",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                42
+              ],
+              "gives": 42
+            }
+          ]
+        },
+        {
+          "name": "exclude",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "uint32>(5)",
+              "start": 345,
+              "end": 355
+            }
+          ]
+        },
+        {
+          "name": "fabricate",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "0",
+              "start": 346,
+              "end": 347
+            }
+          ]
+        },
+        {
+          "name": "return-base",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "base(k)",
+              "start": 350,
+              "end": 357
+            }
+          ]
+        },
+        {
+          "name": "raw-arithmetic",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "k + k",
+              "start": 350,
+              "end": 355
+            }
+          ]
+        },
+        {
+          "name": "plain-bound",
+          "library": true,
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "scalar(Month(5))",
+              "start": 269,
+              "end": 285
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

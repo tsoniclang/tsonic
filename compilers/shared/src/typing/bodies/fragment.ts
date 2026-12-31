@@ -297,7 +297,7 @@ function checkedCall(
         const operand = context.headers.types().argument(shape.operands, i);
         const value = context.headers.types().calculations.answer(operand) ?? operand;
         const type = context.headers.types().staticDomain(value);
-        const site = syntax.child(node, i + 2);
+        const site = type === null ? syntax.child(node, i + 2) : node;
         if (type === null) {
             const family = context.bindings.pointed(site) ? context.bindings.value(site) : null;
             if (!is<Family>(family) || !context.bindings.isAst(family)) {
