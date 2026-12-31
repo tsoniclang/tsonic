@@ -19,7 +19,7 @@ import { numberedName } from "@base/text/digits";
 
 export class OutputModule {
     readonly id: ModuleId;
-    readonly declarations: List<Struct | NativeAlias>;
+    declarations: List<Struct | NativeAlias>;
     path: string;
     name: string;
     functions: IdList<InstanceKey>;

@@ -11,7 +11,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { marks, compatible } from "./attributes.js";
 import { projectCleanup, enterRegion } from "./cleanup/input.js";
 import { declareReceiver } from "./expressions/receiver.js";
-import { homes, retained } from "./frame/bindings.js";
+import { homes, retained, spellings } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 import { Source, callerLoan, selectedBody } from "./frame/source.js";
@@ -47,6 +47,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const attributes = marks(link.tree, link.program, link.layout, origin, null);
     const inline =
         !waits && !yields && !pinned && body.cost <= 64 && link.program.attributes.find(origin, attrInline) === null;
+    const first = link.tree.bindings.count();
     const environment =
         rowCount(signature.captures) === 0
             ? null
@@ -109,7 +110,9 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         attributes,
         inline,
     );
-    return sealRoutine(frame, page, block, effects);
+    const row = sealRoutine(frame, page, block, effects);
+    spellings(frame.tree, first);
+    return row;
 }
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {

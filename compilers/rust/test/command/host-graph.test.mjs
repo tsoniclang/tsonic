@@ -158,8 +158,9 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
     assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
     assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
-    const bodies = join(dir, "out/rust/tsonic_program");
-    const code = readdirSync(bodies)
+    const bodies = join(dir, "out/rust");
+    const code = readdirSync(bodies, { recursive: true })
+        .filter(file => file.includes("/") && file.endsWith(".rs"))
         .map(file => readFileSync(join(bodies, file), "utf8"))
         .join("\n");
     assert.match(emitted + code, /platform_rust::diagnostics::damaged\(/);

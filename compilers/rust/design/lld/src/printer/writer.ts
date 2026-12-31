@@ -45,6 +45,7 @@ export class Writer {
     forwarding: uint32 | null;
     depth: uint32;
     surface: boolean;
+    callerName: string;
     ownsExecutor: boolean;
     /** [lld] A Finish here breaks out of the eager prefix with its ready delivery. */
     inPrefix: boolean;

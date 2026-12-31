@@ -318,7 +318,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         }
         out.text(">");
     } else if (executor !== null) {
-        out.text(row.end.forwards || type === null ? ", ts0_executor: &" : ", _: &");
+        out.text(row.end.forwards || type === null ? ", executor: &" : ", _: &");
         out.text(executor);
     }
     out.text(") -> Result<(), tsonic_runtime::Failure>");
@@ -444,7 +444,7 @@ export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadIm
     out.line();
     out.text("unsafe impl ");
     out.text(capability);
-    out.text(" for crate::tsonic_types::");
+    out.text(" for ");
     out.text(row.name);
     out.text(lifetimeArguments(row.lifetimes, "'_"));
     for (let i: uint32 = 0; i < row.conditions.count; i += 1) {

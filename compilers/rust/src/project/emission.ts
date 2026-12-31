@@ -13,7 +13,7 @@ import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { type List, editRow, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { descendingField } from "../emit/releases/step.js";
@@ -23,11 +23,11 @@ import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
-import { printModule, printThreads, requiresBoundary, unicodeModule } from "../printer/module.js";
+import { definitions, printModule, printThreads, requiresBoundary, unicodeModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/control/select";
 import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
-import { type OutputModule, OutputModules, filePath, rootNames } from "../selection/modules.js";
+import { type OutputModule, OutputModules, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
@@ -91,7 +91,13 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
-    const modules = new OutputModules(program, selection, rootNames(aliases, structs, links), options.modulePrefix);
+    let modules = new OutputModules(
+        program,
+        selection,
+        structs,
+        rootNames(aliases, structs, links),
+        options.modulePrefix,
+    );
     const names = itemNames(program, output, modules);
     const context = new EntryContext(options.test, move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
@@ -102,7 +108,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (bound !== null) {
         return refused(bound);
     }
-    let types = emitTypes(program, layout, structs);
+    let types = emitTypes(program, layout, structs, modules);
     if (is<Refusal>(types)) {
         return refused(types);
     }
@@ -135,6 +141,11 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const arrows = emitArrows(types, program, layout, structs);
     if (arrows !== null) {
         return refused(arrows);
+    }
+    // The complete set of uses is known only after the last routine and export.
+    for (let i: uint32 = 0; i < rowCount(modules.files); i += 1) {
+        const file = rowAt(modules.files, i);
+        definitions(editRow(files, i), types, file.declarations, concat("crate::", concat(file.name, "::")));
     }
     if (types.items.count() !== 0) {
         addTypes(root, types, manifest, files);
@@ -178,7 +189,7 @@ function addModules(
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
         }
-        const path = filePath(file.id);
+        const path = file.path;
         root.items.add(new Module(file.name, path));
         appendRow(manifest.files, path);
         appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));

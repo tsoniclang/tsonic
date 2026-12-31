@@ -1005,7 +1005,7 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
         out.text(")");
     }
     if (row.retainExecutor) {
-        out.text("; let ts0_executor = ");
+        out.text("; let executor = ");
         out.executorName();
         out.text(".clone()");
     }
@@ -1021,7 +1021,7 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     }
     out.text("| -> Result<_, tsonic_runtime::Failure> { ");
     if (row.retainExecutor) {
-        out.text("let ts0_executor = &ts0_executor; ");
+        out.text("let executor = &executor; ");
     }
     out.text("Ok(");
     expression(out, tree, row.result);

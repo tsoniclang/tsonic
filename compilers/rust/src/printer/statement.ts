@@ -93,10 +93,14 @@ export class Statements implements BlockPrinter {
 }
 
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
-    routineBlock(out, tree, body, false);
+    contents(out, tree, body, false, false);
 }
 
 export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
+    contents(out, tree, body, unit, true);
+}
+
+function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail: boolean): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
@@ -105,7 +109,11 @@ export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: bo
             break;
         }
         out.line();
-        statement(out, tree, row);
+        if (tail && i + 1 === body.count && is<Return>(row)) {
+            returned(out, tree, row, true);
+        } else {
+            statement(out, tree, row);
+        }
     }
     out.depth -= 1;
     out.line();
@@ -351,7 +359,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
     } else if (is<Return>(row)) {
-        returned(out, tree, row);
+        returned(out, tree, row, false);
     } else if (is<Branch | Choice>(row)) {
         return branch(out, tree, row);
     } else if (is<Repeat>(row)) {
@@ -514,25 +522,23 @@ function unitChain(out: mut<Writer>, tree: Tree, row: UnitChain): void {
     out.text(name);
 }
 
-function returned(out: mut<Writer>, tree: Tree, row: Return): void {
+function returned(out: mut<Writer>, tree: Tree, row: Return, tail: boolean): void {
     const value = row.value;
+    if (!tail) {
+        out.text(value === null && !row.success && !row.failure ? "return" : "return ");
+    }
     if (row.direct && value !== null) {
-        out.text("return ");
         printExpression(out, tree, value, false);
         return;
     }
-    out.text("return");
     if (row.failure) {
-        out.text(" Err(");
+        out.text("Err(");
     } else if (row.success) {
-        out.text(" Ok(");
+        out.text("Ok(");
     }
     if (value === null && row.failure) {
         out.text("ts0_error");
     } else if (value !== null) {
-        if (!row.success && !row.failure) {
-            out.text(" ");
-        }
         expression(out, tree, value);
     } else if (row.success) {
         out.text("()");

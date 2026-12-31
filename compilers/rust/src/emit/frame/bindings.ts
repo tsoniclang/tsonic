@@ -1,14 +1,46 @@
-import { publicIdentifier } from "../../selection/names.js";
+import { RustNames, publicIdentifier } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
+
+// The interval is the native routine, including its input homes and all selected branches.
+// A substituted home or a capture has no declaration of its own.
+export function spellings(tree: mut<Tree>, first: uint32): void {
+    let names = new RustNames();
+    for (const word of ["Ok", "Err", "None", "Some", "drop"]) {
+        names.occupy("", word);
+    }
+    for (let i = first; i < tree.bindings.count(); i += 1) {
+        const id = new Id<Name>(i);
+        const row = tree.bindings.at(id);
+        if (row.capture !== null || tree.receiver(id) || tree.inlined(id)) {
+            continue;
+        }
+        const source = row.local;
+        if (source !== null && source.authored) {
+            names.occupy("", source.word);
+        } else {
+            names.reserve("", row.suggestion);
+        }
+    }
+    for (let i = first; i < tree.bindings.count(); i += 1) {
+        const id = new Id<Name>(i);
+        let row = tree.bindings.at(id);
+        const source = row.local;
+        if (row.capture !== null || tree.receiver(id) || tree.inlined(id) || (source !== null && source.authored)) {
+            continue;
+        }
+        row.spelling = names.generated("", row.suggestion, row.firstSuffix);
+        tree.bindings.replace(id, row);
+    }
+}
 
 export class Home {
     readonly explicitEnd: boolean;
@@ -52,6 +84,8 @@ export function homes(
         }
         const optional = member === null ? store.conditional && explicitEnd : store.movesOutOfCapture;
         let target = new Name(null, name, optional, member);
+        target.suggestion = row.suggestion;
+        target.firstSuffix = row.firstSuffix;
         target.rebound =
             !optional &&
             member === null &&

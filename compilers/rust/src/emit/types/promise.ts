@@ -38,7 +38,7 @@ function implementation(
         conditions.append(tree.conditions.add(condition));
     }
     const place = placeText(forms.program, siteOf(forms.program, layout.origin));
-    const name = forms.layout.structs.name(type);
+    const name = forms.layout.structs.path(type);
     const run = tree.conditions.run(conditions);
     tree.items.add(new ThreadImplementation(name, capability.send, lifetimes, run, place));
     return true;

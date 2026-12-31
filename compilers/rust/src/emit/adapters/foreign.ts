@@ -1,3 +1,4 @@
+import { spellings } from "../frame/bindings.js";
 import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
@@ -63,19 +64,22 @@ export function foreign(
     const external = program.external(id);
     const signature = external.signature;
     const site = siteOf(program, external.origin);
+    const first = tree.bindings.count();
     const args = argumentsOf(tree, forms, id, options, link);
     if (is<Refusal>(args)) {
         return args;
     }
     const inputs = args.inputs;
     if (link === null) {
-        return runtimeBody(
+        const failure = runtimeBody(
             tree,
             forms,
             id,
             inputs,
             nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime)),
         );
+        spellings(tree, first);
+        return failure;
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
     if (program.types.kind(signature.result).same(kindCallable)) {
@@ -136,6 +140,7 @@ export function foreign(
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     routine.scoped = scopedBridge(program, id);
+    spellings(tree, first);
     tree.items.add(routine);
     return null;
 }
@@ -302,7 +307,7 @@ function argumentsOf(
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(null, null, false, null));
+            const binding = tree.bindings.add(new Binding(null, "argument", false, null));
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -322,7 +327,7 @@ function argumentsOf(
         if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
             type.permanent = true;
         }
-        const name = tree.bindings.add(new Binding(null, null, false, null));
+        const name = tree.bindings.add(new Binding(null, "argument", false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
             continue;

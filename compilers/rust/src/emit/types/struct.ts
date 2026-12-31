@@ -1,3 +1,4 @@
+import type { OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
@@ -31,9 +32,14 @@ import { variant } from "./variant.js";
 import { Forms, fieldType, nativeArgument, rustPath } from "./typing.js";
 import { threadPromises } from "./promise.js";
 
-export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
+export function emitTypes(
+    program: Program,
+    forms: mut<Layout>,
+    structs: OutputStructs,
+    modules: mut<OutputModules>,
+): Tree | Refusal {
     let tree = new Tree();
-    const reason = declarations(tree, program, forms, structs);
+    const reason = declarations(tree, program, forms, structs, modules);
     if (reason !== null) {
         return reason;
     }
@@ -52,7 +58,13 @@ export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, str
     return null;
 }
 
-function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
+function declarations(
+    tree: mut<Tree>,
+    program: Program,
+    forms: Layout,
+    structs: OutputStructs,
+    modules: mut<OutputModules>,
+): Refusal | null {
     const typesOf = new Forms(program, forms);
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
@@ -96,10 +108,10 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
             alias.lifetime = !alias.scoped && forms.lifetime(type);
-            tree.items.add(alias);
+            place(tree, modules, forms, type, alias);
             continue;
         }
-        const problem = structure(tree, typesOf, type, i < structs.exposed);
+        const problem = structure(tree, typesOf, type, i < structs.exposed, modules);
         if (problem !== null) {
             return problem;
         }
@@ -117,7 +129,28 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
     return null;
 }
 
-function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boolean): Refusal | null {
+function place(
+    tree: mut<Tree>,
+    modules: mut<OutputModules>,
+    layout: Layout,
+    type: TypeId,
+    row: Struct | NativeAlias,
+): void {
+    const home = layout.selection.facts.names.home(type);
+    if (home === null) {
+        tree.items.add(row);
+    } else {
+        modules.declare(home, row);
+    }
+}
+
+function structure(
+    tree: mut<Tree>,
+    typesOf: Forms,
+    type: TypeId,
+    exposed: boolean,
+    modules: mut<OutputModules>,
+): Refusal | null {
     const program: borrow<Program> = typesOf.program;
     const forms: borrow<Layout> = typesOf.layout;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
@@ -163,7 +196,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     if (problem !== null) {
         return problem;
     }
-    tree.items.add(row);
+    place(tree, modules, forms, type, row);
     return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
 }
 

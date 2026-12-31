@@ -60,17 +60,17 @@ export function binding(tree: Tree, id: Id<Binding>): string {
         return concat(receiver, concat(".field", decimal(capture.position)));
     }
     const source = tree.localName(id);
-    if (source !== null) {
+    if (source !== null && source.authored) {
         return source.word;
     }
     if (tree.liveFlag(id) && !tree.observedName(id)) {
-        return concat("_live", decimal(id.position));
+        return concat("_", tree.bindings.at(id).spelling);
     }
     const wanted = tree.bindings.at(id).wanted;
     if (wanted !== null && wanted === "environment" && !tree.observedName(id)) {
         return "_";
     }
-    return concat(wanted === null ? "_v" : wanted, decimal(id.position));
+    return tree.bindings.at(id).spelling;
 }
 
 export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {

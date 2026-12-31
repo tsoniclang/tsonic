@@ -32,7 +32,7 @@ export class RustVariant {
 export class RustFile {
     readonly authored: List<Authored>;
     readonly path: string;
-    readonly text: string;
+    text: string;
     readonly variants: List<RustVariant>;
     readonly statics: List<string>;
 

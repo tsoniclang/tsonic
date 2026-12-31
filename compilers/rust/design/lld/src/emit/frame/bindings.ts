@@ -7,7 +7,7 @@
 import { design } from "../../../design.js";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import { type List } from "@platform/list";
-import { type borrow, type mut } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
@@ -17,6 +17,11 @@ import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
 
 /** [lld] The physical representation chosen once for this binding. */
+/** [lld] Reserve authored spellings in one native routine. Assign the remaining storage from shared origins or a Rust-only role after substitution. */
+export function spellings(tree: mut<Tree>, first: uint32): void {
+    design();
+}
+
 export class Home {
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;

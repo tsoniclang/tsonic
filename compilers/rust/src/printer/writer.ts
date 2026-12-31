@@ -39,6 +39,7 @@ export class Writer {
     lineNumber: uint32;
     depth: uint32;
     surface: boolean;
+    callerName: string;
     ownsExecutor: boolean;
     inPrefix: boolean;
     // The body of a ready task ends in its label with the delivery itself.
@@ -54,6 +55,7 @@ export class Writer {
         this.authored = createList<Authored>();
         this.lineNumber = 1;
         this.surface = false;
+        this.callerName = "executor";
         this.ownsExecutor = false;
         this.inPrefix = false;
         this.inReady = false;
@@ -70,7 +72,7 @@ export class Writer {
 
     executorName(this: mut<Writer>): void {
         this.usesExecutor = true;
-        this.text("ts0_executor");
+        this.text(this.callerName);
     }
 
     beginExecutor(this: mut<Writer>): void {
@@ -82,7 +84,7 @@ export class Writer {
         if (this.suffix !== null) {
             const body = finishText(this.suffix);
             this.suffix = null;
-            appendText(this.pieces, this.usesExecutor ? "ts0_executor" : "_");
+            appendText(this.pieces, this.usesExecutor ? this.callerName : "_");
             appendText(this.pieces, body);
         }
     }
@@ -106,7 +108,7 @@ export class Writer {
             appendText(this.pieces, this.usesSteps || this.usesExecutor ? "steps" : "_");
             appendText(this.pieces, type);
             if (this.usesExecutor) {
-                appendText(this.pieces, " let ts0_executor = steps.executor();");
+                appendText(this.pieces, " let executor = steps.executor();");
             }
             appendText(this.pieces, body);
         }
