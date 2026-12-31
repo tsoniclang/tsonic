@@ -222,7 +222,12 @@ export function earlier(
     use: Use,
     value: ExpressionId,
 ): ExpressionId {
-    if (frame.written() === start || use.save !== null || use.place !== null) {
+    if (
+        frame.written() === start ||
+        use.save !== null ||
+        use.place !== null ||
+        frame.link.tree.keptIn(value) !== null
+    ) {
         return value;
     }
     const row = frame.link.tree.expressions.at(value);

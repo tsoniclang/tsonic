@@ -47,6 +47,17 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     if (!input.type.same(owner)) {
         return null;
     }
+    // A nested field instantiated with Self's origin differs from the
+    // closed type at an ordinary call boundary. A direct loan does not.
+    if (layout.reads(owner) || layout.changes(owner)) {
+        const count = fieldRun(program, owner).count;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const field = fieldAt(program, owner, position).type;
+            if (layout.reads(field) || layout.changes(field)) {
+                return null;
+            }
+        }
+    }
     if (input.content.owned()) {
         // Mojo takes an object apart only in a method that ends it.
         const object = selected.signature.receiver;

@@ -129,7 +129,7 @@ function nativeInputs(
         if (edge === null) {
             inputs.append(converted(link, conversion, value, type));
         } else {
-            const binding = link.common(edge);
+            const binding = link.companion(type, edge);
             const wrap = reference(link.tree, binding);
             const owned = input.content.owned();
             if (holdsExecutor(link, type, owned)) {

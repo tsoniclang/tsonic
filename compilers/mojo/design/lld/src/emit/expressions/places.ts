@@ -137,7 +137,7 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
     design();
 }
 
-/** [lld] Keep an evaluated operand before subsequent native preparation. Preserve its place or selected save. A final transfer still belongs to the consumer. */
+/** [lld] Keep an evaluated operand before subsequent native preparation. Preserve its place or selected save. A Keep payload already points at its evaluated owner. Do not stage the accessor as an independent value when preparing a later operand. A final transfer still belongs to the consumer. */
 export function earlier(
     reading: Reading,
     frame: mut<Frame>,

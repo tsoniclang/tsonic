@@ -666,7 +666,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
 
 // Only the argument of a native call carries the trait and the obligation to end it.
 function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
-    const binding = link.common(edge.name);
+    const binding = link.companion(type, edge.name);
     const trait = link.library(edge.trait.module, edge.trait.name);
     const end = edge.owned ? new StructEnd(null, null, null) : null;
     const holds = holdsExecutor(link, type, edge.owned);

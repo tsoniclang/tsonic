@@ -15,7 +15,7 @@ import type { Layout } from "../layout/layout.js";
 import type { OutputStructs } from "./structs.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
-/** [lld] The struct that takes the function as a method, or null. A field origin parameter does not change the receiver location or disqualify the declaring struct. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. The receiver inherits the origins of its struct. */
+/** [lld] The struct that takes the function as a method, or null. A direct loan can use the receiver's field origin. A nested field type parameterized by read or change origins has different native types under Self and at a closed boundary. Keep the original function and closed receiver for that owner. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. The receiver inherits the origins of its struct. */
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     design();
 }
