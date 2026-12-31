@@ -313,6 +313,9 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
         if (field === null || field.type.keyword === "void") {
             return false;
         }
+        if (i === 0 && !adapter.result.type.refReturn.isEmpty()) {
+            field.mode = "";
+        }
         if (field.conversion === "Inline" && input.content.mutable()) {
             return false;
         }

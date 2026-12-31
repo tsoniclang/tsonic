@@ -10,7 +10,7 @@ export function returned(output: Transport, call: string): string {
     design();
 }
 
-/** [lld] Print the adapter of a native function. An input that the native side keeps is taken from the caller and stays open after the call, also when its executor comes from the receiver. Any other callback is closed when the call returns. An immediate Fresh callback passes the current executor to its dispatch exactly when that dispatch requires one. A bounded receiver adapter accepts an optional managed launch method. Only the dedicated worker takes the job into that method. Plain dispatch borrows the job without an executor argument. Rejection ends the unclaimed job. */
+/** [lld] Print the adapter of a native function. For a field address emit return ref with the actual receiver call. Never construct a loan inside this adapter. An input that the native side keeps is taken from the caller and stays open after the call, also when its executor comes from the receiver. Any other callback is closed when the call returns. An immediate Fresh callback passes the current executor to its dispatch exactly when that dispatch requires one. A bounded receiver adapter accepts an optional managed launch method. Only the dedicated worker takes the job into that method. Plain dispatch borrows the job without an executor argument. Rejection ends the unclaimed job. */
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     design();
 }

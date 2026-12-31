@@ -14,8 +14,8 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     design();
 }
 
-/** [lld] Append the selected static worker method, when present, after all written adapter arguments. */
-export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
+/** [lld] Pass a projected receiver to Loan.From with the byref adapter as its projection. Other calls invoke the selected method directly. Append the selected static worker method, when present, after all written adapter arguments. */
+export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
     design();
 }
 

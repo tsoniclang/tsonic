@@ -39,6 +39,7 @@ export function storedArgument(program: Program, owner: TypeId | null, id: TypeI
     design();
 }
 
+/** [lld] Require the receiver as sole origin and sole input of a borrowed native field. Keep scalar reads by value. A field address uses the actual CLR ref return of the accessor. Its source grant still governs reads and writes. */
 export function storedResult(program: Program, layout: mut<Layout>, row: External): Transport | null {
     design();
 }

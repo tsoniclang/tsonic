@@ -179,7 +179,11 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     return value.take ? name + ".Take()" : name;
 }
 
-export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
+export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
+    if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
+        const owner = operand(symbols, row, value.arguments[0]);
+        return `${symbols.support("Loan")}.From(${owner}, M0.N${value.method})`;
+    }
     let args: string[] = [];
     if (!value.lexical && value.requiresExecutor) {
         args.push("__executor");
@@ -230,7 +234,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
     }
-    return value.address && entry !== "loan" ? call + ".Value" : call;
+    return call;
 }
 
 export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site: string, kept: boolean): string {
@@ -361,7 +365,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return binaryExpression(symbols, row, value, false);
     }
     if (is<Invoke>(value)) {
-        return invocation(symbols, row, value, "F");
+        return invocation(symbols, row, value);
     }
     throw new Error("Invalid C# expression");
 }
