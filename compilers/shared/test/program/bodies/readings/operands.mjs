@@ -78,6 +78,37 @@ export async function orderedText(api) {
     }
 }
 
+// Keep the earlier computation and the later saved read. Give the temporary
+// for the integer computation the incompatible type of the enclosing text.
+export function missingObservation(api) {
+    const text = "`start:${bump(n) + 10}:${n}:${bump(n)}:end`";
+    const source = `
+        function bump(n: mut<int32>): int32 {
+            n += 1;
+            return n;
+        }
+        export function run(): string {
+            let n: int32 = 1;
+            return ${text};
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const body = api.textBody(api.textSelection(assembly, "run"), "run", null);
+    const row = body.rows.expressions.find(item => api.variantExpression(item.kind) === "Interpolate");
+    const parts = row.kind.value.parts;
+    assert.ok(parts[1].save && parts[3].save);
+    const binding = api.entryStructure(assembly).bindings[parts[1].save.position];
+    const slots = api.entryCode(assembly).body.rows.slots.rows;
+    const temporary = slots[binding.slot.position];
+    const result = slots.find(slot => slot.role.value.label === "result");
+    assert.equal(temporary.role.value.label, "temporary");
+    assert.notEqual(temporary.type.position, result.type.position);
+    temporary.type = result.type;
+    const issue = api.publicationIssue(assembly);
+    assert.equal(issue?.reason, "Missing result storage before a saved operand");
+    assert.equal(source.slice(issue.site.start, issue.site.end), text);
+}
+
 export async function earlierOperand(api) {
     const cases = await readCases(["functions/arguments/operand-order"]);
     const shapes = {

@@ -676,8 +676,11 @@ function laterSibling(
 // A target may emit a saved observation as a statement. An earlier
 // call, including one nested inside an infallible computation, has to
 // finish before that statement. No effect belongs to an untaken arm.
-function effectful(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
+export function observationEffect(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
     const tree = code.body.structure();
+    if (is<Read>(rowAt(tree.expressions, ref.position).kind)) {
+        return false;
+    }
     let pending = createList<ExpressionRef>();
     appendRow(pending, ref);
     while (rowCount(pending) !== 0) {
@@ -702,9 +705,6 @@ function effectful(code: Verified, points: PointUses, ref: ExpressionRef): boole
 
 export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
     const row = rowAt(code.body.structure().expressions, ref.position);
-    if (is<Read>(row.kind) || !effectful(code, points, ref)) {
-        return null;
-    }
     const observed = points.observed(ref);
     for (let i = observed.phase + 1; i !== 0; i -= 1) {
         const at = new Point(ref, i - 1);

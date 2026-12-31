@@ -111,6 +111,7 @@ import {
 } from "./events.js";
 import {
     beforeSavedOperand,
+    observationEffect,
     borrowedCopy,
     requiresSave,
     directSubjects,
@@ -893,10 +894,26 @@ export class Observations {
     }
 
     use(child: Child): ChildUse {
-        return this.ordered(child, false);
+        return this.operand(child, null);
     }
 
-    ordered(child: Child, savedLater: boolean): ChildUse {
+    ordered(child: Child, savedLater: boolean): ChildUse | null {
+        const ref = child.expression;
+        if (
+            !savedLater ||
+            !is<CopyValue | MoveValue>(rowAt(this.modes, ref.position)) ||
+            !observationEffect(this.code, this.points, ref)
+        ) {
+            return this.use(child);
+        }
+        const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref));
+        if (operand.save === null && !operand.sourceUnchanged) {
+            return null;
+        }
+        return move(operand);
+    }
+
+    private operand(child: Child, earlier: SlotId | null): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
         const place = this.points.place(ref);
@@ -985,11 +1002,8 @@ export class Observations {
         if (retained) {
             save = this.acquired(take, traversal, save);
         }
-        if (savedLater && save === null && stable === null && is<CopyValue | MoveValue>(action)) {
-            const earlier = beforeSavedOperand(this.code, this.points, ref);
-            if (earlier !== null) {
-                save = this.binding(earlier);
-            }
+        if (earlier !== null && save === null && stable === null) {
+            save = this.binding(earlier);
         }
         const saved = this.cleanupSave(ref, save);
         if (is<SelectOnly>(action) && saved !== null && rowCount(support) === 0) {
