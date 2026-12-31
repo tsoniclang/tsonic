@@ -493,8 +493,11 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     }
     out.text(")");
 }
-function invokeJob(out: mut<Writer>, infallible: boolean): void {
-    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
+function invokeJob(out: mut<Writer>, form: ArrowForm): void {
+    if (form.consumes) {
+        return out.text(form.plain ? "job.call(); Ok(())" : "job.call()");
+    }
+    out.text(form.plain ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
     out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
 }
 
@@ -509,12 +512,12 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     out.text("))); let worker = std::sync::Arc::clone(&slot); ");
     out.text("match tsonic_runtime::native(move || ");
     nativePath(out, tree, row);
-    out.text(!form.mixed && form.exclusive ? "(move || { let mut job = " : "(move || { let job = ");
+    out.text(!form.mixed && !form.consumes && form.exclusive ? "(move || { let mut job = " : "(move || { let job = ");
     out.text("worker.lock().unwrap().take().unwrap(); ");
     if (form.mixed) {
         out.text("job(true)");
     } else {
-        invokeJob(out, form.plain);
+        invokeJob(out, form);
     }
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
@@ -782,13 +785,6 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
-    if (name === "executor-loan") {
-        return out.executor();
-    }
-    if (name === "executor-owner") {
-        out.executorName();
-        return out.text(".clone()");
-    }
     if (is<ArrowForm>(name)) {
         if (name.mixed) {
             out.text("{ let job = ");
@@ -800,10 +796,17 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
         expression(out, tree, row.value);
         out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
-        out.text(name.exclusive ? "Box::new(move || { let mut " : "Box::new(move || { let ");
+        out.text(!name.consumes && name.exclusive ? "Box::new(move || { let mut " : "Box::new(move || { let ");
         out.text("job = owner.get().take().unwrap(); ");
-        invokeJob(out, name.plain);
+        invokeJob(out, name);
         return out.text("}) }");
+    }
+    if (name === "executor-loan") {
+        return out.executor();
+    }
+    if (name === "executor-owner") {
+        out.executorName();
+        return out.text(".clone()");
     }
     addressStart(out, name);
     if (name === "empty-array") {
