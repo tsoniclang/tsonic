@@ -2,6 +2,10 @@
 
 The [shared program](writers.md) selects the meaning of each operation. Each writer expresses that choice in the usual form of its target. Preserve the checked result, evaluation order, identity, lifetime, ownership, failure and performance. A shorter spelling is useful only when it preserves all of them.
 
+Either of two usual forms in the target language is acceptable when both are equally correct and equally clear. Name both forms before closing a finding on that basis. Correct any inferior, needlessly long or exceptional form, and treat doubtful cases as faults.
+
+Correctness, safety, the 2× performance limit and all 81 rules below remain mandatory.
+
 Read the examples across a row. They show the part that matters, with surrounding declarations, imports and bodies omitted. A name such as `at` or `close` stands for the selected operation. Descriptions in plain text give the required behavior where syntax depends on a provider or on the enclosing program.
 
 ## Names and files

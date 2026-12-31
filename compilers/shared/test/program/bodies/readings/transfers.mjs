@@ -268,6 +268,11 @@ function chosen(api, source, name) {
 export function choiceReads(api) {
     const source = `
         export function both(yes:boolean, a:string, b:string):boolean { return check(yes ? a : b, 0); }
+        type Row = { text: string };
+        function view(row: Row): borrow<Row, row> { return row; }
+        export function expired(yes:boolean, a:Row, b:Row):boolean {
+            return check(yes ? view(a).text : view(b).text, 0);
+        }
         export function nested(yes:boolean, more:boolean, a:string, b:string):boolean {
             return check(yes ? (more ? a : b) : a, 0);
         }
@@ -312,6 +317,8 @@ export function choiceReads(api) {
             assert.equal(api.variantAccess(take.kind.value.inputs[0].access), copy);
         }
     }
+    // A temporary holder in either arm cannot be lent into the continuation.
+    assert.deepEqual(chosen(api, source, "expired").access, [copy, copy]);
     for (const name of ["changed", "changedOther", "returned"]) {
         assert.deepEqual(chosen(api, source, name).access, [copy, copy], name);
     }
