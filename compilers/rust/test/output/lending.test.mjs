@@ -410,7 +410,7 @@ export function twice(s: string): string { let result = s; ${update}; return res
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         if (update === "result += result") {
-            assert.match(text, /use tsonic_runtime::join;/);
+            assert.match(text, /use tsonic_runtime::(?:\{[^}]*\bjoin\b[^}]*\}|join);/);
             const snapshot = text.match(/let (\w+) = Clone::clone\(&result\);/);
             assert.ok(snapshot, text);
             assert.ok(text.includes(`join(&[&${snapshot[1]}, &result])`), text);

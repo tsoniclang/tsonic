@@ -144,7 +144,7 @@ export function identifier(word: string): string {
     return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);
 }
 
-export function qualified(path: string, identifier: string): string {
+export function qualified(path: string, member: string): string {
     let result = "";
     let start: uint32 = 0;
     for (;;) {
@@ -156,7 +156,7 @@ export function qualified(path: string, identifier: string): string {
             result = concat(result, concat(identifier(moduleWord(part)), "::"));
         }
         if (end === null) {
-            return concat(result, identifier);
+            return concat(result, member);
         }
         start = end + 1;
     }
@@ -198,12 +198,10 @@ export class RustNames {
         let name = moduleWord(source);
         if (this.used.lookup(concat(prefix, name)) !== null) {
             const suffix = directory ? "Directory" : "Module";
-            do {
+            name = concat(name, suffix);
+            while (this.reserved.lookup(concat(prefix, name)) !== null || this.used.lookup(concat(prefix, name)) !== null) {
                 name = concat(name, suffix);
-            } while (
-                this.reserved.lookup(concat(prefix, name)) !== null ||
-                this.used.lookup(concat(prefix, name)) !== null
-            );
+            }
         }
         this.occupy(scope, name);
         return stem === "" ? identifier(name) : concat(stem, name);

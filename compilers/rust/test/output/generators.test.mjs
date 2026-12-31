@@ -85,7 +85,7 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /use tsonic_runtime::sequence::Items;/);
+    assert.match(code, /use tsonic_runtime::sequence::(?:\{[^}]*\bItems\b[^}]*\}|Items);/);
     assert.match(code, /\bItems<'_, i32>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges

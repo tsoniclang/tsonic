@@ -327,7 +327,7 @@ export function main(): Task<void> { return work(); }`,
     );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
-    assert.match(text, /use tsonic_runtime::start::plain;/);
+    assert.match(text, /use tsonic_runtime::start::(?:\{[^}]*\bplain\b[^}]*\}|plain);/);
     const [, entry] = text.match(/\bplain\(\|\| \{ (\w+)::start\(\) \}\)/);
     const modules = [...text.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];
     const [source] = modules.filter(([, , name]) => name === entry);

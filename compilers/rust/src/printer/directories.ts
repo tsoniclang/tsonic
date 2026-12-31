@@ -1,11 +1,10 @@
 import { type borrow, is, type mut, type uint32, Error } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
-import { findUnits, sliceUnits, unitLength } from "@platform/strings";
+import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Module } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { functionSpelling } from "./names.js";
 import { quote } from "./words.js";
 import type { Writer } from "./writer.js";
 
@@ -34,7 +33,7 @@ function firstEnd(file: Module): uint32 {
         at = separator + 2;
         while (end > 0) {
             end -= 1;
-            if (sliceUnits(file.path, end, end + 1) === "/") {
+            if (startsAt(file.path, end, "/")) {
                 break;
             }
         }
@@ -79,7 +78,6 @@ function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32): void {
         if (parent === 0) {
             out.bind(branch.name);
         }
-        functionSpelling(out, branch.name);
         const leaf = branch.children.count() === 0;
         if (leaf) {
             out.text("#[allow(deprecated)]");

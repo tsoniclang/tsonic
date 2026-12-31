@@ -56,7 +56,7 @@ export function identifier(word: string): string {
     design();
 }
 
-export function qualified(path: string, identifier: string): string {
+export function qualified(path: string, member: string): string {
     design();
 }
 

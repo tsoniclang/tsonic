@@ -1,0 +1,22 @@
+/** [lld]
+ * Owns: Methods by owner and lifetime signature, functions and their free adapters.
+ * Excludes: Selecting functions or changing their ownership and boundaries.
+ */
+import { design } from "../../design.js";
+import { type mut, type uint32 } from "@platform/core";
+import type { Tree } from "../tree/tree.js";
+import type { Routine } from "../tree/routine.js";
+import type { Writer } from "./writer.js";
+
+/** [lld] In one module, link methods in item order by exact owner and lifetime binders. Acknowledged routines keep their private boundary. Output each group at its first member. Place generators and fixed symbol adapters outside the impl. */
+export class Routines {
+    constructor(tree: Tree) {
+        design();
+    }
+    member(index: uint32): boolean {
+        design();
+    }
+    write(out: mut<Writer>, tree: Tree, index: uint32, row: Routine): void {
+        design();
+    }
+}

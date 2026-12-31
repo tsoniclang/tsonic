@@ -17,7 +17,6 @@ import {
     lifetimeName,
     origin,
     routinePath,
-    typeSpelling,
 } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
@@ -300,7 +299,6 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
 
 function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const name = concat("Bound_", row.name);
-    typeSpelling(out, name);
     out.text(concat("pub trait ", name));
     const input = row.form.consumes ? "(self: Box<Self>" : "(&self";
     const receiver = concat(generics(row.result), input);
@@ -516,7 +514,6 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.bound) {
         bindingTrait(out, tree, row);
     }
-    typeSpelling(out, row.name);
     out.text("pub enum ");
     out.text(row.name);
     if (row.form.borrowed) {
@@ -683,7 +680,6 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (!row.form.pointer) {
         return storedArrow(out, tree, row);
     }
-    typeSpelling(out, row.name);
     out.text("pub type ");
     out.text(row.name);
     out.text(concat(" = ", concat(quantifier(row.result), "fn(")));
