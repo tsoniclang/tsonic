@@ -54,7 +54,7 @@ import {
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
-import { protectedStarts, suffix, failureEnds } from "../cleanup/ordered.js";
+import { protectedStarts, suffix, explicitEnds } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { writeFallthrough, leaving, loopExit, openReader, closeReader, reservePending } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
@@ -156,7 +156,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     completeAt(frame, source, node.enter);
     const starts: (Enter | StatementRef)[] =
-        region !== null && is<Ordered>(region.form) && !failureEnds(frame, source, node.scope)
+        region !== null && is<Ordered>(region.form) && !explicitEnds(frame, source, node.scope)
             ? protectedStarts(region.form)
             : [];
     let blocks: uint32[] = [];
