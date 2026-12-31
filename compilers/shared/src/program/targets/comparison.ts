@@ -48,10 +48,23 @@ import {
 } from "../../core/operations/machine.js";
 import { NumericDomain } from "../../names/declarations/standard.js";
 import type { CompareSubject } from "../../types/domains/operators.js";
-import type { InstanceId, InstanceKey, ExternalKey, ClosureKey } from "../../core/storage/key.js";
+import {
+    type InstanceId,
+    type InstanceKey,
+    type ExternalKey,
+    type ClosureKey,
+    RequirementKey,
+} from "../../core/storage/key.js";
 import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import { kindList, kindNominal, kindVariable } from "../../types/domains/domains.js";
+import {
+    kindAbsence,
+    kindInterface,
+    kindList,
+    kindNominal,
+    kindUnion,
+    kindVariable,
+} from "../../types/domains/domains.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import {
@@ -346,6 +359,27 @@ function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>): boolean {
     return true;
 }
 
+// Union type ids are sorted *after* substitution. An applied arm keeps its
+// declaration, not its index. Two arms with the same head need more evidence.
+function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
+    let found: TypeId | null = null;
+    const nominal = types.kind(source).same(kindNominal);
+    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
+        const item = types.member(union, i);
+        if (
+            nominal
+                ? types.kind(item).same(kindNominal) && types.nominalOwner(source).same(types.nominalOwner(item))
+                : item.same(source)
+        ) {
+            if (found !== null) {
+                return null;
+            }
+            found = item;
+        }
+    }
+    return found;
+}
+
 export class Comparison {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
@@ -359,8 +393,36 @@ export class Comparison {
         this.routines = routines;
     }
 
-    private parameter(a: TypeId, b: TypeId): boolean {
-        return !this.selected.facts.hasDuty(a) && !this.selected.facts.hasDuty(b);
+    private union(source: TypeId, a: TypeId, b: TypeId): boolean {
+        const types: borrow<Types> = this.program.types;
+        const count = types.memberCount(source);
+        if (count !== types.memberCount(a) || count !== types.memberCount(b)) {
+            return false;
+        }
+        // The absence arm identifies its complement even for an arbitrary T.
+        if (count === 2) {
+            for (let i: uint32 = 0; i < 2; i += 1) {
+                const item = types.member(source, i);
+                if (types.kind(item).same(kindAbsence)) {
+                    const left: uint32 = types.member(a, 0).same(item) ? 0 : 1;
+                    const right: uint32 = types.member(b, 0).same(item) ? 0 : 1;
+                    return (
+                        types.member(a, left).same(item) &&
+                        types.member(b, right).same(item) &&
+                        this.type(types.member(source, 1 - i), types.member(a, 1 - left), types.member(b, 1 - right))
+                    );
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const item = types.member(source, i);
+            const left = arm(types, a, item);
+            const right = arm(types, b, item);
+            if (left === null || right === null || !this.type(item, left, right)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // The source type owns the role of each argument. A closed id alone cannot
@@ -375,10 +437,13 @@ export class Comparison {
         const types: borrow<Types> = this.program.types;
         const kind = types.kind(source);
         if (kind.same(kindVariable)) {
-            return this.parameter(a, b);
+            return true;
         }
         if (!kind.same(types.kind(a)) || !kind.same(types.kind(b))) {
             return false;
+        }
+        if (kind.same(kindUnion)) {
+            return this.union(source, a, b);
         }
         if (kind.same(kindNominal)) {
             if (
@@ -420,20 +485,13 @@ export class Comparison {
             a.form.runtime !== null ||
             b.form.runtime !== null ||
             a.requiresFinish ||
-            b.requiresFinish ||
-            this.selected.facts.hasDuty(first) ||
-            this.selected.facts.hasDuty(second)
+            b.requiresFinish
         ) {
             return false;
         }
         const types: borrow<Types> = this.program.types;
         if (types.argumentCount(first) !== types.argumentCount(second)) {
             return false;
-        }
-        for (let i: uint32 = 0; i < types.argumentCount(first); i += 1) {
-            if (!this.parameter(types.argument(first, i), types.argument(second, i))) {
-                return false;
-            }
         }
         for (let i: uint32 = 0; i < a.fields.count; i += 1) {
             const l = this.program.at(a.fields, i);
@@ -459,7 +517,7 @@ export class Comparison {
         return true;
     }
 
-    private invocation(open: InstanceKey | null, a: Invocation, b: Invocation): boolean {
+    private invocation(open: InstanceKey | RequirementKey | null, a: Invocation, b: Invocation): boolean {
         const x: borrow<Target> = a.target;
         const y: borrow<Target> = b.target;
         if (is<MachineTarget>(x)) {
@@ -471,14 +529,27 @@ export class Comparison {
             return false;
         }
         const instance: InstanceId = x;
-        if (!is<Id<InstanceKey>>(y) || this.routines.at(instance.position) !== this.routines.at(y.position)) {
-            return false;
-        }
-        if (open === null) {
+        if (open === null || !is<Id<InstanceKey>>(y)) {
             return false;
         }
         const l = this.program.instance(instance).application;
         const r = this.program.instance(y).application;
+        if (is<RequirementKey>(open)) {
+            // Both closed calls were proven witnesses of this same source
+            // occurrence. Call effects, operations and the result type are
+            // compared by the caller, independently of the witness names.
+            const types: borrow<Types> = this.program.types;
+            return (
+                types.kind(open.contract).same(kindInterface) &&
+                types.kind(open.owner).same(kindVariable) &&
+                l.owner !== null &&
+                r.owner !== null &&
+                l.actuals.count === r.actuals.count
+            );
+        }
+        if (this.routines.at(instance.position) !== this.routines.at(y.position)) {
+            return false;
+        }
         const owner = open.owner;
         const one = l.owner;
         const two = r.owner;
@@ -685,11 +756,6 @@ export class Comparison {
         }
         if (rowCount(l.actuals) !== rowCount(r.actuals)) {
             return false;
-        }
-        for (let i: uint32 = 0; i < rowCount(l.actuals); i += 1) {
-            if (!this.parameter(rowAt(l.actuals, i), rowAt(r.actuals, i))) {
-                return false;
-            }
         }
         const u = a.form;
         const v = b.form;

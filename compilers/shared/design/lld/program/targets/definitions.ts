@@ -7,6 +7,8 @@
  * accepts opaque layout and routine keys. Inequality of two keys can split
  * a candidate and cannot join two. Require the current group at every referenced
  * layout and direct call. Split monotonically until no representative changes.
+ * A static interface requirement instead depends on its retained open
+ * signature and the selected call effects. Preserve its closed witness.
  * A fresh split in a recursive callee reaches its callers on the next pass.
  * Keep quotation arguments, generated copies and missing correspondence separate. The plan never changes selection.
  */
@@ -14,7 +16,7 @@ import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
-import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { owned } from "../../platform/core.js";
 import type { Program } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
@@ -49,6 +51,11 @@ export class Definitions {
         design();
     }
     call(id: InstanceId, ref: ExpressionRef): InstanceKey | null {
+        design();
+    }
+
+    /** [lld] Read a retained static interface requirement, disjoint from direct applications. Validate the expression stamp for either lookup. */
+    requirement(id: InstanceId, ref: ExpressionRef): RequirementKey | null {
         design();
     }
 
