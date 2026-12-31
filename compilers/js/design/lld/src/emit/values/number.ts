@@ -51,6 +51,7 @@ export function single(frame: mut<Frame>, operation: NumericOperation, operand: 
 }
 
 /** [lld] Preserve the selected conversion policy and fault range. */
+/** [lld] Convert once to BigInt when the integer destination includes every source value. Retain the low-bit operation for a narrowing or possible sign change. */
 export function convert(
     frame: mut<Frame>,
     conversion: NumericConversion,

@@ -107,8 +107,8 @@ export function installed(source, names, settings = {}) {
     return compile({}, { cwd, names, settings: { autoImport: ["lang:all"], ...settings } });
 }
 
-export function compile(files, options = {}) {
-    const { cwd = sandbox(files, options.dependencies), root, names, worker, settings, reject } = options;
+export function compile(sources, options = {}) {
+    const { cwd = sandbox(sources, options.dependencies), root, names, worker, settings, reject } = options;
     const { stdout, stderr } = build(cwd, { root, names, worker, settings }, reject ? 1 : 0),
         out = join(cwd, "out");
     if (reject) {

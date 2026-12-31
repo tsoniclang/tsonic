@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { compile, exercise, run, text, write } from "../support/project.mjs";
 
 const args = [
-    resolve("node_modules/typescript/bin/tsc"),
+    fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
     "--ignoreConfig",
     "--strict",
     "--noEmit",

@@ -100,7 +100,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 }
 
 /** [lld] Emit initializer, selected pretest or posttest, body and step. Write the step before the body. If it is one expression, put it into the header and record in Frame.steps that a native continue runs it. Put an initial declaration of one variable that is not captured into the header too. Otherwise write the initial statement before the loop and the step after the body with a labelled block where a continue needs it. */
-/** [lld] Use implicit increment only when a direct header variable, equal 32-bit comparison and update domains, and the native shape establish that the update cannot wrap. */
+/** [lld] Use the implicit increment only with a shared CountedLoop of step one and a native header, comparison and simple step. */
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }

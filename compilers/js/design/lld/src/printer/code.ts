@@ -31,6 +31,7 @@ export class Code {
         design();
     }
 
+    /** [lld] Put attached documentation before deprecation. Keep a parameter note inside the parameter list. */
     note(this: mut<Code>, binding: Id<Binding>, line: boolean): void {
         design();
     }

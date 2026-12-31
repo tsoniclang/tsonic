@@ -16,7 +16,7 @@ import { type List } from "@platform/list";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Guard } from "@program/targets/control/events";
-import type { SourceSite } from "@program/rows/program";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -119,6 +119,15 @@ export class Frame {
 
     /** [lld] Count nested native blocks as they are entered, with sibling alternatives at one level. Record JS_LIMIT at the opening site beyond the supported depth. */
     enterLevel(this: mut<Frame>, site: SourceSite): void {
+        design();
+    }
+
+    start(): uint32 {
+        design();
+    }
+
+    /** [lld] Use the first and last statement emitted since start, ignoring a statement that emitted nothing. */
+    annotate(this: mut<Frame>, program: Program, site: SourceSite, start: uint32): void {
         design();
     }
 

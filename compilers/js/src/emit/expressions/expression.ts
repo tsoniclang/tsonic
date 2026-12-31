@@ -559,7 +559,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node
     const type = source.body.expression(use.expression).type;
     const shape = source.layout.shapes.at(type);
     if (
-        is<ListShape>(shape) &&
+        (is<ListShape>(shape) || (is<ArrayShape>(shape) && !shape.half && rowCount(node.parts) === shape.length)) &&
         !shape.packed &&
         same(source.layout, shape.element) &&
         directList(frame, source, node, shape.element)
@@ -826,7 +826,8 @@ function pair(frame: mut<Frame>, source: Source, left: ExpressionId, input: Use,
     const value = writeWhole(frame, source, right);
     const statements = frame.leave();
     let pair = new IdList<Expression>();
-    pair.append(statements.count() === 0 ? left : frame.saved(left, source.body.expression(input.expression)));
+    const inline = statements.count() === 0 || (frame.link.tree.inert(left) && frame.link.tree.checksOnly(statements));
+    pair.append(inline ? left : frame.saved(left, source.body.expression(input.expression)));
     for (let i: uint32 = 0; i < statements.count(); i += 1) {
         frame.include(statements.at(i));
     }

@@ -11,8 +11,7 @@ import {
 import { nativeStep, canFail, checkResults, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
-import { domainInt32, domainUInt32, NumericDomain } from "@names/declarations/standard";
-import { Compare, type ExpressionKind, Read } from "@core/bodies/expressions";
+import { type ExpressionKind, Read } from "@core/bodies/expressions";
 import { AsyncSequence, type Invocation, Task } from "@program/targets/control/bodies";
 import type { Types } from "@types/formation/formation";
 import { copied, same } from "../values/copy.js";
@@ -445,7 +444,8 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const point = eventAt(source.body, node.compute);
     const protects = explicitWork(frame, source, point, failed);
     // JavaScript reads the old value before the right operand, so only a statement between them needs a name.
-    const old = right.count() === 0 && !protects ? before : frame.keep(before, "old");
+    const inline = right.count() === 0 || (frame.link.tree.inert(before) && frame.link.tree.checksOnly(right));
+    const old = inline && !protects ? before : frame.keep(before, "old");
     for (let i: uint32 = 0; i < right.count(); i += 1) {
         frame.include(right.at(i));
     }
@@ -598,34 +598,11 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
             frame.statement(header);
             header = null;
         }
-        const count =
-            header !== null &&
-            condition !== null &&
-            step !== null &&
-            wordCounter(source, node) &&
-            frame.link.tree.increments(header.binding, condition, step);
+        const proof = source.body.statement(id).counted;
+        const count = header !== null && condition !== null && step !== null && proof !== null && proof.step === 1;
         frame.statement(new Repeat(loop, condition, count ? null : step, code, header));
     }
     complete(frame, source, node.onBreak);
-}
-
-function wordCounter(source: Source, node: Loop<Use>): boolean {
-    const test: borrow<Use | null> = node.test;
-    const step = node.step;
-    if (test === null || step === null) {
-        return false;
-    }
-    const check: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(test.expression).kind;
-    const update: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(step).kind;
-    if (!is<Compare<Use>>(check) || !is<Update<Use>>(update)) {
-        return false;
-    }
-    const subject = check.subject;
-    return (
-        is<NumericDomain>(subject) &&
-        (subject.same(domainInt32) || subject.same(domainUInt32)) &&
-        subject.same(update.operation.domain)
-    );
 }
 
 function loopStep(frame: mut<Frame>, source: Source, node: Loop<Use>): IdList<Statement> {

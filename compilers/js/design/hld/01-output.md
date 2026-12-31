@@ -234,9 +234,13 @@ The only code that produces JavaScript text.
 
 **Updates and exits.** A direct arithmetic, bitwise or shift assignment that reads the same lexical binding first uses its compound operator. Keep every conversion around a result and every separate read needed before an effect. A property or index can involve an observable lookup. Only omit a bare return at the end of the outer routine body. Every nested exit still transfers control, including through cleanup.
 
-**Loop counters.** An uncaptured local tested strictly below a bound in the same 32-bit integer domain can advance by one without wrapping. Use the existing implicit increment of a for loop only when this is the sole assignment to that binding and the test and update use it directly. A second write in the body, a non-strict bound or intervening work keeps the explicit step.
+**Loop counters.** Use the implicit native increment only for shared's proven CountedLoop with unit step, an emitted header variable, a simple comparison and a single step expression. The initializer and comparison keep their original evaluation and source marks. A null proof uses the ordinary loop, including wrapping.
+
+**Numeric expressions.** Widening an integer to BigInt needs no reduction when the destination contains the entire source range. Use the opposite strict equality operator to negate an equality test. Preserve relational tests with NaN and the sign of zero wherever observable.
 
 **Parentheses.** Printed only where they are needed. Special cases of the JavaScript grammar: a statement that begins with `{` or `function`, an arrow body that begins with `{`, `??` beside `&&` or `||`, a negative left operand of `**`, a number before a dot, `yield` and assignment as operands.
+
+**Source comments.** Shared selects comments by source site, including whether they follow a statement. Attach them to the native declaration, field or parameter that survives selection. For one statement lowered to several, put leading comments before the first and trailing comments after the last. Keep documented class and constructor sites separate. Omit comments of absent items. Print each line through the writer so indentation and map positions agree. Use JSDoc for documentation, safe block comments in parameter lists and line comments on ordinary statements. A comment never changes control flow or introduces a directive.
 
 **Class methods.** Resolve method names on their own prototype before checking interface delivery. Reserve fields and all unique authored method names first. Only competing closed methods need shared instance names. The definition, calls, cleanup and dispatch use that one choice.
 

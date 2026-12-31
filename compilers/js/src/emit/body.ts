@@ -191,7 +191,23 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const pair = rowAt(signature.homes, i);
         const incoming = new Stored(frame.homes.value(pair.input), frame.homes.key(pair.input));
-        declare(frame, source, pair.home, incoming);
+        const local = body.binding(pair.home);
+        const input = body.binding(pair.input);
+        if (
+            !local.mutable &&
+            !local.storage.addressRequired &&
+            !cell(source.program.types, local) &&
+            !cell(source.program.types, input) &&
+            local.type.same(input.type) &&
+            incoming.key === null &&
+            frame.homes.key(pair.home) === null &&
+            frame.link.tree.isName(incoming.value) &&
+            !source.layout.releasing.has(local.type)
+        ) {
+            frame.homes.alias(pair.home, incoming.value, null, incoming.value);
+        } else {
+            declare(frame, source, pair.home, incoming);
+        }
     }
     observeInputs(frame, source);
     const eager = frame.leave();

@@ -1,5 +1,6 @@
 import { design } from "../../design.js";
-import { type mut } from "@platform/core";
+import type { Tree } from "../tree/tree.js";
+import { type mut, type uint32 } from "@platform/core";
 import type { Writer } from "./writer.js";
 
 export function memberName(text: string): boolean {
@@ -19,5 +20,10 @@ export function quote(out: mut<Writer>, text: string): void {
 }
 
 export function deprecation(out: mut<Writer>, name: string | null, message: string): void {
+    design();
+}
+
+/** [lld] Write unmapped comments with native delimiters and indentation, escaping embedded terminators and line separators. */
+export function comments(out: mut<Writer>, tree: Tree, place: uint32, position: uint32, inline: boolean): void {
     design();
 }

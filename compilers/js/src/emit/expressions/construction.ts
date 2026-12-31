@@ -10,6 +10,7 @@ import {
     type ExpressionKind,
     FieldGroup,
     type Initializer,
+    Interpolate,
     Literal,
     Read,
 } from "@core/bodies/expressions";
@@ -153,7 +154,7 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
         if (is<FieldGroup<Use>>(part)) {
             return false;
         }
-        const point = is<AppendRange<Use>>(part) ? part.install : part.install;
+        const point = part.install;
         const event = eventAt(source.body, point);
         if (!quiet(frame, source, point) || event.giveTo !== null) {
             return false;
@@ -171,6 +172,7 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
                 return false;
             }
         } else if (
+            part.position !== i ||
             !source.body.expression(part.value.expression).type.same(element) ||
             !simpleItem(frame, source, part.value)
         ) {
@@ -216,6 +218,14 @@ function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
         return kind.install === null || quiet(frame, source, kind.install);
+    }
+    if (is<Interpolate<Use>>(kind)) {
+        for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
+            if (!simpleItem(frame, source, rowAt(kind.parts, i))) {
+                return false;
+            }
+        }
+        return true;
     }
     return is<Read>(kind) && (kind.acquire === null || quiet(frame, source, kind.acquire));
 }

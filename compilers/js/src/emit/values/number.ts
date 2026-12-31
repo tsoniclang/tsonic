@@ -222,7 +222,7 @@ function divide(
 ): ExpressionId {
     const domain = operation.domain;
     const left =
-        site === null || (frame.link.tree.inert(first) && frame.link.tree.inert(second))
+        site === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
             ? first
             : frame.keep(first, "left");
     const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
@@ -267,7 +267,7 @@ function shifted(
 ): ExpressionId {
     const domain = operation.domain;
     const left =
-        site === null || (frame.link.tree.inert(first) && frame.link.tree.inert(second))
+        site === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
             ? first
             : frame.keep(first, "left");
     const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
@@ -491,5 +491,8 @@ export function convert(
         return intrinsic1(frame.link.tree, intrinsicNumber, kept);
     }
     const input = !wide(from) && wide(to) ? intrinsic1(frame.link.tree, intrinsicBigInt, value) : value;
+    if (width(to) > width(from) && (signed(to) || !signed(from))) {
+        return input;
+    }
     return wrap(frame.link.tree, to, input);
 }

@@ -102,12 +102,9 @@ A whole exchange names its place directly. A local without a cell is its own pla
 
 ### Copies of inputs
 
-An input with CopyValue access needs a copy only if the original or the copy can change while the other one is read. Pass the original to a direct host instance if all of these hold:
+For a direct host instance combine the selected input's sourceUnchanged and the formal's readOnlyInput. Only a copied value without release work may rely on this proof. Retain the observation, save, conversion and handoff events. Shared owns the proof, including other arguments and possible aliases.
 
-1. The formal has `Storage.readOnlyInput` and the type has no observable end. The instance finishes before the call returns, so it is not the body of a task or a sequence.
-2. The value is read from a module constant whose loan does not escape, or from a local or an input of this body that is not captured and has no address, through fields and loans only.
-3. No other input of the call lends the same root for a change or takes it. If the path leads through a loan, no other input is lent for a change or moved at all. An input that takes the last use of a value that copies does not count if its own formal has `Storage.readOnlyInput`: JavaScript passes the same object, and nobody changes it.
-4. Each later input is a literal, a read, a field, or a scalar operation or comparison of these. Such an input cannot change the original before the call.
+A fixed scalar task input and its initial unboxed home can share one native binding. A replacement, distinct location, cell or release obligation keeps separate storage.
 
 For `see(b.p)` write `see(b.p)`. For `both(p, change(p))` copy the first input.
 

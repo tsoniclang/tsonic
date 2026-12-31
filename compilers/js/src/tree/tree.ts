@@ -1,14 +1,16 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Assign, Binary, Element, Member, Reference } from "./expression.js";
-import { operatorLess, operatorBitOr, operatorShiftUnsigned, operatorAdd } from "./operator.js";
 import {
-    type Keyword,
-    IntegerLiteral,
-    type WideLiteral,
-    type FloatLiteral,
-    type TruthLiteral,
-    type TextLiteral,
-} from "./literal.js";
+    operatorAdd,
+    operatorBitAnd,
+    operatorBitOr,
+    operatorBitXor,
+    operatorShiftLeft,
+    operatorShiftRight,
+    operatorShiftUnsigned,
+    operatorSubtract,
+} from "./operator.js";
+import { Assign, Binary, Element, Member, Reference } from "./expression.js";
+import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
@@ -17,7 +19,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
 import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
-import { type Mark, RowMarks } from "./mark.js";
+import { type Comment, type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
@@ -27,15 +29,20 @@ const referenceBit: uint32 = 1;
 const repeatBit: uint32 = 2;
 const inertBit: uint32 = 4;
 const readBit: uint32 = 8;
+const binaryBit: uint32 = 16;
+const scalarBit: uint32 = 32;
 
 const onceBit: uint32 = 1;
 const assignedBit: uint32 = 2;
-const multipleBit: uint32 = 4;
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     readonly home: string;
     bindings: Rows<Binding>;
+    comments: Rows<Comment>;
+    lines: Rows<string>;
+    private annotated: PairIndex;
+    private groups: Rows<Run<Comment>>;
     private deprecated: PairIndex;
     private messages: Rows<string>;
     labels: Rows<Label>;
@@ -61,6 +68,10 @@ export class Tree {
     constructor(home: string) {
         this.home = home;
         this.bindings = new Rows<Binding>();
+        this.comments = new Rows<Comment>();
+        this.lines = new Rows<string>();
+        this.annotated = new PairIndex();
+        this.groups = new Rows<Run<Comment>>();
         this.deprecated = new PairIndex();
         this.messages = new Rows<string>();
         this.labels = new Rows<Label>();
@@ -93,8 +104,7 @@ export class Tree {
     private note(this: mut<Tree>, binding: Id<Binding>, bit: uint32): void {
         this.writes.extend(binding.position + 1);
         const before = this.writes.at(binding.position);
-        const repeated = bit === assignedBit && (before & assignedBit) !== 0;
-        this.writes.replace(binding.position, repeated ? before | multipleBit : before | bit);
+        this.writes.replace(binding.position, before | bit);
     }
 
     // The declaration has the value, so the binding is a constant unless an assignment targets it.
@@ -107,44 +117,16 @@ export class Tree {
         return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
     }
 
-    private namedBy(value: Id<Expression>, binding: Id<Binding>): boolean {
+    binary(value: Id<Expression>): Binary | null {
+        if ((this.nativeValues.at(value.position) & binaryBit) === 0) {
+            return null;
+        }
         const row = this.expressions.at(value);
-        return is<Reference>(row) && row.binding.same(binding);
+        return is<Binary>(row) ? row : null;
     }
 
-    private literal(value: Id<Expression>, magnitude: uint32): boolean {
-        const row = this.expressions.at(value);
-        return is<IntegerLiteral>(row) && !row.negative && row.magnitude === magnitude;
-    }
-
-    increments(binding: Id<Binding>, test: Id<Expression>, step: Id<Expression>): boolean {
-        const check = this.expressions.at(test);
-        if (!is<Binary>(check) || !check.operator.same(operatorLess) || !this.namedBy(check.left, binding)) {
-            return false;
-        }
-        const write = this.expressions.at(step);
-        if (
-            !is<Assign>(write) ||
-            !this.namedBy(write.target, binding) ||
-            (this.writes.at(binding.position) & multipleBit) !== 0
-        ) {
-            return false;
-        }
-        const wrap = this.expressions.at(write.value);
-        if (
-            !is<Binary>(wrap) ||
-            !(wrap.operator.same(operatorBitOr) || wrap.operator.same(operatorShiftUnsigned)) ||
-            !this.literal(wrap.right, 0)
-        ) {
-            return false;
-        }
-        const sum = this.expressions.at(wrap.left);
-        return (
-            is<Binary>(sum) &&
-            sum.operator.same(operatorAdd) &&
-            this.namedBy(sum.left, binding) &&
-            this.literal(sum.right, 1)
-        );
+    scalar(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & (scalarBit | inertBit)) !== 0;
     }
 
     // The writer records native properties at allocation. Only the printer
@@ -166,6 +148,23 @@ export class Tree {
             is<TruthLiteral>(expression)
         ) {
             flags = repeatBit | inertBit | readBit;
+        } else if (is<Binary>(expression)) {
+            const op = expression.operator;
+            flags = binaryBit;
+            if (
+                this.scalar(expression.left) &&
+                this.scalar(expression.right) &&
+                (op.same(operatorAdd) ||
+                    op.same(operatorSubtract) ||
+                    op.same(operatorBitAnd) ||
+                    op.same(operatorBitOr) ||
+                    op.same(operatorBitXor) ||
+                    op.same(operatorShiftLeft) ||
+                    op.same(operatorShiftRight) ||
+                    op.same(operatorShiftUnsigned))
+            ) {
+                flags |= scalarBit | readBit;
+            }
         } else if (is<Member>(expression)) {
             flags = this.reads(expression.object) ? readBit : 0;
         } else if (is<Element>(expression)) {
@@ -222,6 +221,16 @@ export class Tree {
             }
         }
         return true;
+    }
+
+    annotate(this: mut<Tree>, place: uint32, position: uint32, group: IdList<Comment>): void {
+        const run = this.comments.run(group);
+        this.annotated.insert(place, position, this.groups.add(run).position);
+    }
+
+    annotations(place: uint32, position: uint32): Run<Comment> | null {
+        const index = this.annotated.lookup(place, position);
+        return index === null ? null : this.groups.row(index);
     }
 
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {
