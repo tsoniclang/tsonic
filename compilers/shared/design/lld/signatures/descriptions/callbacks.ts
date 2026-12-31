@@ -18,7 +18,10 @@
  *   Record those owners directly. Retaining an input does not make the returned value a
  *   source of a loan. For an exchange, the source is the container and the output is its
  *   previous element. Charge the header budget for the sources and edges. Publish only a
- *   complete index after this pass.
+ *   complete index after this pass. Keep each signature's source traversal
+ *   separate so a source reached twice keeps both result types. An unknown
+ *   source applies that signature's result to every possible owner. A retained
+ *   input without a result bound is independent of the returned type.
  * Excludes: the calls inside of the program
  * Describe the declared public interface claims of classes and the applicable ordinary signatures. Do
  * not enumerate parameter assumptions as class declarations.
