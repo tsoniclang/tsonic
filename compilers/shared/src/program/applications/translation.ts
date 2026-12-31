@@ -567,7 +567,7 @@ class ScalarConversion implements ImplicitlyCopyable {
         const input = rows.locals.input(new Local(node, null, shape.base, readPassing, false));
         let argumentsList = new IdList<TypedExpression>();
         let message = new IdList<TypedExpression>();
-        message.append(rows.expression(node, text, name));
+        message.append(rows.expression(node, text, move(name)));
         message.append(rows.expression(node, text, "("));
         for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {
             if (i !== 0) {
@@ -591,7 +591,7 @@ class ScalarConversion implements ImplicitlyCopyable {
         message.append(rows.expression(node, text, ") returned false"));
         const target = new Selected(predicate.target, predicate.self, predicate.actuals, applied, null);
         const call = rows.call(target, null, argumentsList, null, false);
-        const test = rows.expression(node, logical, call);
+        const test = rows.expression(node, logical, move(call));
         const value = rows.expression(node, shape.base, new Read(input));
         const success = rows.expression(node, owner, new ScalarView(value, new SuccessfulGuard()));
         const returnValue = rows.statement(node, new Return(success));

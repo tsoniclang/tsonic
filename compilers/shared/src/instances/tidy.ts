@@ -51,9 +51,9 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occu
         const target: Slot = rows.slots.at(output);
         const input = rows.slots.add(new Slot(temporarySlot, storage, target.content, null, target.scope));
         const invocation = new Call(input, op.target, op.inputs);
-        rows.record(new OperationRow(origin, invocation), ids.link(id, 0));
+        rows.record(new OperationRow(origin, move(invocation)), ids.link(id, 0));
         const result = new Widen(output, storage, target.type, input);
-        rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
+        rows.record(new OperationRow(new Origin(origin.node, roleWritten), move(result)), ids.link(id, 1));
         return;
     }
     const place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : null;
@@ -69,9 +69,9 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occu
         : is<Copy>(op)
           ? new Copy(input, place)
           : new Move(input, place);
-    rows.record(new OperationRow(origin, read), ids.link(id, 0));
+    rows.record(new OperationRow(origin, move(read)), ids.link(id, 0));
     const result = new Widen(output, storage, target.type, input);
-    rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
+    rows.record(new OperationRow(new Origin(origin.node, roleWritten), move(result)), ids.link(id, 1));
 }
 
 function predicateLiteral(
@@ -196,7 +196,7 @@ export function tidy(
         if (kept.width(id) === 2) {
             converted(result, row.origin, operation, ids, id);
         } else {
-            result.record(new OperationRow(row.origin, operation), ids.link(id, 0));
+            result.record(new OperationRow(row.origin, move(operation)), ids.link(id, 0));
         }
     }
     const root = numbers.list(result, 0);

@@ -138,10 +138,11 @@ class OpenSite {
         this.observed = false;
     }
 
-    add(this: mut<OpenSite>, phase: Phase): Point {
+    add(this: mut<OpenSite>, phase: owned<Phase>): Point {
         const point = new Point(this.node, rowCount(this.phases));
-        appendRow(this.phases, phase);
-        if (is<Observe>(phase)) {
+        const observed = is<Observe>(phase);
+        appendRow(this.phases, move(phase));
+        if (observed) {
             this.observed = true;
         }
         return point;
@@ -254,10 +255,10 @@ export class Builder {
         current.destination = place;
     }
 
-    point(this: mut<Builder>, phase: Phase): Point {
+    point(this: mut<Builder>, phase: owned<Phase>): Point {
         const index = this.top();
         let current = editRow(this.open, index);
-        return current.add(phase);
+        return current.add(move(phase));
     }
 
     phaseCount(): uint32 {
@@ -398,7 +399,7 @@ export class Builder {
         this: mut<Builder>,
         block: mut<IdList<OperationRow>>,
         origin: Origin,
-        operation: Operation,
+        operation: owned<Operation>,
         point: Point,
     ): OperationId {
         const current = rowAt(this.open, this.top());
@@ -419,7 +420,7 @@ export class Builder {
             this.outstanding -= 1;
         }
         const link = new Link(point, this.rows.nextOrdinal(point));
-        const id = this.rows.record(new OperationRow(origin, operation), link);
+        const id = this.rows.record(new OperationRow(origin, move(operation)), link);
         block.append(id);
         return id;
     }

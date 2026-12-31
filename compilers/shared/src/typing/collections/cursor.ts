@@ -111,7 +111,7 @@ function resolve(
 function call(context: Context, rows: mut<TypedRows>, receiver: ExpressionId, target: Selected): ExpressionId {
     const node = rows.expressions.at(receiver).node;
     const meaning = rows.call(target, receiver, new IdList<TypedExpression>(), null, false);
-    const id = rows.expression(node, context.headers.types().resultType(target.header.signature), meaning);
+    const id = rows.expression(node, context.headers.types().resultType(target.header.signature), move(meaning));
     rows.fail(id);
     return id;
 }

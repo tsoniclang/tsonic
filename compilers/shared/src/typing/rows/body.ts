@@ -263,16 +263,17 @@ export class TypedRows {
         return this.firstFault !== null;
     }
 
-    expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
+    expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: owned<Meaning>): ExpressionId {
         if (is<Required>(meaning)) {
             this.hasRequests = true;
         }
         this.known.record(this.expressions, this.locals, meaning);
-        const id = this.expressions.add(new TypedExpression(node, type, meaning));
-        if (is<Faulty>(meaning) && this.firstFault === null) {
+        const id = this.expressions.add(new TypedExpression(node, type, move(meaning)));
+        const stored: borrow<TypedExpression> = this.expressions.at(id);
+        if (is<Faulty>(stored.meaning) && this.firstFault === null) {
             this.firstFault = id;
         }
-        this.places.record(id, meaning);
+        this.places.record(id, stored.meaning);
         return id;
     }
 

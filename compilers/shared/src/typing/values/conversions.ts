@@ -8,7 +8,7 @@ import { issueCALL03, issueTEXT01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { domainAt, numericTypes } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable, type mut, type uint32, is } from "../../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut, type uint32, is } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindBoolean, kindChar, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { conversionFails } from "../../types/builtins/faults.js";
@@ -144,7 +144,7 @@ export class ScalarCall implements ImplicitlyCopyable {
         const to = numeric(types.kind(target));
         if (from !== null && to !== null) {
             const selected = conversion(rows, convertingTo(from, to), operand);
-            return rows.expression(this.site, target, selected);
+            return rows.expression(this.site, target, move(selected));
         }
         const sources = numericChoices(types, context.declared(value.type), false);
         const targets = numericChoices(types, context.declared(target), false);
@@ -215,7 +215,7 @@ export class CharacterCall implements ImplicitlyCopyable {
                 let inputs = new IdList<TypedExpression>();
                 inputs.append(operand);
                 const call = rows.resource(builtCharacter, value.type, inputs, null);
-                return rows.expression(this.site, result, call);
+                return rows.expression(this.site, result, move(call));
             }
             const code = known.bits.word3;
             if (scalarValue(code)) {

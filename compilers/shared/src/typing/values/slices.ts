@@ -2,7 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import { issueINDEX01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { move, is, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindArray, kindList, kindSlice } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -60,7 +60,7 @@ function changing(rows: mut<TypedRows>, id: ExpressionId, part: ResourceCall, so
     }
     const operation = part.operation.same(builtHalves) ? builtHalvesToChange : builtPartToChange;
     const call = rows.resource(operation, part.type, inputs, part.input);
-    return rows.expression(row.node, row.type, call);
+    return rows.expression(row.node, row.type, move(call));
 }
 
 // The value as a place holds it that asks for a slice. Every other place gets it as it is.
@@ -113,7 +113,7 @@ export function viewed(
     let inputs = new IdList<TypedExpression>();
     inputs.append(result);
     const call = rows.resource(grant.mode.mutable() ? builtPartToChange : builtPart, value.type, inputs, null);
-    const view = rows.expression(value.node, to, call);
+    const view = rows.expression(value.node, to, move(call));
     if (failing) {
         rows.fail(view);
     }

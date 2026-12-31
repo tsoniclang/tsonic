@@ -21,7 +21,7 @@ import {
     primAccess,
     primInspect,
 } from "../../names/declarations/standard.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { move, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     Kind,
@@ -164,7 +164,7 @@ export function property(
     let inputs = new IdList<TypedExpression>();
     inputs.append(member.receiver);
     const call = rows.resource(offer.form.operation, type, inputs, null);
-    return rows.expression(node, result, call);
+    return rows.expression(node, result, move(call));
 }
 
 // What the written inputs have to be.
@@ -489,7 +489,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const last = written === 0 ? null : new Arrival(inputAt(work, written - 1).type, view);
         let call = rows.resource(work.operation, this.type, inputs, last);
         call.orders = this.staticOrders;
-        const result = rows.expression(node, this.result, call);
+        const result = rows.expression(node, this.result, move(call));
         // A function that can change a capture stays one.
         if (work.operation.replaces() && rows.changes(inputs.at(0))) {
             rows.change(result);
