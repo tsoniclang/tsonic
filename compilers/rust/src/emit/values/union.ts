@@ -203,9 +203,19 @@ export function storedView(page: Source, use: Use): boolean {
         // Each arm was delivered in the mode of its own use, and that is the form of the result.
         return kind.yes.mode.read() || kind.no.mode.read();
     }
-    if (is<Coalesce<Use>>(kind) && !nullable(page.program, page.body.expression(kind.left.expression).type)) {
-        // Nothing decides here. The left value is the result as it stands.
-        return storedView(page, kind.left);
+    if (is<Coalesce<Use>>(kind)) {
+        const left = page.body.expression(kind.left.expression).type;
+        if (!nullable(page.program, left)) {
+            return storedView(page, kind.left);
+        }
+        // A later observation of an acquired optional does not borrow the arms that built it.
+        if (
+            kind.acquire !== null &&
+            kind.fallback.mode.owned() &&
+            left.same(page.body.expression(use.expression).type)
+        ) {
+            return false;
+        }
     }
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;

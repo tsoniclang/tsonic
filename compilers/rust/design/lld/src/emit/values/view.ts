@@ -21,6 +21,7 @@ export function lendArms(frame: mut<Frame>, node: Conditional<Use>): void {
 }
 
 /** [lld]
+ * Preserve an acquired optional result in its stored form, even for a subsequent test.
  * The present arm of a coalescing read lends from either a stored view or a converted owner. An owned fallback
  * gets a name in its arm and is lent. A nullable enumeration uses its payload mapping for every tag. A fallback that can be null as well keeps its Option: a stored view of it stands as it is, and an
  * owned one is lent through as_ref. Otherwise the value is unchanged.

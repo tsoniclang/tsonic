@@ -69,6 +69,11 @@ export function beginTask(out: mut<Writer>, completion: boolean): void {
     design();
 }
 
+/** [lld] Apply propagation only to a failing call. Unwrap a verified infallible result. */
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    design();
+}
+
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     design();
 }

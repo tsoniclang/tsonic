@@ -39,11 +39,10 @@ export function jobAt(
     const use = rowAt(call.inputs, input);
     const worker = call.target.scopedWorker;
     if (worker !== null) {
-        const facts = page.layout.selection.facts;
         const inputs = page.program.instance(worker).signature.inputs;
         const parameter = page.program.input(page.program.at(inputs, input));
         const delivered = page.layout.arrow(page.program, parameter.type);
-        const fails = facts.failures.body(facts.bodies.instance(worker));
+        const fails = page.layout.selection.facts.failures.body(page.layout.selection.facts.bodies.instance(worker));
         return frame.expression(new JobValue(value, delivered, page.layout.routines.at(worker), fails));
     }
     const item = frame.tree.expressionAt(value);

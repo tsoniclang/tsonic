@@ -56,7 +56,11 @@ export function widen(
     design();
 }
 
-/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. A completed wait delivers its owned result. Built-in reads of cells or storage also give the stored union. In each case deliverUnion supplies any loan of the arms required at the use. */
+/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. A completed wait delivers its owned result. Built-in reads of cells or storage also give the stored union. In each case deliverUnion supplies any loan of the arms required at the use.
+ * An optional result built by acquiring the present payload and moving the fallback
+ * stores an owner. A following test can observe it before taking the payload.
+ * This does not change its representation into an optional loan.
+ */
 export function storedView(page: Source, use: Use): boolean {
     design();
 }

@@ -62,6 +62,9 @@ export function lentFallback(
 ): ExpressionId {
     const source = page.body.expression(node.left.expression).type;
     const target = page.body.expression(consumer.expression).type;
+    if (source.same(target) && !storedView(page, consumer)) {
+        return value;
+    }
     if (source.same(target) && consumer.mode.read() && arrives(page, node.fallback)) {
         // The arm has already widened its own operand to the result type.
         return node.fallback.mode.read() ? value : namedArm(frame, page, target, value, true);

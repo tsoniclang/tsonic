@@ -787,6 +787,17 @@ export function beginTask(out: mut<Writer>, completion: boolean): void {
 }
 
 // A fallible table can contain a plain implementation.
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    if (fails === null) {
+        return;
+    }
+    if (!fails) {
+        out.text('.expect("verified infallible call")');
+    } else if (propagate) {
+        out.text("?");
+    }
+}
+
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
         beginTask(out, false);

@@ -58,6 +58,7 @@ import { ArrowForm } from "../tree/type.js";
 import { instructionCast, MachinePrinter } from "./machine.js";
 import {
     beginTask,
+    callResult,
     closeCall,
     functionItem,
     jobCall,
@@ -734,16 +735,6 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     out.text(capture.local ? "(" : "(Box::new(");
     expression(out, tree, capture.object);
     out.text(capture.local ? ")" : "))");
-}
-function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
-    if (fails === null) {
-        return;
-    }
-    if (!fails) {
-        out.text('.expect("verified infallible call")');
-    } else if (propagate) {
-        out.text("?");
-    }
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const form = row.form;

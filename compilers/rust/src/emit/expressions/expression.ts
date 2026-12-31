@@ -495,9 +495,9 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const acquire = node.acquire;
     const saved = node.left.save;
     let test = copy ? frame.expression(new Method(left, "cloned")) : left;
-    if (keep && storedView(page, node.left) !== consumer.mode.read()) {
+    if (keep && storedView(page, node.left) !== storedView(page, consumer)) {
         const input = new ArmSource(source, left, storedView(page, node.left), false);
-        test = convertUnion(frame, page, input, target, consumer.mode.read());
+        test = convertUnion(frame, page, input, target, storedView(page, consumer));
     } else if (
         !copy &&
         !lend &&
