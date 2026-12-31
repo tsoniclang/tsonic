@@ -121,4 +121,40 @@ export function fieldAssignments(api) {
     }
     assert.deepEqual(writes(api.textMethod(selected, "constructor", null)), [false, false, true]);
     assert.deepEqual(writes(api.textBody(selected, "refill", null)), [true]);
+    const optional = selection(
+        api,
+        {
+            library: true,
+            source: `
+        class Box {
+            saved: int32[] | null;
+            constructor() { this.saved = null; }
+            fill(this: mut<Box>): void {
+                if (this.saved !== null) { return; }
+                this.saved = [1];
+            }
+        }
+        function take(value: owned<int32[] | null>): void {}
+        function refill(box: owned<Box>): void {
+            take(move(box.saved));
+            box.saved = [2];
+        }
+        export function run(): void { let box = new Box(); box.fill(); refill(move(box)); }
+    `,
+        },
+        "run",
+    );
+    for (const [method, before] of [
+        ["fill", true],
+        ["refill", false],
+    ]) {
+        const body = method === "fill" ? api.textMethod(optional, method, null) : api.textBody(optional, method, null);
+        const row = body.rows.statements.find(row => api.variantStatement(row.kind) === "Store");
+        const { replace, install } = row.kind.value;
+        assert.equal(row.events[install.phase].priorWrite, true);
+        const key = api.eventAt(row.events[replace.phase], 0).replacement;
+        for (const projection of [api.textCleanup, api.textFullCleanup]) {
+            assert.equal(projection(body).entries[key.position].install.occupied, before, method);
+        }
+    }
 }

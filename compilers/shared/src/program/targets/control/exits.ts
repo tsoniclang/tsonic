@@ -239,6 +239,15 @@ export class Actions {
             }
             this.connect(graph, code, id);
         }
+        for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+            const prior = code.facts.replaced.at(new Id<Start>(i));
+            if (prior !== null) {
+                const occupancy = code.replacement(prior);
+                if (is<Conditional>(occupancy)) {
+                    this.needed.replace(n + n + occupancy.flag.position, 1);
+                }
+            }
+        }
         // A frame may need the guard even when the type has no planned end.
         if (scope !== null && scope.selected.explicitFrames) {
             const writes: borrow<PairIndex> = code.facts.frameWrites;
@@ -573,7 +582,24 @@ function pair(pairs: mut<PairIndex>, left: ActionId | null, right: ActionId | nu
     return true;
 }
 
+function samePresence(code: Verified, a: StartId, b: StartId): boolean {
+    const x = code.facts.replaced.at(a);
+    const y = code.facts.replaced.at(b);
+    if (x === null || y === null) {
+        return x === null && y === null;
+    }
+    const left = code.replacement(x);
+    const right = code.replacement(y);
+    if (is<Conditional>(left)) {
+        return is<Conditional>(right) && left.flag.same(right.flag);
+    }
+    return !is<Conditional>(right) && is<FirstStore>(left) === is<FirstStore>(right);
+}
+
 function boundaries(code: Verified, pairs: mut<PairIndex>, a: StartId, b: StartId): boolean {
+    if (!samePresence(code, a, b)) {
+        return false;
+    }
     const left = code.exits(a);
     const right = code.exits(b);
     if (left.count !== right.count) {

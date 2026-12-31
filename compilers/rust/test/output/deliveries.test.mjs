@@ -291,3 +291,25 @@ export function main(): void {
     assert.match(types, /trait View_\d+: Send \+ View_\d+ \{/);
     run(project);
 });
+
+test("an identity cast after substitution keeps the stored enum for a second arm test", () => {
+    const { project } = checked(`
+class P {}
+class K {}
+class X {}
+function classify<T>(input: mut<T[]>, skip: boolean): int32 {
+    let a: T | K | P | null = null;
+    a = input.pop();
+    if (skip && !is<P>(a)) return 1;
+    if (is<K | P>(a)) return 2;
+    return 3;
+}
+export function main(): void {
+    let ks: K[] = [new K(), new K()];
+    let xs: X[] = [new X(), new X()];
+    if (classify<K>(ks, false) !== 2 || classify<X>(xs, false) !== 3) throw new Error("arm");
+    if (classify<K>(ks, true) !== 1 || classify<X>(xs, true) !== 1) throw new Error("skip");
+    if (classify<K>(ks, false) !== 3) throw new Error("empty");
+}`);
+    run(project);
+});

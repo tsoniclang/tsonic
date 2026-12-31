@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep every installation's prior occupancy and any guard it reads even when no end survives.
  * Prove the common cleanup of each selected scope and project the work
  * required for retained native storage. Departures owns the transfers.
  */

@@ -6,6 +6,8 @@ import type { Departures } from "./departures.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld]
+ * Project FirstStore, Occupied or the existing conditional guard for each installation.
+ * Capture that guard once before this entry changes the destination.
  * Emit a plain initialization's guard writes once, on completion. Verify
  * its installation against the write. Reserve no separate replacement key.
  * Reserve an entry per departure and crossed scope. Cut each route at

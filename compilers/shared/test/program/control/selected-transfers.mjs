@@ -35,6 +35,46 @@ export function selectedFinalizer(api, compile) {
     }
 }
 
+// The last protected statement hands its normal and handled exits back to the finalizer.
+export function trailingHandler(compile, driver) {
+    const endings = [
+        "try { const inner = pending(); } catch {}",
+        'try { throw new Error("caught"); } catch {}',
+        "try { const inner = pending(); } catch { note(2); } note(3);",
+        "try { const inner = pending(); } catch { note(2); }",
+        "note(3);",
+    ];
+    for (const text of endings) {
+        for (const async of [false, true]) {
+            const body = compile(
+                `
+                function note(i: int32): void {}
+                function* pending(): Sequence<int32> { try { yield 1; } finally { throw new Error("start"); } }
+                class Bad {
+                    constructor() {}
+                    @drop end(this: mut<Bad>): void { const t = pending(); }
+                }
+                export ${async ? "async " : ""}function run(): ${async ? "Task<int32>" : "int32"} {
+                    try { const first = new Bad(); } finally { ${text} }
+                    return 98;
+                }
+            `,
+                async ? driver : null,
+            )();
+            const outer = body.named("protected")[0].value;
+            const block = body.statements[outer.finalizer.position].value;
+            const exit = body.event(block.fallthrough);
+            assert.equal(exit.resumesWaiting, true, body.source);
+            const rows = exit.outcomes.value;
+            assert.equal(rows.length, 2, body.source);
+            assert.equal(new Set(rows.map(row => row.context.waiting[0].pending.reason.tag)).size, 2);
+            for (const row of rows) {
+                assert.ok(row.completed);
+            }
+        }
+    }
+}
+
 export function invokedCallee(api, compile) {
     const body = compile(`
         class Token {

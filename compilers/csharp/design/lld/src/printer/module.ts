@@ -21,6 +21,11 @@ export class Part {
     }
 }
 
+/** [lld] Walk expression sites in method order. Quote the first path and each change of path once. Carry the last path and literal across 256-entry groups, keeping every site ID and coordinate. */
+function checkSites(parts: mut<Part[]>, tree: Tree): void {
+    design();
+}
+
 /** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
     design();

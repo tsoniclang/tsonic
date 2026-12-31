@@ -39,7 +39,7 @@ import {
     type Event,
     FieldPath,
     type FrameOccupancy,
-    type Guard,
+    Guard,
     Impossible,
     type Location,
     type Outcome,
@@ -191,6 +191,7 @@ export class InstallValue {
     readonly source: BindingRef | ConstantId | null;
     readonly at: Point;
 
+    readonly occupied: boolean | Guard;
     readonly frameOccupancy: FrameOccupancy | null;
 
     constructor(
@@ -198,11 +199,13 @@ export class InstallValue {
         source: BindingRef | ConstantId | null,
         at: Point,
         frameOccupancy: FrameOccupancy | null,
+        occupied: boolean | Guard,
     ) {
         this.destination = move(destination);
         this.source = source;
         this.at = at;
         this.frameOccupancy = frameOccupancy;
+        this.occupied = occupied;
     }
 }
 
@@ -588,6 +591,11 @@ function sameChanges(a: List<Change>, b: List<Change>): boolean {
 function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
+    }
+    const left = a.occupied;
+    const right = b.occupied;
+    if (is<Guard>(left) ? !is<Guard>(right) || !sameGuard(left, right) : is<Guard>(right) || left !== right) {
+        return false;
     }
     if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)) {
         return false;

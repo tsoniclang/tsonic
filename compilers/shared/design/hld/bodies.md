@@ -71,6 +71,16 @@ At a call, `Invocation.suppliers` gives one set per formal input. Preserve the s
 
 A callable may borrow at one storage position and be independent of local backing at another position of the same type. `Selection.independentInput` and `independentField` certify the value on entry to one host formal or installed in one frozen owned class field. Include every supplier of that position in the selected program. A named function, an owned environment without loans and the driver’s own retained callbacks can establish independence. The installer’s immediate registration callback has no such guarantee. A nullable arm with no callback contributes no loan. Ordinary outside callers, writable aliases, unresolved paths and mixed borrowed and independent suppliers cannot establish independence. Use the existing callable flow and loan place identities. A writer may instantiate a lifetime as permanent only with positive evidence. Preserve bounded storage otherwise. This changes no source admission rule, grants no new permission to call or keep a value, and refuses no previously valid program.
 
+For a frozen field, distinguish supply of its owner from transport of an existing owner.
+A generic operation that has no rights on a parameter can carry an instance of that
+parameter without being able to build one or reach inside it. Invoking a function
+exposes the call contract. Its private captures remain in the ownership and retention
+graphs. Take the union of all concrete sources of each closed type. This includes entry
+inputs, callback arguments and writes, regardless of whether another route merely
+transports that type. For an ordinary closed class that the selected program never
+constructs and no outside operation can supply, no loan can enter its frozen fields.
+Require all construction paths to be accounted for before using this fact.
+
 For `xs = [...xs, f()]` read `Event.giveTo` at the spread installation. For `s = s + f()` and `s += f()` read it at the event at which the first part of the `Interpolate` is copied. That is the observation of this part, or `Store.previous.old` in the compound form. A text inside the first part of another text can carry the permission too. No part after the first one may lend from the place of the store, by its place or by the loan of a binding. For `xs = [...xs, ...xs]`, `const rest = xs.slice(1); xs = [...xs, ...rest]` and `s = s + s` the answer is null and the writer copies as for any other store. Only the certified store may grow its existing list or text, and only at its `Replace`, when every part that can fail is ready. A writer that cannot wait that long keeps the copy. A conditional prefix applies only on its certified arm. Preserve suffix evaluation, observations and cleanup, including the old list on failure when it must remain visible. Never derive permission from equal spellings or a target search for an append.
 
 `Outcomes.delivered` gives the payload type reaching a caller, wait or offer recipient, including successful provider task calls. Follow saved returns through their finalizers. A return always displaced before delivery has no delivered type. `SelectedBody.taskLoss` identifies the first certain ordinary loss of an owned task, directly or through a mandatory field. Keep the operation site and available creation or field evidence. A writer applies only its native representation rules to those facts.
@@ -226,6 +236,24 @@ Use native waiting or iteration only when start timing, suspension, resumption, 
 
 For `use(first(), await second())`, save the first value before starting the second. On immediate delivery continue once. On suspension carry the first value with its support. Failure or close before handoff ends it in the caller. Success transfers it once. No state machine is a second input language for writers.
 
+### Normal completion of a protected statement
+
+A protected statement completes at its own after point while execution
+stays in the enclosing sequence. If that same completion leaves the sequence,
+the lexical fallthrough owns the transfer, including its cleanup and any
+resumption of a waiting exit. Land a normal exit from either the body or
+the handler at that owner. A handler that ends a finalizer therefore preserves
+the pending return, failure or close. Never dispatch it twice.
+
+### Occupancy at ordinary installation
+
+Each replacement entry gives the occupancy of the exact destination before
+it changes. A live optional holding null is occupied. A moved value is
+vacant even if the place was written earlier. When both reach the same
+replacement start, sample the existing presence guard before changes.
+This fact describes the original state on both installation paths. It
+does not order another end when the cleanup plan already ended the value.
+
 ### Replacement in explicit frame storage
 
 A writer that manages initialized storage in a frame may request the prior
@@ -240,7 +268,7 @@ the place. Use the same subject and flag changes as the release proof. Reserve
 the guard before publishing transfers so it includes earlier moves and
 installations, through loops, failure and suspension.
 
-The ordinary selection exposes no additional guards or changes. An explicit
+The ordinary selection needs no frame guard or frame change. An explicit
 frame request preserves the normal release order and never schedules a second
 end of a value already released by the plan.
 

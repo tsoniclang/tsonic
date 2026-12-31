@@ -218,6 +218,41 @@
         "timeoutMs": 15000
     },
     {
+        "entry": "common/http-frames.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/network-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/streams-timers.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/url-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/compression-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/state-and-time.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/executor-scopes.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
         "entry": "common/thread-jobs.ts",
         "expect": "pass",
         "timeoutMs": 15000,
@@ -324,6 +359,11 @@
     },
     {
         "entry": "refusals/mutex-put-replace-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/slot-callable.ts",
         "expect": "ORIGIN02",
         "timeoutMs": 15000
     },

@@ -123,6 +123,6 @@ signatures with both signed and unsigned values.
 | Relation.GreaterEqual | `x>=y` | Compare.relation | `x>=y` |
 | CompareSubject.NumericDomain | `n<m` | Compare.subject | `n<m` |
 | CompareSubject.Truth | `ok===done` | Compare.subject | `ok==done` |
-| CompareSubject.Text | `s===t` | Compare.subject | Compare equal UTF-16 contents for equality and Unicode scalars for order. |
+| CompareSubject.Text | `s===t` | Compare.subject | Use equal UTF-16 contents for equality and inequality. Reject an ordered text relation as invalid input. The common text library owns scalar ordering. |
 | CompareSubject.Identity | `a===b` | Compare.subject | ReferenceEquals on the actual identities, independent of value equality. |
 | CompareSubject.ExternalValue | `x===y` | external type with value equality | Compare at that exact CLR type with its specified equality. |

@@ -443,19 +443,19 @@ export class Publication {
         }
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const row = rowAt(rows, i);
-            const answer = this.occupancy(row, roots.at(i), true);
+            const answer = this.occupancy(row, roots.at(i));
             this.facts.frameWrites.insert(row.operation.position, 0, answer.position);
         }
     }
 
-    private occupancy(this: mut<Publication>, old: Replacement, root: SlotId, frame: boolean): ReplacementId {
+    private occupancy(this: mut<Publication>, old: Replacement, root: SlotId): ReplacementId {
         if (!present(old.before)) {
             return this.facts.replacements.add(new FirstStore());
         }
         const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
         const occupied = this.facts.replacements.add(new Occupied(parts));
         const subject = old.subject;
-        if (subject === null || !unsure(old.before) || (!frame && old.releases.same(noReleases()))) {
+        if (subject === null || !unsure(old.before)) {
             return occupied;
         }
         const vacant = this.facts.replacements.add(new FirstStore());
@@ -485,7 +485,11 @@ export class Publication {
                 this.changes.observe(t.point, previous.flag);
             }
         }
-        const answer = this.occupancy(old, root, false);
+        const answer = this.occupancy(old, root);
+        const prior = this.facts.replacements.at(answer);
+        if (is<Conditional>(prior)) {
+            this.changes.observe(t.point, prior.flag);
+        }
         this.facts.replaced.exchange(start, answer);
         const scope = this.records.body.slot(root).scope;
         const section = this.section(t, scope, 0, new Chain(null, 0));
@@ -813,6 +817,13 @@ export class Publication {
 
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         this.graph.build(this.facts, outcomes);
+        // A mixed installation can read the old presence even without an end.
+        for (let i: uint32 = 0; i < this.work.storeCount(); i += 1) {
+            const store = this.work.stored(i);
+            if (store.subject !== null && unsure(store.before)) {
+                this.changes.flag(store.subject);
+            }
+        }
         this.frameWrites(survivors);
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {

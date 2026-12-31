@@ -1,0 +1,233 @@
+{
+  "rules": [
+    {
+      "rule": "Catching a second end leaves the first failure pending",
+      "cases": [
+        {
+          "name": "sync-empty-handler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        },
+        {
+          "name": "async-empty-handler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "Catching an explicit throw in the finalizer leaves the end failure pending",
+      "cases": [
+        {
+          "name": "sync-explicit-throw",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        },
+        {
+          "name": "async-explicit-throw",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A statement after a handler runs before the first failure resumes",
+      "cases": [
+        {
+          "name": "sync-after-handler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                3,
+                4,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        },
+        {
+          "name": "async-after-handler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                3,
+                4,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A trailing handler finishes its work before the first failure resumes",
+      "cases": [
+        {
+          "name": "sync-handler-work",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                3,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        },
+        {
+          "name": "async-handler-work",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                2,
+                3,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "A finalizer without a handler resumes the failure of an end",
+      "cases": [
+        {
+          "name": "sync-plain-finalizer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                4,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        },
+        {
+          "name": "async-plain-finalizer",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": [
+                1,
+                4,
+                99
+              ],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

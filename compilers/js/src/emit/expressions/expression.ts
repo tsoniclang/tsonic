@@ -25,6 +25,7 @@ import {
     signalFailed as failed,
 } from "@program/targets/control/bodies";
 import { complete, quiet } from "../cleanup/entries.js";
+import type { Types } from "@types/formation/formation";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
@@ -317,19 +318,25 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const value = frame.keep(input.value, null);
     const union = is<UnionShape>(source.layout.shapes.at(type));
     let result: ExpressionId | null = null;
-    for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
-        const arm = rowAt(node.types, i);
-        if (source.program.types.kind(arm).same(kindNever)) {
+    // A generic test can name a type excluded from the closed view. Only
+    // actual members can be distinguished by a tag, typeof or presence.
+    const types: borrow<Types> = source.program.types;
+    for (let i: uint32 = 0; i < types.memberCount(type); i += 1) {
+        const arm = types.member(type, i);
+        if (types.kind(arm).same(kindNever)) {
             continue;
         }
-        if (!union) {
-            if (type.same(arm)) {
+        for (let j: uint32 = 0; j < rowCount(node.types); j += 1) {
+            if (!arm.same(rowAt(node.types, j))) {
+                continue;
+            }
+            if (!union) {
                 return new Stored(frame.link.tree.addExpression(new TruthLiteral(true)), null);
             }
-            continue;
+            const test = active(frame.link.tree, source.layout, type, value, arm);
+            result = result === null ? test : binary(frame.link.tree, operatorOr, result, test);
+            break;
         }
-        const test = active(frame.link.tree, source.layout, type, value, arm);
-        result = result === null ? test : binary(frame.link.tree, operatorOr, result, test);
     }
     const matches = result === null ? frame.link.tree.addExpression(new TruthLiteral(false)) : result;
     return new Stored(matches, null);

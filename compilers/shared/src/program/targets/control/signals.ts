@@ -160,9 +160,6 @@ export class SignalOwners {
         ) {
             return null;
         }
-        if (is<Edge>(site) && site.way.same(wayCompleted) && is<Protect>(code.body.row(site.operation).operation)) {
-            return completionPoint(code, site.operation);
-        }
         if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) {
             const run = code.exits(id);
             for (let i: uint32 = 0; i < run.count; i += 1) {
@@ -183,6 +180,9 @@ export class SignalOwners {
                 }
                 return row.kind.fallthrough;
             }
+        }
+        if (is<Edge>(site) && site.way.same(wayCompleted) && is<Protect>(code.body.row(site.operation).operation)) {
+            return completionPoint(code, site.operation);
         }
         if (proofOnly(code, linked) && carriesWork(code, actions, id)) {
             return null;
@@ -676,7 +676,8 @@ export class Landings {
             } else if (is<Completed>(to)) {
                 const point = completionPoint(code, to.operation);
                 target = point;
-                if (proofOnly(code, point)) {
+                // A trailing protection can complete at its enclosing lexical exit.
+                if (proofOnly(code, point) || is<Protect>(code.body.row(to.operation).operation)) {
                     forward = to.operation;
                 }
             }

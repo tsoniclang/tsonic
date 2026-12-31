@@ -5,8 +5,8 @@ import { judge } from "../../escapes/unions/judge.mjs";
 import { compareCalls } from "../comparison/compare.mjs";
 import { prepare, runSet } from "./run.mjs";
 
-function calls({ source, ways }) {
-    return judge(source, ways).gives.map((answer, way) => ({ call: "run", with: [way], ...answer }));
+function calls({ source, ways }, options) {
+    return judge(source, ways, options).gives.map((answer, way) => ({ call: "run", with: [way], ...answer }));
 }
 
 // Reduction keeps a difference in the result, not a check that refuses the smaller program.
@@ -16,8 +16,9 @@ async function differs(compiler, sample, options) {
         return false;
     }
     const name = "smaller";
-    const { answers } = await runSet(compiler, [{ name, checked, calls: calls(sample), inspect: () => {} }], options);
-    return compareCalls(calls(sample), answers.get(name)).length !== 0;
+    const expected = calls(sample, options);
+    const { answers } = await runSet(compiler, [{ name, checked, calls: expected, inspect: () => {} }], options);
+    return compareCalls(expected, answers.get(name)).length !== 0;
 }
 
 export async function bodies(compiler, { count, seed }, options) {
@@ -32,7 +33,7 @@ export async function bodies(compiler, { count, seed }, options) {
                 yield { name, checked, refused: true };
                 continue;
             }
-            const expected = calls(sample);
+            const expected = calls(sample, options);
             yield {
                 name,
                 checked,

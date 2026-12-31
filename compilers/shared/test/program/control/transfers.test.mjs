@@ -1,4 +1,4 @@
-import { invokedCallee, selectedFinalizer } from "./selected-transfers.mjs";
+import { invokedCallee, selectedFinalizer, trailingHandler } from "./selected-transfers.mjs";
 import { addExecutor, addFrame } from "../entry/executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -75,6 +75,11 @@ function compile(text, driver = null) {
     return (name = "run") => ({ ...readBody(api, select(name)), source: text });
 }
 
+test("a trailing handler in finally resumes a waiting cleanup failure", () =>
+    trailingHandler(compile, (client, project) => {
+        addExecutor(client, project);
+        addFrame(client, project);
+    }));
 test("finalizer fallthrough keeps precisely the waits that selected interface calls can enter", () =>
     selectedFinalizer(api, compile));
 

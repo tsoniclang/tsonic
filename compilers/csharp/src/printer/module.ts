@@ -204,16 +204,20 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
     header.push("        return ((id - SiteBase) >> 8) switch {");
     let group: string[] = [];
     let id: uint32 = 0;
+    let path = "";
+    let literal = "";
     for (const row of tree.methods) {
         for (const site of row.expressionSites) {
+            if (id === 0 || path !== site.path) {
+                path = site.path;
+                literal = quoted(path);
+            }
             if (id % 256 === 0) {
                 const part = id / 256;
                 header.push(`            ${part}U => Sites${part}(id - SiteBase),`);
                 group.push(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
             }
-            group.push(
-                `        ${id}U => new(${row.method}U, ${id}U, ${quoted(site.path)}, ${site.line}U, ${site.column}U),`,
-            );
+            group.push(`        ${id}U => new(${row.method}U, ${id}U, ${literal}, ${site.line}U, ${site.column}U),`);
             id += 1;
             if (id % 256 === 0) {
                 group.push("        _ => throw new global::System.InvalidOperationException() };");

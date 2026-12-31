@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import test from "node:test";
 import { engine, shared } from "../../support/adapter.mjs";
 import { runAll } from "../../support/join.mjs";
@@ -39,6 +40,38 @@ async function wait(id: owned<int32>, bad: owned<boolean>): Task<void> {
 }
 class Wait { task: Task<void>; constructor(id: int32, bad: boolean) { this.task = wait(id, bad); } }`,
 };
+
+test("a settled failure resumes inline but a pending turn suspends the caller", async () => {
+    const { judge } = await shared("../escapes/unions/judge.mjs");
+    const source = `import { record, notes } from "./boundary";
+async function fail(): Task<void> { throw new Error("stop"); }
+async function child(): Task<void> { try { await fail(); } catch { record(1); } }
+export async function run(way: int32): Task<string> {
+    const task = child();
+    record(2);
+    await move(task);
+    record(3);
+    let text = "";
+    for (const event of notes()) { text = \`\${text}\${event}\`; }
+    return text;
+}`;
+    const queued = judge(source, 1).gives;
+    const inline = judge(source, 1, { inlineReady: true }).gives;
+    assert.deepEqual(queued, [{ gives: "213" }]);
+    assert.deepEqual(inline, [{ gives: "123" }]);
+    const suspended =
+        'import { later } from "./turn";\n' + source.replace("await fail();", "await later(); await fail();");
+    const sample = (name, source, turn, expected) => ({
+        name,
+        source,
+        boundary: true,
+        turn,
+        calls: [{ call: "run", with: [0], ...expected[0] }],
+    });
+    await runSet(engine(), [sample("settled", source, false, inline), sample("pending", suspended, true, queued)], {
+        runAll,
+    });
+});
 
 // The failing release cancels the jump. The outer owner must still be
 // live at the catch, and is released once after the continuation.

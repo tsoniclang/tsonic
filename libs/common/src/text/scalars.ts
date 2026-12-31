@@ -1,5 +1,6 @@
 import { start, end, slice } from "./positions";
 import { scalarText, utf8Length } from "./units";
+import { compareScalars } from "./scan";
 
 export function isEmpty(this: string): boolean {
     return this === "";
@@ -26,26 +27,7 @@ export function fromCode(code: uint32): string | null {
 
 // Unicode scalar order, independent of the code units used by the platform.
 export function compare(this: string, right: string): int32 {
-    let a = start(this);
-    let b = start(right);
-    while (true) {
-        const x = a.code();
-        const y = b.code();
-        if (x === null) {
-            return y === null ? 0 : -1;
-        }
-        if (y === null) {
-            return 1;
-        }
-        if (x < y) {
-            return -1;
-        }
-        if (x > y) {
-            return 1;
-        }
-        a = a.next() ?? end(this);
-        b = b.next() ?? end(right);
-    }
+    return compareScalars(this, right);
 }
 
 export function whiteSpace(code: uint32): boolean {
