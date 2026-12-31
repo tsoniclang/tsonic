@@ -1,4 +1,4 @@
-import { deliveredType, readInput } from "./places.js";
+import { deliveredType, earlier, readInput, splitRead } from "./places.js";
 import { typedInput } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
@@ -66,6 +66,41 @@ function formalInput(reading: Reading, call: Call<Use, Invocation>, position: ui
 function guarded(frame: Frame, input: Use): boolean {
     const saved = input.save;
     return input.mode.owned() && saved !== null && frame.kept(saved);
+}
+
+// Only the location changes when the next argument unpacks an owner. Keep the earlier observation.
+export function beforeArguments(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    call: Call<Use, Invocation>,
+    items: mut<IdList<Expression>>,
+): void {
+    if (frame.written() === start) {
+        return;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    for (let i = items.count(); i > 0; i -= 1) {
+        const position = i - 1;
+        const item = items.at(position);
+        if (position === 0 && receiver !== null) {
+            const place = splitRead(reading, frame, receiver);
+            const ready =
+                place === null
+                    ? earlier(reading, frame, start, receiver, item)
+                    : callInput(reading, frame, call, receiver, place);
+            items.replace(position, ready);
+        } else {
+            const index = receiver === null ? position : position - 1;
+            const input = rowAt(call.inputs, index);
+            const place = splitRead(reading, frame, input);
+            const ready =
+                place === null
+                    ? earlier(reading, frame, start, input, item)
+                    : argumentValue(reading, frame, call, index, place);
+            items.replace(position, ready);
+        }
+    }
 }
 
 // A guarded take cannot precede a call that could abandon the value before handoff.

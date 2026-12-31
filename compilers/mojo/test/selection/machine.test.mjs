@@ -722,3 +722,42 @@ export function main(): void { if(!accepts(makeToken())) throw new Error("failed
     assert.doesNotMatch(output, /token_plus\(\)\.copy\(\)/);
     assert.equal(runOutput(files, "constant-read"), "");
 });
+
+test("a pending read follows a record unpacked by a later call argument", () => {
+    const source = `
+        class Span implements Copy {
+            readonly name: string;
+            constructor(name: string) { this.name = name; }
+        }
+        class Detail implements Copy {
+            readonly label: string;
+            constructor(label: string) { this.label = label; }
+        }
+        function forward(detail: owned<Detail>): Detail { return move(detail); }
+        class RecordValue {
+            readonly span: Span;
+            readonly detail: Detail;
+            constructor(span: Span, detail: owned<Detail>) {
+                this.span = span;
+                this.detail = move(detail);
+            }
+            rebuild(this: owned<RecordValue>, choose: boolean): RecordValue {
+                return choose ? new RecordValue(this.span, this.detail) : move(this);
+            }
+            nested(this: owned<RecordValue>, choose: boolean): RecordValue {
+                return choose ? new RecordValue(this.span, forward(this.detail)) : move(this);
+            }
+        }
+        function check(choose: boolean): void {
+            const original = new RecordValue(new Span("left"), new Detail("right"));
+            const next = move(original).rebuild(choose);
+            const last = move(next).nested(choose);
+            if (last.span.name !== "left" || last.detail.label !== "right") throw new Error("lost sibling");
+        }
+        export function main(): void { check(true); check(false); }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /\.unpack\(\)/);
+    assert.doesNotMatch(entry, /RecordValue\(this\.span,/);
+    assert.equal(runOutput(files, "sibling-pending-read"), "");
+});

@@ -254,11 +254,38 @@ export function earlier(
         : named;
 }
 
+// A later operand can take a sibling and consume the record, leaving this field in a new local.
+export function splitRead(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
+    if (
+        frame.unfinishedParts() === 0 ||
+        use.save !== null ||
+        use.mode.owned() ||
+        !(is<Lend>(use.access) || is<SelectOnly>(use.access) || readsOriginal(reading, frame, use))
+    ) {
+        return null;
+    }
+    const place: borrow<Location | null> = reading.body.expression(use.expression).place;
+    if (place === null || !is<BindingRef>(place.root) || rowCount(place.path) === 0) {
+        return null;
+    }
+    const first = rowAt(place.path, 0);
+    if (!is<FieldPath>(first) || frame.unfinished(place.root, first.index) === null) {
+        return null;
+    }
+    for (let i: uint32 = 1; i < rowCount(place.path); i += 1) {
+        const step = rowAt(place.path, i);
+        if (!is<FieldPath>(step)) {
+            return null;
+        }
+    }
+    return location(reading, frame, place);
+}
+
 export function beforeParts(
     reading: Reading,
     frame: mut<Frame>,
     start: uint32,
-    parts: List<Use> | Call<Use, Invocation>,
+    parts: List<Use>,
     items: mut<IdList<Expression>>,
 ): void {
     if (frame.written() === start) {
@@ -266,19 +293,9 @@ export function beforeParts(
     }
     for (let i = items.count(); i > 0; i -= 1) {
         const position = i - 1;
+        const input = rowAt(parts, position);
         const item = items.at(position);
-        if (is<Call<Use, Invocation>>(parts)) {
-            const receiver: borrow<Use | null> = parts.receiver;
-            if (position === 0 && receiver !== null) {
-                items.replace(position, earlier(reading, frame, start, receiver, item));
-            } else {
-                const input = rowAt(parts.inputs, receiver === null ? position : position - 1);
-                items.replace(position, earlier(reading, frame, start, input, item));
-            }
-        } else {
-            const input = rowAt(parts, position);
-            items.replace(position, earlier(reading, frame, start, input, item));
-        }
+        items.replace(position, earlier(reading, frame, start, input, item));
     }
 }
 

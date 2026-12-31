@@ -165,12 +165,17 @@ export function earlier(
     design();
 }
 
+/** [lld] Resolve a pending read through the field names introduced by a later unpack. No save, owned transfer, index or computed source can be replayed. */
+export function splitRead(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
+    design();
+}
+
 /** [lld] Evaluate preceding operands before statements for the next one. Visit the unfinished suffix in reverse insertion order at the same boundary. */
 export function beforeParts(
     reading: Reading,
     frame: mut<Frame>,
     start: uint32,
-    parts: List<Use> | Call<Use, Invocation>,
+    parts: List<Use>,
     items: mut<IdList<Expression>>,
 ): void {
     design();

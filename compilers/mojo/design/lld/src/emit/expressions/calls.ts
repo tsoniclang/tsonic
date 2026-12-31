@@ -18,6 +18,17 @@ import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
 
+/** [lld] Keep earlier arguments at the preparation boundary. When a sibling moved out of a record, name the pending field from its unpack and apply its selected input convention. */
+export function beforeArguments(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    call: Call<Use, Invocation>,
+    items: mut<IdList<Expression>>,
+): void {
+    design();
+}
+
 /** [lld] A later fallible actual with no saved home must finish while any preceding guarded owner still occupies its home. Name the fresh value before the invocation so that a failure cannot abandon an earlier owner on the Mojo evaluation stack. */
 export function beforeHandoff(
     reading: Reading,

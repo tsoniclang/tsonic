@@ -49,6 +49,7 @@ import {
     handoff,
     argumentValue,
     beforeHandoff,
+    beforeArguments,
     directCaptures,
     separateElements,
     deviceText,
@@ -743,7 +744,7 @@ function writeCall(
         const loud = frame.loud;
         const value = required(reading, frame, input);
         const ready = frame.loud === loud ? value : beforeHandoff(reading, frame, node, i, value);
-        beforeParts(reading, frame, start, node, args);
+        beforeArguments(reading, frame, start, node, args);
         args.append(argumentValue(reading, frame, node, i, ready));
     }
     if (callee !== null && callable !== null) {
@@ -834,7 +835,6 @@ function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, 
     }
     return frame.end();
 }
-
 export function writeConstruct(
     reading: Reading,
     frame: mut<Frame>,

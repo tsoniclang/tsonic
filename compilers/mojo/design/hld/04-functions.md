@@ -378,6 +378,8 @@ var handle: Handle = t_1^
 var count: Int32 = t_2
 ```
 
+When preparation of a later argument unpacks an owner, an earlier pending field read still refers to that field. Name it through the new field binding on this path, including a split inside a nested argument. Follow only checked field steps from the original location. Do not repeat evaluation of an input or substitute a field for an existing save. Preserve the selected call convention and the whole owner on paths without a split.
+
 A function that takes over its receiver and moves single fields out of it
 becomes a method with `deinit self` on the struct. There Mojo permits
 moves of fields on some paths, and it ends the rest by itself. A struct
