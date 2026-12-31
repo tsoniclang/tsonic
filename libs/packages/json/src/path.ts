@@ -1,22 +1,54 @@
-import { fromCode, slice, start } from "common:text";
+import { slice, start } from "common:text";
 export const maxDepth: uint32 = 1000;
 export const depthMessage: string = "nested more than 1000 deep";
 
 function hex(n: uint32): string {
-    const digit = fromCode(n < 10 ? 48 + n : 87 + n);
-    if (digit === null) {
+    if (n > 15) {
         throw new Error("A JSON escape digit must be ASCII");
     }
-    return digit;
+    const digit: uint32 = n < 10 ? 48 + n : 87 + n;
+    return `${char(digit)}`;
 }
 
-// Copy unchanged spans together. A control character is never emitted literally.
+function escaped(c: uint32): boolean {
+    return c < 32 || c === 34 || c === 92;
+}
+
+function appendEscape(text: mut<string>, c: uint32): void {
+    if (c === 34) {
+        text += '\\"';
+    } else if (c === 92) {
+        text += "\\\\";
+    } else if (c === 10) {
+        text += "\\n";
+    } else if (c === 13) {
+        text += "\\r";
+    } else if (c === 9) {
+        text += "\\t";
+    } else if (c === 8) {
+        text += "\\b";
+    } else if (c === 12) {
+        text += "\\f";
+    } else {
+        text += "\\u00" + hex(c / 16) + hex(c % 16);
+    }
+}
+
+// Code generation can iterate scalars without calling a native position provider.
 export function quote(s: string): string {
-    let text = "";
-    appendEscaped(text, s);
+    let text = '"';
+    for (const scalar of s) {
+        if (escaped(scalar.code)) {
+            appendEscape(text, scalar.code);
+        } else {
+            text += `${scalar}`;
+        }
+    }
+    text += '"';
     return text;
 }
 
+// Copy the writer's unchanged spans together.
 export function appendEscaped(text: mut<string>, s: string): void {
     text += '"';
     let from = s.start();
@@ -27,27 +59,11 @@ export function appendEscaped(text: mut<string>, s: string): void {
         if (c === null || next === null) {
             break;
         }
-        if (c < 32 || c === 34 || c === 92) {
+        if (escaped(c)) {
             if (from.compare(at) !== 0) {
                 text += s.slice(from, at);
             }
-            if (c === 34) {
-                text += '\\"';
-            } else if (c === 92) {
-                text += "\\\\";
-            } else if (c === 10) {
-                text += "\\n";
-            } else if (c === 13) {
-                text += "\\r";
-            } else if (c === 9) {
-                text += "\\t";
-            } else if (c === 8) {
-                text += "\\b";
-            } else if (c === 12) {
-                text += "\\f";
-            } else {
-                text += "\\u00" + hex(c / 16) + hex(c % 16);
-            }
+            appendEscape(text, c);
             from = next;
         }
         at = next;
