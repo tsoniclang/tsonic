@@ -34,12 +34,14 @@ export class NativeForm implements ImplicitlyCopyable {
     readonly literal: boolean;
     readonly contextual: boolean;
     readonly staticText: boolean;
+    readonly textSpan: boolean;
     // How Mojo reaches the place that the expression names.
     readonly place: PlaceForm;
-    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, textSpan: boolean, place: PlaceForm) {
         this.literal = literal;
         this.contextual = contextual;
         this.staticText = staticText;
+        this.textSpan = textSpan;
         this.place = place;
     }
 }
@@ -98,8 +100,8 @@ export class Tree {
     used(binding: Id<Binding>): boolean {
         return this.uses.lookup(binding.position, 0) !== null;
     }
-    markText(this: mut<Tree>, binding: Id<Binding>): void {
-        this.texts.insert(binding.position, 0, 1);
+    markText(this: mut<Tree>, binding: Id<Binding>, span: boolean): void {
+        this.texts.insert(binding.position, 0, span ? 2 : 1);
     }
     markLent(this: mut<Tree>, binding: Id<Binding>): void {
         this.lent.insert(binding.position, 0, 1);
@@ -133,11 +135,14 @@ export class Tree {
         const literal =
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
+        let span = false;
         let followed = is<Reference>(row) || is<Receiver>(row);
         let lent = false;
         let projection: Load | null = null;
         if (is<Reference>(row)) {
-            text = this.texts.lookup(row.binding.position, 0) !== null;
+            const form = this.texts.lookup(row.binding.position, 0) ?? 0;
+            span = form === 2;
+            text = form === 1;
             this.uses.insert(row.binding.position, 0, 1);
             lent = this.lent.lookup(row.binding.position, 0) !== null;
         } else if (is<Choice>(row)) {
@@ -150,7 +155,7 @@ export class Tree {
             projection = row;
         }
         const contextual = literal || is<ListLiteral>(row) || text;
-        this.forms.add(new NativeForm(literal, contextual, text, new PlaceForm(followed, lent, projection)));
+        this.forms.add(new NativeForm(literal, contextual, text, span, new PlaceForm(followed, lent, projection)));
         return this.expressions.add(move(row));
     }
     addStatement(this: mut<Tree>, statement: owned<Statement>): Id<Statement> {

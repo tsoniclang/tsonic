@@ -1,3 +1,4 @@
+/** [lld] Make an owned String from a text span where the program takes ownership. Copy a native String with its own copy method. */
 /** [lld] Reuse an unchanged place directly if it already supplies the whole union. If a whole union is required and the place supplies a copied arm, construct the owner from that selected copy. Do not construct a read view first. */
 /** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */
 /** [lld] Classify a direct whole result as a place, even when its signature specifies a read. A view still carries an arm. */

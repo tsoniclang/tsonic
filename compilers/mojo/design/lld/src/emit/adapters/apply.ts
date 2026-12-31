@@ -1,3 +1,4 @@
+/** [lld] A text span parameter names bytes, so taking its address cannot supply a pointer to String. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";

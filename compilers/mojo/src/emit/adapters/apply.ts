@@ -73,7 +73,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
-        if (is<Reference>(row) && !link.tree.form(at).staticText) {
+        if (is<Reference>(row) && !link.tree.form(at).staticText && !link.tree.form(at).textSpan) {
             return;
         }
         if (is<Receiver>(row) || is<Load>(row)) {

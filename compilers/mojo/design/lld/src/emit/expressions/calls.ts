@@ -1,3 +1,4 @@
+/** [lld] At a direct text input use the same binding and receiver offset as the declaration. Forward a span unchanged through compatible inputs. Form a String only for a full text boundary. */
 /** [lld] Specialize an independent method in the same owner-then-method order as its formals. Offset a method index by the original owner arity before looking up its projected position. */
 /** [lld] Specialize the selected routine using precisely the parameter positions on its definition, including owner positions for a free method. Keep each open argument at its original index before projecting the list. */
 /** [lld] When the selected stable copy of an arm has no wider backing, materialize it at the whole parameter conversion. An input already widened at its backing passes directly. */

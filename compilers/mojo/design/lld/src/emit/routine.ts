@@ -1,3 +1,4 @@
+/** [lld] Use the selected formal's text span form for synchronous inputs. Record its native form before creating the first reference. */
 /** [lld] Use the pointer result type only for a proven whole read. Keep the declared parameter in a generic result. */
 /** [lld] Select the whole union input by shared body and receiver-inclusive position. Mark the binding as a direct reference for all projections. */
 /** [lld] Use the declared input and result for a generic host routine. Preserve the calling convention, including an origin for a returned pointer. */

@@ -377,7 +377,7 @@ export class Link {
         const binding = this.own(module, name, origin);
         this.constants.replace(id.position, binding.position + 1);
         if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
-            this.tree.markText(binding);
+            this.tree.markText(binding, false);
         }
         return binding;
     }

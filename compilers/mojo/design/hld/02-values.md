@@ -46,7 +46,7 @@ A named compile-time text becomes a native String at an owned read. Copying the 
 | --- | --- | --- |
 | Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, UInt64, Float16, BFloat16, Float32, Float64 | Mojo scalar of that exact name | the same |
 | `boolean` | `Bool` | the same |
-| `string` | Mojo `String` (§7) | `String` |
+| `string` | Mojo `String` for storage, `StringSpan` for a proven read (§7) | `String` |
 | class, also with `@reference`; record | a struct in place | the same |
 | `T[N]` | `Array[T, N]` in place | the same |
 | `T[]` | `List[T]` | the same |
@@ -209,6 +209,15 @@ For `xs=[...xs,...xs.slice(1)]` read the old suffix into independent storage or 
 ## 7. Text
 
 Use Mojo String and compare UTF-8 bytes for equality and scalar order. Iterate by scalar as in [part 4](04-functions.md#9-loops-over-values). ScalarUnit belongs to part 10. Package text operations are ordinary calls.
+
+A synchronous read of text can use the UTF-8 bytes of the caller's text
+through `StringSpan`. A literal supplies its static bytes. A local or field of
+type `String` lends its bytes for the call. Neither conversion copies the text.
+Keep the view through comparisons, joins and calls with the same input form.
+Construct `String(view)` at the use that requires ownership. A span has no
+address of a `String` to lend. A stored or returned loan therefore keeps the
+original place and origin under [part 3](03-loans-and-releases.md).
+[Part 4](04-functions.md#5-calls-and-results) selects the parameter form.
 
 Use the standard variadic String constructor for a Join. The argument
 order is the order of the source parts. Each argument has one read

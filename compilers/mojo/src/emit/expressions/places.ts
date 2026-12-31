@@ -226,7 +226,8 @@ export function copiedRead(
     if (plainType(frame.link.program, type)) {
         return value;
     }
-    if (frame.link.tree.form(value).staticText && reading.program.types.storageKind(type).same(kindString)) {
+    const native = frame.link.tree.form(value);
+    if ((native.staticText || native.textSpan) && reading.program.types.storageKind(type).same(kindString)) {
         return plainInvoke(frame.link, intrinsicString, value);
     }
     return method0(frame.link.tree, value, "copy");

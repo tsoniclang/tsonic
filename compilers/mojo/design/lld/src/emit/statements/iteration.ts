@@ -1,3 +1,4 @@
+/** [lld] For a scalar traversal characterat reads a StringSpan, using the same bytes for the length check and the scalar read. The source is lent through the last iteration. Advance by the decoded width before the next iteration. */
 /** [lld]
  * Owns: Native phases of a traversal, including the close edge.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.

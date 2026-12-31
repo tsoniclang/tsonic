@@ -290,3 +290,33 @@ test("a generic struct with a loan keeps its origin after the type variables", (
     assert.match(code, /out self: Entry\[Self\.Element, ImmUnsafeAnyOrigin\]/);
     assert.equal(runOutput(files, "generic-loan"), "");
 });
+
+test("read text takes static bytes or lends a field and keeps a String at an escaping address", () => {
+    const source = `
+        import { borrow } from "lang:ownership";
+        class Message {
+            readonly text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function matches(word: string): boolean { return word === "LParen"; }
+        function relay(word: string): boolean { return matches(word); }
+        function retain(word: string): string { return word; }
+        function link(word: string): borrow<string, word> { return word; }
+        function echo<T>(value: T): borrow<T, value> { return value; }
+        export function main(): void {
+            const message = new Message("LParen");
+            const local = "LParen";
+            if (!relay("LParen") || !relay(local) || !relay(message.text)) throw new Error("read");
+            if (link(local) !== local || echo<string>(local) !== local) throw new Error("place");
+            if (retain(message.text) !== "LParen" || matches("RParen")) throw new Error("owner");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def matches\(word: StringSpan\)/);
+    assert.match(code, /def relay\(word: StringSpan\)[^\n]*\n +return matches\(word\)/);
+    assert.match(code, /def link\(word: String\)/);
+    assert.match(code, /relay\("LParen"\)/);
+    assert.match(code, /relay\(message\.text\)/);
+    assert.equal(runOutput(files, "span-input"), "");
+});

@@ -1,3 +1,4 @@
+/** [lld] Keep a text span distinct from both a comptime text and a String place. A span reference permits a read and a String construction, never a pointer to String. */
 import type { owned } from "@platform/core";
 /** [lld] Take ownership of each incoming statement and expression. Inspect an expression to build its form, then move the union directly into the row table. */
 import type { List } from "@platform/list";
@@ -31,8 +32,9 @@ export class NativeForm implements ImplicitlyCopyable {
     readonly literal: boolean;
     readonly contextual: boolean;
     readonly staticText: boolean;
+    readonly textSpan: boolean;
     readonly place: PlaceForm;
-    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, textSpan: boolean, place: PlaceForm) {
         design();
     }
 }
@@ -60,8 +62,8 @@ export class Tree {
     used(binding: Id<Binding>): boolean {
         design();
     }
-    /** [lld] Register a binding known to hold a source text constant before creating references to it. */
-    markText(this: mut<Tree>, binding: Id<Binding>): void {
+    /** [lld] Register a text constant or a span input before creating references to the binding. */
+    markText(this: mut<Tree>, binding: Id<Binding>, span: boolean): void {
         design();
     }
     /** [lld] The name is bound with `ref`. Called before the first reference to it. */

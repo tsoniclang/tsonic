@@ -1,5 +1,6 @@
+import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
+import { Host, type Target, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
@@ -14,6 +15,7 @@ import {
     kindCallable,
     kindInterface,
     kindList,
+    kindString,
     kindSequence,
     kindTask,
     kindUnion,
@@ -506,6 +508,23 @@ export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null)
     }
     const form = loanForm(link.program, type, false);
     return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
+}
+
+export function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
+        return false;
+    }
+    const declared = row.declared;
+    return (
+        (declared === null || !link.program.types.at(declared).open) &&
+        !row.storage.escapes &&
+        !row.storage.suspended &&
+        !row.storage.addressRequired &&
+        !row.storage.captured &&
+        !row.storage.storedLoan &&
+        !row.storage.interfaceLoan
+    );
 }
 
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {

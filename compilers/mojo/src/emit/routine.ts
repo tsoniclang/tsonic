@@ -1,3 +1,4 @@
+import { intrinsicStringSpan } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
@@ -24,6 +25,7 @@ import {
     cellInput,
     declaredContent,
     declaredInput,
+    spanInput,
     declaredType,
     wholeUnion,
     wholeResult,
@@ -222,12 +224,18 @@ function parameter(
     if (whole) {
         frame.useView(id, false);
     }
-    const form = whole
-        ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
-        : declaredInput(frame.link, row.declared, row.type, row.mode);
+    const span = spanInput(frame.link, reading.body, id);
+    const form = span
+        ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
+        : whole
+          ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
+          : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
     const name = kept ? frame.link.localName(row.name) : frame.name(id);
+    if (span) {
+        frame.link.tree.markText(name, true);
+    }
     const item = frame.link.tree.parameters.add(new Parameter(form.convention, name, form.type));
     inputs.append(item);
     const value = reference(frame.link.tree, name);

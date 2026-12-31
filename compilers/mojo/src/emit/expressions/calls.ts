@@ -16,7 +16,7 @@ import { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
 import type { ImplicitlyCopyable, borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
-import { Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
+import { Host, Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
 import type { Target, Submissions, Invocation } from "@program/targets/control/bodies";
 import { Immediate, MoveValue, CopyValue, SavedIndex } from "@program/targets/control/events";
 import type { Activation, Use, Suspension, Location } from "@program/targets/control/events";
@@ -29,7 +29,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { directBody, wholeUnion, cellInput, declaredType, contentType } from "../types/typing.js";
+import { directBody, wholeUnion, cellInput, declaredType, contentType, spanInput } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Specialize, type Expression } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
@@ -193,14 +193,30 @@ export function deliverRead(
     return convertRead(frame, source, node.type, to, observed);
 }
 
+function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
+    const number = directBody(frame.link, call.target);
+    if (number === null) {
+        return false;
+    }
+    const body = frame.link.layout.selected.body(number, new Host());
+    if (position >= rowCount(body.signature.parameters)) {
+        return false;
+    }
+    return spanInput(frame.link, body, rowAt(body.signature.parameters, position));
+}
+
 export function argumentValue(
     reading: Reading,
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
     position: uint32,
-    value: ExpressionId,
+    given: ExpressionId,
 ): ExpressionId {
     const input = rowAt(call.inputs, position);
+    const value =
+        frame.link.tree.form(given).textSpan && !receivesSpan(frame, call, position)
+            ? copiedRead(reading, frame, deliveredType(reading, input), given, false)
+            : given;
     const formal = formalInput(reading, call, position);
     if (formal === null) {
         return callInput(reading, frame, call, input, value);

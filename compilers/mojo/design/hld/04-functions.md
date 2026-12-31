@@ -74,6 +74,7 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | Input | Declared | At the call |
 | --- | --- | --- |
 | read | `x: T` | the place, or a value |
+| synchronous read of text without an address demand | `x: StringSpan` | literal, text place or existing span |
 | read of a union | the form selected by [part 3](03-loans-and-releases.md#4-loans-that-can-be-missing) | lend the stored arm or pass on its loan |
 | read, a native class or an owner that must keep its address | `ref[r] x: T` with the actual read origin r ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | the original place |
 | `mut<T>` | `mut x: T` | the place, `rows[i]` for an element with the base taken once, `p[]` for a stored loan for change |
@@ -81,6 +82,20 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Reuse a prefix for growth only at its Event.giveTo store.
+Select the text form from the selected binding of the formal. Require a
+synchronous host input of concrete type `string`, read access and no
+shared demand for storage of the loan, address identity or capture.
+Keep an actual copy at its observation. Only the combination of shared
+`readOnlyInput` for the formal and `sourceUnchanged` for the use permits
+lending a source instead of its selected copy. Keep the full representation for a retained
+address, a loan reaching a result or a field, or an input kept across
+suspension. A type variable keeps its declared representation even at an
+application to text. A native declaration retains its own signature.
+Indirect calls use the common signature of the function value or interface.
+Each implementation receives the same form at that boundary. Apply the same
+rule to library routines and the executable. A call that needs a whole
+`String` converts a span at that argument, before any later preparation.
+
 Keep each native preparation at its operand. If a later operand needs a statement, first evaluate the pending earlier expressions in source order. A selected save already owns that evaluation. A prepared place, literal or final transfer out of its home needs no second evaluation. Apply the rule to the callee, receiver, arguments, text parts, indices and both sides of an eager operation. A conditional arm keeps its own preparations. Never move an end, activate a loan early or take a prepared owner before its handoff.
 
 For example, when the second interpolation needs a native check, the first call has to precede that check.
