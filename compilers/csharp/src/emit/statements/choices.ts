@@ -1,3 +1,4 @@
+import { conditionRole } from "@program/targets/selection/suggestions";
 import { Type } from "../../tree/type.js";
 import { Choose, type Arm } from "@core/bodies/statements";
 import { type Use, Outcomes, Impossible } from "@program/targets/control/events";
@@ -129,7 +130,7 @@ export function testArm(
             frame.routine.leave();
             if (frame.routine.blocks[work].nodes.len() !== 0) {
                 frame.routine.leave();
-                const slot = frame.temporary(new Type("bool"), "reached");
+                const slot = frame.temporary(new Type("bool"), conditionRole.names(null));
                 const initial = frame.add(new Syntax(["false"], []));
                 frame.emit(new NativeDeclare(slot, initial, false));
                 const reached = frame.add(new Reference(slot));
@@ -145,7 +146,7 @@ export function testArm(
         }
         let condition: uint32;
         if (j === 0 && joint !== null) {
-            const slot = frame.temporary(new Type("bool"), "matched");
+            const slot = frame.temporary(new Type("bool"), conditionRole.names(null));
             frame.emit(new NativeDeclare(slot, null, false));
             condition = frame.add(new Reference(slot));
             writeKeys(frame, source, arm, 0, condition);

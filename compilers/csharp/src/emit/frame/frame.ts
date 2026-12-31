@@ -1,4 +1,4 @@
-import type { Suggestion } from "@program/targets/selection/suggestions";
+import { type Suggestion, branchRole } from "@program/targets/selection/suggestions";
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
 import type { Program } from "@program/rows/program";
@@ -126,13 +126,11 @@ export class Frame {
         this.routine.add(move(item), this.line);
     }
 
-    temporary(this: mut<Frame>, type: Type, stem: string): uint32 {
+    temporary(this: mut<Frame>, type: Type, names: Suggestion): uint32 {
         this.requests.runtime.type(type);
         const index = this.routine.variables.len();
-        let local = new Variable(type, "", this.routine.current);
-        local.suggestion = stem;
-        local.name = distinct(stem, this.routine.taken);
-        this.routine.variables.push(local);
+        this.routine.variables.push(new Variable(type, "", this.routine.current));
+        nameLocal(this.routine, index, names);
         return index;
     }
 
@@ -193,7 +191,7 @@ export class Frame {
     }
 
     keep(this: mut<Frame>, value: uint32): uint32 {
-        return this.hold(value, "");
+        return this.hold(value, "", this.names);
     }
 
     // Another local for the binding of a returned value, used until the caller restores the first one.
@@ -216,13 +214,13 @@ export class Frame {
         return result;
     }
 
-    hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
+    hold(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
         const initial = ordinaryLoan(this, value);
         const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         this.requests.runtime.type(type);
         this.routine.variables.push(new Variable(type, mode, this.routine.current));
-        nameLocal(this.routine, local, this.names);
+        nameLocal(this.routine, local, names);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, initial, false), site);
         const outer = this.type;
@@ -479,7 +477,7 @@ export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32)
 // Both sides give their value to one local of the current type.
 export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
     const type = frame.type;
-    const temp = frame.temporary(type, "choice");
+    const temp = frame.temporary(type, frame.names ?? branchRole.names(null));
     frame.emit(new Declare(temp, null, false));
     const result = frame.add(new Reference(temp));
     frame.routine.enter(yes);

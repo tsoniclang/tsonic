@@ -1,4 +1,4 @@
-import { Invoke, Reference, Aggregate, FieldAccess, type Operand, type Expression } from "../tree/expression.js";
+import { Invoke, Reference, Aggregate, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
 import {
@@ -13,7 +13,6 @@ import {
     type Reader,
     type Statement,
 } from "../tree/statement.js";
-import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct, distinct, identifierKey, initial, reserveStorage, suffixed } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
@@ -568,7 +567,7 @@ export class Symbols {
                 taken.remove(slot.name);
             }
         }
-        const chosen = localNames(this, row, visible, taken);
+        const chosen = localNames(row, visible, taken);
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
             const name = chosen.get(i) ?? slot.name;
@@ -676,37 +675,6 @@ class LocalSpace {
     }
 }
 
-function fieldStem(symbols: Symbols, row: Routine, index: uint32): string {
-    const value: borrow<Expression> = row.expressions[index];
-    if (is<FieldAccess>(value)) {
-        return symbols.physicalField(value.owner, value.field);
-    }
-    if (is<Reference>(value) && value.fields.len() !== 0) {
-        const member: borrow<Member> = value.fields[value.fields.len() - 1];
-        const product = member.product;
-        const field = member.position;
-        if (member.name === "f" && product !== null && field !== null) {
-            return symbols.physicalField(symbols.product(product), field);
-        }
-    }
-    return "";
-}
-
-function fromField(name: string, stem: string): string {
-    if (!name.startsWith("_") || name === "_") {
-        return "";
-    }
-    const base = name.slice(name.start().next() ?? name.end(), name.end());
-    const word = identifierKey(stem);
-    for (const first of word) {
-        if (first.code >= 97 && first.code <= 122) {
-            return base + (fromCode(first.code - 32) ?? "") + word.slice(word.start().next() ?? word.end(), word.end());
-        }
-        break;
-    }
-    return "";
-}
-
 function claim(spaces: mut<LocalSpace[]>, id: uint32, name: string): boolean {
     let at = id;
     while (true) {
@@ -720,7 +688,7 @@ function claim(spaces: mut<LocalSpace[]>, id: uint32, name: string): boolean {
     }
 }
 
-function pickLocal(row: Routine, slot: uint32, field: string, spaces: mut<LocalSpace[]>, id: uint32): string {
+function pickLocal(row: Routine, slot: uint32, spaces: mut<LocalSpace[]>, id: uint32): string {
     const stem = row.variables[slot].suggestion;
     if (claim(spaces, id, stem)) {
         return stem;
@@ -733,12 +701,6 @@ function pickLocal(row: Routine, slot: uint32, field: string, spaces: mut<LocalS
             }
         }
     }
-    if (row.styleNames) {
-        const qualified = fromField(field, stem);
-        if (!qualified.isEmpty() && claim(spaces, id, qualified)) {
-            return qualified;
-        }
-    }
     for (let n: uint32 = 2; ; n += 1) {
         const next = suffixed(stem, n);
         if (claim(spaces, id, next)) {
@@ -747,12 +709,11 @@ function pickLocal(row: Routine, slot: uint32, field: string, spaces: mut<LocalS
     }
 }
 
-function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserved: Set<string>): Map<uint32, string> {
+function localNames(row: Routine, visible: Set<uint32>, reserved: Set<string>): Map<uint32, string> {
     let chosen = new Map<uint32, string>();
     if (visible.len() === 0) {
         return move(chosen);
     }
-    let fields = new Map<uint32, string>();
     let spaces: LocalSpace[] = [];
     spaces.push(new LocalSpace(0));
     let positions = new Map<uint32, uint32>();
@@ -802,13 +763,6 @@ function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserv
                 }
             } else if (is<Declare>(node) && visible.contains(node.variable) && assigned.insert(node.variable)) {
                 spaces[space].slots.push(node.variable);
-                const initial = node.initial;
-                if (initial !== null) {
-                    const field = fieldStem(symbols, row, initial);
-                    if (!field.isEmpty()) {
-                        fields.set(node.variable, field);
-                    }
-                }
             }
         }
     }
@@ -825,7 +779,7 @@ function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserv
             for (let j: uint32 = 0; j < spaces[i].slots.len(); j += 1) {
                 const slot = spaces[i].slots[j];
                 if (row.variables[slot].fromSource === (pass === 0)) {
-                    chosen.set(slot, pickLocal(row, slot, fields.get(slot) ?? "", spaces, i));
+                    chosen.set(slot, pickLocal(row, slot, spaces, i));
                 }
             }
         }

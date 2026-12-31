@@ -26,7 +26,7 @@ function localName(names: Suggestion, position: uint32): string {
     design();
 }
 
-/** [lld] Keep the first suggestion and the distinct alternatives of a generated binding or saved expression, in shared order, for collision resolution among live declarations. */
+/** [lld] Keep the first suggestion and the distinct alternatives of a generated binding or saved expression, in shared order, for collision resolution among live declarations. Try alternatives even for names fixed before printing, including parameters and captured values. */
 export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion | null): void {
     design();
 }

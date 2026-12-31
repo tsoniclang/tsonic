@@ -1,6 +1,7 @@
+import { indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Traversal, type Protocol, Cursor, Producer } from "@core/bodies/statements";
+import { type Traversal, type Protocol, Cursor, Producer, Elements } from "@core/bodies/statements";
 import {
     type Use,
     type Suspension,
@@ -291,7 +292,7 @@ export function cursorItem(
 
 export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     const receiver = frame.add(new Reference(home));
-    const cursor = frame.temporary(new Type("uint"), "index");
+    const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
     const start = frame.add(new Syntax([`${first}U`], []));
     const index = frame.add(new Reference(cursor));
     const length = extentOf(frame, base);
@@ -370,4 +371,46 @@ export function counted(frame: Frame, first: uint32, last: uint32): boolean {
         !target.constant &&
         target.fields.len() === 0
     );
+}
+
+export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collection: uint32, item: uint32): uint32 {
+    const names = source.body.expression(use.expression).names;
+    const text = frame.hold(collection, "", names);
+    const offset = frame.temporary(new Type("uint"), indexRole.names(names));
+    const zero = frame.add(new Syntax(["0U"], []));
+    frame.emit(new Declare(offset, zero, false));
+    const index = frame.add(new Reference(offset));
+    const current = frame.add(new Reference(item));
+    return frame.add(new Syntax(["", ".TryNextScalar(ref ", ", out var ", ")"], [text, index, current]));
+}
+
+export function forEachSource(
+    frame: Frame,
+    source: Source,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+    span: boolean,
+): boolean {
+    const item = frame.homes.local(node.item);
+    const protocol: borrow<Protocol<Use>> = node.protocol;
+    const element = source.body.binding(node.item);
+    const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
+    // A synchronous consumed cursor transfers its only claim to the
+    // enumerator. Collection loops instead need a stable source.
+    const consumes =
+        is<Producer>(protocol) &&
+        node.source.mode.owned() &&
+        node.waiting === null &&
+        node.close === null &&
+        !source.body.canSuspend &&
+        !element.storage.captured;
+    return;
+    (node.deliver.sourceUnchanged || consumes) &&
+        !element.mutable &&
+        nativeRequest(source, node) &&
+        !liveSpan &&
+        !element.storage.addressRequired &&
+        !element.storage.escapes &&
+        (frame.routine.variables[item].mode.isEmpty() || !retainedLoan(element.storage)) &&
+        !element.mode.mutable() &&
+        ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
 }

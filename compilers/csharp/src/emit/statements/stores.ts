@@ -161,7 +161,7 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
         break;
     }
     requireLocation(frame, source, use);
-    return frame.hold(target, "ref ");
+    return frame.hold(target, "ref ", source.body.expression(use.expression).names);
 }
 
 export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<Use>, base: uint32): void {

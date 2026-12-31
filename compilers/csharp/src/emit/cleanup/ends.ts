@@ -1,3 +1,4 @@
+import { conditionRole, indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type End, EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
@@ -114,7 +115,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         }
         const high = bound(frame, source, check.length);
         const low = bound(frame, source, check.index);
-        const cursor = frame.temporary(new Type("uint"), "end");
+        const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
         frame.emit(new Declare(cursor, high, false));
         const index = frame.add(new Reference(cursor));
         const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
@@ -162,7 +163,7 @@ export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Ch
             tests.push(null);
         } else {
             const name = flag(frame, unless, false);
-            const saved = frame.temporary(new Type("bool"), "unless");
+            const saved = frame.temporary(new Type("bool"), conditionRole.names(null));
             frame.emit(new Declare(saved, name, false));
             tests.push(saved);
         }

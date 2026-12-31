@@ -18,7 +18,7 @@ export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: 
         const local = row.slot;
         return frame.add(new View(delivery.position, local, node.value.mode.owned(), type, concrete.position));
     }
-    const local = frame.temporary(type, "receiver");
+    const local = frame.temporary(type, source.body.expression(node.value.expression).names);
     frame.emit(new Declare(local, value, false));
     return frame.add(new View(delivery.position, local, node.value.mode.owned(), type, concrete.position));
 }

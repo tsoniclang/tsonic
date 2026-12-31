@@ -1,3 +1,4 @@
+import { indexRole } from "@program/targets/selection/suggestions";
 import { replace } from "lang:storage";
 import { Notes } from "../../tree/item.js";
 import { comments } from "../comments.js";
@@ -86,7 +87,7 @@ import {
     implicitLeave,
     testInBody,
     traversalSource,
-    nativeRequest,
+    forEachSource,
     traversalElement,
     deliver,
     exhaust,
@@ -94,6 +95,7 @@ import {
     cursorItem,
     close,
     counted,
+    scalarStep,
 } from "./iteration.js";
 import { Type } from "../../tree/type.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
@@ -317,7 +319,8 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
 
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     const input = writeUse(frame, source, node.source);
-    const base = node.source.save === null ? frame.keep(input) : input;
+    const base =
+        node.source.save === null ? frame.hold(input, "", source.body.expression(node.source.expression).names) : input;
     bindParts(frame, source, node, base);
     completeAt(frame, source, node.complete);
 }
@@ -431,9 +434,9 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
     const input = writeUse(frame, source, node.source);
     const range = sliceOf(frame, input);
-    const view = frame.keep(range);
+    const view = frame.hold(range, "", source.body.expression(node.source.expression).names);
     const at = writeUse(frame, source, node.at);
-    const middle = frame.keep(at);
+    const middle = frame.hold(at, "", source.body.expression(node.at.expression).names);
     const left = frame.homes.local(node.left);
     const right = frame.homes.local(node.right);
     frame.routine.variables[left].type = frame.routine.expressionTypes[range];
@@ -611,29 +614,12 @@ export function writeTraversal(
     const element = source.body.binding(node.item);
     const storage = frame.routine.expressionTypes[sourceValue];
     const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
-    const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
-    // A synchronous consumed cursor transfers its only claim to the
-    // enumerator. Collection loops instead need a stable source.
-    const consumes =
-        is<Producer>(protocol) &&
-        node.source.mode.owned() &&
-        node.waiting === null &&
-        node.close === null &&
-        !source.body.canSuspend &&
-        !element.storage.captured;
-    const each =
-        (node.deliver.sourceUnchanged || consumes) &&
-        !element.mutable &&
-        nativeRequest(source, node) &&
-        !liveSpan &&
-        !element.storage.addressRequired &&
-        !element.storage.escapes &&
-        (frame.routine.variables[item].mode.isEmpty() || !retainedLoan(element.storage)) &&
-        !element.mode.mutable() &&
-        ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
+    const each = forEachSource(frame, source, node, span);
     const expression: borrow<Expression> = frame.routine.expressions[sourceValue];
     const collection =
-        !each && is<Elements>(protocol) && !is<Reference>(expression) ? frame.keep(sourceValue) : sourceValue;
+        !each && is<Elements>(protocol) && !is<Reference>(expression)
+            ? frame.hold(sourceValue, "", source.body.expression(node.source.expression).names)
+            : sourceValue;
     const scope = !each && !is<Elements | Scalars | Cursor<Use>>(protocol) ? frame.routine.child() : null;
     if (scope !== null) {
         frame.routine.enter(scope);
@@ -645,13 +631,7 @@ export function writeTraversal(
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
     if (is<Scalars>(protocol)) {
-        const text = frame.keep(collection);
-        const offset = frame.temporary(new Type("uint"), "offset");
-        const zero = frame.add(new Syntax(["0U"], []));
-        frame.emit(new NativeDeclare(offset, zero, false));
-        const index = frame.add(new Reference(offset));
-        const current = frame.add(new Reference(item));
-        const next = frame.add(new Syntax(["", ".TryNextScalar(ref ", ", out var ", ")"], [text, index, current]));
+        const next = scalarStep(frame, source, node.source, collection, item);
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);
         writeStatement(frame, source, node.body);
@@ -677,7 +657,8 @@ export function writeTraversal(
         frame.emit(move(loop));
     } else if (is<Elements>(protocol)) {
         const supplied = protocol.index;
-        const cursor = supplied === null ? frame.temporary(new Type("uint"), "index") : frame.homes.local(supplied);
+        const cursor =
+            supplied === null ? frame.temporary(new Type("uint"), indexRole.names(null)) : frame.homes.local(supplied);
         const zero = frame.add(new Syntax(["0"], []));
         const index = frame.add(new Reference(cursor));
         const count = extentOf(frame, collection);

@@ -1,3 +1,4 @@
+import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
@@ -320,15 +321,15 @@ export function protectedValue(
         frame.emit(new Evaluate(call));
         frame.performed = call;
     } else if (!reference.isEmpty()) {
-        const reserve = frame.temporary(type, "storage");
+        const reserve = frame.temporary(type, resultRole.names(frame.names));
         const initial = frame.add(new Syntax(["default"], []));
         frame.emit(new Declare(reserve, initial, false));
         const slot = frame.add(new Reference(reserve));
-        result = frame.hold(slot, reference);
+        result = frame.hold(slot, reference, frame.names);
         frame.routine.enter(body);
         frame.emit(new Assign(result, call, "= ref"));
     } else {
-        const target = frame.temporary(type, "value");
+        const target = frame.temporary(type, frame.names ?? resultRole.names(null));
         frame.emit(new Declare(target, null, false));
         result = frame.add(new Reference(target));
         frame.routine.enter(body);
@@ -438,12 +439,9 @@ function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32
             return frame.add(new Reference(bound.local));
         }
     }
-    const previous = frame.names;
-    frame.names = entry.names;
     const local = frame.routine.variables.len();
-    const result = frame.hold(value, descriptor && frame.type.scalar ? "" : "in ");
+    const result = frame.hold(value, descriptor && frame.type.scalar ? "" : "in ", entry.names);
     frame.narrowed.push(new ArmBinding(proof.decision, proof.taken, subject, arm, local));
-    frame.names = previous;
     return result;
 }
 
@@ -501,7 +499,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         frame.routine.leave();
         if (frame.routine.blocks[prefix].nodes.len() !== 0) {
             if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[whole].keyword !== "void") {
-                observedValue = frame.keep(whole);
+                observedValue = frame.hold(whole, "", source.body.expression(use.expression).names);
             }
             frame.routine.appendPrefix(prefix);
         }
@@ -623,7 +621,7 @@ export function finishValue(
         held = frame.add(new Reference(local));
         frame.type = previous;
     } else {
-        held = frame.hold(value, reference);
+        held = frame.hold(value, reference, frame.names);
     }
     frame.routine.appendPrefix(block);
     return held;

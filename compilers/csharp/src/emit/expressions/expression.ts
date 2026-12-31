@@ -1,3 +1,4 @@
+import { branchRole, errorRole } from "@program/targets/selection/suggestions";
 import { type Frame, chosen, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
@@ -10,7 +11,6 @@ import {
     Conditional as NativeConditional,
     TaskStart,
     Invoke,
-    Environment,
     type Expression,
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
@@ -111,11 +111,10 @@ import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
 import type { Selection } from "@program/targets/control/select";
-import { listHome, bindingSlot } from "../frame/bindings.js";
+import { listHome } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import type { BodyList } from "@program/rows/body-list";
-import { captureHome } from "../types/environment.js";
+import type { InstanceKey } from "@core/storage/key";
+import { environment } from "../types/environment.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     const entry = source.body.expression(id);
@@ -433,7 +432,7 @@ export function writeConditional(
         frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
         frame.type.stackOnly = true;
         frame.requests.runtime.readJoin = true;
-        const slot = frame.temporary(frame.type, "choice");
+        const slot = frame.temporary(frame.type, frame.names ?? branchRole.names(null));
         frame.routine.variables[slot].scoped = true;
         frame.emit(new Declare(slot, null, false));
         const local = frame.add(new Reference(slot));
@@ -561,7 +560,11 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
         frame.routine.leave();
         if (frame.routine.blocks[prefix].nodes.len() !== 0) {
             while (held < i) {
-                values[held] = frame.keep(values[held]);
+                values[held] = frame.hold(
+                    values[held],
+                    "",
+                    source.body.expression(rowAt(node.parts, held).expression).names,
+                );
                 held += 1;
             }
             frame.routine.appendPrefix(prefix);
@@ -642,7 +645,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     if (report === null) {
         throw new Error("Missing report for a background statement");
     }
-    const held = frame.keep(task);
+    const held = frame.hold(task, "", source.body.expression(node.task.expression).names);
     const body = frame.routine.child();
     frame.routine.enter(body);
     const operation = frame.add(new TaskStart(held));
@@ -650,7 +653,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     frame.routine.leave();
     const handler = frame.routine.child();
     frame.routine.enter(handler);
-    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "failure");
+    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), errorRole.names(null));
     const method = source.layout.shapes.selected.facts.bodies.instance(report);
     let call = new Invoke(method, source.layout.shapes.selected.facts.needsExecutor(method));
     call.arguments.push(new Reference(fault));
@@ -843,47 +846,6 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
         : deliverValue(frame, source, source.body.expression(item.value.expression).type, field.type, value);
 }
 
-export function environment(
-    frame: mut<Frame>,
-    source: Source,
-    node: FunctionValue<Use>,
-    forward: Forward | null,
-): uint32 {
-    const id = node.functionId;
-    const bodies: borrow<BodyList> = source.layout.shapes.selected.facts.bodies;
-    const method =
-        forward !== null
-            ? forward.number
-            : is<Id<ClosureKey>>(id)
-              ? bodies.closure(id)
-              : is<Id<InstanceKey>>(id)
-                ? bodies.instance(id)
-                : id.position;
-    let result = new Environment(method);
-    if (rowCount(node.captures) === 0) {
-        return frame.add(move(result));
-    }
-    const nested = source.layout.shapes.selected.body(method, new Host());
-    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const binding = nested.binding(rowAt(nested.signature.captures, i));
-        const formal = bindingSlot(source.layout, binding, armType(source.layout.shapes, binding.type));
-        const use = rowAt(node.captures, i);
-        let value: uint32;
-        if (!formal.mode.isEmpty()) {
-            value = writeStoredLoan(frame, source, use);
-        } else {
-            const observed = writeUse(frame, source, use);
-            value =
-                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
-                    ? unionRead(frame, source, use, observed)
-                    : observed;
-        }
-        const home = captureHome(frame, value);
-        result.captures.push(home);
-    }
-    return frame.add(move(result));
-}
-
 export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     const left: borrow<Use> = node.left;
     const fallback: borrow<Use> = node.fallback;
@@ -900,7 +862,8 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     }
     if (!tagged(source.program, original)) {
         if (acquire !== null) {
-            const resultValue = left.save === null ? frame.keep(first) : first;
+            const resultValue =
+                left.save === null ? frame.hold(first, "", source.body.expression(left.expression).names) : first;
             completeAt(frame, source, acquire);
             return finishValue(frame, source, node.installs.yes, resultValue, "");
         }
@@ -908,7 +871,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     }
     const outputType = frame.type;
     frame.type = frame.routine.expressionTypes[first];
-    const held = left.save === null ? frame.keep(first) : first;
+    const held = left.save === null ? frame.hold(first, "", source.body.expression(left.expression).names) : first;
     frame.type = outputType;
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
     const empty = frame.routine.child();
@@ -998,14 +961,15 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     }
     if (!tagged(source.program, original)) {
         if (acquire !== null) {
-            const resultPlace = left.save === null ? frame.hold(first, "ref ") : first;
+            const resultPlace =
+                left.save === null ? frame.hold(first, "ref ", source.body.expression(left.expression).names) : first;
             completeAt(frame, source, acquire);
             return finishValue(frame, source, node.installs.yes, resultPlace, "ref ");
         }
         return finishValue(frame, source, node.installs.yes, first, "ref ");
     }
     const row: borrow<Expression> = frame.routine.expressions[first];
-    const held = is<Reference>(row) ? first : frame.hold(first, "ref ");
+    const held = is<Reference>(row) ? first : frame.hold(first, "ref ", source.body.expression(left.expression).names);
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
     const outer = frame.type;
     const extracted = sameStruct(source.program, original, result) ? held : armOf(frame, source, held, result);

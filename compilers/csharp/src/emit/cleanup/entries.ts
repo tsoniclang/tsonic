@@ -1,3 +1,4 @@
+import { liveRole, previousRole } from "@program/targets/selection/suggestions";
 import {
     type SelectedBody,
     signalCompleted,
@@ -65,7 +66,7 @@ export function enterCleanup(
         for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
             const guard = rowAt(entry.sample, i);
             const value = flag(frame, guard, false);
-            const saved = frame.temporary(new Type("bool"), "wasLive");
+            const saved = frame.temporary(new Type("bool"), previousRole.names(liveRole.names(null)));
             frame.emit(new Declare(saved, value, false));
             frame.samples.set(`${guard.scope.position}.${guard.position}`, saved);
         }
@@ -104,7 +105,7 @@ export function reserveGuards(frame: mut<Frame>, source: Source): void {
         }
         for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
             const guard = rowAt(region.initial, j).guard;
-            const home = frame.temporary(new Type("bool"), "live");
+            const home = frame.temporary(new Type("bool"), liveRole.names(null));
             frame.guards.set(`${guard.scope.position}.${guard.position}`, home);
         }
     }

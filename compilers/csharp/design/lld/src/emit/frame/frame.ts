@@ -100,8 +100,8 @@ export class Frame {
         design();
     }
 
-    /** [lld] Reserve a temporary after every authored name. */
-    temporary(this: mut<Frame>, type: Type, stem: string): uint32 {
+    /** [lld] Reserve a temporary after authored names, retaining shared alternatives for final C# declaration spaces. */
+    temporary(this: mut<Frame>, type: Type, names: Suggestion): uint32 {
         design();
     }
 
@@ -145,8 +145,8 @@ export class Frame {
         design();
     }
 
-    /** [lld] Evaluate a pending result before a native statement prefix. Preserve a returned reference and its access. */
-    hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
+    /** [lld] Evaluate a pending result before a native statement prefix. Preserve a returned reference and its access. Take the supplied expression names even after returning to the parent expression. */
+    hold(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
         design();
     }
 

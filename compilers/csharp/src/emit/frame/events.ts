@@ -1,3 +1,4 @@
+import { groupRole } from "@program/targets/selection/suggestions";
 import type { Frame } from "./frame.js";
 import { Type } from "../../tree/type.js";
 import { If } from "../../tree/statement.js";
@@ -40,7 +41,7 @@ export function emitGroup(frame: mut<Frame>, event: Event, group: NativeGroup, c
     }
     const last = frame.finalizers[depth - 1];
     if (!frame.waiting.containsKey(last)) {
-        const home = frame.temporary(new Type("uint"), "pending");
+        const home = frame.temporary(new Type("uint"), groupRole.names(null));
         frame.waiting.set(last, home);
     }
     const selector: uint32 = frame.waiting[last];

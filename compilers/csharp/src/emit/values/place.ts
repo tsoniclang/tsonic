@@ -102,7 +102,7 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
     if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
         base =
             native.union && is<FieldAccess>(frame.routine.expressions[receiver])
-                ? frame.hold(receiver, "ref ")
+                ? frame.hold(receiver, "ref ", frame.names)
                 : frame.keep(receiver);
     }
     let i = rowCount(part.members);

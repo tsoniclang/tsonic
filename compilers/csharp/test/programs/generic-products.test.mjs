@@ -289,6 +289,25 @@ export function main(): void {
         { "text/labels.ts": 'export function label(): string { return "row"; }' },
     );
     assert.match(code, /using Runtime = global::Tsonic\.Runtime;/);
-    assert.match(code, /Runtime\.Text Read\(Runtime\.Text value\)/);
+    assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
+    assert.match(code, /TsonicRuntime\.Text Read\(in TsonicRuntime\.Text value\)/);
     assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text Read/);
+});
+
+test("a scalar traversal tries the shared role alternatives before numbering a position", () => {
+    const code = run(`function count(caption: string): uint32 {
+    let count: uint32 = 0;
+    for (const letter of caption) count += 1;
+    return count;
+}
+function from(caption: string, captionIndex: uint32): uint32 {
+    let count: uint32 = captionIndex;
+    for (const letter of caption) count += 1;
+    return count;
+}
+export function main(): void {
+    if (count("a😀") !== 2 || from("a😀", 3) !== 5) throw new Error("scalar positions");
+}`);
+    assert.match(code, /TryNextScalar\(ref captionIndex, out var letter\)/);
+    assert.match(code, /TryNextScalar\(ref index, out var letter\)/);
 });

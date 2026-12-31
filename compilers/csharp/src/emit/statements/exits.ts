@@ -1,3 +1,4 @@
+import { branchRole } from "@program/targets/selection/suggestions";
 import { valueName } from "../../layout/platform.js";
 import { type Frame, acrossReader, ReaderExit, OpenReader } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -156,7 +157,7 @@ function resultBinding(event: Event, mode: string): BindingRef | null {
 }
 
 function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
-    return local === null ? frame.hold(value, mode) : frame.declare(local, value);
+    return local === null ? frame.hold(value, mode, frame.names) : frame.declare(local, value);
 }
 
 export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, breaking: boolean): void {
@@ -236,7 +237,7 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
 }
 
 export function openReader(frame: mut<Frame>): void {
-    const selector = frame.temporary(new Type("uint"), "departure");
+    const selector = frame.temporary(new Type("uint"), branchRole.names(null));
     frame.readers.push(new OpenReader(selector, frame.loops.len()));
 }
 

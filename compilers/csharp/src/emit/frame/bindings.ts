@@ -1,4 +1,4 @@
-import type { Suggestion } from "@program/targets/selection/suggestions";
+import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { comments } from "../comments.js";
 import {
     type SelectedBody,
@@ -105,21 +105,25 @@ function localName(names: Suggestion, position: uint32, style: boolean): string 
 }
 
 export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion | null): void {
-    const stem = names === null ? "value" : localName(names, 0, routine.styleNames);
-    const name = distinct(stem, routine.taken);
-    routine.variables[slot].name = name;
+    const candidates = names ?? valueRole.names(null);
+    const stem = localName(candidates, 0, routine.styleNames);
+    let name = stem;
     routine.variables[slot].suggestion = stem;
-    routine.variables[slot].fromSource = names !== null && names.authored(0) !== null;
-    if (names !== null && names.count() > 1) {
+    routine.variables[slot].fromSource = candidates.authored(0) !== null;
+    if (candidates.count() > 1) {
         let alternatives: string[] = [];
-        for (let i: uint32 = 1; i < names.count(); i += 1) {
-            const other = localName(names, i, routine.styleNames);
+        for (let i: uint32 = 1; i < candidates.count(); i += 1) {
+            const other = localName(candidates, i, routine.styleNames);
             if (other !== stem) {
                 alternatives.push(other);
+                if (routine.taken.contains(name)) {
+                    name = other;
+                }
             }
         }
         routine.alternatives.set(slot, move(alternatives));
     }
+    routine.variables[slot].name = distinct(routine.taken.contains(name) ? stem : name, routine.taken);
 }
 
 export class Homes {

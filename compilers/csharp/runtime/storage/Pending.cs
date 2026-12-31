@@ -52,7 +52,7 @@ internal struct Pending
         internal readonly Executor Caller = caller;
     }
 
-    internal Fault? Error;
+    internal Fault? Error = null;
     private readonly Stack<Frame> frames;
     public Pending() => frames = new();
     private Pending(Stack<Frame> stack) => frames = stack;

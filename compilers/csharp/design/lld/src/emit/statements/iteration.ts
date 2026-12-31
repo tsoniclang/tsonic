@@ -103,3 +103,18 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
 export function counted(frame: Frame, first: uint32, last: uint32): boolean {
     design();
 }
+
+/** [lld] Stabilize the traversal source and bind its scalar offset using the shared index role. Each successful native advance assigns the loop variable. */
+export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collection: uint32, item: uint32): uint32 {
+    design();
+}
+
+/** [lld] Use a native foreach only for a stable read or a consumed synchronous producer. An explicit index, retained address or a span that crosses suspension requires the explicit traversal. */
+export function forEachSource(
+    frame: Frame,
+    source: Source,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+    span: boolean,
+): boolean {
+    design();
+}

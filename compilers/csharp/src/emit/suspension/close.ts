@@ -1,3 +1,4 @@
+import { conditionRole } from "@program/targets/selection/suggestions";
 import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Suspension, type Outcome, Path } from "@program/targets/control/events";
@@ -111,7 +112,7 @@ function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: 
         return;
     }
     const held = frame.keep(value);
-    const resumed = frame.temporary(new Type("bool"), "resumed");
+    const resumed = frame.temporary(new Type("bool"), conditionRole.names(null));
     const before = frame.add(new Syntax(["false"], []));
     frame.emit(new Declare(resumed, before, false));
     const flag = frame.add(new Reference(resumed));

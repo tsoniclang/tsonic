@@ -237,7 +237,7 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
         !native.borrowed &&
         !(native.storage() && native.copyMethod())
     ) {
-        return frame.keep(value);
+        return frame.hold(value, "", source.body.expression(use.expression).names);
     }
     return value;
 }
@@ -461,7 +461,7 @@ export function outsideHolder(frame: mut<Frame>, source: Source, place: Location
         result = projection(frame, source, part, result, owner);
         owner = part.type;
         if (!left && frame.routine.expressionTypes[result].address) {
-            result = frame.keep(result);
+            result = frame.hold(result, "", source.body.binding(root).names);
             left = true;
         }
     }
@@ -642,7 +642,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = location(frame, source, rowAt(use.support, 0).backing);
     } else if (use.place === null && !named && !referred) {
         frame.type = native;
-        selected = frame.keep(value);
+        selected = frame.hold(value, "", source.body.expression(use.expression).names);
     }
     const place: borrow<Location | null> = use.place;
     stabilizeRoot(frame, use);

@@ -696,7 +696,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].visible.insert(identifierKey(local));
         }
         if (symbols.runtime && hidesSupport(symbols, id, taken)) {
-            const alias = distinct("Runtime", taken);
+            const alias = distinct(taken.contains("Runtime") ? "TsonicRuntime" : "Runtime", taken);
             symbols.imports[id].runtimeAlias = alias;
             symbols.imports[id].visible.insert(alias);
         }

@@ -84,7 +84,13 @@ writer. No callback or second dispatcher connects the families.
 2. Choose homes in `bindings` order through `body.binding`. Name authored
    parameters, variables, fields and members at declaration with exact
    spelling, including case. Escape keywords with `@`. Allocate helper
-   names after reserving user names. Record required physical releases and
+   names after reserving user names. Take the ordered candidates for a binding,
+   expression or synthetic role from shared. The C# tree retains alternatives
+   for the printer to resolve in the surviving declaration spaces. Try the
+   candidates in order before numbering, without inspecting the emitted
+   initializer to invent a name. Use the captured operand's candidates for
+   capture homes and the collection's for a saved receiver.
+   Record required physical releases and
    call `body.cleanup(retained, null)` once. Managed storage alone contributes
    nothing. Keep all semantic ends. Use the same choices for signatures,
    call sites, captures and return paths.
@@ -358,6 +364,10 @@ otherwise skip the prefix. Use native break and continue in
 all other cases. Record the boundary when building the body. An ordinary
 block never needs these destinations.
 
+Every release traversal begins with no pending fault. Initialize the
+fault field explicitly since a program without failing actions never
+assigns it. Keep it a field for the reference used by failing actions.
+
 Each outer action of runtime Pending.Step has its own integer case,
 including a conditional release with its entire nested arm. The runtime
 advances before this action can push more work. Terminate each case and
@@ -365,6 +375,10 @@ pop only on the default case. Policy.End uses the same statement printer
 without an advance switch. The printer consumes native blocks directly.
 
 ## Native signatures and support at construction
+
+When a source name hides a runtime type, import the runtime namespace
+as Runtime, or TsonicRuntime when the first name is already visible.
+Use a suffix only on collision with both names.
 
 Before writing methods, reserve the selected main, library entries,
 callable suppliers and interface implementations with explicit receivers

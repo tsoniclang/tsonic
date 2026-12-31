@@ -45,14 +45,18 @@ export function emitMachine(
             const type = frame.routine.expressionTypes[values[0]];
             const mutable = rowAt(call.inputs, 0).mode.mutable();
             if (mutable && !type.view) {
-                const held = frame.hold(values[0], "ref ");
+                const held = frame.hold(
+                    values[0],
+                    "ref ",
+                    source.body.expression(rowAt(call.inputs, 0).expression).names,
+                );
                 const reference: borrow<Expression> = frame.routine.expressions[held];
                 if (!is<Reference>(reference)) {
                     throw new Error("Missing managed list location");
                 }
                 home = reference.slot;
             } else {
-                home = frame.temporary(type, "items");
+                home = frame.temporary(type, source.body.expression(rowAt(call.inputs, 0).expression).names);
                 frame.emit(new Declare(home, values[0], false));
             }
         }
