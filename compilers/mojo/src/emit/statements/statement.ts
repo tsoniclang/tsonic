@@ -14,7 +14,7 @@ import {
 } from "../values/guard.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { runtimeFailure } from "../../runtime/catalog.js";
-import { take, reference, type ExpressionId, integer, binary, truth, negated, method0 } from "../frame/expression.js";
+import { take, reference, integer, binary, truth, negated, method0 } from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -75,6 +75,7 @@ import {
     freshPrefix,
     finishStep,
     offer,
+    resumed,
 } from "../suspension/resume.js";
 import { typedInput } from "../values/union.js";
 import { Binding } from "../../tree/binding.js";
@@ -416,21 +417,26 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
     }
     let accept = hit;
     if (guard !== null && reading.body.expression(guard.expression).reachable) {
-        hit = frame.temporary(hit, false);
+        const waits = frame.body.canSuspend;
+        hit = waits ? frame.choice(hit) : frame.temporary(hit, false);
         const no = truth(frame.link.tree, false);
-        accept = frame.temporary(no, false);
+        accept = waits ? frame.choice(no) : frame.temporary(no, false);
+        const start = frame.mark();
         frame.begin();
         const value = required(reading, frame, guard);
         frame.statement(new Assign(accept, value));
         decide(reading, frame, guard.decision);
         const test = frame.end();
-        frame.statement(new If(hit, test, null));
+        const end = frame.mark();
+        resumed(frame, start, end, new If(hit, test, null));
     }
+    const first = frame.mark();
     const yes = inside(reading, frame, arm.body);
+    const middle = frame.mark();
     frame.begin();
     runtimeChain(reading, frame, node, at + 1);
     const no = frame.end();
-    frame.statement(new If(accept, yes, no));
+    branch(frame, first, middle, new If(accept, yes, no));
     if (guard !== null && guard.decision !== null) {
         frame.begin();
         complete(reading, frame, guard.decision);
@@ -753,12 +759,14 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
         return labelChain(reading, frame, id, subject, at + 1);
     }
     const test = labelTest(reading, frame, subject, labels);
+    const first = frame.mark();
     const yes = inside(reading, frame, arm.body);
+    const middle = frame.mark();
     const present = subject.present || namesNull(reading, labels);
     frame.begin();
     labelChain(reading, frame, id, new LabelSubject(subject.type, subject.value, present), at + 1);
     const no = frame.end();
-    frame.statement(new If(test, yes, no));
+    branch(frame, first, middle, new If(test, yes, no));
 }
 
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: CatchSuite | null): Block {

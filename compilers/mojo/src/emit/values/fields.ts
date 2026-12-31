@@ -1,15 +1,26 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { absence, armTag, scalar, tagged } from "../../layout/union.js";
+import { absence, armTag, onlyArm, scalar, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { type Expression, Load } from "../../tree/expression.js";
+import { Choice, type Expression, Load } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicPointer } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
+import { operatorIsNot } from "../../tree/operator.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke1,
+    member,
+    method0,
+    named,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
 
@@ -116,6 +127,30 @@ export function insertField(
         value = invoke1(link.tree, make, item);
     }
     return makeFields(link, union, form, arm, value);
+}
+
+// The loan of `V | null` has no tag. The test for a value gives it, and the optional itself is the item.
+export function optionalFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const arm = onlyArm(link.program, from);
+    if (arm === null) {
+        throw new Error("Expected a union with one arm");
+    }
+    const none = link.tree.addExpression(absent);
+    const there = binary(link.tree, operatorIsNot, value, none);
+    const present = integer(link.tree, armTag(link.program, arm));
+    const missing = integer(link.tree, 0);
+    let inputs = new IdList<Expression>();
+    const tag = link.tree.addExpression(new Choice(there, present, missing));
+    inputs.append(tag);
+    for (let i: uint32 = 0; i < link.program.types.memberCount(to); i += 1) {
+        const type = link.program.types.member(to, i);
+        if (!absence(link.program, type)) {
+            inputs.append(arm.same(type) ? value : link.tree.addExpression(absent));
+        }
+    }
+    const form = loanType(link, to, false);
+    const make = typeValue(link.tree, form);
+    return invoke(link.tree, make, inputs);
 }
 
 export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {

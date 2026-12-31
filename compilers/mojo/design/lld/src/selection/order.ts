@@ -40,6 +40,10 @@ export class Order {
     pauses(id: ExpressionRef | StatementRef): boolean {
         design();
     }
+    /** [lld] Call behind the branches of a choice, with the number of waits in front of them. */
+    branched(this: mut<Order>, position: uint32, side: uint32, before: uint32): void {
+        design();
+    }
     /** [lld] The next number. */
     next(this: mut<Order>): uint32 {
         design();

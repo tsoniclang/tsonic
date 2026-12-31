@@ -46,7 +46,7 @@ import {
     Traversal,
     Update,
 } from "@core/bodies/statements";
-import { BindingRef, type StatementRef } from "@core/bodies/structure";
+import { BindingRef, type StatementRef, ExpressionRef } from "@core/bodies/structure";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, type Form, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
@@ -77,6 +77,9 @@ export class Order {
     jumps: Uint32Vector;
     // Order and binding of each move out of an owner and each store into it.
     changes: Uint32Vector;
+    // The waits so far, and position and one for an expression of each choice with a wait in a branch.
+    waits: uint32;
+    paused: Uint32Vector;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
     private readonly receiver: BindingRef | null;
     private first: uint32;
@@ -99,6 +102,25 @@ export class Order {
         this.loops = new Uint32Vector(0xffff_ffff);
         this.jumps = new Uint32Vector(0xffff_ffff);
         this.changes = new Uint32Vector(0xffff_ffff);
+        this.waits = 0;
+        this.paused = new Uint32Vector(0xffff_ffff);
+    }
+    pauses(id: ExpressionRef | StatementRef): boolean {
+        const position = is<ExpressionRef>(id) ? id.position : id.position;
+        const side: uint32 = is<ExpressionRef>(id) ? 1 : 0;
+        for (let i: uint32 = 0; i < this.paused.count(); i += 2) {
+            if (this.paused.at(i) === position && this.paused.at(i + 1) === side) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // Call behind the branches, with the number of waits in front of them.
+    branched(this: mut<Order>, position: uint32, side: uint32, before: uint32): void {
+        if (this.waits !== before) {
+            this.paused.append(position);
+            this.paused.append(side);
+        }
     }
     continued(loop: StatementRef): boolean {
         for (let i: uint32 = 0; i < this.jumps.count(); i += 3) {
@@ -235,7 +257,7 @@ function visit(body: SelectedBody, walk: mut<Order>, id: StatementRef): void {
     } else if (is<ContinueLoop>(node)) {
         walk.jump(start, node.loop, 1);
     } else {
-        visitUses(body, walk, node);
+        visitUses(body, walk, id, node);
         own = walk.moves.count();
         visitChildren(body, walk, node);
     }
@@ -287,7 +309,12 @@ function visitTraversal(
     return own;
 }
 
-function visitUses(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use, Suspension, ItemDelivery>): void {
+function visitUses(
+    body: SelectedBody,
+    walk: mut<Order>,
+    id: StatementRef,
+    node: StatementKind<Use, Suspension, ItemDelivery>,
+): void {
     if (is<Evaluate<Use>>(node)) {
         use(body, walk, node.value);
     } else if (is<Declare<Use>>(node)) {
@@ -317,11 +344,13 @@ function visitUses(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use
         use(body, walk, node.test);
     } else if (is<Choose<Use>>(node)) {
         use(body, walk, node.subject);
+        const before = walk.waits;
         for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
             const arm = rowAt(node.arms, i);
             all(body, walk, arm.keys);
             optional(body, walk, arm.guard);
         }
+        walk.branched(id.position, 0, before);
     } else if (is<ReturnValue<Use>>(node)) {
         optional(body, walk, node.value);
     } else if (is<ThrowValue<Use>>(node)) {
@@ -406,10 +435,15 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
             walk.moves.append(place.root.position);
         }
     }
-    operands(body, walk, node);
+    operands(body, walk, input.expression, node);
 }
 
-function operands(body: SelectedBody, walk: mut<Order>, node: ExpressionKind<Use, Invocation, Suspension>): void {
+function operands(
+    body: SelectedBody,
+    walk: mut<Order>,
+    id: ExpressionRef,
+    node: ExpressionKind<Use, Invocation, Suspension>,
+): void {
     if (is<Projection<Use>>(node)) {
         use(body, walk, node.base);
         if (is<Element<Use>>(node.part)) {
@@ -432,14 +466,20 @@ function operands(body: SelectedBody, walk: mut<Order>, node: ExpressionKind<Use
         use(body, walk, node.result);
     } else if (is<Conditional<Use>>(node)) {
         use(body, walk, node.test);
+        const before = walk.waits;
         use(body, walk, node.yes);
         use(body, walk, node.no);
+        walk.branched(id.position, 1, before);
     } else if (is<ShortCircuit<Use>>(node)) {
         use(body, walk, node.left);
+        const before = walk.waits;
         use(body, walk, node.right);
+        walk.branched(id.position, 1, before);
     } else if (is<Coalesce<Use>>(node)) {
         use(body, walk, node.left);
+        const before = walk.waits;
         use(body, walk, node.fallback);
+        walk.branched(id.position, 1, before);
     } else if (is<Construct<Use>>(node)) {
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
             const part: borrow<ConstructionPart<Use>> = rowAt(node.parts, i);
@@ -465,6 +505,7 @@ function operands(body: SelectedBody, walk: mut<Order>, node: ExpressionKind<Use
     } else if (is<Start<Use>>(node)) {
         use(body, walk, node.task);
     } else if (is<Wait<Use, Suspension>>(node)) {
+        walk.waits += 1;
         use(body, walk, node.task);
     }
 }

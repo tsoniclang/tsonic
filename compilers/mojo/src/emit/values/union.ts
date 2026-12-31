@@ -22,7 +22,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
-import { fieldChoice, insertField, readFields, itemName, fieldValue } from "./fields.js";
+import { fieldChoice, insertField, optionalFields, readFields, itemName, fieldValue } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
 import { dispatched, absence, armTag, onlyArm, tagged } from "../../layout/union.js";
@@ -318,6 +318,10 @@ export function typedInput(
     if (nativeChoice(frame.link, source) && fieldChoice(frame.link, target)) {
         const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
         return eachArm(frame.link, source, target, given);
+    }
+    if (fieldChoice(frame.link, target) && onlyArm(frame.link.program, source) !== null) {
+        const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+        return optionalFields(frame.link, source, target, given);
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {

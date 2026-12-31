@@ -17,7 +17,7 @@ import {
     invoke0,
     temporaryName,
 } from "./expression.js";
-import { wildcard } from "../types/typing.js";
+import { wildcard, valueType } from "../types/typing.js";
 import { type Expression, Invoke, receiver, Reference, Take } from "../../tree/expression.js";
 import { eventAt } from "./events.js";
 import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
@@ -31,7 +31,7 @@ import {
     type borrow,
     type owned,
 } from "@platform/core";
-import { Assign, Evaluate, If, type Statement, Stop, Variable, Inferred } from "../../tree/statement.js";
+import { Assign, If, type Statement, Stop, Variable, Inferred } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PackedValue } from "../values/packed.js";
@@ -40,7 +40,7 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ConstantId } from "@core/storage/constant";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { runtimeLend, runtimeLendmut, runtimeUnreached } from "../../runtime/catalog.js";
+import { runtimeLend, runtimeLendmut, runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
@@ -273,6 +273,10 @@ export class Frame {
         const selected = reference(this.link.tree, name);
         this.statement(new Assign(selected, test));
         return selected;
+    }
+    // A variable at the start of the step, which every part of the step sees.
+    reserveChoice(this: mut<Frame>, value: owned<Statement>): void {
+        this.prefix.append(this.link.tree.addStatement(move(value)));
     }
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         const row = this.link.tree.expressions.at(value);
@@ -648,6 +652,17 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
     argumentsList.append(place);
     const argumentsRun = link.tree.expressions.run(argumentsList);
     return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
+}
+
+// The base of this frame with the type of its result, also where the frame has origins of its own.
+export function concreteBase(frame: mut<Frame>): ExpressionId {
+    const self = frame.link.tree.addExpression(receiver);
+    const field = member(frame.link.tree, self, "base");
+    const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
+    const value = valueType(frame.link, inner);
+    const binding = frame.link.runtime(runtimeBase);
+    const form = frame.link.typeOf1(binding, value);
+    return concreteField(frame.link, form, field);
 }
 
 export class RemovedRange implements ImplicitlyCopyable {

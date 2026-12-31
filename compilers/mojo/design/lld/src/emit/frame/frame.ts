@@ -179,6 +179,10 @@ export class Frame {
     home(this: mut<Frame>, id: BindingRef): ExpressionId {
         design();
     }
+    /** [lld] Declare a variable at the start of the step, which every part of the step sees. */
+    reserveChoice(this: mut<Frame>, value: owned<Statement>): void {
+        design();
+    }
     /** [lld] Reserve a per-step Bool initially false. Assign the source condition at its position, before sealing that segment. A resumption chooses its arm by label without evaluating or reading the source again. */
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
         design();
@@ -374,6 +378,11 @@ export class FinalRoute implements ImplicitlyCopyable {
 
 /** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The base of this frame with the type of its result, also where the frame has origins of its own. */
+export function concreteBase(frame: mut<Frame>): ExpressionId {
     design();
 }
 

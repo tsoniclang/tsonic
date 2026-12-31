@@ -25,9 +25,9 @@ export class Splits {
 // The records of which some fields are there on some ways only, so that a flag decides about their ends.
 export class Loose {
     // Record and field, by the position of the binding.
-    private readonly fields: PairIndex;
+    private fields: PairIndex;
     // The records whose whole end depends on such flags.
-    private readonly records: PairIndex;
+    private records: PairIndex;
 
     constructor() {
         this.fields = new PairIndex();

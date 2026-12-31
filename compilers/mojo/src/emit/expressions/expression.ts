@@ -56,7 +56,7 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
-import { activeCase, awaitTask } from "../suspension/resume.js";
+import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
 import {
@@ -120,7 +120,7 @@ import { armOut, copiedArm } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { readParts, showPart, join } from "../values/text.js";
 import { view } from "../values/view.js";
-import { Join, afterEmpty, joinAccess, joinPlace, joined } from "./joins.js";
+import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import { writeConstruct } from "./construction.js";
 import { Growing, grown, growsInside, growsNot, growsText, growTarget, heldPart } from "./growth.js";
 import { plainType } from "../../layout/shape.js";
@@ -583,16 +583,20 @@ function writeConditional(
     const access = joinAccess(node.yes, node.no);
     const result = joinPlace(reading, frame, id, access);
     const mode = heldAs(frame.link, reading.body.expression(id).type, access);
-    const join = new Join(result, id, access);
+    const waits = pauses(frame, id);
+    const join = new Join(result, waits, id, access);
+    const start = frame.mark();
     const yes = branchValue(reading, frame, join, node.yes, node.installs.yes);
+    const middle = frame.mark();
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
     const first = endOther(reading, frame, movedArm(reading, node.no), yes);
     const second = endOther(reading, frame, movedArm(reading, node.yes), no);
-    frame.statement(new If(condition, first, second));
+    branch(frame, start, middle, new If(condition, first, second));
     if (node.test.decision !== null) {
         complete(reading, frame, node.test.decision);
     }
-    return result === null ? null : exposed(frame.link, result, mode);
+    const answer = join.result(frame);
+    return answer === null ? null : exposed(frame.link, answer, mode);
 }
 
 function writeShortCircuit(
@@ -615,16 +619,18 @@ function writeShortCircuit(
         }
         return left;
     }
-    const result = frame.temporary(left, false);
+    const result = pauses(frame, id) ? frame.choice(left) : frame.temporary(left, false);
     const condition = node.decisive ? negated(frame.link.tree, result) : result;
-    const join = new Join(result, id, node.right.mode);
+    const join = new Join(result, false, id, node.right.mode);
+    const start = frame.mark();
     const other = branchValue(reading, frame, join, node.right, taken);
     frame.begin();
     if (direct !== null) {
         complete(reading, frame, direct);
     }
     const keep = frame.end();
-    frame.statement(new If(condition, other, keep));
+    const end = frame.mark();
+    resumed(frame, start, end, new If(condition, other, keep));
     if (point !== null) {
         complete(reading, frame, point);
     }
@@ -636,40 +642,6 @@ function computedValue(reading: Reading, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     const made = is<Call<Use, Invocation>>(kind) || is<Conditional<Use>>(kind) || is<Coalesce<Use>>(kind);
     return made && !readCarrier(reading, use);
-}
-
-// The local without a name of the source whose only arm the value moves out.
-function movedArm(reading: Reading, use: Use): BindingRef | null {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
-    if (is<Cast<Use>>(kind)) {
-        return movedArm(reading, kind.value);
-    }
-    if (!is<Projection<Use>>(kind) || !is<ArmValue>(kind.part) || !is<MoveValue>(use.access)) {
-        return null;
-    }
-    const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-        kind.base.expression,
-    ).kind;
-    return is<Read>(base) && is<BindingRef>(base.root) ? base.root : null;
-}
-
-// One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one.
-function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
-    if (taken === null) {
-        return other;
-    }
-    const binding = reading.body.binding(taken);
-    if (
-        binding.declaration !== null ||
-        !binding.mode.owned() ||
-        frame.kept(taken) ||
-        onlyArm(reading.program, binding.type) === null ||
-        !frame.link.layout.releasing.requiresPlan(binding.type)
-    ) {
-        return other;
-    }
-    const place = frame.local(taken);
-    return afterEmpty(frame, place, other);
 }
 
 function writeCoalesce(
@@ -749,7 +721,8 @@ function writeCoalesce(
     reserveBackings(reading, frame, use);
     const result = joinPlace(reading, frame, id, node.fallback.mode);
     const mode = heldAs(frame.link, target, node.fallback.mode);
-    const join = new Join(result, id, node.fallback.mode);
+    const waits = pauses(frame, id);
+    const join = new Join(result, waits, id, node.fallback.mode);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
         // The left side is the constant `null`.
         const only = branchValue(reading, frame, join, node.fallback, node.installs.no);
@@ -757,7 +730,8 @@ function writeCoalesce(
         if (decision !== null) {
             complete(reading, frame, decision);
         }
-        return result === null ? null : exposed(frame.link, result, mode);
+        const answer = join.result(frame);
+        return answer === null ? null : exposed(frame.link, answer, mode);
     }
     frame.begin();
     if (node.acquire !== null) {
@@ -765,21 +739,35 @@ function writeCoalesce(
     }
     if (result !== null) {
         const selected = holding(frame.link, inner, mode);
-        frame.statement(new Assign(result, selected));
+        join.give(frame, selected);
     }
     if (node.installs.yes !== null) {
         complete(reading, frame, node.installs.yes);
     }
     const yes = frame.end();
+    const start = frame.mark();
     let no = branchValue(reading, frame, join, node.fallback, node.installs.no);
-    if (transfer && !kept && payload !== null && planned) {
-        no = afterEmpty(frame, value, no);
+    const emptied = transfer && !kept && payload !== null && planned;
+    if (waits) {
+        // The left side is not read again when the fallback goes on.
+        const absence = negated(frame.link.tree, present);
+        const lacks = frame.choice(absence);
+        const has = negated(frame.link.tree, lacks);
+        frame.begin();
+        const empty = frame.end();
+        const rest = emptied ? afterEmpty(frame, value, empty) : null;
+        const end = frame.mark();
+        frame.statement(new If(has, yes, rest));
+        resumed(frame, start, end, new If(lacks, no, null));
+    } else {
+        no = emptied ? afterEmpty(frame, value, no) : no;
+        frame.statement(new If(present, yes, no));
     }
-    frame.statement(new If(present, yes, no));
     if (decision !== null) {
         complete(reading, frame, decision);
     }
-    return result === null ? null : exposed(frame.link, result, mode);
+    const answer = join.result(frame);
+    return answer === null ? null : exposed(frame.link, answer, mode);
 }
 
 function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
@@ -1026,7 +1014,7 @@ export function writeKeys(
     const hit = required(reading, frame, key);
     let name = hit;
     if (found === null) {
-        name = frame.temporary(hit, false);
+        name = frame.body.canSuspend ? frame.choice(hit) : frame.temporary(hit, false);
     } else {
         frame.statement(new Assign(found, hit));
         name = found;
@@ -1034,11 +1022,13 @@ export function writeKeys(
     decide(reading, frame, key.decision);
     if (at + 1 < rowCount(keys)) {
         const miss = negated(frame.link.tree, name);
+        const start = frame.mark();
         frame.begin();
         writeKeys(reading, frame, keys, at + 1, name);
         const rest = frame.end();
         if (rest.count !== 0) {
-            frame.statement(new If(miss, rest, null));
+            const end = frame.mark();
+            resumed(frame, start, end, new If(miss, rest, null));
         }
     }
     if (key.decision !== null) {

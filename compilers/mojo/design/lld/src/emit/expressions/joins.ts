@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -28,6 +28,11 @@ export function joinPlace(
     design();
 }
 
+/** [lld] Whether a branch of this expression or switch waits, so that the step comes back into it. */
+export function pauses(frame: Frame, id: ExpressionRef | StatementRef): boolean {
+    design();
+}
+
 /** [lld] The variable of one choice, its expression and the common mode of its arms. */
 export class Join {
     readonly target: ExpressionId | null;
@@ -36,6 +41,10 @@ export class Join {
     readonly expression: ExpressionRef;
     readonly access: PassingMode;
     constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+        design();
+    }
+    /** [lld] Store the value of one arm. */
+    give(frame: mut<Frame>, value: ExpressionId): void {
         design();
     }
     /** [lld] The value behind the join: the variable, or the content that leaves the Keep. */

@@ -151,7 +151,8 @@ export function openParts(reading: Reading, frame: mut<Frame>): void {
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = fieldAt(frame.link.program, type, i);
         const object = frame.local(id);
-        if (!field.content.owned() || frame.packed(projectField(frame, type, i, object)) !== null) {
+        const place = projectField(frame, type, i, object);
+        if (!field.content.owned() || frame.packed(place) !== null) {
             return;
         }
     }

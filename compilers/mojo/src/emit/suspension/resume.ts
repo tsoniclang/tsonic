@@ -1,9 +1,8 @@
 import { Impossible, type Outcome, Path, type Suspension, type Resumption } from "@program/targets/control/events";
 import { failing } from "../frame/signals.js";
 import { Task, signalClosed, nativeSignal, writtenSignal, impossibleSignal } from "@program/targets/control/bodies";
-import { concreteField, ActiveRow, type Frame } from "../frame/frame.js";
+import { ActiveRow, type Frame, concreteBase } from "../frame/frame.js";
 import {
-    runtimeBase,
     runtimeAsks,
     runtimeWaits,
     runtimeArrived,
@@ -223,17 +222,6 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     enterResume(reading, frame, wait, active);
     resume(reading, frame, wait, active);
 }
-// The base of this frame with the type of its result, also where the frame has origins of its own.
-function concreteBase(frame: mut<Frame>): ExpressionId {
-    const self = frame.link.tree.addExpression(receiver);
-    const field = member(frame.link.tree, self, "base");
-    const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
-    const value = valueType(frame.link, inner);
-    const binding = frame.link.runtime(runtimeBase);
-    const form = frame.link.typeOf1(binding, value);
-    return concreteField(frame.link, form, field);
-}
-
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null, closing: boolean): void {
     if (!closing && is<Task>(frame.body.form)) {
         const result = item ?? frame.link.tree.addExpression(absent);
@@ -334,6 +322,12 @@ export function branch(frame: mut<Frame>, first: uint32, middle: uint32, arms: I
         return;
     }
     const choice = frame.choice(arms.test);
+    resumed(frame, first, middle, new If(choice, arms.yes, arms.no));
+}
+
+// The choice already stands in a variable at the start of the step.
+export function resumed(frame: mut<Frame>, first: uint32, middle: uint32, arms: If): void {
+    const choice = arms.test;
     let test = choice;
     if (first !== middle) {
         const resumeYes = returning(frame, first, middle);

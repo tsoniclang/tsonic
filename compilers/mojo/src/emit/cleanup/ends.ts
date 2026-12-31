@@ -32,6 +32,7 @@ import type { Frame } from "../frame/frame.js";
 import type { SourceSite } from "@program/rows/program";
 import { endEnvironment, endsPlanned } from "../types/environment.js";
 import { protectProved, translated } from "../statements/exits.js";
+import { concreteBase } from "../frame/frame.js";
 
 function wholeLocal(value: Location): BindingRef | null {
     const root = value.root;
@@ -116,11 +117,17 @@ export function writeEnd(
         if (!frame.link.layout.releasing.has(reading.body.binding(end.value).type)) {
             return false;
         }
-        const value = frame.local(end.value);
+        // The item stands in the base of the frame until someone takes it.
         const type = reading.body.binding(end.value).type;
-        const given = movedOut(frame.link, type, value);
+        const base = concreteBase(frame);
+        const offered = member(frame.link.tree, base, "value");
+        const waiting = method0(frame.link.tree, offered, "there");
+        frame.begin();
+        const given = method0(frame.link.tree, offered, "take");
         const action = ending(frame.link, type, given, frame.loop);
         frame.statement(move(action));
+        const body = frame.end();
+        frame.statement(new If(waiting, body, null));
         return false;
     }
     if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
