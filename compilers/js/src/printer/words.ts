@@ -7,13 +7,7 @@ import { afterNote } from "../tree/mark.js";
 import type { Writer } from "./writer.js";
 
 // ECMAScript §§12.7.2, 13.1.1 and 14.1.1. A Unicode escape cannot make a reserved binding legal.
-export function escaped(text: string): string | null {
-    if (text === "arguments") {
-        return "_arguments";
-    }
-    if (text === "await") {
-        return "_await";
-    }
+function keyword(text: string): string | null {
     if (text === "break") {
         return "_break";
     }
@@ -47,12 +41,6 @@ export function escaped(text: string): string | null {
     if (text === "else") {
         return "_else";
     }
-    if (text === "enum") {
-        return "_enum";
-    }
-    if (text === "eval") {
-        return "_eval";
-    }
     if (text === "export") {
         return "_export";
     }
@@ -74,9 +62,6 @@ export function escaped(text: string): string | null {
     if (text === "if") {
         return "_if";
     }
-    if (text === "implements") {
-        return "_implements";
-    }
     if (text === "import") {
         return "_import";
     }
@@ -86,35 +71,14 @@ export function escaped(text: string): string | null {
     if (text === "instanceof") {
         return "_instanceof";
     }
-    if (text === "interface") {
-        return "_interface";
-    }
-    if (text === "let") {
-        return "_let";
-    }
     if (text === "new") {
         return "_new";
     }
     if (text === "null") {
         return "_null";
     }
-    if (text === "package") {
-        return "_package";
-    }
-    if (text === "private") {
-        return "_private";
-    }
-    if (text === "protected") {
-        return "_protected";
-    }
-    if (text === "public") {
-        return "_public";
-    }
     if (text === "return") {
         return "_return";
-    }
-    if (text === "static") {
-        return "_static";
     }
     if (text === "super") {
         return "_super";
@@ -149,10 +113,17 @@ export function escaped(text: string): string | null {
     if (text === "with") {
         return "_with";
     }
-    if (text === "yield") {
-        return "_yield";
-    }
     return null;
+}
+
+export function escaped(text: string): string | null {
+    if (text === "arguments") {
+        return "_arguments";
+    }
+    if (text === "eval") {
+        return "_eval";
+    }
+    return labelEscape(text);
 }
 
 // An IdentifierName of ECMAScript.
@@ -178,7 +149,40 @@ export function bindingName(text: string): boolean {
 }
 
 export function labelEscape(text: string): string | null {
-    return text === "eval" || text === "arguments" ? null : escaped(text);
+    if (text === "await") {
+        return "_await";
+    }
+    if (text === "enum") {
+        return "_enum";
+    }
+    if (text === "implements") {
+        return "_implements";
+    }
+    if (text === "interface") {
+        return "_interface";
+    }
+    if (text === "let") {
+        return "_let";
+    }
+    if (text === "package") {
+        return "_package";
+    }
+    if (text === "private") {
+        return "_private";
+    }
+    if (text === "protected") {
+        return "_protected";
+    }
+    if (text === "public") {
+        return "_public";
+    }
+    if (text === "static") {
+        return "_static";
+    }
+    if (text === "yield") {
+        return "_yield";
+    }
+    return keyword(text);
 }
 
 // Type names used in the TypeScript declaration module.

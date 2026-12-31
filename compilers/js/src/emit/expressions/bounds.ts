@@ -1,11 +1,13 @@
 import { nativeStep } from "../cleanup/groups.js";
 import { signalFailed } from "@program/targets/control/bodies";
-import { protectedWork, complete } from "../cleanup/entries.js";
+import { Read } from "@core/bodies/expressions";
+import { protectedWork, complete, quiet } from "../cleanup/entries.js";
 import { countOf } from "../values/slice.js";
 import { type ExpressionId, binary } from "../frame/expression.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import {
     BoundCheck,
+    CopyValue,
     type Event,
     type Location,
     MeasuredLength,
@@ -42,6 +44,32 @@ export function checkReads(source: Source, event: Event, input: Use): boolean {
     }
     const length: borrow<Location | ConstantId | MeasuredLength> = check.length;
     return rooted(check.index, home) || (!is<MeasuredLength>(length) && rooted(length, home));
+}
+
+export function localIndex(frame: Frame, source: Source, event: Event, input: Use): boolean {
+    const slot = input.save;
+    if (
+        slot !== null &&
+        (!frame.homes.unnamed(slot) ||
+            !source.body.binding(slot).mode.owned() ||
+            source.ends(slot) ||
+            frame.homes.key(slot) !== null)
+    ) {
+        return false;
+    }
+    if (!is<CopyValue>(input.access) || input.convert !== null || !quiet(frame, source, input.observe)) {
+        return false;
+    }
+    const row = source.body.expression(input.expression);
+    if (!is<Read>(row.kind) || (row.kind.acquire !== null && !quiet(frame, source, row.kind.acquire))) {
+        return false;
+    }
+    const root = row.kind.root;
+    if (!is<BindingRef>(root) || !frame.link.tree.isName(frame.homes.value(root))) {
+        return false;
+    }
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    return !is<BoundCheck>(check) || !is<MeasuredLength>(check.length) || quiet(frame, source, check.length.at);
 }
 
 export function checkBound(

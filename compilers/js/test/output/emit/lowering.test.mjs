@@ -364,6 +364,37 @@ test("lists and a fixed array that a loop fills keep their element bounds", asyn
     assert.match(text, /bounds\(/);
 });
 
+test("a checked local index and a push keep their operands and fault order", async () => {
+    const { text, api } = await run(`
+        function next(position: mut<uint32>): uint32 { position += 1; return position; }
+        export function choose(n: uint32): uint32 {
+            let rows: uint32[] = [];
+            rows.push(9);
+            rows.push(15);
+            let index = n;
+            rows[index] = 11;
+            const first = rows[index];
+            let position = index;
+            const second = rows[next(position)];
+            return first + second + position;
+        }
+        export function divide(count: int32, by: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < count; i += 1) sum += i / (by + (i & 7)) + i % (by + (i & 3));
+            return sum;
+        }
+    `);
+    assert.equal(api.choose(0), 27);
+    assert.throws(() => api.choose(1));
+    assert.throws(() => api.choose(2));
+    assert.match(text, /pushItem\(rows, 9\)/);
+    assert.match(text, /rows\[index\] = 11;/);
+    assert.match(text, /const first = rows\[index\]/);
+    assert.equal(api.divide(4, 2), 6);
+    assert.throws(() => api.divide(3, 0));
+    assert.doesNotMatch(text, /const sum_\d+ = sum;/);
+});
+
 test("observable list prefixes and incomplete array writes retain initialization", async () => {
     const { api, text } = await run(`
         export function prefixes():uint32 {

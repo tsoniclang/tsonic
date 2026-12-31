@@ -60,11 +60,11 @@ export function links(request: JavaScriptRequest): Links {
         new SuppliedLinks(),
     );
     const layout = new Layout(request.program, request.selection, false, false);
-    return new Links(request.program, request.selection.facts.entries, request, layout, move(modules), move(functions));
+    return new Links(request.program, request, layout, move(modules), move(functions));
 }
 
-export function createModule(request: JavaScriptRequest, linked: Links): origins<Link, linked> {
-    return new Link(request.program, linked, 0);
+export function createModule(request: JavaScriptRequest, linked: Links): origins<Link, linked | request> {
+    return new Link(request.program, linked, 0, request.selection.facts.names);
 }
 
 export function numericFrame(request: JavaScriptRequest, link: mut<Link>): origins<Frame, link> {

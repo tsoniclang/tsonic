@@ -41,7 +41,13 @@ import {
 } from "@core/bodies/statements";
 import { BindingRef, StatementRef, Observe, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type ItemDelivery, type Location, type Suspension, type Use } from "@program/targets/control/events";
+import {
+    type ItemDelivery,
+    type Location,
+    SelectOnly,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
@@ -74,7 +80,7 @@ import {
     ForOf,
 } from "../../tree/statement.js";
 import { transferUse, writeAs, writeUse, writeValue, writeWhole } from "../expressions/expression.js";
-import { selectPlace } from "../expressions/places.js";
+import { selectPlace, takesOriginal } from "../expressions/places.js";
 import { binding } from "../frame/bindings.js";
 import { constructed, declare } from "../frame/declarations.js";
 import { eventAt } from "../frame/events.js";
@@ -386,19 +392,30 @@ function storeValue(frame: mut<Frame>, source: Source, id: StatementRef, node: S
     const value = writeAs(frame, source, node.value, target, input);
     const items = frame.leave();
     const prefix = frame.prefix;
+    const key = destination.key;
+    let address = destination;
+    if (key !== null && (items.count() !== 0 || prefix !== null)) {
+        const base = frame.keep(destination.base, "base");
+        const index = frame.keep(key, "index");
+        address = new Address(base, index, destination.known, destination.companion);
+    }
     if (prefix !== null) {
         frame.statement(new Variable(prefix, null));
     }
     for (let i: uint32 = 0; i < items.count(); i += 1) {
         frame.include(items.at(i));
     }
-    replace(frame, source, node, destination, value);
+    replace(frame, source, node, address, value);
     frame.prefix = null;
     frame.storing = null;
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
-    const destination = selectedAddress(frame, source, node.place);
+    const direct =
+        node.previous === null &&
+        node.condition === null &&
+        !explicitWork(frame, source, eventAt(source.body, node.replace), replacement);
+    const destination = selectedAddress(frame, source, node.place, direct);
     const previous = node.previous;
     if (previous !== null) {
         const old = content(frame.link.tree, destination);
@@ -441,7 +458,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
 }
 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
-    const target = selectedAddress(frame, source, node.place);
+    const target = selectedAddress(frame, source, node.place, false);
     const before = content(frame.link.tree, target);
     frame.enter();
     complete(frame, source, node.old);
@@ -922,8 +939,16 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     return frame.link.tree.block(items);
 }
 
-function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
+function selectedAddress(frame: mut<Frame>, source: Source, use: Use, direct: boolean): Address {
+    const inline = direct && is<SelectOnly>(use.access) && quiet(frame, source, use.observe) && use.convert === null;
+    if (inline) {
+        frame.direct.insert(use.expression.position, 0, takesOriginal);
+    }
     const selected = writeUse(frame, source, use);
+    const key = selected.key;
+    if (inline && key !== null && frame.link.tree.isName(selected.value) && frame.link.tree.isName(key)) {
+        return new Address(selected.value, key, null, null);
+    }
     return selectPlace(frame, source, use, selected);
 }
 

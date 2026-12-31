@@ -102,8 +102,13 @@ function settledInputs(source: Source, direct: Uint32Vector): Uint32Vector {
             result.replace(i, 1);
         }
     }
-    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
-        const input = rowAt(body.signature.parameters, i);
+    const receiver = body.signature.receiver;
+    const count = rowCount(body.signature.parameters);
+    for (let i: uint32 = 0; i <= count; i += 1) {
+        const input = i === count ? receiver : rowAt(body.signature.parameters, i);
+        if (input === null) {
+            break;
+        }
         const row = rowAt(body.bindings, input.position);
         // A store into a loan with a key goes to its place, not to the names of the base and the key.
         const placed = direct.at(input.position) === 0 && replaceable(source.program.types, row.type, row.mode.local());

@@ -51,6 +51,8 @@ npx tsonic build
 
 The build writes `out/js/manifest.json`. A manifest is a list describing the output. Each exported function has an entry with its name and the path of its generated module. Read the path from that entry so the caller does not depend on the compiler's file names.
 
+For this project, look for `project/postage.mjs` in the output. The compiler keeps names and folders relative to the source root. A JavaScript keyword can still appear in a file name or an exported property. If a local binding needs a different spelling, the compiler prefixes it with `_` and adds a number only if that name is taken.
+
 Save this JavaScript module beside `tsonic.json` as `order.mjs`. The `.mjs` ending tells Node that the file is an ES module.
 
 ```js {file="order.mjs" project="postage" target="js"}
@@ -76,9 +78,9 @@ Both paths are relative to the output folder. A direct import of the `.mjs` modu
 uses the adjacent `.d.mts` file, which forwards to the `.d.ts` declarations.
 
 For an npm package, set the `types` condition before `import` in your own `package.json`.
-The output keeps the package and source path. If the manifest lists `project/src/postage.mjs` and `project/src/postage.d.ts`, use
-`"exports": { ".": { "types": "./out/js/project/src/postage.d.ts", "import": "./out/js/project/src/postage.mjs" } }`.
-For tools that read the top-level `types` field, add `"types": "./out/js/project/src/postage.d.ts"`.
+The output keeps the package and source path. If the manifest lists `project/postage.mjs` and `project/postage.d.ts`, use
+`"exports": { ".": { "types": "./out/js/project/postage.d.ts", "import": "./out/js/project/postage.mjs" } }`.
+For tools that read the top-level `types` field, add `"types": "./out/js/project/postage.d.ts"`.
 Use `"type": "module"` and include the whole output folder when packing the library.
 For several public modules, give each its own export path and pair of conditions.
 The build leaves your package file unchanged.

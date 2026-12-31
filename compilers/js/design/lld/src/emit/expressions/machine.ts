@@ -8,7 +8,7 @@ import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../frame/address.js";
 
-/** [lld] Admit direct list length and single-read pop. Keep a fixed receiver and a pop requiring a separate presence test. */
+/** [lld] Admit direct list length, push and single-read pop. Keep a fixed receiver and a pop requiring a separate presence test. */
 export function directMachine(source: Source, target: MachineTarget, result: TypeId): boolean {
     design();
 }

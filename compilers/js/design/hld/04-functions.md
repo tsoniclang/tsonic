@@ -98,6 +98,12 @@ The place of a loan has its key as text when it is a field. A key that is a vali
 
 Declare a local without an initial value at its first store if that store is the next statement and has no condition. This includes a first store in a nested scope that needs no block of its own. The local is a constant if nothing else changes it. The same holds for a home without a name of the author. `Tree` records the bindings that an assignment targets, so the printer can choose the word when the body is complete. A local that the author declared with `let` and an initial value keeps its word.
 
+A single-read list push evaluates its receiver and value as native call arguments. Preserve a save before a later argument with intervening work or a protected transfer. A dense empty list needs no element copy. A record literal keeps layout order. Only independent scalar reads and arithmetic without a fault may be reordered after their source-order prefixes.
+
+A borrowed receiver follows the same rule as an explicit parameter. A keyed loan or a formal never replaced by the body keeps its native name. An active traversal loan of a whole owned list may reuse its local for repeated index reads. This says nothing about the elements. A native iterator still requires the shared traversal stability proof.
+
+For a copied indexed read, a nested projection consumed immediately or a simple assignment, a plain local selector can name its own index through the check. Keep the check, its location and its failure path. Use this form only when selector evaluation, measuring the length and the successful check have no other work. A native assignment evaluates its address before its right operand. If a prefix statement, a displaced value or a conditional store intervenes, retain unstable coordinates before the intervening work. Checked scalar arithmetic in an intervening constant cannot change a name on its successful path.
+
 A whole exchange names its place directly. A local without a cell is its own place.
 
 ### Copies of inputs

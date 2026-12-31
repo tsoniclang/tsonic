@@ -27,6 +27,7 @@ import {
     listClear,
     listLen,
     listPop,
+    listPush,
     listRemove,
     listSwap,
     scalarCharCode,
@@ -308,7 +309,7 @@ export function directMachine(source: Source, target: MachineTarget, result: Typ
     if (!is<ListShape>(shape)) {
         return false;
     }
-    if (listLen.same(op.action)) {
+    if (listLen.same(op.action) || listPush.same(op.action)) {
         return true;
     }
     return listPop.same(op.action) && (shape.packed || !source.layout.shapes.encloses(result, shape.element));
