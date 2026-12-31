@@ -864,3 +864,35 @@ export function main(): void {
     if (log.value.load() !== 321) throw new Error("normal");
 }`);
 });
+
+test("a checked element under finally releases both owners exactly once on every edge", () => {
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Mark {
+    log: Arc<Atomic<int32>>;
+    digit: int32;
+    constructor(log: Arc<Atomic<int32>>, digit: int32) { this.log = log.clone(); this.digit = digit; }
+    @drop end(this: mut<Mark>): void { this.log.value.store(10 * this.log.value.load() + this.digit); }
+}
+function read(items: int32[], i: uint32, log: Arc<Atomic<int32>>): int32 {
+    const outer = new Mark(log, 1);
+    try {
+        const inner = new Mark(log, 2);
+        return items[i];
+    } finally { log.value.store(10 * log.value.load() + 3); }
+}
+export function main(): void {
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    const items: int32[] = [9];
+    if (read(items, 0, log) !== 9 || log.value.load() !== 231) throw new Error("success");
+    log.value.store(0);
+    try { read(items, 1, log); throw new Error("no fault"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+    if (log.value.load() !== 231) throw new Error("failure");
+}`);
+    const body = code.match(/internal static int Read\([^]*?\n    \}/)?.[0];
+    assert.ok(body, "missing reader");
+    assert.equal(body.match(/items\.(?:At|Element)\(/g)?.length, 1);
+    assert.equal(body.match(/items\.At\(|Messages\.Bounds\)/g)?.length, 1);
+});

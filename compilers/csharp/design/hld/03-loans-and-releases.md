@@ -47,8 +47,12 @@ The element projection checks its own live length whether shared names
 that length as a constant, a location or a private measurement. Only
 the private measurement has a completion event to discharge here.
 Use `Element` for an already checked or proven place. A later use of a
-saved path must never repeat a bound. Keep separate checks where the
-bound itself has ordered work, a different length or no element access.
+saved path must never repeat a bound. Decide whether the fault needs
+a separate check after applying the active CLR handlers. If the
+failure route contributes no local statements, the throw in `At`
+visits those same handlers. Keep the explicit comparison when a
+selector, release or transfer must execute on the fault edge itself,
+the bound measures something else or no element is accessed.
 
 ## 3. Which form a loan gets
 

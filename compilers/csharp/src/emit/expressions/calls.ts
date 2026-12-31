@@ -559,14 +559,14 @@ function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver
     }
 }
 
-function nativeBound(source: Source, event: Event, failure: boolean): boolean {
+function nativeBound(source: Source, event: Event, measurement: boolean): boolean {
     const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const choice = event.at(rowAt(groups, i).representative);
-        const outcome: borrow<Outcome | null> = failure ? choice.failed : choice.completed;
+        const outcome: borrow<Outcome | null> = choice.completed;
         if (
             choice.replacement !== null ||
-            (is<Path>(outcome) && !is<Arrive>(source.cleanup.first(outcome.transfer.entry)))
+            (measurement && is<Path>(outcome) && !is<Arrive>(source.cleanup.first(outcome.transfer.entry)))
         ) {
             return false;
         }
@@ -590,25 +590,29 @@ export function checkedElement(
         check.inclusive ||
         !event.reachable ||
         frame.storedResult !== null ||
-        frame.waiting.len() !== 0 ||
         (!type.block && !type.view) ||
         !type.inlineStorage.isEmpty() ||
         (!type.view && !type.listForm.isEmpty()) ||
-        !nativeBound(source, event, true)
+        !nativeBound(source, event, false)
     ) {
         separateBound(frame, source, event, receiver, index);
         return null;
     }
     if (is<MeasuredLength>(check.length)) {
         const length = check.length;
-        if (!nativeBound(source, eventAt(source.body, length.at), false)) {
+        if (!nativeBound(source, eventAt(source.body, length.at), true)) {
             separateBound(frame, source, event, receiver, index);
             return null;
         }
         completeAt(frame, source, length.at);
     }
     nativeAt(frame, source, event, signalFailed);
-    frame.requests.runtime.faults = true;
+    const fault = boundFailure(frame, source, event, true);
+    if (fault !== null) {
+        const length = extentOf(frame, receiver);
+        guardBound(frame, index, length, false, fault);
+        return null;
+    }
     return frame.value(new CheckedElement(receiver, index), mark(source, event.site));
 }
 
@@ -634,17 +638,31 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
             return;
         }
     }
-    const op = !is<BoundCheck>(check) || check.inclusive ? " > " : " >= ";
-    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
-    const condition = frame.add(new Syntax([cast, op, ""], [index, length]));
+    const fault = boundFailure(frame, source, event, false);
+    if (fault !== null) {
+        guardBound(frame, index, length, !is<BoundCheck>(check) || check.inclusive, fault);
+    }
+}
+
+function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: boolean): uint32 | null {
+    frame.requests.runtime.faults = true;
     const fault = frame.routine.child();
     frame.routine.enter(fault);
-    frame.requests.runtime.faults = true;
-    const at = mark(source, event.site);
-    const error = frame.value(new BoundFailure(), at);
     failAt(frame, source, event);
+    if (element && frame.routine.blocks[fault].nodes.len() === 0) {
+        frame.routine.leave();
+        return null;
+    }
+    const error = frame.value(new BoundFailure(), mark(source, event.site));
     frame.emit(new Raise(error));
     frame.routine.leave();
+    return fault;
+}
+
+function guardBound(frame: mut<Frame>, index: uint32, length: uint32, inclusive: boolean, fault: uint32): void {
+    const op = inclusive ? " > " : " >= ";
+    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
+    const condition = frame.add(new Syntax([cast, op, ""], [index, length]));
     frame.emit(new If(condition, fault, null));
 }
 

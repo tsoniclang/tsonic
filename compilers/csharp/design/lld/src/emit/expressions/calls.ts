@@ -63,12 +63,22 @@ function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver
     design();
 }
 
-/** [lld] All contexts of this event must allow immediate native execution of the selected outcome, with no replacement or pending cleanup. */
-function nativeBound(source: Source, event: Event, failure: boolean): boolean {
+/** [lld] Check the private measurement for work on completion. The bound must have no replacement, but its failure can have a route already implemented by the enclosing C# handlers. */
+function nativeBound(source: Source, event: Event, measurement: boolean): boolean {
     design();
 }
 
-/** [lld] Apply the separate bound unless a check is needed and can combine the bounds event and any private measurement with a confined list block, slice, read-only span or mutable span element ref. A list read as a slice uses the same checked ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Return the checked location to writeExpression for direct return or a binding with the selected open type. */
+/** [lld] Project all failure groups exactly once under the current scopes. An empty body permits the inline accessor only for a checked element. Otherwise emit the selected work followed by a bounds fault at the original site. */
+function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: boolean): uint32 | null {
+    design();
+}
+
+/** [lld] Guard the explicit failure block with the selected unsigned comparison. Retain signed conversions, and reuse a uint index as it stands. */
+function guardBound(frame: mut<Frame>, index: uint32, length: uint32, inclusive: boolean, fault: uint32): void {
+    design();
+}
+
+/** [lld] Apply the separate bound unless a check is needed and can combine the bounds event and any private measurement with a confined list block, slice, read-only span or mutable span element ref. A list read as a slice uses the same checked ref. Exclude stored selectors and non-runtime layouts. Project cleanup under the active scopes before deciding whether the accessor may throw directly. Return the checked location to writeExpression for direct return or a binding with the selected open type. */
 export function checkedElement(
     frame: mut<Frame>,
     source: Source,
