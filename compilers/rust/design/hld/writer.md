@@ -195,6 +195,12 @@ payload left its original local on entry to the owning finalizer.
 
 For a named owned binding with an explicit end and Storage.conditional, use an Option slot from declaration to its final end. An input arrives in its normal ABI and enters occupied storage at routine entry. A declaration starts empty and each completed whole installation fills it. At an ordinary whole read use a shared or mutable reference into the slot. At a whole move or an enabled end take its one owner. A projection keeps its enclosing storage in place. A selection of a whole store names the slot itself. Keep the authored name on both the argument and its local storage. A change to physical storage must never become a second authored write. The same rule covers mutually exclusive moves that reach different contexts of one finalizer. Storage.conditional alone grants the extra slot. Preserve the existing saved operand and pending payload conventions for temporaries.
 
+A read-only function parameter borrows the supplied value for the call.
+Do not lengthen the content lifetime to static just because the supplier
+at this call carries no loan. An earlier value of the caller's binding
+can contain a local loan. Owned or writable inputs continue to use the
+independent storage proof.
+
 ### Lifetimes of Rust fields
 
 Keep the shared loan facts for all source obligations. For the Rust type parameter use the selected field representation. A mutable reference, slice, read trait object, borrowed closure environment or stored address needs a lifetime. A scalar read or a plain function pointer stored by value has no Rust reference. Read variants use their selected arm representations. Propagate lifetime use to containers through the published TypeContents.named graph, omitting signature-only parts. The aggregate declaration, nested type, inherent implementation and any release implementation use that single layout answer. A record of two read parts that are represented as a number and a function pointer has no lifetime parameter.

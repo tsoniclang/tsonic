@@ -134,7 +134,7 @@ export class Tree {
 
     /** [lld] Only unobserved separate constructor fields may lack storage. */
     unusedPart(id: Id<Binding>): boolean {
-        return design();
+        design();
     }
 
     observedName(id: Id<Binding>): boolean {
