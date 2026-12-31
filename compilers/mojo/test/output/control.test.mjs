@@ -414,7 +414,8 @@ export function main(): void {
 `;
     const input = { "main.ts": source };
     const app = await emitInstalled("index-alternatives", input);
-    const code = generated(app) + generated(app, "tsonic_types");
+    const home = "tsonic_program/@tsonic/common@0_3_0:node_modules/@tsonic/common/index";
+    const code = generated(app) + generated(app, "tsonic_types") + generated(app, home);
     const names = new Set([...code.matchAll(/\bstruct (Index_[0-9a-f]{8})\(/g)].map(found => found[1]));
     assert.equal(names.size, 2);
     for (const name of names) {
@@ -425,10 +426,10 @@ export function main(): void {
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
-    const library = await emitInstalled("index-library", input, ["read", "flag", "Index_2"]);
+    const library = await emitInstalled("index-library", input, ["read", "flag"]);
     const types = generated(library, "tsonic_types");
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
-    assert.match(types, /struct Index_[0-9a-f]{8}\(.*\):\s+var value: UInt32/);
+    assert.match(generated(library, home), /struct Index_[0-9a-f]{8}\(.*\):\s+var at: UInt32/);
 });
 
 test("ordered text parts retain widths, spelling, aliasing and failure order", () => {

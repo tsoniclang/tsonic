@@ -63,6 +63,8 @@ export function memoryCheck(...extra) {
             name: "address",
             flags: ["-O1", ...extra, "--sanitize", "address", "-D", "TSONIC_SANITIZER_TEST"],
             leaks: false,
+            // A module constant lives until the process ends.
+            env: { LSAN_OPTIONS: `suppressions=${join(import.meta.dirname, "constants.supp")}:print_suppressions=0` },
         };
     }
     if (process.platform === "darwin") {
@@ -134,9 +136,9 @@ export function supervised(command, args, runner = launch, prefix = guard) {
 const capture = { encoding: "utf8", maxBuffer: 1 << 28 };
 
 // Keep the event loop free for a server which the program under test calls.
-function started(words, cwd) {
+function started(words, cwd, env = process.env) {
     return new Promise((resolve, reject) => {
-        execFile(launch, words, { ...capture, cwd }, (error, out, errors) => {
+        execFile(launch, words, { ...capture, cwd, env }, (error, out, errors) => {
             if (error && (typeof error.code !== "number" || error.signal || error.killed)) {
                 return reject(error);
             }
@@ -147,7 +149,7 @@ function started(words, cwd) {
 
 export async function limitedAsync(command, args, cwd, check) {
     const { words, completed } = supervised(command, args);
-    const result = await started(words, cwd);
+    const result = await started(words, cwd, { ...process.env, ...check?.env });
     completed(result);
     if (check?.leaks && result.code === 0) {
         requireClean(await limitedAsync("--leaks", [command, ...args], cwd));

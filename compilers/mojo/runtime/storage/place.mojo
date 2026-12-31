@@ -1,9 +1,8 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
 from std.collections.string.string_span import get_static_string
-from std.ffi import _Global
-from std.os import abort
-from std.memory import MaybeUninit
+from std.ffi import _get_global
+from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
 
 comptime Read = ImmUnsafeAnyOrigin
@@ -18,14 +17,21 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     return Pointer(to=place)
 
 
+def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
+    var owner = OwnedPointer[T](init_with=lambda (): make())
+    return owner^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()
+
+
+def _keepconstant(place: Optional[Pointer[NoneType, MutUntrackedOrigin]]):
+    # Another thread can read a constant while the process ends.
+    pass
+
+
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
     # A key that the compiler joins is otherwise built on the heap at every access.
-    comptime Storage = _Global[get_static_string[name](), make]
-    try:
-        var slot = Storage.get_or_create_ptr()
-        return lend(slot[])
-    except error:
-        abort(String(error))
+    var slot = _get_global[get_static_string[name](), _makeconstant[T, make], _keepconstant]()
+    ref value = slot.value().unsafe_bitcast[T]()[]
+    return lend(value)
 
 
 @always_inline
