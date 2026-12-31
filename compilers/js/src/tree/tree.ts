@@ -6,6 +6,9 @@ import {
     operatorBitAnd,
     operatorBitOr,
     operatorBitXor,
+    operatorDivide,
+    operatorMultiply,
+    operatorRemainder,
     operatorShiftLeft,
     operatorShiftRight,
     operatorShiftUnsigned,
@@ -33,6 +36,7 @@ const inertBit: uint32 = 4;
 const readBit: uint32 = 8;
 const binaryBit: uint32 = 16;
 const scalarBit: uint32 = 32;
+const calculationBit: uint32 = 64;
 
 const onceBit: uint32 = 1;
 const assignedBit: uint32 = 2;
@@ -191,19 +195,26 @@ export class Tree {
         } else if (is<Binary>(expression)) {
             const op = expression.operator;
             flags = binaryBit;
-            if (
-                this.scalar(expression.left) &&
-                this.scalar(expression.right) &&
-                (op.same(operatorAdd) ||
-                    op.same(operatorSubtract) ||
-                    op.same(operatorBitAnd) ||
-                    op.same(operatorBitOr) ||
-                    op.same(operatorBitXor) ||
-                    op.same(operatorShiftLeft) ||
-                    op.same(operatorShiftRight) ||
-                    op.same(operatorShiftUnsigned))
-            ) {
+            const plain =
+                op.same(operatorAdd) ||
+                op.same(operatorSubtract) ||
+                op.same(operatorBitAnd) ||
+                op.same(operatorBitOr) ||
+                op.same(operatorBitXor) ||
+                op.same(operatorShiftLeft) ||
+                op.same(operatorShiftRight) ||
+                op.same(operatorShiftUnsigned);
+            if (plain && this.scalar(expression.left) && this.scalar(expression.right)) {
                 flags |= scalarBit | readBit;
+            }
+            // Successful numeric evaluation cannot write a binding. Do not use that
+            // weaker property to move division or remainder past a possible fault.
+            if (
+                (plain || op.same(operatorMultiply) || op.same(operatorDivide) || op.same(operatorRemainder)) &&
+                (this.nativeValues.at(expression.left.position) & (inertBit | scalarBit | calculationBit)) !== 0 &&
+                (this.nativeValues.at(expression.right.position) & (inertBit | scalarBit | calculationBit)) !== 0
+            ) {
+                flags |= calculationBit;
             }
         } else if (is<Member>(expression)) {
             flags = this.reads(expression.object) ? readBit : 0;
@@ -256,7 +267,10 @@ export class Tree {
             const id = statements.at(i);
             const row = this.statements.at(id);
             const checks = id.position < this.checks.count() && this.checks.at(id.position) !== 0;
-            if (!checks && !(is<Constant>(row) && this.reads(row.value))) {
+            if (
+                !checks &&
+                !(is<Constant>(row) && (this.nativeValues.at(row.value.position) & (readBit | calculationBit)) !== 0)
+            ) {
                 return false;
             }
         }

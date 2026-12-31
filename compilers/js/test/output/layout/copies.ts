@@ -35,7 +35,7 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
     const program: borrow<Program> = request.program;
     const layout = new Layout(program, request.selection, false, false);
     const linked = links(request);
-    let link = new Link(program, linked, 0);
+    let link = new Link(program, linked, 0, request.selection.facts.names);
     const id = rowAt(request.selection.facts.entries, 0).instance;
     const instance: borrow<Instance> = program.instance(id);
     link.begin(program, id);
