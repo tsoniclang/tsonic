@@ -280,8 +280,15 @@ A view neither owns nor releases elements.
   allocation size in wider arithmetic before growth. Never truncate a
   count. Exceeding the representable count exhausts storage and ends the program.
 * The growable addressable form of `T[]` has a managed array and an unsigned count. Check arithmetic
-  before reserving capacity. Grow geometrically, moving the live prefix
-  without a hook or added claim. Initialize before publishing count.
+  before reserving capacity. A dense literal supplies a target-typed
+  collection expression to the block. Initialized zero-length storage
+  can share the CLR empty array. Its count is zero and the first write
+  requires independent capacity. Keep default and ended blocks unallocated.
+  For bulk append and resize allocate the exact first requirement.
+  On subsequent growth use the same geometric rule for both, accounting
+  for the complete requested extent. An explicit reserve still requests
+  only its checked capacity. Move the live prefix without a hook or added
+  claim. Initialize before publishing count.
   A verified resize cannot invalidate a live element loan. Keep unused
   slots clear of stale references. Clear retains capacity. Shrink from
   the end. For growth by resize copy the seed independently per slot.
@@ -479,10 +486,14 @@ closed product. Count repeated fields independently. Sum all inline
 arms and a tag for unions. Stop at references, loan descriptors, managed arrays
 and independently backed children. Count inline arrays under §5. Compute bottom up on an explicit
 stack. Cap sums above budget. A product exceeding it uses an ordinary
-managed object with typed fields. Use a managed link for a large arm or
-payload group to bound a union. Keep field attributes on the declared
-fields. A copy of an indirectly represented value allocates independent
-backing. Moving transfers the link. Placement grants no new identity.
+managed object with typed fields. For a union placed behind a managed
+link, allocate only the active arm. Each alternative has its own typed
+field behind a common typed base. A projection returns a reference to
+that field without allocation or boxing. Tag zero has no backing.
+Inline unions retain their typed payload fields without allocation.
+Keep field attributes on the declared fields. A copy of an indirectly
+represented value allocates independent backing for the selected value
+once. Moving transfers the link. Placement grants no new identity.
 CSHARP_LAYOUT is reserved. Emitting it requires a demonstrated limit after legal placement choices.
 
 A list header and a loan cell cut layout recursion. An empty local delivery set

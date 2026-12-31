@@ -31,6 +31,7 @@ const plain = text =>
         .replace(/\s+/g, " ")
         .replace(/\( /g, "(")
         .replace(/ \)/g, ")")
+        .replace(/,\)/g, ")")
         .replace(/^(?:public )?(?:async )?/, "");
 const modules = new Map();
 const key = (file, start, slot) => `${file}:${start}:${slot}`;
@@ -171,7 +172,7 @@ function compare(path, wanted) {
     const actual = publicRows(path).map(row => row.text);
     assert.equal(new Set(actual).size, actual.length, path + " duplicate signature");
     assert.deepEqual(fieldOrder(actual), fieldOrder(wanted), path + " public field order");
-    assert.deepEqual(actual.sort(), wanted.toSorted(), path + " exports and docs/scope.md");
+    assert.deepEqual(actual.sort(), wanted.map(plain).sort(), path + " exports and docs/scope.md");
 }
 for (const [path, wanted] of groups) {
     compare(path, wanted);

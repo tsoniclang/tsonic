@@ -396,6 +396,14 @@ The input conversion relates two conventions. The adapter may receive a borrowed
 even when the selected Rust parameter takes that value by value. In that case use the ordinary copy read. For
 example, a borrowed pointer passed to a native by-value pointer parameter must pass `*input`. Keep a real Rust
 reference parameter borrowed. Never take an owner out of a shared reference.
+A native generic owner stores a closed interface as a box. A returned shared loan to that slot
+projects the borrowed interface with `as_ref` and retains the native result lifetime. It neither
+moves the box nor lends the address of a temporary.
+If a shared result loan is specialized to a bitwise scalar read, dereference it once at the
+adapter. Require a bitwise representation and a by-value read before doing so.
+For a Rust `'static` type bound check the closed representation. A stored runtime task owns
+its execution. Check its actual type arguments, stored references and selected captures.
+A scoped producer with a borrowed environment remains local.
 
 ### Worker selection
 

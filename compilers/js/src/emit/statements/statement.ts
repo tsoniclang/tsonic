@@ -647,11 +647,12 @@ export function writeTraversal(
     // A cursor stays in its home, because each step lends it again.
     const cursor = is<Cursor<Use>>(node.protocol);
     const input = cursor ? writeUse(frame, source, node.source) : writeWhole(frame, source, node.source);
+    const collection = testInput(frame, source, node.source, input);
     const explicit = node.close !== null && is<Cursor<Use>>(node.protocol);
     if (explicit) {
         frame.enter();
     }
-    const heading = request(frame, source, node, input);
+    const heading = request(frame, source, node, collection);
     loopBody(frame, source, id, node.body, node.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);

@@ -7,6 +7,7 @@ export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, 
     design();
 }
 
+/** [lld] Run the selected release policy, clear its whole receiver once and then propagate any collected error. */
 export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     design();
 }

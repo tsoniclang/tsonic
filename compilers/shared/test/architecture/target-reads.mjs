@@ -254,6 +254,8 @@ allow(
     "program/targets/control/select",
     "select selectWithFrameStorage Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
+allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");
+allow("program/loans/place", "LentField");
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/dispatch", "Dispatch CallableLink");
 allow("program/targets/supply", "Supply");
@@ -308,7 +310,7 @@ const fields = new Map([
     ["Failures", words("body value requirement")],
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
-    ["Selection", words("facts body environment constantLoanEscapes frameCircle")],
+    ["Selection", words("facts body environment constantLoanEscapes frameCircle independentField independentInput")],
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],
@@ -323,7 +325,7 @@ const fields = new Map([
     [
         "Facts",
         words(`entries demand index contents bodies loans outside dispatch failures ends names kernels attributes driver
-        needsProgramThread needsExecutor needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
+        needsProgramThread needsExecutor needsExecutorExternal needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
         endWork environmentFree hasDuty providerIssue`),
     ],
     ["Instance", words("origin module name application signature")],
@@ -346,7 +348,7 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`main driverRoots packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],

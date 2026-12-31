@@ -1,4 +1,5 @@
 import { add, subtract, toInt128, toUint128 } from "common:checked";
+import { wrappingAdd, wrappingSubtract } from "lang:arithmetic";
 import { int128, uint128 } from "lang:numbers";
 
 function boundaries(low: int128, high: int128, all: uint128): void {
@@ -25,7 +26,7 @@ function boundaries(low: int128, high: int128, all: uint128): void {
     if (low / 3 !== -56713727820156410577229101238628035242 || low % 3 !== -2) {
         throw new Error("signed division");
     }
-    if (all + 1 !== 0 || low - 1 !== high || high + 1 !== low) {
+    if (wrappingAdd(all, 1) !== 0 || wrappingSubtract(low, 1) !== high || wrappingAdd(high, 1) !== low) {
         throw new Error("wrap");
     }
     let failures: int32 = 0;

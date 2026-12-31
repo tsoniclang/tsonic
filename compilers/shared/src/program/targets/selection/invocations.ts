@@ -1,4 +1,4 @@
-import { roleTaskBackground } from "../../../source/facts.js";
+import { boundReceiver, roleTaskBackground } from "../../../source/facts.js";
 import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Id } from "../../../base/identity/id.js";
@@ -8,7 +8,14 @@ import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
-import { ClosureKey, type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import {
+    ClosureKey,
+    type DeliveryKey,
+    type ExternalId,
+    ExternalKey,
+    type InstanceId,
+    InstanceKey,
+} from "../../../core/storage/key.js";
 import {
     type ClassLayout,
     type Cleanup,
@@ -64,6 +71,9 @@ export class Reached {
     // Whether one of the functions can that a value of this function type can be.
     value(type: TypeId): boolean {
         return this.marks.at(this.nodes.value(type)) !== 0;
+    }
+    external(id: ExternalId): boolean {
+        return this.marks.at(this.nodes.external(id)) !== 0;
     }
     // The same for the functions that fulfil this requirement of an interface.
     requirement(id: Id<Requirement>): boolean {
@@ -557,7 +567,8 @@ export class Invocations {
                     this.graph.connect(this.nodes.release(input.type), node);
                 }
                 const rule = external.rules.input(position);
-                if (callerDemand && rule.executor !== null) {
+                const region = rule.bound;
+                if (callerDemand && (rule.executor !== null || (region !== null && region.same(boundReceiver)))) {
                     continue;
                 }
                 const immediate = rule.calls.stated && !rule.calls.later && !rule.retained;

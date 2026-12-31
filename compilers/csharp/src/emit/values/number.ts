@@ -20,6 +20,7 @@ import {
 import { convertTruncateOrFault, conversionRule, floating } from "@types/domains/domains";
 import {
     Binary,
+    Syntax,
     Cast as NativeCast,
     type Expression,
     Literal,
@@ -29,11 +30,55 @@ import {
     NumericCall,
 } from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
+import { storedHandle } from "../../layout/class.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
-import { modeWrapping, type NumericOperation } from "@types/domains/operators";
+import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
+import {
+    modeWrapping,
+    type NumericOperation,
+    relationEqual,
+    relationNotEqual,
+    relationLess,
+    relationGreater,
+    relationLessEqual,
+    type PlainSubject,
+    compareText,
+    compareIdentity,
+} from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
+
+export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>, left: uint32, right: uint32): uint32 {
+    const relation = node.relation;
+    const op = relation.same(relationEqual)
+        ? "=="
+        : relation.same(relationNotEqual)
+          ? "!="
+          : relation.same(relationLess)
+            ? "<"
+            : relation.same(relationGreater)
+              ? ">"
+              : relation.same(relationLessEqual)
+                ? "<="
+                : ">=";
+    let value = new Binary(new Child(left), op, new Child(right), null, false);
+    const subject = node.subject;
+    if (is<PlainSubject>(subject)) {
+        value.text = subject.same(compareText);
+        if (subject.same(compareIdentity)) {
+            if (storedHandle(source.program, source.body.expression(node.left.expression).type)) {
+                const prefix = relation.same(relationEqual) ? "" : "!";
+                return frame.add(
+                    new Syntax([`${prefix}global::System.Object.ReferenceEquals(`, ", ", ")"], [left, right]),
+                );
+            }
+            value.pointerIdentity = true;
+        }
+    } else {
+        value.floating = floating(subject);
+    }
+    return frame.add(move(value));
+}
 
 export function binaryNumber(
     frame: mut<Frame>,

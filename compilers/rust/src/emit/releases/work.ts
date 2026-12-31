@@ -17,7 +17,7 @@ export function job(tree: mut<Tree>, group: Queue, type: Type, action: string): 
             const next = job(tree, group, element, action);
             return tree.queues.add(new Work(group, type, "range", next));
         }
-        if (type.name === "Option" || type.name === "tsonic_runtime::Block") {
+        if (type.name === "Option" || type.name === "tsonic_runtime::Block" || type.name === "std::cell::UnsafeCell") {
             const next = job(tree, group, element, action);
             return tree.queues.add(new Work(group, type, type.name === "Option" ? "some" : "unbox", next));
         }

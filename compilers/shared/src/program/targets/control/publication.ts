@@ -627,6 +627,47 @@ function missingObservation(view: Observations, id: ExpressionRef): SelectionIss
     );
 }
 
+function callExpression(
+    view: Observations,
+    id: ExpressionRef,
+    op: InvocationNode<Child, ProofTarget>,
+    suppliers: Suppliers,
+    storage: StorageUses,
+): ClosedExpression | SelectionIssue | null {
+    const call = invocation(view, id, suppliers, storage);
+    if (call === null || is<SelectionIssue>(call)) {
+        return call;
+    }
+    const inputs = strictOperands(view, op.inputs);
+    if (inputs === null) {
+        return missingObservation(view, id);
+    }
+    let saved = false;
+    for (let i: uint32 = 0; !saved && i < rowCount(inputs); i += 1) {
+        saved = rowAt(inputs, i).save !== null;
+    }
+    const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
+    if (op.receiver !== null && receiver === null) {
+        return missingObservation(view, id);
+    }
+    saved = saved || (receiver !== null && receiver.save !== null);
+    const callee = op.callee === null ? null : view.ordered(op.callee, saved);
+    if (op.callee !== null && callee === null) {
+        return missingObservation(view, id);
+    }
+    return new InvocationNode<Use, Invocation>(
+        move(call),
+        move(callee),
+        move(receiver),
+        move(inputs),
+        new CallPoints(
+            view.point(op.handoff),
+            view.point(op.invoke),
+            op.bounds === null ? null : view.point(op.bounds),
+        ),
+    );
+}
+
 function expression(
     exits: Departures,
     id: ExpressionRef,
@@ -725,38 +766,7 @@ function expression(
         return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
-        const call = invocation(view, id, suppliers, storage);
-        if (call === null || is<SelectionIssue>(call)) {
-            return call;
-        }
-        const inputs = strictOperands(view, op.inputs);
-        if (inputs === null) {
-            return missingObservation(view, id);
-        }
-        let saved = false;
-        for (let i: uint32 = 0; !saved && i < rowCount(inputs); i += 1) {
-            saved = rowAt(inputs, i).save !== null;
-        }
-        const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
-        if (op.receiver !== null && receiver === null) {
-            return missingObservation(view, id);
-        }
-        saved = saved || (receiver !== null && receiver.save !== null);
-        const callee = op.callee === null ? null : view.ordered(op.callee, saved);
-        if (op.callee !== null && callee === null) {
-            return missingObservation(view, id);
-        }
-        return new InvocationNode<Use, Invocation>(
-            move(call),
-            move(callee),
-            move(receiver),
-            move(inputs),
-            new CallPoints(
-                view.point(op.handoff),
-                view.point(op.invoke),
-                op.bounds === null ? null : view.point(op.bounds),
-            ),
-        );
+        return callExpression(view, id, op, suppliers, storage);
     }
     if (is<Start<Child>>(op)) {
         return new Start<Use>(view.use(op.task), op.background);

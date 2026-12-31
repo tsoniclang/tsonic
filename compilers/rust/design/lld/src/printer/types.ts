@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 
@@ -27,6 +27,7 @@ export function generics(result: Type): string {
 }
 
 /** [lld] Print the selected type. Synchronous producer results always have the one Sequence interface. No alternate concrete producer return path. */
+/** [lld] A permanent occurrence prints a static content lifetime even inside an optional or reference. Preserve a separate reference address. */
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
     design();
 }
@@ -43,6 +44,19 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     design();
 }
 
+/** [lld] Choose one of the consuming, exclusive and shared job constructors. */
+export function jobStart(out: mut<Writer>, consuming: boolean, exclusive: boolean): void {
+    design();
+}
+
+/** [lld] Finish the job constructor after printing its supplied value. A selected worker
+ * consumes the job and owns its cleanup. The caller ends it only on refusal.
+ * A direct call borrows the job and cleanup follows on either outcome.
+ */
+export function jobCall(out: mut<Writer>, row: JobValue): void {
+    design();
+}
+
 export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
     design();
 }
@@ -52,6 +66,11 @@ export function published(tree: Tree, name: string): string {
 }
 
 export function beginTask(out: mut<Writer>, completion: boolean): void {
+    design();
+}
+
+/** [lld] Apply propagation only to a failing call. Unwrap a verified infallible result. */
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
     design();
 }
 

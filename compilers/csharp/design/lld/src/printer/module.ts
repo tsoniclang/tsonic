@@ -31,12 +31,23 @@ function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tr
     design();
 }
 
+/** [lld] Establish explicit receiver storage and allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed. */
+function constructorStorage(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    row: Routine,
+    receiver: uint32,
+    type: string,
+): void {
+    design();
+}
+
 /** [lld] Print a module routine and give its control printer access to nested lexical routines. Direct closures already use their environment fields. No local managed reference may be captured by another local function. */
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     design();
 }
 
-/** [lld] Print module support and release methods using the same native control printer. */
+/** [lld] Print module support and release methods using the same native control printer. For a widened worker dispatch emit the overload without the executor from the same table, including only arms that require no executor. Use the same native delegate call for both overloads of an argumentless job. */
 function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     design();
 }

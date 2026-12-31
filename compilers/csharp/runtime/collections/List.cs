@@ -11,7 +11,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     private readonly uint CapacityUsed => (uint)(data?.Length ?? 0);
 
     internal static ListBlock<T, Policy> Create(uint size) =>
-        new() { data = new T[Capacity.Length(size)], count = size };
+        new() { data = size == 0 ? Array.Empty<T>() : new T[Capacity.Length(size)], count = size };
 
     internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt, Policy policy = default) where U : IDisposable
     {
@@ -116,6 +116,13 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         Array.Resize(ref data, Capacity.Length(size));
     }
 
+    private void EnsureCapacity(ulong needed)
+    {
+        uint capacity = CapacityUsed;
+        if (needed > capacity)
+            Reserve(capacity == 0 ? (uint)Capacity.Length(needed) : Capacity.Grow(capacity, needed));
+    }
+
     private void Grow() => Reserve(Capacity.Grow(CapacityUsed, count + 1UL));
 
     internal void Add(T value)
@@ -155,7 +162,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     internal void ResizeFrom(uint size, in T fill, DuplicateItem? clone, Policy policy = default)
     {
         if (size < count) { Trim(size, policy); return; }
-        Reserve(size);
+        EnsureCapacity(size);
         if (clone == null)
         {
             data.AsSpan((int)count, (int)(size - count)).Fill(fill);
@@ -177,7 +184,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
 
     internal void Resize(uint size, T value, Policy policy = default)
     {
-        Reserve(size);
+        EnsureCapacity(size);
         if (count > size) { Trim(size, policy); }
         Fill(count, size, value);
         count = size;
@@ -237,8 +244,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     private void Extend(uint remaining, ReadOnlySpan<T> source, bool owned)
     {
         ulong needed = (ulong)count + source.Count() + remaining;
-        if (needed > CapacityUsed)
-            Reserve(CapacityUsed == 0 ? (uint)Capacity.Length(needed) : Capacity.Grow(CapacityUsed, needed));
+        EnsureCapacity(needed);
         if (owned || typeof(Policy) == typeof(PlainItems<T>))
         {
             source.CopyTo(data.AsSpan((int)count));

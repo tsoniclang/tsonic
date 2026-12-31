@@ -81,7 +81,7 @@ class Parser {
     parse(this: mut<Parser>): Expression {
         const result = this.sum();
         this.skip();
-        if (this.at !== this.text.end()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
+        if (this.at.code() !== null) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return move(result);
     }
 }

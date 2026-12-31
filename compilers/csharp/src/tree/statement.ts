@@ -1,3 +1,4 @@
+import type { Type } from "./type.js";
 import type { Reference } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
@@ -220,6 +221,7 @@ export class BlockStatement {
 }
 
 export class ReleaseValue {
+    storedReceiver: Type | null;
     caller: boolean;
     element: uint32 | null;
     block: boolean;
@@ -243,6 +245,7 @@ export class ReleaseValue {
         this.binding = false;
         this.push = false;
         this.collect = false;
+        this.storedReceiver = null;
         this.hook = hook;
         this.free = free;
     }

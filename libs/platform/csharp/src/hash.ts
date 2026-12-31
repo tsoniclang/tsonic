@@ -13,5 +13,8 @@ export declare function processSeed(): uint64;
 
 // Read up to two UTF-16 units at the native offset. First unit low.
 // Zero-fill missing high units, including a read beyond the end.
-attr(native({ binds: Hash.unitWord, thread: "any", requires: "nothing", fails: false, reenters: false }));
+attr(native({ binds: Hash.unitWord, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+    text: native({ escapes: "no" }),
+    offset: native({ escapes: "no" }),
+});
 export declare function unitWord(text: string, offset: uint32): uint32;

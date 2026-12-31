@@ -19,7 +19,7 @@ import type {
 } from "../../../core/bodies/structure.js";
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { StatementKind } from "../../../core/bodies/statements.js";
-import type { BodyId, ExternalId } from "../../../core/storage/key.js";
+import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -268,6 +268,8 @@ export class CallbackSupplier implements ImplicitlyCopyable {
 
 /** [lld] Effects checked at the call site in this domain. */
 export class CallEffects {
+    /** [lld] On a receiver-bound launch needing its own executor, consume the job through this entry on the worker. */
+    scopedWorker: InstanceId | null;
     /** [lld] Supply `Invocation.fails` at construction. */
     readonly fails: boolean;
     /** [lld] Supply `Invocation.requiresExecutor` at construction. */
@@ -292,6 +294,8 @@ export class CallEffects {
 
 /** [lld] A selected target with its exact input and failure contract. */
 export class Invocation {
+    /** [lld] On a receiver-bound launch needing its own executor, consume the job through this entry on the worker. */
+    readonly scopedWorker: InstanceId | null;
     /** [lld] Resolved target of the call including any machine operation. */
     readonly target: Target;
     /** [lld] Domain of the invocation. */

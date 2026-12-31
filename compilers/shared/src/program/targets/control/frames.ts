@@ -10,7 +10,7 @@ import { Call, type Target } from "../../../core/operations/call.js";
 import { Call as InvocationNode, Wait } from "../../../core/bodies/expressions.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
 import { ExpressionRef } from "../../../core/bodies/structure.js";
-import { rowAt } from "../../../platform/list.js";
+import { appendRow, createList, type List, rowAt } from "../../../platform/list.js";
 import { Fillers } from "../../../core/bodies/fillers.js";
 import { ExternalKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -23,6 +23,26 @@ import { kindSequence } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import { Stays } from "./stays.js";
+
+import { type Frame, frameError, frameExhausted, frameRequest } from "../../../core/bodies/release.js";
+import { type Delivery, ErrorDelivery, ExhaustedDelivery, RequestDelivery, ValueDelivery } from "./events.js";
+
+export function frameDeliveries(code: Verified, frame: Frame): List<Delivery> {
+    let rows = createList<Delivery>();
+    for (let i: uint32 = 0; i < frame.deliveries.count; i += 1) {
+        const kind = code.delivery(code.at(frame.deliveries, i)).kind;
+        if (kind.same(frameRequest)) {
+            appendRow<Delivery>(rows, new RequestDelivery());
+        } else if (kind.same(frameError)) {
+            appendRow<Delivery>(rows, new ErrorDelivery());
+        } else if (kind.same(frameExhausted)) {
+            appendRow<Delivery>(rows, new ExhaustedDelivery());
+        } else {
+            appendRow<Delivery>(rows, new ValueDelivery());
+        }
+    }
+    return move(rows);
+}
 
 // A wait owns its own task. Other tasks sharing this activation must
 // be able to run while it waits. The union is queried per pause.

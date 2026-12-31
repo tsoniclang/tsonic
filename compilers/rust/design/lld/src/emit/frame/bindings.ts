@@ -10,6 +10,7 @@ import { type borrow, type mut } from "@platform/core";
 import { Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
+import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -18,9 +19,11 @@ import type { Program } from "@program/rows/program";
 export class Home {
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
+    /** [lld] A local option carrying stored references needs an explicit vacancy after a consuming call across blocks. */
+    readonly guardedLoan: boolean;
 
     /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(explicitEnd: boolean) {
+    constructor(explicitEnd: boolean, guardedLoan: boolean) {
         design();
     }
 }
@@ -43,5 +46,10 @@ export function homes(
 
 /** [lld] Supply each binding with an explicit physical end once. Automatic native destruction suffices only with the required visibility, support and timing. */
 export function retained(body: SelectedBody, storage: List<Home>): List<BindingRef> {
+    design();
+}
+
+/** [lld] Allocate the home for an input held across deferred activation. Preserve exactly the reference form of its initializer. */
+export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
     design();
 }

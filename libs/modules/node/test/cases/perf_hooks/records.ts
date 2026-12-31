@@ -49,7 +49,7 @@ export function main(): void {
 
     let options = observation(["mark", "measure"]);
     check(options.buffered === null, "buffered default");
-    const types = options.entryTypes;
+    const types: borrow<string[] | null> = options.entryTypes;
     if (types === null) throw new Error("missing types");
     hasBothTypes(types);
     options.buffered = true;

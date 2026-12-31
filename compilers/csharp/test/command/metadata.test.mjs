@@ -821,7 +821,12 @@ test("a tokenless CLR Object result resolves across namespaces without an explic
     writeFileSync(
         join(cwd, "src/options.ts"),
         `import { Socket, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
-import { Convert } from "System";
+import { Convert, Environment } from "System";
+
+export function environmentCount(): int32 {
+    const table = Environment.GetEnvironmentVariables();
+    return table.Count();
+}
 
 export function socketError(socket: Socket): int32 {
     const value = socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);

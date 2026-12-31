@@ -26,7 +26,13 @@ The array model forbids copying an ordinary fixed array. Mutate the new lane
 snapshot or initialize a new fixed array and give the finished values
 to the result constructor.
 
-Apply each numeric operation at the declared width. Keep division
+Apply each numeric operation at the declared width on all targets. Addition,
+subtraction and multiplication of whole lanes keep the low bits with the
+lane's signedness. This includes each product and addition in multiply-add,
+sum and dot. Use the three operations from `common:wrapping`. Select the
+operation at compile time from the closed lane type, as for conversion.
+For float16, bfloat16, float32 and float64 use ordinary scalar operations.
+Keep division
 faults and ordinary rounding including bfloat16. Use a product followed
 by an addition for multiply-add. A comparison writes zero or one.
 A nonzero mask selects the receiver. Fold sum in increasing order from
@@ -48,11 +54,13 @@ Require whole-number inputs for the nine whole operations. Validate
 each shift distance at the lane width even if N is zero. A bitwise
 complement of zero yields all ones. For signed lanes shift that word
 logically by one for the maximum. For unsigned lanes all ones is the
-maximum. Its complement is the minimum in either case. Add or subtract
-with wrapping. Compare the result to the original left operand. A
-positive change that decreased the value overflowed upward. A negative
-change that increased it overflowed downward. Compare the right
-operand directly to zero, never negate a signed minimum.
+maximum. Its complement is the minimum in either case. Saturation clamps the mathematical result before any
+overflow. For positive y, x + y exceeds the maximum when x exceeds
+maximum − y, and x − y falls below the minimum when x is below
+minimum + y. For negative y, compare x to minimum − y for addition
+and maximum + y for subtraction. In each case only compute the
+corresponding safe threshold. Never negate the signed minimum.
+Perform ordinary addition or subtraction only in the remaining range.
 
 ## 2. Storage and caller obligations
 

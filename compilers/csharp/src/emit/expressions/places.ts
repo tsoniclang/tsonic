@@ -1,4 +1,13 @@
-import { type Frame, callOnly, discard, factoryHome, loaded, stableHome, retainLocal } from "../frame/frame.js";
+import {
+    type Frame,
+    callOnly,
+    discard,
+    factoryHome,
+    loaded,
+    ordinaryLoan,
+    stableHome,
+    retainLocal,
+} from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -16,7 +25,7 @@ import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
-import { Conditional as NativeConditional, Syntax, type Expression, Reference } from "../../tree/expression.js";
+import { Conditional as NativeConditional, Syntax, type Expression, Invoke, Reference } from "../../tree/expression.js";
 import {
     type ExpressionKind,
     Call,
@@ -38,7 +47,7 @@ import type { Invocation, Target } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
-import { unionRead, deliverValue } from "../values/union.js";
+import { unionRead, deliverValue, tagSource } from "../values/union.js";
 import { Declare } from "../../tree/statement.js";
 import { retainedLoan } from "../../layout/loan.js";
 
@@ -72,7 +81,11 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
 
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
-        return unionRead(frame, source, use, value);
+        const original =
+            use.save === null && tagged(source.program, source.body.expression(use.expression).type)
+                ? tagSource(frame, value)
+                : value;
+        return unionRead(frame, source, use, original);
     }
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan")) {
@@ -168,11 +181,15 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
-    if (frame.routine.variables[index].type.stackOnly) {
+    const stackOnly = frame.routine.variables[index].type.stackOnly;
+    const transientRange = stackOnly && is<Invoke>(actual) && actual.native;
+    if (stackOnly) {
         callOnly(frame, value);
     }
-    const input = frame.routine.expressionTypes[value];
+    let initial = ordinaryLoan(frame, value);
+    const input = frame.routine.expressionTypes[initial];
     const keepSlice =
+        !transientRange &&
         input.view &&
         frame.routine.variables[index].type.view &&
         (!input.stackOnly || !retainedLoan(destination.storage));
@@ -186,7 +203,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.routine.variables[index] = descriptor;
     }
     const target = frame.routine.variables[index].type;
-    let initial = value;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
     } else if (target.union && destination.mode.owned()) {
@@ -351,10 +367,32 @@ function snapshotChoice(
     );
 }
 
+function stabilizeRoot(frame: mut<Frame>, use: Use): void {
+    const whole: borrow<Location | null> = use.wholeBacking;
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, home);
+        return;
+    }
+    if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, home);
+        }
+        return;
+    }
+    if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, home);
+    }
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
-        return value;
+        return ordinaryLoan(frame, value);
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -421,24 +459,13 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = frame.keep(value);
     }
     const place: borrow<Location | null> = use.place;
-    if (whole !== null && is<BindingRef>(whole.root)) {
-        const home = frame.homes.local(whole.root);
-        stableHome(frame, home);
-    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
-        const root = rowAt(use.support, 0).backing.root;
-        if (is<BindingRef>(root)) {
-            const home = frame.homes.local(root);
-            stableHome(frame, home);
-        }
-    } else if (place !== null && is<BindingRef>(place.root)) {
-        const home = frame.homes.local(place.root);
-        stableHome(frame, home);
-    }
+    stabilizeRoot(frame, use);
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {
+        const address = ordinaryLoan(frame, selected);
         frame.type = outer;
-        return selected;
+        return address;
     }
     const item: borrow<Expression> = frame.routine.expressions[selected];
     if (is<Reference>(item) && !item.constant) {

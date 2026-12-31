@@ -5,6 +5,8 @@ import { Clone } from "lang:capabilities";
 
 import { Wake } from "../tasks/completion";
 import { Waiters } from "../streams/wait";
+import { background } from "../tasks";
+import { replace } from "../ownership";
 import { start } from "../timers/wait";
 
 class Ticket {
@@ -141,29 +143,44 @@ export async function cancellable<T>(
     return delivery.remove(0);
 }
 
-// Both contenders finish on the same executor. No wait separates the test and publication.
-function publish(ready: Wake, winner: Rc<Atomic<uint32>>, index: uint32): void {
-    if (winner.value.load() !== 0) {
-        return;
+// A winning task carries one value, including when T itself is nullable.
+// The alarm carries no value. A late publication keeps its own inputs.
+class Outcome<T> {
+    settled: boolean;
+    delivery: T[];
+    failure: Error | null;
+
+    constructor() {
+        this.settled = false;
+        this.delivery = [];
+        this.failure = null;
     }
-    winner.value.store(index);
+}
+
+type Race<T> = Rc<Mutex<Outcome<T>>>;
+
+function publish<T>(race: Race<T>, ready: Wake, value: owned<T[]>, failure: owned<Error | null>): void {
+    {
+        let guard = race.value.lock();
+        if (guard.value.settled) {
+            return;
+        }
+        guard.value.settled = true;
+        guard.value.delivery = move(value);
+        guard.value.failure = move(failure);
+    }
     ready.wake();
 }
 
-async function finish<T>(work: owned<Task<T>>, ready: owned<Wake>, winner: owned<Rc<Atomic<uint32>>>): Task<T[]> {
+async function finish<T>(work: owned<Task<T>>, ready: owned<Wake>, race: owned<Race<T>>): Task<void> {
+    let value: T[];
     try {
-        return [await move(work)];
-    } finally {
-        publish(ready, winner, 1);
+        value = [await move(work)];
+    } catch (error) {
+        publish<T>(race, ready, [], move(error));
+        return;
     }
-}
-
-async function expire(milliseconds: uint32, ready: owned<Wake>, winner: owned<Rc<Atomic<uint32>>>): Task<void> {
-    try {
-        await start(milliseconds, true);
-    } finally {
-        publish(ready, winner, 2);
-    }
+    publish<T>(race, ready, move(value), null);
 }
 
 async function completed(work: owned<Task<void>>): Task<boolean> {
@@ -172,19 +189,39 @@ async function completed(work: owned<Task<void>>): Task<boolean> {
 }
 
 export async function deadline<T>(work: owned<Task<T>>, milliseconds: uint32): Task<T | null> {
-    let delivery: T[];
-    {
-        const ready = new Wake();
-        const winner = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
-        const wait = ready.wait();
-        const result = finish<T>(move(work), ready.clone(), winner.clone());
-        const alarm = expire(milliseconds, move(ready), winner.clone());
-        await move(wait);
-        if (winner.value.load() === 2) {
-            await move(alarm);
-            return null;
+    const ready = new Wake();
+    const race = new Rc<Mutex<Outcome<T>>>(new Mutex<Outcome<T>>(new Outcome<T>()));
+    const stop = background(finish<T>(move(work), ready.clone(), race.clone()));
+    try {
+        const alarm = race.clone();
+        const due = ready.clone();
+        const detach = start(
+            milliseconds,
+            true,
+            move((error: owned<Error | null>): void => {
+                publish<T>(alarm, due, [], move(error));
+            }),
+        );
+        try {
+            await ready.wait();
+        } finally {
+            detach();
         }
-        delivery = await move(result);
+    } finally {
+        stop();
+    }
+    let delivery: T[];
+    let failure: Error | null;
+    {
+        let guard = race.value.lock();
+        delivery = replace(guard.value.delivery, []);
+        failure = replace(guard.value.failure, null);
+    }
+    if (failure !== null) {
+        throw move(failure);
+    }
+    if (delivery.len() === 0) {
+        return null;
     }
     return delivery.remove(0);
 }

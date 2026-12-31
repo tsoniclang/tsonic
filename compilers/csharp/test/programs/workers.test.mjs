@@ -4,9 +4,10 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 
-const source = `import { pooled, spawn } from "common:threads";
+const source = `import { pooled, spawn, scope, slot, executor } from "common:threads";
+import { Atomic } from "common:atomic";
 import { once } from "lang:ownership";
 import { ThreadBound, Send } from "lang:capabilities";
 
@@ -36,8 +37,32 @@ function preparation(): void {
 async function seed(): Task<int32> { return 2; }
 function inspect(shape: owned<Shape & Send>): int32 { return shape.area(); }
 function nothing(): void {}
+function workerSlot(initial: uint32): uint32 {
+    const local = slot<uint32>(executor, (): uint32 => initial);
+    return local.value;
+}
 export async function main(): Task<void> {
     preparation();
+    const count = new Atomic<uint32>(0);
+    const local = slot<uint32>(executor, (): uint32 => 7);
+    scope(group => {
+        group.spawn((): void => { count.fetchAdd(1); });
+        group.spawn((): void => {
+            const other = slot<uint32>(executor, (): uint32 => 1);
+            count.fetchAdd(other.value);
+        });
+        group.spawn((): void => { count.fetchAdd(workerSlot(2)); });
+        group.spawn((): void => {
+            if (workerSlot(3) !== 3) throw new Error("outer slot");
+            scope(inner => {
+                inner.spawn((): void => {
+                    if (workerSlot(4) !== 4) throw new Error("nested slot");
+                });
+            });
+            if (workerSlot(5) !== 3) throw new Error("outer slot after join");
+        });
+    });
+    if (count.load() !== 4 || local.value !== 7 || workerSlot(6) !== 7) throw new Error("scoped workers");
     const worker = spawn<int32>(() => 21);
     const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
@@ -72,4 +97,51 @@ test("consuming calls and both worker roles transfer one outcome", () => {
         timeout: 60000,
         stdio: "inherit",
     });
+});
+
+test("a worker without a selected driver start keeps the user's throw site", () => {
+    const cwd = temporaryDirectory("worker source ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { spawn } from "common:threads";
+function failWorker(): int32 {
+    throw new Error("worker line");
+}
+export function main(): void {
+    const job = spawn<int32>(failWorker);
+    try { move(job).join(); } catch (error) {
+        if (error.message === "worker line") return;
+        throw move(error);
+    }
+    throw new Error("missing failure");
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const code = markedSource(cwd);
+    assert.doesNotMatch(code, /#line .*<generated driver>/);
+    assert.match(code, /\bplain\([^\n]*\)\s*\{\s*#line hidden/);
+    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{\s*#line 3 "[^"]*src\/main\.ts"/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("the async entry without a worker hides the generated start", () => {
+    const cwd = temporaryDirectory("entry source ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `async function step(): Task<int32> { return 2; }
+export async function main(): Task<void> {
+    if (await step() !== 2) throw new Error("wrong result");
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const code = markedSource(cwd);
+    assert.doesNotMatch(code, /#line .*<generated driver>/);
+    assert.match(code, /\bstart\(\)\s*\{\s*#line hidden/);
+    assert.match(code, /#line \d+ "[^"]*src\/main\.ts"/);
 });

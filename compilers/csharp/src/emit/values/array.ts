@@ -95,7 +95,10 @@ export function elementOf(
     writable: boolean,
 ): uint32 {
     const type = frame.routine.expressionTypes[collection];
-    if (type.listForm === "array" || type.listForm === "list") {
+    if (type.listForm === "list") {
+        return frame.add(new Syntax(["", "[(int)", "]"], [collection, index]));
+    }
+    if (type.listForm === "array") {
         return frame.add(placeStep(["", "[(int)", "]"], [collection, index]));
     }
     if (take && type.block) {

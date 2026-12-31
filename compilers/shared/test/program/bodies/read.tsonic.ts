@@ -93,6 +93,23 @@ function readSelection(assembly: mut<Assembly>, root: string | null, explicit: b
     return move(selection);
 }
 
+export function independentFormal(selection: Selection, name: string, position: uint32): boolean {
+    return selection.independentInput(textBody(selection, name, null).number, position);
+}
+
+export function independentMember(assembly: Assembly, selection: Selection, owner: string, position: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const layout = program.classLayout(type);
+        const fields = program.fieldsOf(type);
+        if (layout !== null && layout.name === owner && fields !== null && position < fields.count) {
+            return selection.independentField(program.at(fields, position));
+        }
+    }
+    throw new Error("Missing callable field");
+}
+
 export function selectedCircle(selection: Selection, body: uint32): uint32 | null {
     return selection.frameCircle(body);
 }

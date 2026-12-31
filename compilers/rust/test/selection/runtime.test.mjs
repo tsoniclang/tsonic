@@ -217,3 +217,30 @@ test("a claim mutates the offered field of the caught report", () => {
     const rust = result.project.files.map(row => row.text).join("\n");
     assert.match(rust, /!std::mem::replace\(&mut _v\d+\.offered, true\)/);
 });
+
+test("a selected packed array copies its numeric lanes without a foreign Clone declaration", () => {
+    const edge = unit(
+        "lanes",
+        `import { Copy, Plain } from "lang:capabilities";
+        import { comptime } from "lang:comptime";
+        export declare class Words<T extends int32 | uint32, N extends comptime<uint32>> implements Plain, Copy {}`,
+        {
+            Words: {
+                runtime: "simd.Packed",
+                category: "value",
+                device: true,
+                types: [{ takes: "any", storage: "stored" }],
+            },
+        },
+    );
+    const { assembly, options } = checked(
+        edge,
+        `import { Words } from "./lanes";
+        export function duplicate(x: Words<int32, 3>): Words<int32, 3> { return x; }`,
+    );
+    const result = emitUniform(assembly, options);
+    assert.equal(result.diagnostic, null);
+    const source = result.project.files.map(row => row.text).join("\n");
+    assert.match(source, /tsonic_runtime::slice::Packed<i32, 3>/);
+    assert.doesNotMatch(source, /\bx\.clone\(\)/);
+});

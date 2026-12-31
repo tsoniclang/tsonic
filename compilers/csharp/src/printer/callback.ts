@@ -59,7 +59,7 @@ function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     lines.push("        }");
 }
 
-export function callbacks(groups: mut<string[][]>, tree: Tree): void {
+export function callbacks(groups: mut<string[][]>, tree: Tree, workers: mut<Set<uint32>>): void {
     let ids = new Set<uint32>();
     let jobs = new Set<uint32>();
     let entries = new Map<uint32, string>();
@@ -72,6 +72,9 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     for (const adapter of tree.adapters) {
         for (const slot of adapter.inputs) {
             const id = slot.callback;
+            if (id !== null && (slot.fresh || slot.conversion === "Receiver")) {
+                workers.insert(id);
+            }
             if (
                 id !== null &&
                 adapter.access !== "runtime" &&
@@ -136,10 +139,9 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
         }
         if (jobs.contains(row.id)) {
             const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
-            const caller = row.executor.isEmpty() ? "" : "null!, ";
             groups.push([
                 `    private sealed class Job${row.id}(global::Tsonic.Runtime.Binding value) {`,
-                `        internal void Invoke() => ${method}(${caller}value);`,
+                `        internal void Invoke() => ${method}(value);`,
                 "    }",
             ]);
         }
@@ -159,7 +161,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
 function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, callers: Map<uint32, string>): void {
     let signature: string[] = [];
     const executor = callers.get(call.id);
-    if (executor !== null) {
+    if (executor !== null && call.inputs.len() !== 0) {
         signature.push(executor + " __executor");
     }
     signature.push("global::Tsonic.Runtime.Binding target");

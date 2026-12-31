@@ -729,11 +729,17 @@ class Lists {
         referents: mut<Referents>,
     ): void {
         const code: borrow<Verified> = this.code;
+        const activation =
+            code.frameRowCount() !== 0 || this.selected.scope.bodies.form(this.program, this.number).yields;
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
             const slot = new Id<Slot>(i);
             const node = this.selected.loans.nodes.slot(this.number, slot);
             const row = code.body.slot(slot);
             const kind = this.program.types.kind(row.type);
+            // The activation receives its inputs even before the first wait.
+            if (activation && is<InputSlot>(row.role) && kind.same(kindSlice)) {
+                lasting.replace(node, 1);
+            }
             if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
                 locations.replace(node, needsBacking);
             }

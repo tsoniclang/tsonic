@@ -3,14 +3,20 @@ import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
+import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 
-/** [lld] Use the closed tag, null test or proven discriminant without boxing. */
+/** [lld] For an immediate discriminant or an unsaved borrowed union argument follow only the operand of a tagged-to-tagged arm conversion. The shared tag and address of its active field already identify the borrowed value. Stop at any other expression, preserving the original evaluation and any saved value. */
+export function tagSource(frame: Frame, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
+/** [lld] Forward a borrowed union descriptor unchanged across a change of the visible union arms. Its tag identifies the arm across layouts, and testing it must work even for a payload that cannot be copied. For a value conversion construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }
@@ -20,7 +26,12 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. Snapshot an unaddressed read value, including an unchanged foreach element, since the CLR forbids taking a writable reference to that iteration variable. */
+/** [lld] Bind a fixed, confined read of an addressable union directly to the verified local of identical layout. Accept a reference, field or indexed location projection with the original evaluated selector. Return false without changing storage when the local requires a descriptor. */
+export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
+    design();
+}
+
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. For an unaddressed read of a sum pass the evaluated value to UnionLoan.Snapshot. For a single payload use Loan.Snapshot with its static tag. This includes an unchanged foreach element where the CLR forbids a writable reference. */
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

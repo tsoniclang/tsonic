@@ -11,9 +11,15 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 const approved = [
     [
         "reader/tool.rs",
-        916,
-        "1a8ce101d39db4be1b64fdc3d00cde1a568d7cedf8e1a8e9451a4973d599f6a3",
-        "Claude 2026-12-30, Rust LLD 6. Jeswin decided that one approval is enough for this state. Questions, places and inputs of the stored documents.",
+        968,
+        "a67f1c692d49145c67ee2c77021cfc8cdbbc4a9d0099c2c958a816fa80f719b6",
+        "Juno and Ada 2026-12-31, Rust HLD 6 and 7 and reader LLD. Select the root library by manifest identity and other packages by active direct edges. Preserve Cargo features and host tools.",
+    ],
+    [
+        "reader/probe.rs",
+        193,
+        "33c051275d2d82377e41b6617e60ba2468a3cee66f8d3b406bd4b3c2239c0cba",
+        "Juno and Ada 2026-12-31, Rust HLD 6 and 7 and reader LLD. Inspect the selected Cargo artifacts and their public declarations.",
     ],
     [
         "runtime/async/sequence.rs",
@@ -41,9 +47,9 @@ const approved = [
     ],
     [
         "runtime/collections/slice.rs",
-        105,
-        "0f87009ca1184588d2b6844210ab396c077929855ce9ceeed1bf87512605209a",
-        "Claude 571, Ada A-2952, Rust LLD 3 §15. Borrow the slice with checked extent and alignment.",
+        139,
+        "873b2ad13b97b5396d59e0dd027a44d2b8887a23ccacb5e155c3d9f72ae80dee",
+        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes.",
     ],
     [
         "runtime/fault.rs",
@@ -89,9 +95,9 @@ const approved = [
     ],
     [
         "runtime/sharing/scope.rs",
-        126,
-        "bdc06506ae9bad33d852683b273b9e9a192b079e21e424717c5291fd1658d22e",
-        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins.",
+        158,
+        "fcba476f412c25f1df74e33281d90a479b665976b7add91226db03b988108408",
+        "Reviewed 2026-12-31, Ada 071 and Claude 049, Rust LLD 2 §14. One-shot job handoff, refusal cleanup and ordered joins.",
     ],
     [
         "runtime/sharing/steps.rs",
@@ -198,7 +204,6 @@ const approved = [
 ];
 
 const remaining = [
-    ["reader/workspace.rs", 140, "e073da5296d3aeea65bb9804fc84d299e1a34e5ce674526e19650676a0b149ab"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],

@@ -1,3 +1,4 @@
+import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -43,10 +44,7 @@ export function printTypes(
         if (item.unionPattern) {
             lines.push("[global::System.Runtime.CompilerServices.Union]");
         }
-        const modifier = item.stack ? "ref " : "";
-        lines.push(
-            `${attributes(item.attributes, null)}internal ${modifier}partial struct ${item.type.keyword}${policy}`,
-        );
+        lines.push(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
         lines.push("{");
         if (placement !== null) {
             packedFields(lines, item, placement);
@@ -57,8 +55,10 @@ export function printTypes(
         } else {
             for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
                 const prefix = "    " + attributes(item.attributes, i);
-                if (item.stack && item.fields[i].address) {
-                    lines.push(`${prefix}internal ref ${item.fields[i].keyword} ${item.names[i]};`);
+                if (item.fields[i].cell) {
+                    lines.push(
+                        `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};`,
+                    );
                 } else if (item.properties.contains(i)) {
                     lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
                 } else {
@@ -96,15 +96,22 @@ function packedFields(lines: mut<string[]>, item: Struct, placement: Placement):
     }
 }
 
-// Only live data arms have fields. A large payload group is a single
-// typed object, with independent storage on a checked copy.
+// Only the active arm occupies an indirect payload. Project its field
+// by reference so loans and in-place changes keep the same place.
 function variant(lines: mut<string[]>, item: Struct): void {
     lines.push("    internal uint Tag;");
     lines.push("    internal Payload Data;");
-    lines.push(item.type.separate ? "    internal sealed class Payload" : "    internal struct Payload");
+    lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        lines.push(`        internal ${typeName(item.fields[i])} a${item.tags[i]};`);
+        const tag = item.tags[i];
+        const field = typeName(item.fields[i]);
+        if (item.type.separate) {
+            lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
+            lines.push(`        internal ref ${field} a${tag} => ref ((Case${tag})this).Item;`);
+        } else {
+            lines.push(`        internal ${field} a${tag};`);
+        }
     }
     lines.push("    }");
     if (item.type.retained) {
@@ -126,9 +133,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
-        lines.push(
-            `        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = present } } : default;`,
-        );
+        lines.push(`        ? ${tagged(item.type, armIndex, "present")} : default;`);
     }
 }
 
@@ -178,7 +183,7 @@ function endCondition(item: Struct): string {
         if (!type.storage()) {
             continue;
         }
-        if (type.indirect || item.properties.contains(i)) {
+        if (type.cell || type.indirect || item.properties.contains(i)) {
             return "";
         }
         if (type.union) {
@@ -223,7 +228,10 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     while (n !== 0) {
         n -= 1;
         if (item.fields[n].storage()) {
-            lines.push(`        ${item.names[n]}.End();`);
+            const field = item.names[n];
+            lines.push(
+                item.fields[n].cell ? `        if (${field} != null) ${field}.value.End();` : `        ${field}.End();`,
+            );
         }
     }
     lines.push("        this = default;");
@@ -242,9 +250,6 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     }
     lines.push("    {");
     lines.push(`        ${name} result = default;`);
-    if (item.type.separate) {
-        lines.push(`        if (${tag} != 0) result.Data = new Payload();`);
-    }
     lines.push(`        switch (${tag})`);
     lines.push("        {");
     lines.push("            case 0: return result;");
@@ -262,7 +267,10 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
                 : `loan.As<${typeName(part)}>()`
             : `Data.a${arm}`;
         const copy = part.storage() ? ".Copy()" : "";
-        lines.push(`            case ${arm}U: result.Data.a${arm} = ${source}${copy}; break;`);
+        const store = item.type.separate
+            ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
+            : `result.Data.a${arm} = ${source}${copy}`;
+        lines.push(`            case ${arm}U: ${store}; break;`);
     }
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
     lines.push(`            default: throw new global::${error}();`);
@@ -283,25 +291,33 @@ export function unionLoans(declarations: Struct[]): string {
         if (lines.len() === 0) {
             lines.push("namespace Tsonic.Runtime;");
         }
-        lend(lines, item);
+        lines.push("internal readonly partial struct UnionLoan");
+        lines.push("{");
+        lend(lines, item, false);
+        lend(lines, item, true);
+        lines.push("}");
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-function lend(lines: mut<string[]>, item: Struct): void {
-    lines.push("internal readonly partial struct UnionLoan");
-    lines.push("{");
-    lines.push(
-        `    internal static UnionLoan From(Loan<global::Tsonic.Generated.${item.type.keyword}> source) => source.Value.Tag switch`,
-    );
+function lend(lines: mut<string[]>, item: Struct, snapshot: boolean): void {
+    const name = `global::Tsonic.Generated.${item.type.keyword}`;
+    const signature = snapshot
+        ? `Snapshot(in ${name} source) => source.Tag`
+        : `From(Loan<${name}> source) => source.Value.Tag`;
+    lines.push(`    internal static UnionLoan ${signature} switch`);
     lines.push("    {");
     lines.push("        0 => default,");
     for (const tag of item.tags) {
-        lines.push(`        ${tag}U => Of(${tag}U, Loan.Field(source, static p => ref p.Value.Data.a${tag})),`);
+        const place = !snapshot
+            ? `Loan.Field(source, static p => ref p.Value.Data.a${tag})`
+            : item.type.separate
+              ? `Loan.From(source.Data, static p => ref p.a${tag})`
+              : `Loan.Snapshot(source.Data.a${tag})`;
+        lines.push(`        ${tag}U => Of(${tag}U, ${place}),`);
     }
     lines.push("        _ => throw new global::System.InvalidOperationException()");
     lines.push("    };");
-    lines.push("}");
 }
 
 export function unionMembers(

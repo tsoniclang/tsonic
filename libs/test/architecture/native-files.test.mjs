@@ -26,8 +26,8 @@ const approved = [
     [
         "platform/csharp/src/native/Hash.cs",
         21,
-        "73bb8fb514db1142a8268e382dd51089e9fbd604379ae4ed71467bd542b21fc3",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "7c7dadcf5077738c11e0ec664664d928a83057e03bc504e38b8c9b14d63c2626",
+        "Ada and Juno, 31 December 2026, 16c1b668e5. Read the two hash units from the borrowed text range.",
     ],
     [
         "platform/csharp/src/native/Interop.cs",
@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        27,
-        "cd4c1ce53cec608ef782e56d0a71300a5d1dffbf6bd72a181b5061a0e1248068",
-        "Claude and Ada, 30 December 2026, B-2805 and B-2808, count UTF-8 bytes without an encoding buffer.",
+        28,
+        "af23d857ae5bed555a0eb979ce8690900c86526b21f4da657287859bf4d7ba03",
+        "Ada and Juno, 31 December 2026, 16c1b668e5. Borrow UTF-16 input for synchronous text operations.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -91,9 +91,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/diagnostics.js",
-        66,
-        "7c13baeb1987a6385a0d113606d07ec2d4414de61069adc2688319845a4e1558",
-        "Claude and Ada, 29 December 2026, 335, e7d4099. Common LLD-text-and-graphs §Native fault numbers.",
+        69,
+        "689e855528513cec9738e57fb01cbebd37027d80c8c350c5cc8985aba9967a28",
+        "Juno and Ada, 31 December 2026, from-juno-037 and from-ada-033. Platform JS LLD and common LLD-text-and-graphs §Native fault numbers.",
     ],
     [
         "platform/js/src/native/interop.js",
@@ -277,9 +277,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/word_ops.rs",
-        31,
-        "c0e3521b8d500cf048578b688dae8868c4a3650f08db9d8c7b4d3ac9b5d23ed6",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        32,
+        "3e71700179befca334a56137210fa0be78d28d5486b9aac29c72cae592fc028f",
+        "Juno and Ada, 31 December 2026. Recover the mapped address in the checked non-null pointer carrier.",
     ],
     [
         "packages/gpu/test/cost/checked.mojo",

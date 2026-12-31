@@ -27,6 +27,7 @@ import { concat, decimal } from "../../platform/format.js";
 import type { Binding } from "../../tree/binding.js";
 import {
     Address,
+    Cloned,
     Element,
     Filled,
     Global,
@@ -39,7 +40,7 @@ import {
     Variable,
     Vector,
 } from "../../tree/expression.js";
-import { Hold } from "../../tree/statement.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 
 export function receiverField(
     frame: mut<Frame>,
@@ -68,11 +69,16 @@ export function indexedPlace(
     return frame.expression(new Element(owner, index, fixed));
 }
 
-export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
-    const slot = frame.name(root);
+export function ownerValue(
+    frame: mut<Frame>,
+    root: BindingRef | Id<Binding>,
+    take: boolean,
+    write: boolean,
+): ExpressionId {
+    const slot = is<BindingRef>(root) ? frame.name(root) : root;
     const home = frame.tree.receiverUse(slot, take, write);
-    const binding = frame.tree.bindings.at(slot);
-    if (!binding.manual || (binding.local === null && binding.capture === null && !frame.guardedSave(root))) {
+    const optional = is<BindingRef>(root) ? frame.optionalSlot(root) : frame.tree.bindings.at(root).manual;
+    if (!optional) {
         return home;
     }
     if (take || write) {
@@ -138,7 +144,7 @@ export function selectPlace(
                 }
                 const home = frame.separated.find(root.position, part.index) ?? frame.existingPart(root, part.index);
                 if (home !== null) {
-                    result = frame.tree.read(home);
+                    result = ownerValue(frame, home, false, write);
                     type = part.type;
                     continue;
                 }
@@ -195,6 +201,20 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
         return use.place;
     }
     return right.backing;
+}
+
+// Keep the observation of the source when the implicit copy itself has no consumer.
+export function discard(frame: mut<Frame>, value: ExpressionId): void {
+    if (frame.tree.quiet(value)) {
+        return;
+    }
+    const row = frame.tree.expressionAt(value);
+    let observed = value;
+    if (is<Cloned>(row)) {
+        const place = row.value;
+        observed = frame.expression(new Address(place, false, true));
+    }
+    frame.statement(new Evaluate(observed));
 }
 
 export function borrowPlace(
@@ -315,11 +335,11 @@ export function bindValue(
         (source.elements.count === 0 ||
             ((kind.same(kindArray) || kind.same(kindList)) &&
                 coercedItem(page, page.program.types.argument(binding.type, 0))));
-    const changing = is<Variable>(source) && binding.mode.read() && frame.lentChange(page, source.name);
+    const changing = is<Variable>(source) && !binding.mode.owned() && frame.lentChange(page, source.name);
     let held = value;
     if (changing) {
         const lent = frame.tree.dereference(value);
-        held = frame.expression(new Address(lent, false, true));
+        held = frame.expression(new Address(lent, binding.mode.mutable(), true));
     }
     let initialized = new Hold(frame.name(id), held);
     initialized.authored = authored;

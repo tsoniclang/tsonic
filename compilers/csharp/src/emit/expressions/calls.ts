@@ -121,13 +121,21 @@ function writeInvocation(
     if (is<Submissions>(kernel)) {
         throw new Error("Device submission survived C# selection");
     }
-    let code = new Invoke(0, invocation.requiresExecutor);
+    const executor =
+        is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
+            ? source.layout.shapes.selected.facts.needsExecutorExternal(target)
+            : invocation.requiresExecutor;
+    let code = new Invoke(0, executor);
     let first: uint32 = 0;
     if (is<Forward>(kernel)) {
         code.method = kernel.number;
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
         code.method = target.position;
+        const worker = invocation.scopedWorker;
+        if (worker !== null) {
+            code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);
+        }
     } else if (is<Id<InstanceKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.instance(target);
     } else if (is<Id<ClosureKey>>(target)) {

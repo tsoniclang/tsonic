@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { replace as takeNames } from "common:ownership";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
@@ -199,7 +200,7 @@ class Sources {
                 return false;
             }
             reader.files.insert(file);
-            if (use.instance === "project") {
+            if (use.instance === "project" && !question.library) {
                 const name = `ts0_native${modules.len()}`;
                 selected.set(file, "crate::" + name);
                 modules.push(name);
@@ -210,7 +211,7 @@ class Sources {
                     answer.refuse("RUST_LINK", result[0]);
                     return false;
                 }
-                let lib = installedSource(question.folder, result[1], file, reader);
+                let lib = installedSource(question.folder, result[1], realpathSync(file), reader);
                 selected.set(file, lib.module);
                 if (!this.file(reader, question.folder, move(lib), answer)) {
                     return false;

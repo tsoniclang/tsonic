@@ -1,3 +1,4 @@
+import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -43,7 +44,7 @@ import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindArray, kindList, kindNever, kindVoid, numeric, kindString } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
@@ -73,6 +74,7 @@ import {
     shownPart,
 } from "./growth.js";
 import {
+    discard,
     bindValue,
     indexedPlace,
     ownerValue,
@@ -91,7 +93,6 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { callerLoan } from "../frame/source.js";
 import type { Source } from "../frame/source.js";
-import { jobAt } from "../operations/job.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
@@ -181,7 +182,10 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return result;
     }
     if (is<Projection<Use>>(node)) {
-        const result = writeProjection(frame, page, id, node);
+        const result = writeProjection(frame, page, use, node);
+        if (result !== null && readAddress(frame, page, use, result)) {
+            frame.tree.referenceResult(result);
+        }
         const at = node.acquire;
         if (at !== null) {
             proceed(frame, page, at);
@@ -229,7 +233,11 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return callable === null ? null : afterValue(frame, page, callable, node.complete);
     }
     if (is<Call<Use, Invocation>>(node)) {
-        return writeCall(frame, page, use, node, false);
+        const result = writeCall(frame, page, use, node, false);
+        if (result !== null && readAddress(frame, page, use, result)) {
+            frame.tree.referenceResult(result);
+        }
+        return result;
     }
     if (is<Start<Use>>(node)) {
         return writeStart(frame, page, id, node);
@@ -250,12 +258,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
     return moduleConstant(frame, page, root);
 }
 
-function writeProjection(
-    frame: mut<Frame>,
-    page: Source,
-    id: ExpressionRef,
-    node: Projection<Use>,
-): ExpressionId | null {
+function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
     const value = operand(frame, page, node.base);
     const type = page.body.expression(node.base.expression).type;
     const part: borrow<Member | SharedField | ArmValue | SharedElement<Use> | ThroughLoan> = node.part;
@@ -274,7 +277,7 @@ function writeProjection(
         if (is<Read>(base) && is<BindingRef>(base.root)) {
             const home = frame.separated.find(base.root.position, part.position);
             if (home !== null) {
-                return frame.tree.read(home);
+                return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
         return fieldPlace(frame.tree, forms, value, type, part.position);
@@ -395,7 +398,7 @@ function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: P
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, page, rowAt(node.effects, i), null);
         if (value !== null) {
-            frame.discard(value);
+            discard(frame, value);
         }
     }
     return writeUse(frame, page, node.result, null);
@@ -436,7 +439,7 @@ function writeConditional(
     const yesRuns = page.body.expression(node.yes.expression).reachable;
     if (yesRuns !== page.body.expression(node.no.expression).reachable) {
         // The test is settled, so there is no choice to write.
-        frame.discard(test);
+        discard(frame, test);
         const value = yesRuns
             ? armValue(frame, page, node.yes, node.installs.yes, id)
             : armValue(frame, page, node.no, node.installs.no, id);
@@ -479,7 +482,11 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const source = page.body.expression(node.left.expression).type;
     const inner = optionalPayload(page.program, source);
     const left = operand(frame, page, node.left);
+    const target = page.body.expression(id).type;
+    const keep = source.same(target) && !absence(page.program, source) && nullable(page.program, source);
+    const lend = !keep && inner !== null && consumer.mode.read() && page.layout.pointer(inner, readPassing);
     const copy =
+        !keep &&
         inner !== null &&
         consumer.mode.owned() &&
         storedView(page, node.left) &&
@@ -488,15 +495,19 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const acquire = node.acquire;
     const saved = node.left.save;
     let test = copy ? frame.expression(new Method(left, "cloned")) : left;
-    if (
+    if (keep && storedView(page, node.left) !== storedView(page, consumer)) {
+        const input = new ArmSource(source, left, storedView(page, node.left), false);
+        test = convertUnion(frame, page, input, target, storedView(page, consumer));
+    } else if (
         !copy &&
-        inner !== null &&
-        consumer.mode.owned() &&
+        !lend &&
+        nullable(page.program, source) &&
+        (consumer.mode.owned() || (!keep && inner !== null)) &&
         is<Lend>(node.left.access) &&
         saved === null &&
         !storedView(page, node.left) &&
-        page.program.implicit(inner) &&
-        !page.layout.bitwise(inner)
+        page.program.implicit(source) &&
+        !page.layout.bitwise(source)
     ) {
         test = frame.expression(new Cloned(left));
     }
@@ -511,6 +522,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         frame.tree.markWrite(name);
         test = frame.expression(new Method(left, "take"));
     }
+    if (lend && !storedView(page, node.left)) {
+        const input = new ArmSource(source, test, false, false);
+        test = convertUnion(frame, page, input, source, true);
+    }
     const at = node.left.decision;
     const formed = frame.crossValue(at, test, false);
     test = tested(frame, page, at, formed);
@@ -522,7 +537,6 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         const result = afterValue(frame, page, acquired, node.installs.yes);
         return afterValue(frame, page, result, at);
     }
-    const target = page.body.expression(id).type;
     if (inner === null && !absence(page.program, source) && !source.same(target)) {
         // The result is another enumeration, so each present arm is delivered into it.
         const loan = storedView(page, node.left);
@@ -560,6 +574,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         proceed(frame, page, installed);
     }
     const present = frame.end();
+    const owner = node.fallback.save;
+    if (lend && owner !== null) {
+        frame.lendArm(owner);
+    }
     const other = arm(frame, page, node.fallback, node.installs.no, id);
     const fallback = lentFallback(frame, page, consumer, node, other);
     frame.closeChoice();
@@ -567,7 +585,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     if (present.count !== 0) {
         choice.present = present;
     }
-    choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
+    choice.keepOption = keep;
     const result = frame.expression(choice);
     return afterValue(frame, page, result, at);
 }
@@ -954,13 +972,12 @@ export function prepareCall(
             through !== null &&
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
-            const name = frame.fresh();
             const input = heldInput(frame, page, use, value);
+            const name = inputHome(frame.tree, input);
             frame.statement(new Hold(name, input));
-            const observed = frame.tree.read(name);
-            values.append(jobAt(frame, page, call, i, observed));
+            values.append(frame.tree.read(name));
         } else {
-            values.append(jobAt(frame, page, call, i, value));
+            values.append(value);
         }
         if (is<MoveValue>(use.access) && use.save !== null) {
             holdsOwner = true;

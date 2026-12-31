@@ -6,6 +6,23 @@ function onWorker(): uint32 {
     return local.value;
 }
 
+function submit(needsSlot: boolean): void {
+    const count = new Atomic<uint32>(0);
+    scope(group => {
+        let job: () => void = needsSlot
+            ? (): void => {
+                  count.fetchAdd(onWorker());
+              }
+            : (): void => {
+                  count.fetchAdd(2);
+              };
+        group.spawn(move(job));
+    });
+    if (needsSlot ? count.load() !== 1 : count.load() !== 2) {
+        throw new Error("Wrong scoped job or executor");
+    }
+}
+
 export async function main(): Task<void> {
     const count = new Atomic<uint32>(0);
     scope(group => {
@@ -18,6 +35,8 @@ export async function main(): Task<void> {
     });
     const child = spawn<uint32>((): uint32 => 40);
     const parent = slot<uint32>(executor, (): uint32 => 99);
+    submit(true);
+    submit(false);
     const other = await pooled<uint32>(onWorker);
     if (count.load() !== 2 || move(child).join() + other !== 41) {
         throw new Error("Job delivery");

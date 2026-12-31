@@ -1,7 +1,7 @@
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal } from "../tree/expression.js";
+import { Reference, Literal, FieldAccess } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { operand, childCode } from "./code.js";
 import {
@@ -77,6 +77,11 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<Assign>(value)) {
         const left = childCode(symbols, row, value.target);
         const right = childCode(symbols, row, value.value);
+        const target: borrow<Expression> = row.expressions[value.target];
+        const type = row.expressionTypes[value.target];
+        if (type.cell && type.address && is<FieldAccess>(target)) {
+            return `${left} = (global::Tsonic.Runtime.Cell<${type.keyword}>)(${right}).Source;`;
+        }
         return `${left} ${value.operator} ${right};`;
     }
     if (is<If>(value)) {
@@ -166,9 +171,16 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     let call = "";
     if (hook !== null) {
         const member = symbols.members.contains(hook);
-        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : "ref " + place);
+        const stored = value.storedReceiver;
+        const receiver = stored !== null ? "__releaseHome" : "ref " + place;
+        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : receiver);
         const owner = member ? place : "M0";
         call = `${owner}.${symbols.method(hook)}(${args});`;
+        if (!member && stored !== null) {
+            const type = symbols.spelling(typeName(stored));
+            const home = `${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(__releasePlace))`;
+            call = `{ ref var __releasePlace = ref ${place}; var __releaseHome = ${home}; __releasePlace = default!; try { ${call} } finally { __releasePlace = __releaseHome.Value; } }`;
+        }
     }
     if (group !== null) {
         const action = value.binding ? symbols.support("Binding") : `M0.S${group}`;

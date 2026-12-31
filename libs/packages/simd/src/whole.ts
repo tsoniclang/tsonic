@@ -114,14 +114,20 @@ function saturate<T extends Whole, N extends comptime<uint32>>(
     for (let i: uint32 = 0; i < N; i += 1) {
         const x = a[i];
         const y = b[i];
-        const result = subtract ? x - y : x + y;
-        const increases = subtract ? y < zero : y > zero;
-        if (increases && result < x) {
+        if (subtract) {
+            if (y > zero && x < minimum + y) {
+                a[i] = minimum;
+            } else if (y < zero && x > maximum + y) {
+                a[i] = maximum;
+            } else {
+                a[i] = x - y;
+            }
+        } else if (y > zero && x > maximum - y) {
             a[i] = maximum;
-        } else if (!increases && result > x) {
+        } else if (y < zero && x < minimum - y) {
             a[i] = minimum;
         } else {
-            a[i] = result;
+            a[i] = x + y;
         }
     }
     return new Vector<T, N>(a);

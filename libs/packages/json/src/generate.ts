@@ -11,7 +11,7 @@ import {
     UnionType,
 } from "common:ast";
 import { Map, Set } from "common:collections";
-import { join, startsWith } from "common:text";
+import { join, parseFloat32, parseFloat64 } from "common:text";
 import { ast } from "lang:ast";
 import { code } from "lang:comptime";
 
@@ -113,7 +113,7 @@ function cutoff(name: string): string {
 }
 
 function integer(name: string, mode: string): string {
-    const signed = name.startsWith("int");
+    const signed = name === "int8" || name === "int16" || name === "int32" || name === "int64";
     const limit = cutoff(name);
     const reject = mode === "match" ? "return 0;" : `throw d.error(i,"expected ${name}");`;
     let body = "let at=i.at;let c=d.code(at);const minus=c===45;if(minus){at=d.advance(at);c=d.code(at);}";
@@ -162,7 +162,8 @@ function scalar(name: string, mode: string): string {
     if (name !== "float32" && name !== "float64") {
         return test + integer(name, mode);
     }
-    const number = test + `const end=d.endOfWord(i.at);const n=${name}.parse(d.spelling(i,end));`;
+    const parse = name === "float32" ? "parseFloat32" : "parseFloat64";
+    const number = test + `const end=d.endOfWord(i.at);const n=${parse}(d.spelling(i,end));`;
     if (mode === "match") {
         return number + "return n===null?0:2;";
     }

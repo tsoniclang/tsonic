@@ -7,61 +7,42 @@ use std::thread::{self, Scope, ScopedJoinHandle};
 
 type Outcome = Result<(), Failure>;
 
-trait Work: Send {
-    fn call(&self) -> Outcome;
-    fn end(self: Box<Self>) -> Outcome;
-}
-
-struct Bound<E, I, R> {
-    environment: E,
-    invoke: I,
-    release: R,
-}
-
-impl<E, I, R> Work for Bound<E, I, R>
-where
-    E: Send,
-    I: Fn(&E) -> Outcome + Send,
-    R: FnOnce(E) -> Outcome + Send,
-{
-    fn call(&self) -> Outcome { (self.invoke)(&self.environment) }
-
-    fn end(self: Box<Self>) -> Outcome {
-        let Self { environment, release, .. } = *self;
-        release(environment)
-    }
-}
-
-pub struct Job<'env>(Box<dyn Work + 'env>);
+// The group transfers each job to exactly one of the worker or the refusal path.
+pub struct Job<'env>(Box<dyn FnOnce(bool) -> Outcome + Send + 'env>);
 
 impl<'env> Job<'env> {
     pub fn new<E: Send + 'env>(
         environment: E,
-        invoke: impl Fn(&E) -> Outcome + Send + 'env,
+        invoke: impl FnOnce(&E) -> Outcome + Send + 'env,
         release: impl FnOnce(E) -> Outcome + Send + 'env,
     ) -> Self {
-        Self(Box::new(Bound { environment, invoke, release }))
+        Self::exclusive(environment, move |value| invoke(value), release)
     }
 
     pub fn exclusive<E: Send + 'env>(
-        environment: E,
-        invoke: fn(&mut E) -> Outcome,
-        release: fn(E) -> Outcome,
+        mut environment: E,
+        invoke: impl FnOnce(&mut E) -> Outcome + Send + 'env,
+        release: impl FnOnce(E) -> Outcome + Send + 'env,
     ) -> Self {
-        Self::new(
-            RefCell::new(environment),
-            move |cell| invoke(&mut *cell.borrow_mut()),
-            move |cell| release(cell.into_inner()),
-        )
+        Self(Box::new(move |accepted| {
+            let result = if accepted { invoke(&mut environment) } else { Ok(()) };
+            release(environment)?;
+            result
+        }))
     }
 
-    pub fn call(&self) -> Outcome { self.0.call() }
-
-    fn run(self) -> Outcome {
-        let result = self.call();
-        crate::TryRelease::try_release(self)?;
-        result
+    // The worker entry owns both invocation and release, including on failure.
+    pub fn consuming<E: Send + 'env>(
+        environment: E,
+        worker: impl FnOnce(E) -> Outcome + Send + 'env,
+        refuse: impl FnOnce(E) -> Outcome + Send + 'env,
+    ) -> Self {
+        Self(Box::new(move |accepted| {
+            if accepted { worker(environment) } else { refuse(environment) }
+        }))
     }
+
+    fn run(self) -> Outcome { (self.0)(true) }
 
     fn refuse(self, failure: Failure) -> Outcome {
         crate::TryRelease::try_release(self)?;
@@ -70,7 +51,7 @@ impl<'env> Job<'env> {
 }
 
 impl crate::TryRelease for Job<'_> {
-    fn try_release(self) -> Outcome { self.0.end() }
+    fn try_release(self) -> Outcome { (self.0)(false) }
 }
 
 impl crate::Release for Job<'_> {
@@ -109,6 +90,14 @@ impl<'scope, 'env> Group<'scope, 'env> {
     }
 }
 
+/// A group cannot be used for a submission after the join.
+///
+/// ```compile_fail,E0521
+/// use tsonic_runtime::scope::{scope, Job};
+/// let mut closed = None;
+/// scope(|group| { closed = Some(group); Ok(()) }).unwrap();
+/// closed.unwrap().spawn(Job::new((), |_| Ok(()), |_| Ok(()))).unwrap();
+/// ```
 pub fn scope<'env>(body: impl for<'scope> FnOnce(&Group<'scope, 'env>) -> Result<(), Failure>) -> Result<(), Failure> {
     thread::scope(|scope| {
         let group = Group { scope, handles: RefCell::new(Vec::new()) };
@@ -123,4 +112,47 @@ pub fn scope<'env>(body: impl for<'scope> FnOnce(&Group<'scope, 'env>) -> Result
         }
         result
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+    struct Capture<'a>(&'a AtomicUsize);
+
+    fn end(value: Capture<'_>) -> Outcome {
+        assert_eq!(value.0.fetch_add(1, SeqCst), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn one_end_on_success_failure_and_refusal() {
+        for consuming in [false, true] {
+            for (accepted, fails) in [(true, false), (true, true), (false, false)] {
+                let calls = AtomicUsize::new(0);
+                let ends = AtomicUsize::new(0);
+                let invoke = |_: &Capture<'_>| {
+                    calls.fetch_add(1, SeqCst);
+                    if fails { Err(Failure::new("failed".into(), "invoke")) } else { Ok(()) }
+                };
+                let result = scope(|group| {
+                    let captured = Capture(&ends);
+                    let job = if consuming {
+                        Job::consuming(captured, |item| {
+                            let outcome = invoke(&item);
+                            end(item)?;
+                            outcome
+                        }, end)
+                    } else {
+                        Job::new(captured, invoke, end)
+                    };
+                    if accepted { group.spawn(job) } else { job.refuse(Failure::new("closed".into(), "Group.spawn")) }
+                });
+                assert_eq!(result.is_err(), !accepted || fails);
+                assert_eq!(calls.load(SeqCst), usize::from(accepted));
+                assert_eq!(ends.load(SeqCst), 1);
+            }
+        }
+    }
 }

@@ -7,7 +7,7 @@ import test from "node:test";
 import { application, sdkTargets } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
 
-function run(source, clock = false) {
+function run(source, clock = false, probe) {
     const cwd = temporaryDirectory("union transfer ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -27,17 +27,21 @@ public static class Clock { public static Task tick() => new TaskCompletionSourc
         );
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
+    const folder = join(cwd, "out/csharp/generated");
+    const code = readdirSync(folder)
+        .filter(name => name.endsWith(".cs"))
+        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
+        .join("\n");
+    if (probe) {
+        writeFileSync(join(cwd, "Probe.cs"), probe(code));
+    }
     const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         encoding: "utf8",
     });
     assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
-    const folder = join(cwd, "out/csharp/generated");
-    return readdirSync(folder)
-        .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
-        .join("\n");
+    return code;
 }
 
 test("a moved union can be filled again and ended", () => {
@@ -60,6 +64,87 @@ export function main(): void {
     const d = duplicate(7);
     if (!is<string>(c) || c !== "name7" || !is<int32>(d) || d !== 7 || duplicate(null) !== null) throw new Error("copy");
 }`);
+});
+
+test("union snapshots forward absence, empty records and nested owners with one evaluation and one end", () => {
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+class Empty { constructor() {} }
+class Ticket {
+    value: int32 | string | null;
+    log: Arc<Atomic<int32>>;
+    constructor(log: Arc<Atomic<int32>>) { this.value = 17; this.log = log.clone(); }
+    @drop end(this: mut<Ticket>): void { this.log.value.store(this.log.value.load() + 1); }
+}
+type Choice = Ticket | Empty | null;
+type Row = { value: Choice };
+function read(value: Choice): int32 {
+    if (value === null) return 0;
+    if (is<Empty>(value)) return 1;
+    if (is<int32>(value.value)) return value.value;
+    return -1;
+}
+function relay(value: Choice): int32 { return read(value); }
+function field(row: Row): int32 { return relay(row.value); }
+function clear(value: mut<Choice>): void { value = new Empty(); }
+async function produce(log: owned<Arc<Atomic<int32>>>, fail: owned<boolean>): Task<Choice> {
+    log.value.store(log.value.load() + 10);
+    if (fail) throw new Error("produce");
+    return new Ticket(log);
+}
+export async function main(): Task<void> {
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    let row: Row = { value: null };
+    if (field(row) !== 0) throw new Error("absent");
+    row.value = new Ticket(log);
+    if (field(row) !== 17 || log.value.load() !== 0) throw new Error("premature end");
+    clear(row.value);
+    if (field(row) !== 1 || log.value.load() !== 1) throw new Error("replacement");
+    if (relay(await produce(log.clone(), false)) !== 17) throw new Error("wait");
+    try { relay(await produce(log.clone(), true)); throw new Error("expected failure"); }
+    catch (error) { if (error.message !== "produce") throw move(error); }
+    if (log.value.load() !== 22) throw new Error("evaluation or end");
+}`);
+    assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
+    assert.match(code, /Snapshot\(in [^)]+ source\) => source\.Tag switch\s*\{\s*0 => default,/);
+    assert.match(code, /(\d+)U => Of\(\1U, Loan\.Snapshot\(source\.Data\.a\1\)\)/);
+    assert.doesNotMatch(code, /UnionLoan\.From\(global::Tsonic\.Runtime\.Loan\.Snapshot\(/);
+});
+
+test("confined union element loans use the checked index once and retained reads keep their descriptor", () => {
+    const code = run(`type Item = string | int32 | boolean;
+function position(count: mut<int32>, index: uint32): uint32 { count += 1; return index; }
+function at(items: Item[], count: mut<int32>, index: uint32): int32 {
+    const entry: borrow<Item> = items[position(count, index)];
+    if (is<string>(entry)) return 1;
+    if (is<boolean>(entry)) return 2;
+    return entry;
+}
+function first(items: Slice<Item>): boolean {
+    const head: borrow<Item> = items[0];
+    return is<boolean>(head);
+}
+async function tick(): Task<void> {}
+async function later(items: owned<Item[]>): Task<boolean> {
+    const pending: borrow<Item> = items[0];
+    await tick();
+    return is<string>(pending);
+}
+export async function main(): Task<void> {
+    let items: Item[] = ["s", true, 37];
+    let count: int32 = 0;
+    if (at(items, count, 2) !== 37 || count !== 1 || !first(items.slice(1))) throw new Error("read");
+    try { at(items, count, 3); throw new Error("missing bound"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+    if (count !== 2) throw new Error("bound selector");
+    items = ["other", false, 41];
+    if (at(items, count, 2) !== 41 || count !== 3 || !await later(move(items))) throw new Error("replacement or suspension");
+}`);
+    assert.match(code, /ref readonly \w+ entry = ref items\.Element\(/);
+    assert.match(code, /ref readonly \w+ head = ref items\.Element\(/);
+    assert.match(code, /UnionLoan pending\b/);
+    assert.doesNotMatch(code, /ref readonly \w+ pending = ref/);
 });
 
 test("a forwarded union remains protected through the return edge", () => {
@@ -246,26 +331,68 @@ export function main(): void {
 
 test("600 union arms and two simultaneous wide fields use separate typed storage", () => {
     const names = Array.from({ length: 600 }, (_, i) => "Alt" + i);
-    const classes = names.map(name => "class " + name + " { constructor() {} }").join("\n");
+    const classes = names
+        .map(name => "class " + name + " implements Copy { n: int32; constructor() { this.n = 7; } }")
+        .join("\n");
     const fields = Array.from({ length: 140 }, (_, i) => "n" + i);
     const values = fields.map((key, i) => key + ": " + i).join(", ");
-    const code = run(`${classes}
-export type Choice = { value: ${names.join(" | ")} };
+    const code = run(
+        `import { Copy } from "lang:capabilities";
+${classes}
+type All = ${names.join(" | ")};
+export type Choice = { value: All };
+function selected(item: All): boolean { return is<Alt599>(item); }
+function check(row: Choice): boolean { return selected(row.value); }
 export type Wide = { ${fields.map(n => n + ": int32").join("; ")} };
 export type Both = { first: Wide; second: Wide };
 export function main(): void {
     const a: Choice = { value: new Alt599() };
-    const next = move(a);
-    if (!is<Alt599>(next.value)) throw new Error("tag");
+    if (!check(a)) throw new Error("read");
+    let next = move(a);
+    const saved = next.value.clone();
+    if (!is<Alt599>(next.value) || !is<Alt599>(saved)) throw new Error("tag");
+    next.value.n = 19;
+    if (saved.n !== 7 || next.value.n !== 19) throw new Error("shared arm");
     const w: Wide = { ${values} };
     const pair: Both = { first: w.clone(), second: w.clone() };
     let other = pair.clone();
     other.second.n139 = 4;
     if (pair.second.n139 !== 139 || other.first.n139 !== 139 || other.second.n139 !== 4) throw new Error("copy");
-}`);
-    const payload = code.match(/internal sealed class Payload\s*\{\s*internal Alt\d+ a\d+;[^]*?\n    \}/)?.[0];
+}`,
+        false,
+        generated => {
+            // A source loan would prevent replacement. Exercise the generated snapshot directly.
+            const union = generated.match(
+                /internal partial struct (T\d+)[^{}]*\{\s*internal uint Tag;\s*internal Payload Data;\s*internal abstract class Payload/,
+            )[1];
+            const first = generated.match(/class Case(\d+) : Payload \{ internal Alt599 Item;/)[1];
+            const second = generated.match(/class Case(\d+) : Payload \{ internal Alt0 Item;/)[1];
+            return `using Tsonic.Generated;
+using Tsonic.Runtime;
+internal static class Probe {
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Check() {
+        var value = new ${union} { Tag = ${first}U, Data = new ${union}.Payload.Case${first}() };
+        value.Data.a${first}.n = 41;
+        var saved = UnionLoan.Snapshot(value);
+        value = new ${union} { Tag = ${second}U, Data = new ${union}.Payload.Case${second}() };
+        if (saved.Tag != ${first}U || saved.As<Alt599>().n != 41 || UnionLoan.Snapshot(value).Tag != ${second}U)
+            throw new System.Exception("lost indirect arm");
+    }
+}`;
+        },
+    );
+    assert.match(code, /UnionLoan\.Snapshot\(row\.value\)/);
+    assert.match(code, /(\d+)U => Of\(\1U, Loan\.From\(source\.Data, static p => ref p\.a\1\)\)/);
+    const payload = code.match(
+        /internal abstract class Payload\s*\{\s*internal sealed class Case\d+ : Payload \{ internal Alt\d+ Item;[^]*?\n    \}/,
+    )?.[0];
     assert.ok(payload);
-    const arms = [...payload.matchAll(/internal (Alt\d+) a\d+;/g)].map(match => match[1]);
+    const arms = [
+        ...payload.matchAll(
+            /internal sealed class Case(\d+) : Payload \{ internal (Alt\d+) Item; \}\s+internal ref \2 a\1 => ref \(\(Case\1\)this\).Item;/g,
+        ),
+    ].map(match => match[2]);
     assert.equal(arms.length, 600);
     assert.deepEqual(new Set(arms), new Set(names));
     // An application exports no names, so the records carry the names of their shapes.
@@ -517,6 +644,8 @@ export function main():void {
 }
 `);
     assert.match(code, /ListBlock<int, PlainItems<int>> values = /);
+    // This literal is built incrementally. The dense aggregate path is covered by the counted range test.
+    assert.match(code, /(\w+)\.Add\(7\);\s*\1\.Add\(2\);/);
 });
 
 test("one read input accepts both a counted buffer and a fixed array", () => {
@@ -668,6 +797,7 @@ export function main(): void {
     const fixed: string[] = ["x", "y"];
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
+    assert.match(code, /\.Adopt\(\[\]\)/);
     assert.match(code, /describe\(Slice<Text> inputs\)/);
     assert.match(code, /describe\(growing\.Part\(\)\)/);
     assert.match(code, /describe\(new Slice<(?:global::Tsonic\.Runtime\.)?Text>\(@fixed, \(uint\)@fixed\.Length\)\)/);

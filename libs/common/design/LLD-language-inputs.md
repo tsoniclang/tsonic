@@ -174,6 +174,10 @@ scalarText, which construct text. Bind the four functions directly to
 the existing native/text.rs exports.
 
 For byteCount, ask the selected text units implementation for utf8Length.
+Declare the portable function in text/units.ts so that each target can
+supply its implementation by signature. A re-export in the portable file
+would require the same declaration on every target. The portable body
+calls the scalar counter in text/width.ts shared with JavaScript.
 Rust and Mojo use their existing UTF-8 unit length. C# binds its native
 UTF-8 count. JavaScript and evaluation add the UTF-8 widths of the
 scalars in one pass. Share the width calculation with the encoder.

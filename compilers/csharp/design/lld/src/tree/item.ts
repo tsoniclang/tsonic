@@ -18,7 +18,6 @@ export class Struct {
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
-    stack: boolean;
     alignment: uint32;
     fieldsOnly: Set<uint32>;
     id: uint32;

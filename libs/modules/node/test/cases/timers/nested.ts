@@ -37,8 +37,9 @@ function interval(done: Rc<EventEmitter<string>>, last: boolean): void {
     const timer = setInterval(move((): void => {
         {
             let lock = self.value.lock();
-            if (lock.value.timer === null) throw new Error("missing interval");
-            lock.value.timer.cancel();
+            const interval: borrow<Timer | null> = lock.value.timer;
+            if (interval === null) throw new Error("missing interval");
+            interval.cancel();
         }
         if (last) {
             stdout().write("second interval\n");

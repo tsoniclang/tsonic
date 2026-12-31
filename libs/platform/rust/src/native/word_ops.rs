@@ -3,8 +3,9 @@ use std::sync::atomic::{fence, Ordering};
 pub fn byte_size<T>() -> u64 { std::mem::size_of::<T>() as u64 }
 pub fn byte_alignment<T>() -> u64 { std::mem::align_of::<T>() as u64 }
 
-pub fn from_address(address: u64) -> *mut u8 {
-    std::ptr::with_exposed_provenance_mut::<u8>(address as usize)
+pub fn from_address(address: u64) -> crate::pointers::Pointer<u8> {
+    let raw = std::ptr::with_exposed_provenance_mut::<u8>(address as usize);
+    std::ptr::NonNull::new(raw).expect("mappedAddress requires a nonzero address")
 }
 
 // Each caller supplies a valid aligned word for exactly this access.

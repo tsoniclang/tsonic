@@ -5,7 +5,7 @@ import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
 import { type Expression, Invoke, type Operand, Reference, type Binary, type Cast } from "../tree/expression.js";
 
-/** [lld] Constants have no containing routine. A Child operand always has one. */
+/** [lld] Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
 }
@@ -14,6 +14,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     design();
 }
 
+/** [lld] Append the selected static worker method, when present, after all written adapter arguments. */
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     design();
 }
@@ -27,6 +28,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     design();
 }
 
+/** [lld] Construct the selected tag and payload together for an expression or a public import. Use just the typed arm class for separate storage and the inline field otherwise. Absence is the default value. */
 export function tagged(type: Type, armIndex: uint32, value: string): string {
     design();
 }

@@ -42,7 +42,7 @@ Its scope ends with the pair. An enclosing loop cannot carry an earlier delivery
 The future owns the selected executor. Lend that owner at each use. Keeping a reference into the
 same future across a wait would add a second field even for a zero-sized executor.
 
-Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. One event wins even when close and a wake are both queued.
+Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. The received value owns its union payload. A read of that value borrows the payload after delivery. One event wins even when close and a wake are both queued.
 
 | Site | Delivery |
 | --- | --- |
@@ -221,6 +221,11 @@ Pin the future once and poll immediately through ready waits. The caller still h
 Use an ordinary no-op waker for this poll. A pending result always
 gets a queued turn under §13, even if a wake happened during the
 prefix. That turn polls the same pin with its permanent wake right.
+At a split, an uninitialized local has no value to capture. Keep its
+declaration in the continuation if the prefix never stores into it,
+including inside a conditional path. Otherwise leave the declaration
+with its first possible store. Keep each empty declaration in its original lexical block, before
+any inner block. Keep declaration order and the selected departures. Do not introduce a default value.
 A future cannot take a local and a loan of it together. The loan of a complete list in a local is written where it is
 read, so a loan that the prefix would keep across the cut is made inside the future. It has no effect and no failure.
 A body that borrows an input and never waits has only this prefix. Emit it as an ordinary function that runs at the
@@ -526,3 +531,32 @@ attempt to weaken the lint fails the check.
 ### Recursive async functions
 
 A Rust future contains the futures that it awaits. When caller and callee have the same Selection.frameCircle, the call is written `Box::pin(down(n - 1)).await`. Every other direct call stays in the frame of its caller.
+
+### Stored jobs in a scope
+
+Test a local captured through a choice of two jobs and transferred to
+the worker group that joins inside the loan. The stored function has
+the scoped parameter type. Separately exercise a stored job with an
+independent Send guarantee and no local captures. A scoped invocation
+cannot justify an independent Send claim on a borrowed environment.
+
+At a receiver-bound input the bridge accepts a native scoped job. Build
+it once from the supplied callable and its own invocation and release
+policies. This is the input's final representation. The ordinary
+function conversion to a wider parameter would wrap the job in a
+callable enum whose payload still expects the original function.
+Keep the supplied value in its original representation during operand
+evaluation, including any temporary needed by a deferred loan.
+
+
+The selected `Invocation.scopedWorker` is the entry for an accepted
+receiver-bound job that needs an executor. Run that entry on the new
+thread, where it establishes the worker's own executor. The submitting
+executor never crosses the thread boundary. An absent entry keeps the
+direct invocation. In either case a refused job never starts a worker.
+
+Check direct access to an executor slot, access through a helper, a nested
+worker and a plain sibling. The enclosing slot must survive both joins.
+Check a counted capture on success, worker failure and refusal. A group
+reference cannot outlive its scope, so exercise the refusal operation
+directly as well as checking that a closed group cannot be used.

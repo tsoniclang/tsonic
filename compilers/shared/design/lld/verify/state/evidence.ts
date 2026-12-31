@@ -59,6 +59,15 @@ export class OriginPromise implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A placement path may cross a loan, the contents of an UnsafeCell, or both. */
+export class PlacingPath implements ImplicitlyCopyable {
+    readonly behind: boolean;
+    readonly interior: boolean;
+    constructor(behind: boolean, interior: boolean) {
+        design();
+    }
+}
+
 export class Placing implements ImplicitlyCopyable {
     readonly holds: boolean;
     readonly lasts: boolean;
@@ -67,7 +76,7 @@ export class Placing implements ImplicitlyCopyable {
     readonly interior: boolean;
     readonly work: uint32;
 
-    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, interior: boolean, work: uint32) {
+    constructor(holds: boolean, lasts: boolean, nested: boolean, path: PlacingPath, work: uint32) {
         design();
     }
 }

@@ -365,6 +365,14 @@ lists it in `internal`. A public module needs no import from an index
 or application to be a root. Keep the diagnostic for an empty root set.
 The other two rows of [section 1](#1-commands) keep their own roots.
 
+**Library identity.** When the project checks a source library, an installed
+dependency whose real folder is that library's root refers to the project
+instance. Record its installation paths as usual. A different folder
+remains a different instance even for the same package name and version.
+Resolve each name through the requesting package's own direct dependencies.
+Only the project can request its development dependencies. Reaching the
+root through a dependency grants the importer no additional names.
+
 **Availability.** The command owns one set of targets for each logical
 module in each installation. Start with the declared targets on which
 the file pattern selects a file. A replacement wins over the common file

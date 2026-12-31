@@ -123,7 +123,7 @@ class Arguments {
             this.writes.push(`            a${i} = ${converted(slot, name)};`);
         }
         if (slot.type.union && slot.mode === "in ") {
-            this.args.push(`global::Tsonic.Runtime.UnionLoan.From(global::Tsonic.Runtime.Loan.Snapshot(${name}))`);
+            this.args.push(`global::Tsonic.Runtime.UnionLoan.Snapshot(${name})`);
         } else if (slot.kept) {
             this.args.push(`global::Tsonic.Runtime.Loan.Of(t${i})`);
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {

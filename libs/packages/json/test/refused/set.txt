@@ -1,1 +1,1 @@
-AST02
+JSON cannot expose hidden fields

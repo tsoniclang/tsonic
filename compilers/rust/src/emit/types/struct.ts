@@ -180,7 +180,7 @@ function releaseMethod(
     const cleanup = program.cleanup(type);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
-    const recursive = layout.releasing.group(type) !== null;
+    const recursive = layout.stepGroup(type) !== null;
     const executor = layout.releaseExecutor(type);
     const descend = recursive ? descendingField(program, layout, type) : null;
     let body = new IdList<Statement>();
@@ -228,6 +228,6 @@ function releaseMethod(
         return internal("struct field release", site);
     }
     let result = new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
-    result.group = layout.releasing.group(type);
+    result.group = layout.stepGroup(type);
     return result;
 }

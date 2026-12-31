@@ -74,9 +74,45 @@ Shared accepts a use of the backing of a loan while another field of the holder 
     print(row[0]);
     print(key);
 
-frame/separated.ts keeps one row for each field with its root, position, native name and event. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. The write of a store is the access of its install event. The fields that this event names therefore leave their holder before the native write, together with those of the replace event. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
+frame/separated.ts keeps one row for each field with its root, position and native name. A row holds for the native block that declares the name. expressions/separate.ts writes the declarations at the first operation of the event, in the order of the list, once. The write of a store is the access of its install event. The fields that this event names therefore leave their holder before the native write, together with those of the replace event. A read or a write below the field starts at the native name. A store of the whole root hides the rows of that root. The end of the root as a whole ends each field that has an end of its own, in reverse order of the fields, and starts at the native name for a separated one. A root without such a field needs no statement.
 
-A name can be written only as a statement. When the value of the event has already been formed and its effect changes the same root, the value gets a name first. A use with Use.separated and no row, a holder kept in an Option and a receiver under construction are errors of the writer. None of them may fall back to the holder.
+A name can be written only as a statement. When the value of the event has already been formed and its effect changes the same root, the value gets a name first. A use with Use.separated and no row and a separation of an unassembled receiver are writer errors. Neither can fall back to the holder.
+
+Use every entry before Event.releaseFrom. In the remaining entries keep
+only fields whose type has a physical end in this target. These entries
+protect the original scheduled release even without a source read.
+
+When a holder occupies an Option, its selected fields have the same
+occupancy at separation. Reserve their empty slots together. Take the
+holder once if present and put its selected fields into those slots.
+An earlier consuming arm leaves all slots empty. A later read or write
+projects the occupied field. A move or scheduled release takes it.
+Retain the original guards, reverse field order, failure routing and
+replacement boundary. Neither separation nor a missing field on a
+vacant arrival is an additional end.
+
+An occupied holder may separate inside one arm and end after the arms
+meet. For a guarded field crossing a native block, declare one empty
+slot beside the holder. Populate it only at the shared separation. The
+sibling arm starts with the incoming names. On completion of the choice
+make the surviving slots visible in the enclosing block for the common
+guarded end. A whole replacement hides the old field names. A later
+separation of the new installation can use the same empty storage.
+A location for a field never authorizes a read or an end by itself.
+
+A published field slot identifies a possible location. A sibling may
+have installed a different whole owner. At the enabled end consume the
+intact owner when its slot is occupied, otherwise end the separated
+fields. Use the same failure continuation for either representation.
+When a call consumes an enclosing holder with stored references, take
+its value at input evaluation. Keep the call result, including failure,
+and explicitly assign the vacant option after the invocation before
+dispatching that result. An assignment while the old input remains live
+cannot end its loan. At a split clear the whole
+slot on both outcomes of its presence test. This ends the old Rust loan
+before an access to its backing, even if another arm later needs the
+whole slot. Rust cannot infer this from a call through a mutable
+reference. Do not add a source separation or a new liveness flag.
 
 When the ends of two or more fields can fail, every one of them runs and the last failure is the result, as for a whole holder. endFields then writes an Endings of its own around them: each field ends with Remember, and the failure block of the holder follows. Inside an Endings that is already open the fields record there. An installation that is common to a success and a failure needs one Result of the old value, so a separated holder with two failing fields takes the two ways apart.
 
@@ -570,3 +606,62 @@ For a Cursor use the named source once. Evaluate advance once per request. Destr
 A directly returned native close result is possible when the selected close consumes just the outstanding child, optionally followed by one unguarded final release. Both success and failure of the last action must finish closing directly. Preserve every prior change, sample, failure edge and guard by using the ordinary plan whenever these conditions fail. This choice concerns only the native expression for the given departure.
 
 Record lazy construction at the producing constant, including a boxed payload, callable adaptation or dynamic list in a nested constant. Publish named constants with their layout. Intern anonymous constants where they are emitted. Never walk a completed module or expression interval to rediscover initialization requirements.
+
+### Observing, saving and delivering one operand
+
+Shared chooses the observation, activation, storage and handoff. Rust must
+respect the native representation at each of those points. A saved
+operand has the type and passing mode of its storage. An unsaved operand
+retains the representation of its source until conversion. A selection
+deferred to handoff is still a place, with its selectors already evaluated.
+
+- Give a changing input a fresh reborrow when binding its address as
+  another loan. A Rust assignment of a bare mutable reference transfers
+  the original permission. This is only correct when the source transfers
+  it too. Keep direct calls eligible for Rust's implicit reborrow.
+- Convert to the saved type once. When delivering that value, inspect the
+  saved form before selecting a payload, adapting a union or supplying a
+  Rust address. An already widened read enum contains the loans of its
+  payloads. Never borrow the enum as a substitute for one of its arms.
+  An owned snapshot going to a reading parameter is lent from its home.
+- At an optional choice each reachable arm must supply the actual result
+  form. A value read through a returned loan stays borrowed until the
+  selected use acquires its own copy. Taking a payload from an owned
+  option requires the permission to consume its storage. Test a borrowed
+  option without moving its owner or extending its mutable access.
+- Keep the full scalar code conversion grouped. A following comparison
+  or shift must consume the cast result and cannot open a Rust generic
+  argument list.
+
+Exercise these rules with saved mutable inputs used again in a loop,
+a converted nullable argument and a tagged argument each evaluated before
+a later effect, optional calls returning loans, and comparisons on scalar
+codes. Require the generated client to compile and preserve evaluation order.
+
+A native address belongs to the produced Rust expression. Carry the
+actual reference form of a call result through an arm and a block tail.
+A saved copy used by a reading parameter remains an owned snapshot
+until handoff. Record that representation at its binding even when the
+parameter uses a reference. Use the original loan at a widening only
+when the source expression actually produces that loan. A reading
+parameter or a type that can be lent is insufficient evidence.
+Group scalar code casts at native operator boundaries that require it.
+A plain assignment or argument needs no enclosing parentheses.
+
+When a read input has Use.sourceUnchanged, the selected source can
+supply that read through invocation. Apply this evidence to both an
+implicit copy and a transferable final read. An intermediate binding
+for receiver activation keeps a reference to the place, or its read
+view. The frame allocates that home according to the actual argument
+representation, including an address held through a deferred input. Moving a final occurrence into that binding can invalidate an
+earlier loan of the same place. Keep scalar arguments by value. This
+permission covers no saved snapshot, owned argument or later mutation.
+
+A choice used as a read of a non-scalar payload has a single native
+representation. A member storing a reference supplies that reference
+directly. For a nullable owner, form its read view before selecting the
+present payload. A present payload already in a read view needs no
+second conversion. When an absent arm supplies an owned temporary,
+declare its storage outside the choice and initialize it only on the
+absent edge. The address must survive through the consuming use.
+Neither arm changes the other's evaluation or cleanup.

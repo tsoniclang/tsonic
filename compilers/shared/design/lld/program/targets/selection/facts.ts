@@ -4,6 +4,7 @@
  * Excludes: Choosing the public platform facade
  */
 
+import type { ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -157,6 +158,10 @@ export class Facts {
     }
     /** [lld] Executor required when invoking this callable type. */
     needsExecutorValue(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Whether invoking the selected external needs the caller executor, including callbacks and owned releases. A callback with its own executor supplies that context. The native signature still follows the external contract alone. */
+    needsExecutorExternal(id: ExternalId): boolean {
         design();
     }
     /** [lld] Executor required by this interface requirement. */

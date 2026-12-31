@@ -107,7 +107,10 @@ function contexts(): void {
     sigma("😀Σ", "😀σ");
     sigma("𐐀Σ", "𐐨ς");
     sigma("Σ𐐀", "σ𐐨");
-    sigma("ʕΣ", "ʕς");
+    sigma("ʓΣ", "ʓς");
+    sigma("ʔΣ", "ʔσ");
+    sigma("ʕΣ", "ʕσ");
+    sigma("ʖΣ", "ʖς");
 }
 
 export function main(): void {

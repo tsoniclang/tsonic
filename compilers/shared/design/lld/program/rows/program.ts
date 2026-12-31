@@ -62,6 +62,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    /** [lld] Entry consuming a receiver-bound job on its own thread, only with a registered worker. */
+    scopedJob: InstanceId | null;
     // BodyList numbers tied to the program thread by the completed verification.
     programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
@@ -260,6 +262,10 @@ export class Program {
         design();
     }
     libraryRoot(id: ModuleId): boolean {
+        design();
+    }
+    /** [lld] A generated driver always declares the plain job. Compare its module id even when selection omits the start entry. A program without the wrapper has no such module. */
+    driverModule(id: ModuleId): boolean {
         design();
     }
     module(id: Id<ModuleKey>): Module {

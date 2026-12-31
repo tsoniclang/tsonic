@@ -36,7 +36,11 @@ Read `binding.storage.list` for the selected whole list. Its lengthChange, capac
 
 `Storage.storedLoan` marks each loan binding that supplies a field or closure environment or stays in a frame across a wait. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
 
-`Storage.requiresBacking` covers a list, fixed array or slice whose backing must survive a projection. Returning a subslice can require this of the input slice and its backing collection even when their names do not escape. Keep that backing even for a list with unknown requirements. A writer that needs one layout for all occurrences of a type honors all their requirements. It never traces loan edges or compares private group numbers. `Use.wholeBacking` separately authorizes the whole owner at a particular use.
+For a borrowed field, [loan suppliers](../lld/program/targets/selection/loan-suppliers.ts) answers a different question. Which whole places can supply this field across the selected program? Follow the incoming edges of the existing loan graph through transfers and exact reborrows. Report a whole local, a module constant or the exact owned field and its enclosing closed type. Lending a whole field is a projection of its owner. A loan of a smaller part does not lend that field as a whole.
+
+Keep projected and unresolved sources visible alongside known ones. Account for entry inputs even when there are also internal callers. An outside value, a missing supplier or a cycle without a source gives no proof of a whole place. A target may specialize a representation only if it covers every source. This query changes no access, lifetime, assignment, identity or release decision.
+
+`Storage.requiresBacking` covers a list, fixed array or slice whose backing must survive a projection. Returning a subslice can require this of the input slice and its backing collection even when their names do not escape. A slice supplied to an activation with a suspension frame or to a lazy producer needs backing from entry, even when its last read precedes the first pause. The activation takes its inputs before running the body. This requirement reaches the caller through forwarded views. It does not make the input live across a pause. A synchronous read alone needs no persistent backing. Keep that backing even for a list with unknown requirements. A writer that needs one layout for all occurrences of a type honors all their requirements. It never traces loan edges or compares private group numbers. `Use.wholeBacking` separately authorizes the whole owner at a particular use.
 
 Use `SelectedBody.bindings` in reference order to choose physical storage. The stamped binding read indexes that same list, including generated homes and implicit inputs. Project cleanup once for the chosen representation before walking the children. Every event and fault carries its original package instance, module and half-open source range, including foreign and inlined sites.
 
@@ -64,6 +68,8 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 * Expressions include constants, named reads, projections, tests, conversions, arithmetic, comparison, conditional values, short circuit, coalescing, construction, interpolation, function values, calls, starts, waits and machine operations. Keep the chosen operator or call and evaluation domain. For a short circuit record the decisive value and which child runs on each arm. A skipped operand has no evaluation or cleanup on that path.
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. An empty set proves absence. Null leaves the answer unresolved. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
+
+A callable may borrow at one storage position and be independent of local backing at another position of the same type. `Selection.independentInput` and `independentField` certify the value on entry to one host formal or installed in one frozen owned class field. Include every supplier of that position in the selected program. A named function, an owned environment without loans and the driver’s own retained callbacks can establish independence. The installer’s immediate registration callback has no such guarantee. A nullable arm with no callback contributes no loan. Ordinary outside callers, writable aliases, unresolved paths and mixed borrowed and independent suppliers cannot establish independence. Use the existing callable flow and loan place identities. A writer may instantiate a lifetime as permanent only with positive evidence. Preserve bounded storage otherwise. This changes no source admission rule, grants no new permission to call or keep a value, and refuses no previously valid program.
 
 For `xs = [...xs, f()]` read `Event.giveTo` at the spread installation. For `s = s + f()` and `s += f()` read it at the event at which the first part of the `Interpolate` is copied. That is the observation of this part, or `Store.previous.old` in the compound form. A text inside the first part of another text can carry the permission too. No part after the first one may lend from the place of the store, by its place or by the loan of a binding. For `xs = [...xs, ...xs]`, `const rest = xs.slice(1); xs = [...xs, ...rest]` and `s = s + s` the answer is null and the writer copies as for any other store. Only the certified store may grow its existing list or text, and only at its `Replace`, when every part that can fail is ready. A writer that cannot wait that long keeps the copy. A conditional prefix applies only on its certified arm. Preserve suffix evaluation, observations and cleanup, including the old list on failure when it must remain visible. Never derive permission from equal spellings or a target search for an append.
 
@@ -153,8 +159,19 @@ in `Use.separated` by the event's `Point` and the position in that list.
 Both belong to this selected body. Read a scalar, move an owned field or
 copy a shared right without evaluating an index again. A writer with
 independent native storage can keep the fields in their current locations.
-An unaffected event has an empty list and an unaffected use has a null
-reference. A writer never searches for conflicts or decides separability.
+Include the independent owned fields required only for release. Follow
+the checked release lists at scope exits and replacements, including
+the arms selected by an occupancy flag. An earlier move can leave the
+holder empty on some arrivals. Detach only a present field and keep its
+original release guard, position and failure continuation. A new whole
+installation ends the earlier separation. Leave the holder intact while
+a whole use or a hook still needs it.
+
+The prefix before `Event.releaseFrom` supplies source uses. The suffix
+lists fields required only if the target has release work for them.
+Omit a suffix entry when its type needs no such work on that target.
+Storage alone never changes the language verdict. An unaffected event
+has an empty list and an unaffected use has a null reference. A writer never searches for conflicts or decides separability.
 
 The binding states whether an address must stay stable and whether aliases must observe the same cell. It also states capture, later change, conditional or partial occupancy, escape and survival across suspension. The particular suspension gives its own live bindings, supports and selectors. Keep a value live through every supplied end. A writer chooses how to implement these requirements, including when a native local already meets them.
 

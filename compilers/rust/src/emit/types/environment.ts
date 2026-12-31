@@ -54,7 +54,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     let actions = new IdList<Statement>();
     const arrow = forms.program.closure(id).type;
-    const group = forms.layout.releasing.group(arrow);
+    const group = forms.layout.stepGroup(arrow);
     const recursive = group !== null;
     const caller = forms.layout.releaseExecutor(arrow);
     const receiver = tree.expressions.add(new Receiver(false));
@@ -68,7 +68,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;
-            const child = plan.group(slot.type);
+            const child = forms.layout.stepGroup(slot.type);
             const action =
                 child !== null && child === group
                     ? "visit"

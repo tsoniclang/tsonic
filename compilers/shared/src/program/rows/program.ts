@@ -66,6 +66,7 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
+    scopedJob: InstanceId | null;
     // BodyList numbers tied to the program thread by the completed verification.
     programThread: Uint32Vector;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
@@ -110,6 +111,7 @@ export class ProgramRows {
     constructor() {
         this.plainJob = null;
         this.freshJob = null;
+        this.scopedJob = null;
         this.programThread = new Uint32Vector(0xffff_ffff);
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
@@ -432,6 +434,10 @@ export class Program {
     }
     libraryRoot(id: ModuleId): boolean {
         return this.rows.libraryRoot(id);
+    }
+    driverModule(id: ModuleId): boolean {
+        const plain = this.rows.plainJob;
+        return plain !== null && this.instance(plain).module.same(id);
     }
     module(id: Id<ModuleKey>): Module {
         return this.rows.modules.at(id);

@@ -1,5 +1,5 @@
 import { ast } from "lang:ast";
-import { type TypeAst, RecordType } from "common:ast";
+import { type TypeAst, type FunctionAst, TypeReference, RecordType } from "common:ast";
 
 function erase(t: TypeAst): boolean {
     if (is<RecordType>(t)) {

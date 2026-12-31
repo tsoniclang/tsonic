@@ -1,3 +1,4 @@
+import { tagged } from "./code.js";
 import { unionMembers } from "./struct.js";
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
@@ -50,9 +51,7 @@ function importVariant(lines: mut<string[]>, shape: Projection): void {
         const input = pattern ? "item" : `source.a${tag}`;
         const value = returned(field, input);
         const match = pattern ? field.native + " item" : `${tag}U`;
-        lines.push(
-            `        ${match} => new ${type} { Tag = ${tag}U, Data = new ${type}.Payload { a${tag} = ${value} } },`,
-        );
+        lines.push(`        ${match} => ${tagged(slot.type, tag, value)},`);
     }
     if (!shape.absent && pattern) {
         lines.push("        null => throw new global::System.ArgumentException(nameof(source)),");

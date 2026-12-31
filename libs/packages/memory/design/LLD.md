@@ -109,5 +109,7 @@ target work is complete. Preserve the direct allocator control, 15
 alternating pairs after warmup and the 1.10 limit on the ratio of minima.
 The old provider manifests have no role in a client installation.
 
-The client harness installs the selected library with its common dependency.
+The JavaScript client harness installs the selected library, common, the JavaScript
+platform and the selected JavaScript backend alongside one another. For native pointer
+thread transfers check SEND01 at each failed transfer of a pointer.
 Keep public refusal cases and package availability checks unchanged.

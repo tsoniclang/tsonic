@@ -44,7 +44,12 @@ export class ArmPrinter {
     }
 }
 
-/** [lld] The pattern that ends at one field of a struct. Used below an arm and inside of a value that a constructor assembles. */
+/** [lld] The pattern that ends at one field of a struct. Used below an arm
+ * and inside of a value that a constructor assembles. For both single and
+ * grouped fields use shorthand when a binding names its own field. Retain
+ * the binding mode, including ref and ref mut. Nested patterns keep their
+ * explicit field names.
+ */
 export function fieldPattern(structure: string, name: string, inner: string): string {
     design();
 }

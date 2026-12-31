@@ -12,7 +12,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
 | js:console | Grouped standard output, labels, counters and timers share one state for each process. A node:console Console owns its configured sinks and awaits backpressure. |
 | js:performance | One timeline carries mark times, measurements, detail and buffered observation. Discover supported types at the observer. Only node:perf_hooks owns loop utilization and delay sampling. |
-| node:process | Read architecture and platform through the process. A lookup through `environment().get(name)` performs the same name validation as a presence check. |
+| node:process | For native `argv()`, common:process/current puts `executablePath()` first, followed by all of `programArguments()` including host argument zero. The first user argument is at index two. Return a new list on each call. JavaScript already supplies both entries. Read architecture and platform through the process. A lookup through `environment().get(name)` performs the same name validation as a presence check. |
 | node:crypto | Fill the selected byte interval or obtain a UUID. Use a digest entry for the corresponding input and output representation. |
 | node:assert | Compare exact values, including byte slices. One positive and one negative comparison accept a supplied message. Keep match, failure and rejected task checks distinct. |
 | node:events | Register a callback at the emitter. Keep sequence subscription and one-shot delivery when they have different owners or cancellation. |
@@ -1212,6 +1212,11 @@ an owned callback, a lock failure and removal during delivery.
 Use one start(delay, referenced) in common:timers/wait for timers,
 connection races and idle expiry. C#, Rust and Mojo all call
 executor/timer.start. One queue owns every deadline on that executor.
+Use its task form for a single waiter. When completion competes with
+another operation, give start the delivery callback directly and keep
+the returned detach action. Both forms reserve one ticket and use the
+same registration, queue and cancellation. Never leave a second task
+waiting just to observe the clock.
 
 Reserve the next ordinary loop ticket before suspend. This consumes
 only the number. Both callbacks capture it by value. During registration
@@ -1220,6 +1225,7 @@ Check monotonic nanosecond addition before insertion. The deadline alone
 carries the requested live claim. The outer wait always answers false.
 A zero delay joins the due queue in entry order after microtasks.
 
+Detach owns a copy of the ticket number. Its returned action has no origin in the caller.
 Detach cancels the exact ticket. Taking it already removed the alarm and
 claim. Closing after signal cannot dispatch twice. Exhaustion or failed
 registration leaves no alarm or claim. Keep the error of the failing
@@ -1687,14 +1693,20 @@ When a record names companion files, copy only the selected target's files
 under their indicated names in `src`. Select the corresponding SDK or
 crate references as in the target's other applications. A passed program
 must exit successfully with empty output unless the record specifies
-exact stdout. In slot-release the two final releases share an atomic
-counter. Only the second writes one line through the standard output
-stream. This checks both releases after the caller has returned without
-opening a new slot during shutdown. A diagnostic must be reported
+exact stdout. In slot-release, two joined threads must have
+released their thread owners before the joining caller checks both counts.
+Give each thread its own counter so an early exit of one thread cannot
+change the other thread’s live-owner check.
+Use a permanent process slot as a negative control. Its destructor would
+change the count seen by the executor owner. Only the executor retirement
+may write the expected line, after the caller has returned. This uses the
+standard output stream without opening another slot at shutdown.
+A diagnostic must be reported
 at compilation. Check any required hint as well. A missing JavaScript provider
-gives JS_PROVIDER when the program passes shared checks. On JavaScript the
-process slot in slot-release fails SEND01 first. Its cleanup calls a host
-stream operation with no transfer guarantee. Run the non-cancelling queue
+gives JS_PROVIDER when the program passes shared checks. The process owner in
+slot-release touches only the atomic. The test needs a thread provider
+and the process control detects a premature release before the executor
+writes its line. Run the non-cancelling queue
 checks in channel-queue on every target. The cancellation races in
 channel-async and channel-drops require ordinary release of an owned task,
 which JavaScript rejects with JS_ASYNC01.

@@ -1,5 +1,5 @@
 import { replace as exchange } from "lang:storage";
-function swap<T>(a: mut<T>, b: owned<T>): T {
+function swap<T>(a: mut<T>, b: owned<T>): origins<T, a> {
     return exchange(a, move(b));
 }
 export function main(): void {

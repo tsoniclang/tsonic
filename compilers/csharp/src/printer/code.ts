@@ -71,7 +71,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
                 for (const item of value.items) {
                     elements.push(operand(symbols, row, item));
                 }
-                return `${value.type.keyword}.Adopt(new ${value.type.viewItem}[] { ${elements.join(", ")} })`;
+                return `${value.type.keyword}.Adopt([${elements.join(", ")}])`;
             }
             const policy = symbols.executor.policy(value.type.policy);
             const suffix = policy.isEmpty() ? "" : ", " + policy;
@@ -118,13 +118,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     const native = !value.constant && symbols.lists.containsKey(value.slot);
     let name = base;
     let selection = "";
-    let stackField = false;
     for (const member of value.fields) {
-        const previous = stackField;
-        stackField = false;
-        if (previous && member.name === "Value") {
-            continue;
-        }
         if (member.name === "emptyArm" || member.name === "absence") {
             name = symbols.support("UnionLoan") + ".Absent";
             continue;
@@ -159,8 +153,6 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
             continue;
         }
         if (member.name === "f" && member.position !== null) {
-            const product = member.product;
-            stackField = product !== null && symbols.stackProducts.contains(product);
             name += "." + symbols.member(member.product, member.position);
             continue;
         }
@@ -216,6 +208,10 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry:
             );
         }
     }
+    const worker = value.scopedWorker;
+    if (worker !== null) {
+        args.push(`M0.${symbols.method(worker)}`);
+    }
     const slot = value.slot;
     const name = value.lexical
         ? symbols.method(value.method)
@@ -263,7 +259,10 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     }
     if (is<FieldAccess>(value)) {
         const receiver = childCode(symbols, row, value.receiver);
-        return receiver + "." + symbols.field(value.owner, value.field);
+        const name = value.physical
+            ? symbols.physicalField(value.owner, value.field)
+            : symbols.field(value.owner, value.field);
+        return receiver + "." + name;
     }
     if (is<Conditional>(value)) {
         const condition = childCode(symbols, row, value.condition);
@@ -401,7 +400,8 @@ export function tagged(type: Type, armIndex: uint32, value: string): string {
     if (armIndex === 0) {
         return `default(${type.keyword})`;
     }
-    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload { a${armIndex} = ${value} } }`;
+    const field = type.separate ? `.Case${armIndex} { Item` : ` { a${armIndex}`;
+    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload${field} = ${value} } }`;
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {

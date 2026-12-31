@@ -5,7 +5,7 @@ import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./re
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { renderType, printType } from "./types.js";
+import { renderType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {

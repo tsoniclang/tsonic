@@ -75,7 +75,31 @@ run its hook but never ends a borrowed source.
    its uses. Each crossing carries its evaluated path, creator, cursor
    and live parts. Part 5 owns timing.
 
-A stored loan is a `Loan<T>`. Every use reads or passes `loan.Value`,
+Use the [shared supplier query](../../../shared/design/lld/program/targets/selection/loan-suppliers.ts)
+once per closed borrowed field of a generated class. Before writing any
+body choose a concrete `Cell<T>` for that field only when every source
+has a dedicated stable cell of exactly T. An unresolved source, an
+element or another partial place keeps the ordinary representation for
+the whole field. A cycle alone proves nothing. Do not inspect operations
+again in the target.
+
+A whole owned field of an ordinary non-Copy class stored inline can
+supply the cell. An owner creates that cell once during construction.
+Writes replace its payload, moves transfer the same cell and cleanup
+ends the payload at its original point. Never alter a native, published,
+packed or separately laid out representation, or share the mutable
+storage of distinct value copies. A local or constant has no field allocation proof. Keep the
+ordinary descriptor if either can supply the field. Reserve no
+extra storage for a source until every supplier of a destination has
+qualified. Confined uses alone allocate nothing.
+
+A proved loan field retains the concrete cell and addresses its
+`value` directly. At ordinary call and return boundaries a `Loan<T>`
+can carry this cell without allocating a projection. Storing that
+descriptor in a proved field keeps its cell. No new lifetime, copy,
+end or evaluation is introduced.
+
+Otherwise a stored loan is a `Loan<T>`. Every use reads or passes `loan.Value`,
 which is a CLR reference to the place. Only three uses take the
 descriptor itself: an input, field, result or capture that stores the
 loan, the dereference step of a path, and a store that gives a loan field
@@ -128,6 +152,16 @@ branches, bind on each incoming edge before its use.
 
 ## 4. Loans that can be missing
 
+For a fixed local read loan of an addressable union in its original
+layout, use a CLR readonly reference when the selected storage facts
+allow the loan to stay in this activation. Require the CLR to verify
+the lifetime. Fields and elements that supply a CLR reference follow
+the same rule. Bind the element after evaluating its index and checking
+the bound once. A by-value indexer supplies no location.
+Keep the typed descriptor when storage is retained,
+the loan escapes, crosses suspension or has no direct place. A test
+of a narrowed set of alternatives reads the existing tag directly.
+
 Read union arguments and results carry a typed view. Its
 tag uses the shared arm type number plus one, reserving zero for absence.
 Lend a held union's payload or a single arm's original storage. A read
@@ -136,6 +170,13 @@ the supplied per-arm positions and select a reference to the field.
 Materialize an owner only on a checked copy. A move between retained
 unions consumes the source once before selecting the destination arm.
 Lent constants share the same stable cells as projected module constants.
+
+When a read already requires a snapshot of a union value, evaluate it
+once and keep only the active payload and its tag. Tag zero carries
+nothing. For inline storage snapshot the selected field. For an indirect
+payload keep the existing payload object and project its typed field.
+Neither operation copies an owner or acquires a cleanup duty. A loan
+that permits replacement still refers to the whole mutable home.
 
 For a scalar read use bits only if all uses can observe precisely that
 value. A loan is not a snapshot. For `const n=p.n; edit(p); use(n)` keep
@@ -276,6 +317,13 @@ CLR array or string needs no physical release. A retained native resource
 does. `retained(homes)` contributes only those physical duties to
 `body.cleanup`. Never prune the resulting semantic work or reconstruct
 ends by following fields. The collector does not call language hooks.
+
+A whole-value release policy clears its receiver after the selected ends,
+before propagating a collected failure. For an inline record with no
+independent storage duty, this clear completes the release if all stored
+children already have a selected end. Never walk those fields again.
+Retain the physical end when the container has storage of its own or any
+stored field still requires it.
 
 Use an in-flight exception for simple propagation, and a typed catch
 binding only when supplied. A vacated field can be cleared to avoid

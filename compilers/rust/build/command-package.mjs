@@ -1,4 +1,4 @@
-// Stage the Rust command for the JavaScript bootstrap. Native self-build is slice 9.
+// Stage the Rust command for the JavaScript seed and the native compiler.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, resolve, sep } from "node:path";
@@ -61,9 +61,28 @@ export async function commandSources() {
     return sources;
 }
 
+// Keep the contracts on the declarations. Only the native package imports their Rust implementations.
+function nativeTool(source) {
+    const imports = [];
+    const declarations = source.replace(
+        /attr\(native\(\{ (?=fails:)(?:(?!attr\().)*?export declare function (\w+)\(/gs,
+        (declaration, name) => {
+            imports.push(name + " as native_" + name);
+            return declaration.replace("fails:", "binds: native_" + name + ", fails:");
+        },
+    );
+    if (!imports.length || imports.length !== source.match(/export declare function /g)?.length) {
+        throw Error("Incomplete Rust tool bindings");
+    }
+    return "import { " + imports.join(", ") + ' } from "./tool.rs";\n' + declarations;
+}
+
 // Both Rust consumers start from a fresh inventory. The Node seed stays separate.
 export async function nativeSources() {
     const files = await commandSources();
+    const tool = files.get("backend/libraries/tool.ts");
+    tool.text = nativeTool(tool.text);
+    tool.native = join(root, "reader/tool.rs");
     const { selfBuildSources } = await import("@tsonic/host/build");
     const bodies = await selfBuildSources("utf8");
     const frontend = ["bitcast", "choice", "core", "input", "names", "unicode", "utf8", "words"];
@@ -83,14 +102,14 @@ export async function nativeSources() {
 }
 
 async function forNode(write, output) {
-    const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic/node-js/package.json"), "utf8"));
+    const dependencies = {};
+    for (const name of ["node-js", "common"]) {
+        const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic", name, "package.json"), "utf8"));
+        dependencies[provider.name] = provider.version;
+    }
     await write(
         "package.json",
-        JSON.stringify(
-            { name: "tsonic-rust", private: true, type: "module", dependencies: { [provider.name]: provider.version } },
-            null,
-            4,
-        ) + "\n",
+        JSON.stringify({ name: "tsonic-rust", private: true, type: "module", dependencies }, null, 4) + "\n",
     );
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }

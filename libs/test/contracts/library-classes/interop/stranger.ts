@@ -5,7 +5,8 @@ export function main(): void {
     if (n !== 3) {
         throw new Error("The package grammar did not run");
     }
-    if (Unknown.from(n).asNumber<int32>() !== 3) {
+    const result = Unknown.from(n).asNumber<int32>();
+    if (result === null || result !== 3) {
         throw new Error("Library call after literal");
     }
 }

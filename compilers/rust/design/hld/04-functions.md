@@ -138,6 +138,28 @@ Use one indirect dispatcher with the checked invocation and end conventions. An 
 
 Cover the stored constructor, execution, cleanup and mixed producers in `test/output/deliveries.test.mjs`.
 
+### Independent occurrences of a stored callback
+
+Keep one representation per callable type. For example a scoped job and
+the end of an executor frame can both be `() => void`. A captured loan
+in the job requires a lifetime on the callable. It does not require the
+executor frame to borrow the job's activation.
+
+Use the shared selection's positive evidence at an input or a frozen
+field to give that occurrence of the callable a `'static` environment.
+Keep the lifetime of a reference to the callable separate. Absence in an
+optional value contributes no lifetime. Keep ordinary lifetime parameters
+for mixed suppliers and missing evidence. Count and propagate the remaining
+loans through the actual fields, environments and owned arguments. The
+independence test for native storage and the rules for ending a value stay
+in force.
+
+The driver retains stop actions after the registration call. A frame's
+poll and end handles own their runtime roots. A subscription's detach
+and optional question survive suspension, while its registration can
+borrow for the call. Pass this distinction through the driver and the
+runtime operation that constructs the subscription.
+
 ### R2. Private call tables
 
 Use facts.failures on this selection.
@@ -340,3 +362,8 @@ Keep the registration, delivery and stop functions of a suspension on their sele
 ### Body, control and callable rows
 
 The [entry table](writer.md#1-entry) maps each body form and generated item to its implementation. [Rows 8–13](body-answers.md#selection-and-layout) and [rows 21–39](body-answers.md#bodies) govern executable effects. Test direct, known indirect and open calls with the same public signature, an overwritten callable input, failed conversion before handoff, cleanup-only entry to catch, a return displaced by an error in a finalizer, and a retained callback with distinct invocation and end executor requirements.
+
+A retained native job that calls a consuming receiver transfers ownership
+to the call. The adapter has nothing left to release. For a loaned receiver,
+combine the call outcome with release of the job. Only an exclusive loan
+needs a mutable local. A rejected handoff releases the job still in the slot.

@@ -5,7 +5,7 @@ import type { Homes } from "./bindings.js";
 import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
-import { type Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
+import type { Refusal, SourceSite } from "@program/targets/refusal";
 import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
@@ -161,14 +161,15 @@ export class Frame {
     }
 
     hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
-        const type = this.routine.expressionTypes[value];
+        const initial = ordinaryLoan(this, value);
+        const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         let variable = new Variable(type, mode, this.routine.current);
         variable.name = distinct("value", this.routine.taken);
         this.requests.runtime.type(type);
         this.routine.variables.push(variable);
         const site = this.routine.expressionSites[value];
-        this.routine.add(new Declare(local, value, false), site);
+        this.routine.add(new Declare(local, initial, false), site);
         const outer = this.type;
         this.type = type;
         const result = this.value(new Reference(local), site);
@@ -199,20 +200,12 @@ export class Frame {
 
 export function mark(source: Source, site: SourceSite): Line {
     const program: borrow<Program> = source.program;
-    const start = source.layout.shapes.selected.facts.driver.start;
-    if (start !== null) {
-        // The module of the driver is generated. No file bears its label.
-        const generated = siteOf(program, program.instance(start).origin);
-        if (generated.instance === site.instance && generated.source === site.source) {
-            return new Line("", 1, 1, true);
-        }
-    }
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const id = new Id<ModuleKey>(i);
         const row = program.module(id);
         if (row.packageInstance === site.instance && row.name === site.source) {
             const at = program.position(id, site.start);
-            return new Line(row.path, at.line + 1, at.column + 1, row.language());
+            return new Line(row.path, at.line + 1, at.column + 1, row.language() || program.driverModule(id));
         }
     }
     return new Line("", 1, 1, true);
@@ -276,6 +269,21 @@ export function callOnly(frame: mut<Frame>, value: uint32): void {
     }
 }
 
+// A field can hold a concrete cell. Saved addresses and projection bases carry Loan<T>.
+export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
+    const type = frame.routine.expressionTypes[value];
+    if (!type.address || !type.cell) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = type;
+    frame.type.cell = false;
+    frame.requests.runtime.addresses = true;
+    const loan = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [value]));
+    frame.type = outer;
+    return loan;
+}
+
 // The value behind a stored loan. A performed call has no value to read any more.
 export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     const type = frame.routine.expressionTypes[value];
@@ -286,7 +294,8 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     const outer = frame.type;
     frame.type = type;
     frame.type.address = false;
-    const result = frame.add(placeStep(["", ".Value"], [value]));
+    frame.type.cell = false;
+    const result = frame.add(placeStep(["", type.cell ? ".value" : ".Value"], [value]));
     frame.type = outer;
     return result;
 }

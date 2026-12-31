@@ -1,9 +1,11 @@
 import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
-import { callerParameter, externalExecutor } from "../../layout/driver.js";
+import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
-import { boundFresh, boundReceiver } from "@source/external";
+import { receiverJob } from "../operations/job.js";
+import { roleTaskSuspend } from "@source/facts";
+import { boundFresh } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
 import { signatureLending } from "../../layout/origins.js";
@@ -133,7 +135,7 @@ export function foreign(
     rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
-    routine.scoped = receiverJob(program, id);
+    routine.scoped = scopedBridge(program, id);
     tree.items.add(routine);
     return null;
 }
@@ -212,22 +214,24 @@ function resultConversion(result: string): string | null {
     return !constant && element === "string" ? "copy-string" : element;
 }
 
-function receiverJob(program: Program, id: ExternalId): boolean {
+function scopedBridge(program: Program, id: ExternalId): boolean {
     const row = program.external(id);
     if (!row.signature.receiver || row.signature.inputs.count !== 2) {
         return false;
     }
-    const bound = row.rules.input(1).bound;
-    return bound !== null && bound.same(boundReceiver);
+    return receiverJob(program, id, 1);
 }
 
-function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
+function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm, needsCaller: boolean): Id<Expression> {
     const callback = tree.bindings.add(new Binding(null, "callback", false, null));
     const token = tree.bindings.add(new Binding(null, "group", false, null));
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
     args.append(tree.expressions.add(new Variable(token)));
+    if (needsCaller) {
+        callerArgument(tree, args, false);
+    }
     const callee = tree.expressions.add(new Variable(callback));
     const values = tree.expressions.run(args);
     let invoke = new Indirect(callee, values, form.plain ? null : true);
@@ -304,7 +308,7 @@ function argumentsOf(
             argumentsList.append(tree.expressions.add(new Variable(binding)));
             continue;
         }
-        const scoped = receiverJob(program, id);
+        const scoped = scopedBridge(program, id);
         const bare =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
@@ -314,7 +318,10 @@ function argumentsOf(
         if (bare === null) {
             return internal("native argument", site);
         }
-        const type = lentType(tree, bare, lending, lending.input(i));
+        let type = lentType(tree, bare, lending, lending.input(i));
+        if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
+            type.permanent = true;
+        }
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -324,8 +331,7 @@ function argumentsOf(
         if (links.conversion(link, i) === "boxed-once") {
             const form = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));
-            const conversion = form.mixed ? "retirement" : form.plain ? "boxed-plain" : "boxed-once";
-            argumentsList.append(tree.expressions.add(new Adapt(variable, conversion)));
+            argumentsList.append(tree.expressions.add(new Adapt(variable, form)));
             continue;
         }
         if (links.conversion(link, i) === "worker") {
@@ -341,7 +347,8 @@ function argumentsOf(
         if (bound !== null && bound.same(boundFresh)) {
             const form = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));
-            argumentsList.append(fresh(tree, variable, form));
+            const needsCaller = valueExecutor(forms.layout.selection, input.type);
+            argumentsList.append(fresh(tree, variable, form, needsCaller));
             continue;
         }
         if (scoped && i === 1) {
@@ -366,12 +373,14 @@ function argumentsOf(
         }
         argumentsList.append(value);
     }
-    if (externalExecutor(program, id)) {
+    if (externalExecutor(program, forms.layout.selection, id)) {
         const executor = callerParameter(tree, forms.layout, parameters, false);
         if (executor === null) {
             return internal("missing executor type", site);
         }
-        argumentsList.append(tree.read(executor));
+        if (external.rules.effects.needsExecutor) {
+            argumentsList.append(tree.read(executor));
+        }
     }
     const inputs = tree.parameters.run(parameters);
     const values = tree.expressions.run(argumentsList);

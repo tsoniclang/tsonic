@@ -8,6 +8,11 @@ import {
     rolePointerRead,
     rolePointerWrite,
     rolePointerCast,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
     roleTargetLinux,
     roleTaskBackground,
     roleTaskSuspend,
@@ -79,9 +84,14 @@ export function runtimeBody(
         return internal("missing runtime role", site);
     }
     const unfilled = roleMemoryList.same(role) || roleMemoryArray.same(role);
+    const lanes = roleSimdLoad.same(role) || roleSimdGather.same(role);
     if (
         !addresses(role) &&
         !unfilled &&
+        !lanes &&
+        !roleSimdPack.same(role) &&
+        !roleSimdLanes.same(role) &&
+        !roleSimdStore.same(role) &&
         !rolePointerAddress.same(role) &&
         !rolePointerCast.same(role) &&
         !roleTargetLinux.same(role) &&
@@ -105,6 +115,9 @@ export function runtimeBody(
     const result = contentType(tree, forms, row.signature.result, row.signature.content, false);
     if (result === null) {
         return internal("runtime result", site);
+    }
+    if (lanes) {
+        element = result;
     }
     const host = roleFailureHost.same(role);
     let zero: Id<Expression> | null = null;

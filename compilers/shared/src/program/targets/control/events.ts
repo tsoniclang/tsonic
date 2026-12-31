@@ -596,11 +596,13 @@ export class EventSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     readonly proof: EventProof;
 
-    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof) {
+    readonly releaseFrom: uint32;
+    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof, releaseFrom: uint32) {
         this.point = point;
         this.phase = phase;
         this.site = site;
         this.proof = proof;
+        this.releaseFrom = releaseFrom;
     }
 }
 
@@ -724,6 +726,7 @@ export class Event {
     readonly check: Fault | BoundCheck | null;
     readonly outcomes: Outcomes | List<Outcomes>;
     readonly separations: List<Location>;
+    readonly releaseFrom: uint32;
     readonly giveTo: StatementRef | null;
 
     constructor(
@@ -743,6 +746,7 @@ export class Event {
         this.check = move(check);
         this.outcomes = move(outcomes);
         this.separations = move(separations);
+        this.releaseFrom = source.releaseFrom;
         this.giveTo = giveTo;
     }
 

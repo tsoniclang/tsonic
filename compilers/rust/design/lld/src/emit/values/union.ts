@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Rust enum tests and widening.
+ * Read the type and loan form of the actual operand. A saved conversion supplies its target directly.
+ * Match a noncopyable source by reference for an implicit narrowed result. Copy only surviving arms.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
@@ -43,7 +45,7 @@ export function readMember(
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }
-/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. */
+/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. Copy payloads represented by Rust references into owned results at the conversion, without moving through the loan. */
 export function widen(
     frame: mut<Frame>,
     page: Source,
@@ -54,7 +56,11 @@ export function widen(
     design();
 }
 
-/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. A built-in read of a cell or of storage gives the stored union, not a loan of its arms, so deliverUnion still makes that loan. */
+/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. A completed wait delivers its owned result. Built-in reads of cells or storage also give the stored union. In each case deliverUnion supplies any loan of the arms required at the use.
+ * An optional result built by acquiring the present payload and moving the fallback
+ * stores an owner. A following test can observe it before taking the payload.
+ * This does not change its representation into an optional loan.
+ */
 export function storedView(page: Source, use: Use): boolean {
     design();
 }

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Closed runtime operation selection.
+ * Select the five numeric lane roles and retain the closed result extent on load and gather.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

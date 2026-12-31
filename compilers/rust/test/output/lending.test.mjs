@@ -384,7 +384,14 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
         assert.equal(/Clone::clone/.test(text), kept, text);
-        assert.match(text, /::measure\(Some\(&/);
+        if (kept) {
+            assert.match(
+                text,
+                /let (\w+) = core::clone::Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*return crate::main::measure\(\2\);/,
+            );
+        } else {
+            assert.match(text, /::measure\(Some\(&x\)\)/);
+        }
     }
 });
 
@@ -405,7 +412,14 @@ test("both self appends read the old text twice", () => {
 export function twice(s: string): string { let result = s; ${update}; return result; }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, /let ts0_parts = \([^;]*&result\),\);/);
+        if (update === "result += result") {
+            const snapshot = text.match(/let (_v\d+) = core::clone::Clone::clone\(&result\);/);
+            assert.ok(snapshot, text);
+            assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
+        } else {
+            assert.ok(text.includes("let ts0_parts = (&result,&result,);"), text);
+            assert.doesNotMatch(text, /Clone::clone\(&result\)/);
+        }
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
     }
 });
@@ -674,4 +688,188 @@ export function many(xs: string[], name: string): int32 {
         assert!(library::keep(&x, &y));
         assert_eq!(library::many(&vec![x.clone(), y.clone(), y], &x), 2);`,
     );
+});
+
+test("saved text observations widen once and a loop reuses the changing argument", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    name: string;
+    constructor(name: string) { this.name = name; }
+    update(this: mut<Row>): string {
+        this.name += "!";
+        return this.name;
+    }
+}
+function append(dest: mut<string>, first: string | null, second: string | int32, last: string): void {
+    if (first !== null && is<string>(second)) dest += first + second + last;
+}
+function repeat(dest: mut<string>, row: mut<Row>): void {
+    for (let i: int32 = 0; i < 2; i += 1) append(dest, row.name, row.name, row.update());
+}
+export function run(): string {
+    let row = new Row("x");
+    let text = "";
+    repeat(text, row);
+    return text + row.name;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, 'assert_eq!(library::run().as_str(), "xxx!x!x!x!!x!!");');
+});
+
+test("nullable choices preserve their payloads and calls can lend into a choice", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    name: string | null;
+    tag: string | int32 | null;
+    constructor(name: string | null, tag: string | int32 | null) {
+        this.name = name;
+        this.tag = tag;
+    }
+}
+function take(name: string | null, tag: string | int32 | null): string {
+    return name !== null && is<string>(tag) ? name + tag : "-";
+}
+function choose(a: Row, b: Row): string {
+    return take(a.name ?? b.name, a.tag ?? b.tag);
+}
+function first(items: string[]): borrow<string, items> { return items[0]; }
+function word(items: string[], flag: boolean): borrow<string, items> {
+    return flag ? items[1] : first(items);
+}
+function maybe(items: string[]): string | null {
+    return first(items);
+}
+export function run(): string {
+    const a = new Row(null, "a");
+    const b = new Row("b", null);
+    const items: string[] = ["c", "d"];
+    return choose(a, b) + choose(b, a) + choose(b, b) + word(items, true) + word(items, false) + (maybe(items) ?? "-");
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, 'assert_eq!(library::run()?.as_str(), "baba-dcc");');
+});
+
+test("a scalar code can be the left operand of a comparison", () => {
+    const { project, diagnostic } = emit(`
+export function below(text: string, limit: uint32): boolean {
+    for (const scalar of text) if (scalar.code < limit) return true;
+    return false;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `
+        assert!(library::below(&Text::from("λ0"), 49));
+        assert!(!library::below(&Text::from("λ0"), 48));`,
+    );
+});
+
+test("a repeated final read through a deferred receiver keeps the earlier place available", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    x: string;
+    v: string | int32 | null;
+    constructor() { this.x = "a"; this.v = "b"; }
+    pick(): string | int32 {
+        if (this.v === null) throw new Error("null");
+        return this.v;
+    }
+    add(this: mut<Row>, x: string, y: string): string { this.x = x + y; return this.x; }
+}
+function both(out: mut<Row>, s: string): string {
+    const item = s;
+    return out.add(item, item);
+}
+function conditional(flag: boolean, input: string): string {
+    const name = flag ? input : "a";
+    return pair(name, flag ? name : "-");
+}
+function pair(a: string, b: string): string { return a + b; }
+function update(out: mut<Row>): string { return out.add(out.x, "z"); }
+export function run(): string {
+    let out = new Row();
+    const before = both(out, "a");
+    const after = update(out);
+    const word = out.pick();
+    return before + after + conditional(true, "q") + conditional(false, "q") + (is<string>(word) ? word : "-");
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path.endsWith("/m0.rs")).text;
+    assert.doesNotMatch(text, /Clone::clone\(&item\)/);
+    checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
+});
+
+test("coalescing keeps an optional owner and the selected fallback alive through the call", () => {
+    const { project, diagnostic } = emit(`
+import { Copy } from "lang:capabilities";
+class Row implements Copy {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+class Pair {
+    first: Row | null;
+    readonly second: borrow<Row, right>;
+    constructor(first: Row | null, right: Row) { this.first = first; this.second = right; }
+}
+function maybe(take: boolean): Row | null { return take ? new Row(10) : null; }
+function read(row: Row): int32 { return row.n; }
+function fallback(n: mut<int32>): Row { n += 1; return new Row(n); }
+function value(pair: Pair, flag: boolean): int32 {
+    return read(pair.first ?? pair.second) + read(flag ? pair.second : new Row(1));
+}
+export function run(): int32 {
+    const row = new Row(4);
+    let count: int32 = 0;
+    const a = read(maybe(true) ?? fallback(count));
+    const b = read(maybe(false) ?? fallback(count));
+    return a + b + count + value(new Pair(null, row), true) + value(new Pair(row, row), false);
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, "assert_eq!(library::run(), 25);");
+});
+
+test("arm bindings named after their field retain shared and mutable shorthand", () => {
+    const { project, diagnostic } = emit(`
+        type Found = { payload: int32, other: int32 };
+        export function inspect(value: mut<Found | null>): int32 {
+            if (value === null) return 0;
+            return value.payload;
+        }
+        export function clear(value: mut<Found | null>): void {
+            if (value !== null) value.payload = 0;
+        }`);
+    assert.equal(diagnostic, null);
+    const source = project.files.map(file => file.text).join("\n");
+    assert.match(source, /\{ ref payload, \.\. \}/);
+    assert.match(source, /\{ ref mut payload, \.\. \}/);
+    assert.doesNotMatch(source, /payload: ref (mut )?payload\b/);
+    checkClient(project, "");
+});
+
+test("discarding a borrowed copy observes its call once and preserves failure", () => {
+    const { project, diagnostic } = emit(`
+        import { Copy } from "lang:capabilities";
+        class Packet implements Copy {
+            text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function inspect(p: Packet, count: mut<int32>, fail: boolean): borrow<Packet, p> {
+            count += 1;
+            if (fail) throw new Error("stop");
+            return p;
+        }
+        export function run(fail: boolean): int32 {
+            const p = new Packet("kept");
+            let count: int32 = 0;
+            try {
+                inspect(p, count, fail);
+            } catch (error) {
+                count += 10;
+            }
+            return count;
+        }`);
+    assert.equal(diagnostic, null);
+    const source = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.doesNotMatch(source, /Clone::clone\([^;]*::inspect\(/);
+    checkClient(project, "assert_eq!(library::run(false), 1); assert_eq!(library::run(true), 11);");
 });

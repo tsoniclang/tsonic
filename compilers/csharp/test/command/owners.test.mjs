@@ -216,3 +216,228 @@ export function main(): void {
         timeout: 90000,
     });
 });
+
+function storedField(source) {
+    const cwd = temporaryDirectory("stored field ");
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [command, "build"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
+    return {
+        fields: readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"),
+        code: moduleSource(cwd),
+    };
+}
+
+test("a stored whole field and a reborrow share the owner's cell", () => {
+    const { fields } = storedField(`import { borrow, mut } from "lang:ownership";
+class State {
+    value: int32;
+
+    constructor(value: int32) {
+        this.value = value;
+    }
+
+    read(): borrow<int32, this> {
+        return this.value;
+    }
+}
+
+class Reading {
+    readonly n: borrow<int32, n>;
+    constructor(n: int32) {
+        this.n = n;
+    }
+}
+
+class Other {
+    item: State;
+    constructor() {
+        this.item = new State(10);
+    }
+}
+
+class Owner {
+    state: State;
+
+    constructor() {
+        this.state = new State(0);
+    }
+}
+
+class View {
+    private state: mut<State, state>;
+
+    constructor(state: mut<State>) {
+        this.state = state;
+    }
+
+    bump(this: mut<View>): void {
+        this.state.value = this.state.value + 1;
+    }
+
+    throughReceiver(): int32 {
+        const saved = new Reading(this.state.read());
+        return saved.n;
+    }
+
+    reborrowBump(this: mut<View>): void {
+        let loan: mut<State> = this.state;
+        loan.value = loan.value + 1;
+    }
+}
+
+export function main(): void {
+    let owner: Owner = new Owner();
+
+    {
+        let view = new View(owner.state);
+        view.reborrowBump();
+        view.bump();
+        if (view.throughReceiver() !== 2) throw new Error("stored receiver");
+    }
+
+    let other = new Other();
+    {
+        let second = new View(other.item);
+        second.bump();
+    }
+    if (other.item.value !== 11) throw new Error("second supplier");
+    if (owner.state.value !== 2) throw new Error("distinct suppliers");
+    owner.state = new State(7);
+    {
+        let replaced = new View(owner.state);
+        replaced.bump();
+    }
+    if (owner.state.value !== 8) {
+        throw new Error("mutation through stored mutable loan or reborrow failed");
+    }
+}`);
+    assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2);
+    assert.match(fields, /\bCell<@?State\w*> @?item;/);
+    assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
+});
+
+test("a saved loan and a projection through a stored cell retain the original owner", () => {
+    const { fields, code } = storedField(`import { borrow, mut } from "lang:ownership";
+class Item {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+class Owner {
+    item: Item;
+    constructor() { this.item = new Item(8); }
+}
+class Pair {
+    first: borrow<Item, first>;
+    second: borrow<int32, second>;
+    constructor(first: Item, second: int32) {
+        this.first = first;
+        this.second = second;
+    }
+    total(): int32 { return this.first.value + this.second; }
+}
+class View {
+    item: borrow<Item, item>;
+    constructor(item: Item) { this.item = item; }
+    read(): int32 {
+        const pair = new Pair(this.item, this.item.value);
+        return pair.total();
+    }
+}
+export function main(): void {
+    let owner = new Owner();
+    {
+        const view = new View(owner.item);
+        if (view.read() !== 16) throw new Error("first");
+    }
+    owner.item.value = 12;
+    const next = new View(owner.item);
+    if (next.read() !== 24) throw new Error("next");
+}`);
+    assert.match(fields, /\bCell<@?Item\w*> @?item;/);
+    assert.match(code, /Loan\.Of\(.*\.item\)/);
+});
+
+test("a stored loan with an element among its sources keeps a descriptor for every source", () => {
+    const { fields } = storedField(`import { borrow, owned } from "lang:ownership";
+class Box {
+    n: int32;
+    constructor(n: int32) {
+        this.n = n;
+    }
+}
+
+class Wrapper {
+    value: Box;
+    constructor(value: owned<Box>) {
+        this.value = move(value);
+    }
+}
+
+class Ref {
+    private readonly target: borrow<Box, source>;
+    constructor(source: Box) {
+        this.target = source;
+    }
+
+    read(): int32 {
+        return this.target.n;
+    }
+
+    twice(): int32 {
+        return this.target.n + this.target.n;
+    }
+}
+
+export function main(): void {
+    const first = new Box(11);
+    const wrapper = new Wrapper(move(first));
+    const items: Box[] = [new Box(21), new Box(31)];
+
+    const fromField = new Ref(wrapper.value);
+    const fromItem = new Ref(items[1]);
+
+    if (fromField.read() !== 11) throw new Error("field");
+    if (fromField.twice() !== 22) throw new Error("field reuse");
+    if (fromItem.read() !== 31) throw new Error("item");
+    if (fromItem.twice() !== 62) throw new Error("item reuse");
+}`);
+    assert.match(fields, /\bLoan<@?Box\w*> @?target;/);
+    assert.doesNotMatch(fields, /\bCell<@?Box\w*>/);
+});
+
+test("a mutex retains one state cell across repeated grants and exceptional release", () => {
+    const { fields, code } = storedField(`import { Mutex } from "common:mutex";
+function bump(owner: Mutex<int32>, fail: boolean): void {
+    let guard = owner.lock();
+    guard.value += 1;
+    if (fail) throw new Error("release");
+}
+export function main(): void {
+    const owner = new Mutex<int32>(0);
+    for (let i: int32 = 0; i < 100; i += 1) {
+        bump(owner, false);
+    }
+    try {
+        bump(owner, true);
+    } catch {
+        bump(owner, false);
+    }
+    let last = owner.lock();
+    if (last.value !== 102) throw new Error("lost update");
+}`);
+    assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2, fields);
+    assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
+    const release = /void End\(ref MutexGuard\w* v0\)\s*\{([^}]*)\}/.exec(code)?.[1];
+    assert.ok(release, code);
+    assert.equal(release.match(/v0\.grant\.End\(\);/g)?.length, 1, release);
+    assert.doesNotMatch(release, /v0\.End\(\);/);
+    assert.match(release, /v0 = default;/);
+});

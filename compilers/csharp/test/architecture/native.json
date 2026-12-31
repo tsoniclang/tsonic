@@ -10,13 +10,14 @@
     ["test/runtime/Services.cs", 339, "12d85487d27c6943f8fe010a971f4cf7443400d4f9bd2d6710b524b1b3339590", "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant."],
     ["test/cost/waits/Hand.cs", 181, "86dd4a76179b20214b110cdb076e6f48f620f11cb8c55577f0d0d84a47a5fd39", "Claude, 29 December 2026, test driver, 504 and 511"],
     ["runtime/collections/Items.cs", 35, "69ee360ec2e8c674e96a31227c008c490f6d7fe39cc14db46bdf97be08708278", "Claude and Ada, 29 December 2026, A-2830"],
-    ["runtime/collections/List.cs", 369, "5124b9031c3a557cf5dcaab9dbcd205cede33251e705a7e5426242d2a67ded05", "Claude and Ada, 29 December 2026, A-2830 Set removed, B-2857."],
+    ["runtime/collections/List.cs", 375, "33863a049366821de5b3115ce8ab4b9c79fd689e21d820346acae9f652487b7b", "Noor and Ada, 31 December 2026, e983c4b87b. Empty storage and geometric bulk growth."],
     ["runtime/collections/Fixed.cs", 210, "c81a1a50029e572bf5cb5aae763fec433ade8f66217a6fb49926c4e0b3b65892", "Claude and Ada, 29 December 2026, A-2830 Set removed, B-2857."],
     ["runtime/async/Publication.cs", 43, "7872c1f26b9ad19795d6465fd08164cdcc2c1c8c3362df3cd83deba4b38f298b", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/AsyncSequence.cs", 186, "53c4da620d883811699ca8a81e9b99e79abfa1566fe76258ba28ed47fbce44b3", "Ada and Juno 2026-12-31. C# departures and suspension LLD. Inline cursor disposal after removing finalizer yields."],
     ["runtime/async/Sequence.cs", 497, "49f2df62d3dc6c6d85d290e2cf30387fcdc23e98d3c847e3133a8deaea313452", "Ada and Juno 2026-12-31. C# departures and suspension LLD. Inline cursor disposal after removing finalizer yields."],
     ["runtime/async/Imports.cs", 56, "dcc339693543517d7c540c8959963870340a579f54bb5a9609016a3db24187e2", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/sharing/Entry.cs", 167, "4a7e9497a1291a5d3cddfc145b8da2f6ef5793ba4aac831a8a0b8d434b17218d", "Claude and Ada, 29 December 2026, A-2830"],
+    ["runtime/storage/Loan.cs", 90, "3811bc1cff3c95403cc58099a62485a6b509884b1ce9d53ecac95bf8cf521f26", "Ada and Juno 2026-12-31. Expose the original typed payload to generated code for proved whole-field loans."],
     ["runtime/storage/Ref.cs", 3, "c44c6e9fb76221833bd04694229ad8367281c6f08fee682b867863fdf1f840e1", "Claude and Ada, 31 December 2026, B-2944 and A-3554, scoped read-only reference joins"],
     ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
@@ -48,7 +49,6 @@
     ["runtime/storage/Capacity.cs", 19, "df4b03ecf086cfe9bbed62c3c03847a872581e730d3ad1f93db2f95abaa48a83"],
     ["runtime/storage/Foreign.cs", 56, "502e1e16f23ac6390b3105ed20542e26b314f5343836d387d1e339467b94cf33"],
     ["runtime/storage/Handles.cs", 86, "7c894854cdf61bb3d62cd15f3f6c6ba6dc99e3fd472a345bbca61f68e7ca738a"],
-    ["runtime/storage/Loan.cs", 90, "fe70807e6cf0612cc5f2649f49541d05d1ec850aaa9216e7323028774794da4c"],
     ["runtime/storage/Place.cs", 11, "f679ed3b02ffdb17b4ea248257bbc391cb18ba31bc9760b849438895f130d4f9"],
     ["runtime/storage/ReferenceHandles.cs", 21, "367d1cb07c1b600a4cb300eb714803c7d160b8c002ae1697e862d6f725cdf470"],
     ["runtime/text/Format.cs", 157, "553cd5387b3b83063e41ef3f2ca53391181cb66282058f11893e376c5ce75a1c"],
@@ -56,7 +56,7 @@
     ["test/cost/basics/Hand.cs", 54, "e796385ca376640713adf3744e484a8ba0e5405fdc43870761882ab4a221b32d"],
     ["test/cost/growth/Hand.cs", 26, "b5ec659a17b26b0d931c0cb545cfa27ce5e0660cd0a95ab93f06009d5637eb3f"],
     ["test/cost/lists/Hand.cs", 123, "c43cbb70bfda675af84c0fced18bd495003ad8d6e96824f6c5e2776737b390c8"],
-    ["test/cost/operations/Hand.cs", 221, "ca3e7fc76297fad60f2e1c69269172c18f4f10ad6c858b02b59b7752e8f057c7"],
+    ["test/cost/operations/Hand.cs", 240, "f36956be6473ac139cdb0812de4dbc190cb126f10e8935e3eb4c460e133057e4"],
     ["test/cost/waits/clock.cs", 13, "4a6c28c0985448e296c0cd3afd72a4f6527e04a2b91a643b863ab5381e6738fa"]
   ]
 }

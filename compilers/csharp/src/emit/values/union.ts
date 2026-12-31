@@ -1,12 +1,13 @@
 import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
+import { Lend, type Use } from "@program/targets/control/events";
 import { tagged, armTag, absence, sameStruct } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     type Expression,
     Reference,
+    FieldAccess,
     Literal,
     TextLiteral,
     Syntax,
@@ -16,11 +17,27 @@ import {
     Aggregate,
     Widening,
 } from "../../tree/expression.js";
+import type { BindingRef } from "@core/bodies/structure";
+import { Variable } from "../../tree/routine.js";
+import { retainedLoan } from "../../layout/loan.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { armType } from "../../layout/shape.js";
 import { kindNever } from "@types/domains/domains";
 import { armOf } from "./place.js";
 import { Type } from "../../tree/type.js";
+
+export function tagSource(frame: Frame, value: uint32): uint32 {
+    // The shared arm number survives a change in the set of possible arms.
+    let subject = value;
+    while (true) {
+        const conversion: borrow<Expression> = frame.routine.expressions[subject];
+        if (!is<Widening>(conversion) || conversion.destination === null || !is<Child>(conversion.source)) {
+            break;
+        }
+        subject = conversion.source.index;
+    }
+    return subject;
+}
 
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     const id = source.body.expression(node.value.expression).type;
@@ -37,7 +54,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
         }
         return frame.add(new Syntax([match ? "true" : "false"], []));
     }
-    let result = new ArmTest(new Child(value));
+    let result = new ArmTest(new Child(tagSource(frame, value)));
     for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
         result.tags.push(armTag(source.program, rowAt(node.types, i)));
     }
@@ -46,6 +63,13 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     const original = source.body.expression(node.value.expression).type;
+    // A flow refinement changes the possible tags, not the borrowed payload.
+    if (
+        frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        tagged(source.program, target)
+    ) {
+        return value;
+    }
     if (original.position !== target.position && sameStruct(source.program, original, target)) {
         return value;
     }
@@ -99,6 +123,32 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     return result;
 }
 
+export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
+    if (use.save === null && use.place !== null && is<Lend>(use.access)) {
+        const binding = source.body.binding(local);
+        const type = frame.routine.expressionTypes[value];
+        const place: borrow<Expression> = frame.routine.expressions[value];
+        if (
+            binding.mode.read() &&
+            !binding.mutable &&
+            !retainedLoan(binding.storage) &&
+            !binding.storage.escapes &&
+            !binding.storage.requiresBacking &&
+            type.union &&
+            type.keyword === armType(source.layout.shapes, binding.type).keyword &&
+            (is<Reference | FieldAccess>(place) ||
+                (is<Syntax>(place) && place.projection && place.children.len() === 2))
+        ) {
+            const slot = frame.homes.local(local);
+            let reference = new Variable(type, "in ", binding.scope.position);
+            reference.name = frame.routine.variables[slot].name;
+            frame.routine.variables[slot] = reference;
+            return true;
+        }
+    }
+    return false;
+}
+
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.keyword === "global::Tsonic.Runtime.UnionLoan") {
@@ -137,9 +187,10 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
                 descriptor.arm = tag;
             }
             result = frame.add(move(descriptor));
+        } else if (whole) {
+            result = frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan.Snapshot(", ")"], [value]));
         } else {
-            const prefix = whole ? "From(" : `Of(${tag}U, `;
-            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan.Snapshot(";
+            const text = `global::Tsonic.Runtime.UnionLoan.Of(${tag}U, global::Tsonic.Runtime.Loan.Snapshot(`;
             result = frame.add(new Syntax([text, "))"], [value]));
         }
     }

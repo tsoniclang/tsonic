@@ -348,19 +348,23 @@ export type Expression =
     | Negated
     | Invoke;
 
-/** [lld] A function value of any origin as the native job of a scope. The record of a closure written at the call uses FunctionValue instead. */
+/** [lld] A native scoped job. A selected worker consumes the whole callable and reports its own failure.
+ * Only a direct job written at the call uses FunctionValue for the closure record instead. */
 export class JobValue implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly form: ArrowForm;
-    constructor(value: Id<Expression>, form: ArrowForm) {
+    readonly worker: RoutineName | null;
+    readonly fails: boolean;
+    constructor(value: Id<Expression>, form: ArrowForm, worker: RoutineName | null, fails: boolean) {
         design();
     }
 }
 
+/** [lld] A scalar conversion uses its conversion name. A boxed job carries its complete selected callable form. */
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string;
-    constructor(value: Id<Expression>, form: string) {
+    readonly form: string | ArrowForm;
+    constructor(value: Id<Expression>, form: string | ArrowForm) {
         design();
     }
 }

@@ -26,7 +26,7 @@ export function adapterInputs(program: Program, selected: Selection, type: strin
     const key = new Id<ExternalKey>(row.id);
     const rules: borrow<ExternalRules> = program.external(key).rules;
     row.nativeCaller = rules.effects.needsExecutor;
-    let needed = rules.effects.needsExecutor;
+    const needed = rules.effects.runtime === null ? selected.facts.needsExecutorExternal(key) : row.nativeCaller;
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const callback = row.inputs[i].callback;
         if (callback === null || row.access === "runtime") {
@@ -38,13 +38,6 @@ export function adapterInputs(program: Program, selected: Selection, type: strin
             if (!entry.fresh) {
                 row.inputs[i].entry = type;
             }
-            continue;
-        }
-        const id = new Id<TypeRow>(callback);
-        if (row.inputs[i].conversion === "Method") {
-            needed = needed || selected.facts.needsExecutorRequirement(program.requirementAt(id, 0));
-        } else {
-            needed = needed || selected.facts.needsExecutorValue(id);
         }
     }
     if (needed) {

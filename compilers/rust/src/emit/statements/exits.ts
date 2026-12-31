@@ -15,7 +15,7 @@ import { Path, Raise, Suspension } from "@program/targets/control/events";
 import type { ItemDelivery, Outcome, Use } from "@program/targets/control/events";
 import { enterCleanup, depart, proceed } from "../cleanup/entries.js";
 import { directFinish, finishInterval, continues } from "../cleanup/route.js";
-import { bindValue } from "../expressions/places.js";
+import { discard, bindValue } from "../expressions/places.js";
 import { eventAt, outcomesAt, returningReceiver, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -119,7 +119,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     const event = eventAt(page.body, at);
     if (!event.reachable) {
         if (value !== null) {
-            frame.discard(value);
+            discard(frame, value);
         }
         return;
     }
@@ -128,7 +128,7 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
     if (!is<Path>(exit)) {
         written(frame, page, event, signalLeft, exit);
         if (value !== null) {
-            frame.discard(value);
+            discard(frame, value);
         }
         return;
     }

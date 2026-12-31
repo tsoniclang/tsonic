@@ -1,5 +1,5 @@
 import { ast } from "lang:ast";
-import { type TypeAst, RecordType } from "common:ast";
+import { type TypeAst, type FunctionAst, TypeReference, RecordType } from "common:ast";
 
 function size(t: TypeAst): uint32 {
     if (is<RecordType>(t)) {

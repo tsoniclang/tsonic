@@ -370,6 +370,9 @@ export class Facts {
     needsExecutorValue(type: TypeId): boolean {
         return this.executor.value(type);
     }
+    needsExecutorExternal(id: ExternalId): boolean {
+        return this.executor.external(id);
+    }
     needsExecutorRequirement(id: Id<Requirement>): boolean {
         return this.executor.requirement(id);
     }

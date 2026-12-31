@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Prepared Rust lvalues and observations.
+ * A saved mutable reference is a reborrow when the binding is another loan.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
@@ -48,8 +49,13 @@ export function indexedPlace(
     design();
 }
 
-/** [lld] Use the occupancy slot for a guarded local, reserved save or movable capture. An end or move takes the owner, a loan projects in place. */
-export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
+/** [lld] Use the occupancy slot for a guarded local, reserved save, movable capture or separated field. A field supplies its native name directly. An end or move takes the owner, a loan projects in place. Take the value at the move. The invocation owns any later explicit vacancy. */
+export function ownerValue(
+    frame: mut<Frame>,
+    root: BindingRef | Id<Binding>,
+    take: boolean,
+    write: boolean,
+): ExpressionId {
     design();
 }
 
@@ -71,6 +77,14 @@ export function selectPlace(
 
 /** [lld] Use the supplied place or a unique checked backing for the complete lent projection. Preserve saved selectors. */
 export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
+    design();
+}
+
+/** [lld] Evaluate a result that nobody reads. Omit quiet expressions. For an implicit
+ * copy, observe the original place once by shared reference. Calls, checked projections,
+ * failures and transfers keep their order. An explicit clone remains a call.
+ */
+export function discard(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }
 

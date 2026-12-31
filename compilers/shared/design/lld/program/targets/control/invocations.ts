@@ -1,4 +1,5 @@
 /** [lld]
+ * Expose the chosen bounded entry only at its original external call.
  * Owns: Resolve one verified call into its selected invocation and callback suppliers.
  * Excludes: Selecting the reachable bodies or a target calling convention.
  */

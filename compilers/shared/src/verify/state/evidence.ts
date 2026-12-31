@@ -69,6 +69,16 @@ export class OriginPromise implements ImplicitlyCopyable {
     }
 }
 
+// The two path properties are independent.
+export class PlacingPath implements ImplicitlyCopyable {
+    readonly behind: boolean;
+    readonly interior: boolean;
+    constructor(behind: boolean, interior: boolean) {
+        this.behind = behind;
+        this.interior = interior;
+    }
+}
+
 // Where a place can be that a loan of some type refers to, in a value of another type.
 export class Placing implements ImplicitlyCopyable {
     readonly holds: boolean;
@@ -83,12 +93,12 @@ export class Placing implements ImplicitlyCopyable {
     // The cost of the answer.
     readonly work: uint32;
 
-    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, interior: boolean, work: uint32) {
+    constructor(holds: boolean, lasts: boolean, nested: boolean, path: PlacingPath, work: uint32) {
         this.holds = holds;
         this.lasts = lasts;
         this.nested = nested;
-        this.behind = behind;
-        this.interior = interior;
+        this.behind = path.behind;
+        this.interior = path.interior;
         this.work = work;
     }
 }

@@ -131,7 +131,7 @@ function application(rows) {
     const lines = [];
     if (calls.length > 1) {
         imports.push('import { argv } from "common:process/current";');
-        lines.push("const selected = argv()[1];");
+        lines.push("const selected = argv()[2];");
     }
     for (const { id, asynchronous } of calls) {
         const invoke = (asynchronous ? "await " : "") + id + "();";

@@ -298,6 +298,10 @@ Apply [part 10](10-machine.md) only to a closed carrier row. The fields of a lib
 
 ## 10. Copies
 
+When a checked narrowing leaves only implicitly copyable arms of a noncopyable union, inspect
+the original by reference. Copy only the selected payload, keeping its original storage intact.
+No excluded arm requires a copy operation.
+
 An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
 
 Only `program.implicit(type)` permits deriving Clone or Copy from
@@ -432,8 +436,7 @@ solver.
 
 emit/types/promise.ts adds one row per type and capability after the struct. printer/struct.ts
 prints it. The rows stand in a file of their own, `tsonic_threads.rs`, beside `tsonic_types.rs`.
-It holds nothing else, and it is the only generated file for this purpose without
-`#![forbid(unsafe_code)]`. Each implementation has a proof line with the source class and its
+It holds nothing else. A crate root that declares this module must permit the audited implementation in its child, because a Rust `forbid` is inherited. Keep `#![forbid(unsafe_code)]` on the types and every ordinary source module without its own boundary. Each implementation has a proof line with the source class and its
 place. Keep each condition as a where predicate on the actual type at the published parameter
 position. Emit each condition as its own Rust `Send` or `Sync` bound, independently of the trait
 being implemented. An empty list alone gives an implementation without predicates. Never apply a
@@ -467,13 +470,15 @@ calls. A record with exclusive loans needs exclusive access during each call. A 
 a record gets `call` with an exclusive receiver, and `call_ref` with a shared one for the plain
 functions and the records that change nothing. The checker lends a changing function exclusively,
 so a shared loan never reaches the excluded records. Where the arms of a choice lend both, each
-arm makes its own call. For a job only the exclusive case
-needs a RefCell. Handoff consumes the job and runs its end after the worker call, including
-failure. Refusal runs just the end. The bridge takes such an input as `Job<'scope>`, so every call
-wraps the value there: the external decides it through the receiver bound of the input. A closure or
-a function written at the call gives its record to `Job::new` or `Job::exclusive` directly. Any other
-function value goes into the job as it is and is called and released through its own methods. Bind job inputs and the receiving group to the same scope
-lifetime. A containing capture record must carry that lifetime.
+arm makes its own call. A receiver-bound job has one outcome. The bridge takes
+`Job<'scope>` tied to the receiving group. A containing capture record carries that lifetime.
+Store one `FnOnce` that owns the supplied value. Refusal ends it on the submitting thread.
+Acceptance invokes it on the worker. A direct invocation borrows the environment, exclusively
+when necessary, then ends it even if the invocation failed. For a direct call, give a written
+function or closure record to `Job::new` or `Job::exclusive`. A saved function uses its own
+invocation and release methods. When the selected invocation supplies a worker entry,
+`Job::consuming` gives it the original bounded callable. The entry owns its end on both outcomes.
+This choice is per submission, independent of the shared external signature.
 
 The body of the scope can lend a captured place to a job, so its captured loans outlive the region of the group:
 `fn closure_0<'scope, 'env: 'scope>(environment: &Captures0<'env>, group: &Group<'scope, '_>)`. A function value

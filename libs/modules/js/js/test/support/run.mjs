@@ -1,21 +1,13 @@
 // Builds each case of ../test/cases/ as a package that has this library installed, runs it, and compares the output.
 //   node test/support/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
+import { installJavaScript } from "../../../../../test/javascript.mjs";
 import { withFetch } from "../network/fetch.mjs";
 import { withFrames } from "../network/websocket.mjs";
 import { dateCase } from "../platform/date.mjs";
 import { urlCases } from "../platform/url-cases.mjs";
 import { execFile } from "node:child_process";
-import {
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    rmSync,
-    symlinkSync,
-    copyFileSync,
-    writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, copyFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -64,11 +56,10 @@ function run([program, ...inputs], cwd) {
 }
 
 async function runJavaScript(folder) {
-    mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
-    symlinkSync(root, join(folder, "node_modules", library), "dir");
+    const common = "@tsonic/common";
     writeFileSync(
         join(folder, "package.json"),
-        JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }),
+        JSON.stringify({ private: true, type: "module", dependencies: { [common]: "*", [library]: "*" } }),
     );
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(command, folder);
@@ -156,6 +147,9 @@ async function check(name, folder, endpoint) {
 mkdirSync(join(provider, ".temp"), { recursive: true });
 const work = mkdtempSync(join(provider, ".temp/run-")),
     failed = [];
+if (!driver) {
+    installJavaScript(work, root);
+}
 let next = 0;
 async function worker() {
     while (next < names.length) {

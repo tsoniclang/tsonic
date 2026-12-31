@@ -228,16 +228,23 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
 // Bounded jobs enter ordinary dispatch. Copy the read binding only for the
 // dynamic call. Transfer an owned binding at start, after the provider has
 // reserved a place for the join. Until then the adapter still owns it.
-function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: mut<string[]>): boolean {
+function capability(
+    input: Transport,
+    i: uint32,
+    needed: boolean,
+    inputs: mut<string[]>,
+    before: mut<string[]>,
+): boolean {
     const form = input.conversion;
     const callback = input.callback;
     if (callback === null) {
         return false;
     }
     if (form === "Fresh") {
+        const caller = needed ? "__executor, " : "";
         before.push(`var read${i} = a${i};`);
         before.push(
-            `global::System.Action<${input.native}>? body${i} = token => D${callback}(read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
+            `global::System.Action<${input.native}>? body${i} = token => D${callback}(${caller}read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
         );
         inputs.push(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
         return true;
@@ -249,7 +256,11 @@ function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: 
     const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
     before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
     before.push(`    var job = a${i}.Take();`);
-    before.push(`    return ${worker}.StartScoped(() => { D${callback}(job); return default; }, () => job.End());`);
+    before.push(`    return ${worker}.StartScoped(() => {`);
+    before.push(`        if (launch is null) D${callback}(job);`);
+    before.push("        else launch(job.Take());");
+    before.push("        return default;");
+    before.push("    }, () => job.End());");
     before.push("};");
     inputs.push(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
     return true;
@@ -264,14 +275,16 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
-        if (capability(input, i, inputs, before)) {
+        const callback = input.callback;
+        const needed = callback !== null && symbols.executor.callback(callback);
+        const caller = needed ? "__executor, " : "";
+        if (capability(input, i, needed, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {
             inputs.push(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
             continue;
         }
-        const callback = input.callback;
         if (callback !== null && !input.entry.isEmpty()) {
             const prefix = input.retained ? "" : "using ";
             const binding = input.retained ? `a${i}.Take()` : `a${i}`;
@@ -284,8 +297,6 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
-        const needed = callback !== null && symbols.executor.callback(callback);
-        const caller = needed ? "__executor, " : "";
         if (callback !== null && input.conversion === "Delegates") {
             before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.push(
@@ -476,6 +487,9 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         const input = row.inputs[i];
         const type = typeName(input.type);
         signature.push(`${input.mode}${type} a${i}`);
+        if (input.conversion === "Receiver") {
+            signature.push("global::System.Action<global::Tsonic.Runtime.Binding>? launch = null");
+        }
         if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") {
             cleanup.push(`a${i}.End();`);
         }

@@ -1,12 +1,13 @@
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
-import { optionalPayload, TypeContents } from "@program/types/type-contents";
-import { pointer, viewAddress } from "./loan.js";
+import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
+import { pointer } from "./loan.js";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
+import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -27,6 +28,7 @@ import {
     kindAsyncSequence,
     kindCallable,
     kindInterface,
+    kindList,
     kindSlice,
     kindSequence,
     kindTask,
@@ -185,15 +187,25 @@ export class Layout {
         return this.releasing.has(type) && this.selection.facts.index.release(type);
     }
 
+    private caller(type: TypeId): boolean {
+        if (this.selection.facts.driver.executor === null || !this.selection.facts.needsExecutorRelease(type)) {
+            return false;
+        }
+        // Task and producer factories already installed their executor.
+        const kind = this.program.types.kind(type);
+        return !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindAsyncSequence);
+    }
+
     releaseExecutor(type: TypeId): string | null {
         const id = this.selection.facts.driver.executor;
-        if (id === null || !this.selection.facts.needsExecutorRelease(type)) {
-            return null;
-        }
-        // The call that makes a task or a producer moves the executor into it, so it can end by itself.
-        const kind = this.program.types.kind(type);
-        const own = kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence);
-        return own ? null : this.structs.path(id);
+        return id !== null && this.caller(type) ? this.structs.path(id) : null;
+    }
+
+    private walks: PairIndex;
+
+    stepGroup(type: TypeId): uint32 | null {
+        const group = this.releasing.group(type);
+        return group === null ? null : this.walks.lookup(group, this.caller(type) ? 1 : 0);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
@@ -273,7 +285,7 @@ export class Layout {
         row.borrowed = this.environments.borrows(type);
         row.executor = this.releaseExecutor(type);
         row.mixed = this.environments.mixed(type);
-        row.group = this.releasing.group(type);
+        row.group = this.stepGroup(type);
         row.recursive = row.group !== null;
         return row;
     }
@@ -315,6 +327,32 @@ export class Layout {
         this.lazyConstants = zeros(program.constants());
         this.attributes = move(attributes);
         const contents: borrow<TypeContents> = selection.facts.contents;
+        // Each storage edge has a particular Rust lifetime argument. An
+        // independently supplied callback uses the static instantiation at
+        // this field, even when its signature also has borrowed suppliers.
+        let storage = new Graph(program.types.count());
+        let loans = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
+                const edge = contents.edge(at);
+                if (!edge.owned && !edge.support) {
+                    continue;
+                }
+                const path = edge.path;
+                if (edge.owned && is<FieldPart>(path)) {
+                    const fields = program.fieldsOf(type);
+                    if (fields !== null && selection.independentField(program.at(fields, path.position))) {
+                        continue;
+                    }
+                }
+                storage.connect(edge.type.position, i);
+                if (edge.support) {
+                    loans.replace(i, 1);
+                }
+            }
+        }
+        storage.spread(loans);
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());
         let partners = zeros(program.types.count());
@@ -332,18 +370,22 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
-            // Rustdoc publishes each lifetime and type parameter as a
-            // private loan or retained field. Include both through named edges.
-            if (contents.containsLoan(type) || kind.same(kindSlice) || kind.same(kindTask) || steps(kind)) {
+            // A foreign private loan can be hidden even by a scalar description.
+            // Source fields contribute their actual addresses in storedAddresses.
+            const row = program.classLayout(type);
+            if (kind.same(kindSlice) || (row !== null && row.form.external !== null && loans.at(i) !== 0)) {
                 local.replace(i, 1);
             }
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
             const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
+            // A type parameter can put a copied handle and enclosing records
+            // in a group without any corresponding recursive Rust storage.
+            const indirect = kind.same(kindList) || kind.same(kindCallable) || this.boxes.has(type);
             if (
                 resource ||
-                (contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
+                (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
                 kind.same(kindTask) ||
                 steps(kind) ||
                 kind.same(kindInterface) ||
@@ -352,19 +394,29 @@ export class Layout {
                 native.replace(i, 1);
             }
         }
-        contents.named().spread(local);
+        storage.spread(local);
         this.local = move(local);
         this.releasing = new Releasing(program, selection.facts, native);
-        this.environments = new Environments(program, selection);
+        this.environments = new Environments(program, selection, loans);
         this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
-        this.storedAddresses(program);
+        this.walks = new PairIndex();
+        this.storedAddresses(program, storage);
+        // A shared cycle can contain distinct native Step signatures.
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const group = this.releasing.group(type);
+            if (group !== null) {
+                const context: uint32 = this.caller(type) ? 1 : 0;
+                this.walks.insert(group, context, i);
+            }
+        }
     }
 
     // A read part is a source loan even when its representation is a
     // scalar or function pointer. Only references need Rust lifetimes.
-    private storedAddresses(this: mut<Layout>, program: Program): void {
+    private storedAddresses(this: mut<Layout>, program: Program, storage: Graph): void {
         const contents: borrow<TypeContents> = this.selection.facts.contents;
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -389,7 +441,7 @@ export class Layout {
                 }
             }
         }
-        contents.named().spread(this.lifetimes);
+        storage.spread(this.lifetimes);
         let known = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             this.countNames(program, known, new Id<TypeRow>(i));
@@ -487,12 +539,13 @@ export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, p
     const fields = program.fieldsOf(type);
     let last: uint32 = 0;
     for (let i: uint32 = 0; fields !== null && i < fields.count; i += 1) {
-        const field = program.field(program.at(fields, i));
+        const key = program.at(fields, i);
+        const field = program.field(key);
         const loan = !field.content.owned() && layout.pointer(field.type, field.content);
         // An enum of references has one name for what it refers to.
         const view = !field.content.owned() && !loan && layout.viewAddress(field.type);
         const address: uint32 = loan || view ? last + 1 : 0;
-        const inside = insideCount(program, layout, field.type);
+        const inside: uint32 = layout.selection.independentField(key) ? 0 : insideCount(program, layout, field.type);
         const count: uint32 = view && inside !== 0 ? 1 : inside;
         const start: uint32 = loan ? last + 2 : last + 1;
         const first: uint32 = view ? address : start;

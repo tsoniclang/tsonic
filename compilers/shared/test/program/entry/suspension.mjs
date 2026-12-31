@@ -374,6 +374,56 @@ export function jobTests(compile, client, whole) {
         export declare class Group {spawn(job:owned<()=>void>):void;}
         attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
         export declare function scope(body:(s:Group)=>void):void;`;
+    test("a scoped job gets its worker at the submission that needs it", () => {
+        const native = scopedGroup + "\nexport declare function need(): void;";
+        const named = [{ name: "need", id: "need", facts: { ...whole, executor: "caller" } }];
+        const check = (body, expected, worker = true) => {
+            const entry = `import {scope,need} from "./native.ts";
+                function helper():void { need(); }
+                export function run():void { scope(group => { ${body} }); }`;
+            const assembly = compile(entry, { native, named, executor: true, worker, assembly: true });
+            assert.equal(client().scopedWorkers(assembly).replace("WP", "PW"), expected, body);
+        };
+        const direct = "group.spawn(():void=>{ need(); });";
+        const plain = "group.spawn(():void=>{});";
+        check(direct, "W");
+        check("group.spawn(():void=>{ helper(); });", "W");
+        check("group.spawn(():void=>{ scope(inner=>{inner.spawn(():void=>{need();});}); });", "PW");
+        check(plain, "P", false);
+        check(plain + direct, "PW");
+        check(direct, "Missing driver worker", false);
+    });
+    test("a scoped transfer proves both stored alternatives and rejects each unknown supplier", () => {
+        function submit(body, refused = []) {
+            const entry = `import {scope} from "./native.ts";
+                class Local implements ThreadBound {
+                    value: int32;
+                    constructor() { this.value = 1; }
+                }
+                function read(local: Local): int32 { return local.value; }
+                function opaque(): () => void { return () => {}; }
+                function replace(f: mut<() => void>): void { f = () => {}; }
+                export function start(flag: boolean, n: int32): void {
+                    const pinned = new Local();
+                    scope(group => {
+                        ${body}
+                        group.spawn(move(job));
+                    });
+                }`;
+            compile(entry, { native: scopedGroup, named: [], refused });
+        }
+        const first = "(): void => { const a = n; }";
+        const other = "(): void => { const b = n + 1; }";
+        const invalid = "(): void => { const c = read(pinned); }";
+        const choose = (a, b) => `const job: () => void = flag ? ${a} : ${b};`;
+        submit(choose(first, other));
+        submit(choose(first, "(): void => { const c = pinned.value; }"));
+        submit(choose(invalid, other), ["SEND01"]);
+        submit(choose(first, invalid), ["SEND01"]);
+        submit(choose(first, "opaque()"), ["SEND01"]);
+        submit(`let job: () => void = flag ? ${first} : ${other}; replace(job);`, ["SEND01"]);
+    });
+
     test("a scoped worker accepts a Send result before widening but refuses an unqualified return", () => {
         function submit(result) {
             return `import {scope} from "./native.ts";

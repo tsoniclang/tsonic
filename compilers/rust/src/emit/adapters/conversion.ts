@@ -10,7 +10,7 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { kindCallable } from "@types/domains/domains";
@@ -156,6 +156,10 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     }
     // A native loan already is the reference of the signature. Its origins come from the checked contract.
     if ((form === "borrow" && type.name === "&") || (form === "mut" && type.name === "&mut")) {
+        const inner = type.inner;
+        if (inner !== null && tree.types.at(inner).name === "read-object") {
+            return tree.expressions.add(new Method(value, "as_ref"));
+        }
         return value;
     }
     if (type.name !== "tsonic_runtime::Text") {
@@ -371,6 +375,14 @@ export function convert(
     }
     if (text === "direct" && ownership(tree, side.type)) {
         return directOwner(tree, forms, value, side);
+    }
+    if (
+        !side.input &&
+        text === "borrow" &&
+        !forms.layout.pointer(side.id, readPassing) &&
+        forms.layout.bitwise(side.id)
+    ) {
+        return tree.expressions.add(new Adapt(value, "copy"));
     }
     const simple = side.input ? incoming(tree, forms, value, text, side) : outgoing(tree, value, text, side.type);
     if (simple !== null) {

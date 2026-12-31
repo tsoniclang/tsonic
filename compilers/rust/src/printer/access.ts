@@ -7,7 +7,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { Literal } from "../tree/literal.js";
 import { decimal, concat } from "../platform/format.js";
-import { binding, pattern } from "./names.js";
+import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 import {
     Address,
@@ -505,14 +505,22 @@ function partsPattern(tree: Tree, parts: IdList<HeldPart>, place: boolean, level
             }
         }
         if (!seen) {
-            text = concat(text, concat(name, concat(": ", concat(partsPattern(tree, same, place, level + 1), ", "))));
+            const inner = partsPattern(tree, same, place, level + 1);
+            text = concat(text, concat(patternMember(name, inner), ", "));
         }
     }
     return concat(text, ".. }");
 }
 
+function patternMember(name: string, inner: string): string {
+    if (inner === name || inner === concat("ref ", name) || inner === concat("ref mut ", name)) {
+        return inner;
+    }
+    return concat(name, concat(": ", inner));
+}
+
 export function fieldPattern(structure: string, name: string, inner: string): string {
-    return concat(structure, concat(" { ", concat(name, concat(": ", concat(inner, ", .. }")))));
+    return concat(structure, concat(" { ", concat(patternMember(name, inner), ", .. }")));
 }
 
 function tagPattern(tag: VariantPath, inner: string): string {

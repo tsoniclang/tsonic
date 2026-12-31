@@ -1,4 +1,4 @@
-import type { Field } from "@core/storage/layout";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Type } from "../../tree/type.js";
 import type { Runtime } from "../../tree/catalog.js";
 import { design } from "../../../design.js";
@@ -11,6 +11,6 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
 }
 
 /** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. A borrowed scalar field also needs the descriptor for its original location. A record reconstruction can carry that same loan beyond replacement of the old record. */
-export function fieldStorage(layout: Layout, field: Field): Type {
+export function fieldStorage(layout: Layout, owner: TypeId, position: uint32): Type {
     design();
 }

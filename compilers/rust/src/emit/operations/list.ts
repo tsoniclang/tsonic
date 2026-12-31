@@ -7,7 +7,7 @@ import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
-import { location, readAddress } from "../expressions/places.js";
+import { discard, location, readAddress } from "../expressions/places.js";
 import { depart } from "../cleanup/entries.js";
 import { directFinish } from "../cleanup/route.js";
 import type { Source } from "../frame/source.js";
@@ -89,10 +89,10 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         depart(frame, page, outcome.transfer, null, null);
         const failed = frame.end();
         const result = frame.expression(new Fallible(value, failed, true));
-        frame.discard(result);
+        discard(frame, result);
         return;
     }
-    frame.discard(value);
+    discard(frame, value);
 }
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();

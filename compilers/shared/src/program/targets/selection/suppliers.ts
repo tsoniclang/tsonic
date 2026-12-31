@@ -1,3 +1,9 @@
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { zeros } from "../../../base/identity/uint32-vector.js";
+import { Write } from "../../../core/operations/transfer.js";
+import { optionalPayload } from "../../types/type-contents.js";
+import { kindCallable } from "../../../types/domains/domains.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
 import { Call } from "../../../core/operations/call.js";
@@ -58,6 +64,33 @@ function evidence(program: Program, selection: Facts, supplier: Supplier): Input
     return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), end, fails);
 }
 
+function callable(program: Program, type: TypeId): boolean {
+    return program.types.kind(optionalPayload(program, type) ?? type).same(kindCallable);
+}
+
+function independentSources(program: Program, selection: Facts, sources: List<Supplier> | null): boolean {
+    if (sources === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(sources); i += 1) {
+        const supplier = rowAt(sources, i);
+        const source = supplier.source;
+        if (is<Id<InstanceKey>>(source)) {
+            continue;
+        }
+        const creator: borrow<Body> = selection.bodies.code(program, supplier.body).body;
+        const build = buildAt(creator.rows, source);
+        for (let j: uint32 = 0; j < build.captures.count; j += 1) {
+            const capture = creator.capture(creator.at(build.captures, j));
+            const value = creator.slot(capture.value);
+            if (!value.content.owned() || selection.contents.containsLoan(value.type)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 export class Suppliers {
     readonly kernels: KernelLinks;
     private readonly graph: SupplyGraph;
@@ -68,6 +101,48 @@ export class Suppliers {
             program,
             new SupplyScope(selection.bodies, selection.index, selection.dispatch, selection.contents),
         );
+    }
+
+    independent(program: Program, selection: Facts): PairIndex {
+        let result = new PairIndex();
+        let fields = zeros(program.rows.fields.count());
+        for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
+            if (!selection.index.body(body)) {
+                continue;
+            }
+            const code = selection.bodies.code(program, body);
+            const owner: borrow<Body> = code.body;
+            for (let i: uint32 = 0; i < owner.inputs.count; i += 1) {
+                const input = owner.at(owner.inputs, i);
+                if (
+                    callable(program, owner.slot(input).type) &&
+                    independentSources(program, selection, this.graph.stored(program, body, input, null))
+                ) {
+                    result.insert(body + 1, i, 1);
+                }
+            }
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const write = owner.row(id).operation;
+                if (!is<Write>(write) || !callable(program, owner.place(write.place).type)) {
+                    continue;
+                }
+                const field = selection.loans.terminalField(program, body, owner.rows, write.place);
+                if (field === null || !program.field(field.field).frozen || selection.outside.gives(field.owner)) {
+                    continue;
+                }
+                const index = field.field.position;
+                if (fields.at(index) !== 2) {
+                    const sources = this.graph.stored(program, body, write.value, id);
+                    fields.replace(index, independentSources(program, selection, sources) ? 1 : 2);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < fields.count(); i += 1) {
+            if (fields.at(i) === 1) {
+                result.insert(0, i, 1);
+            }
+        }
+        return move(result);
     }
 
     carriesJob(body: uint32, slot: SlotId): boolean {

@@ -42,6 +42,8 @@ export class Bounds {
     }
 }
 
+/** [lld] Use the checked role and bitwise layout for the runtime packed array.
+ * A const extent is never a lane. Resolve other providers through their bounds. */
 export function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     design();
 }

@@ -78,7 +78,7 @@ export class Libraries {
         target: T,
         findings: mut<Findings>,
     ): Meaning | null {
-        // A linked copy of the project reached as a library must not gain its devDependencies.
+        // Keep development dependencies local to requests from the project.
         const key = application ? "project" : folder;
         if (!this.direct.containsKey(key)) {
             const found = this.read(folder, application, target, findings);
@@ -163,6 +163,12 @@ export class Libraries {
                 this.folders.push(path);
             }
             this.folders.push(row.folder);
+            // A dependency can lead back to the library under check.
+            // The target has already resolved its installation links.
+            if (this.packages[0].library && row.folder === this.packages[0].folder) {
+                found.push(0);
+                continue;
+            }
             const known = this.places.get(row.instance);
             if (known !== null) {
                 found.push(known);

@@ -653,3 +653,242 @@ test("nested fixed mutable arguments split a repeated outer index only once", ()
     assert.doesNotMatch(body, /&raw|\.get_unchecked/);
     checkClient(project, "assert_eq!(library::run(), 447);");
 });
+
+test("the fields of a conditional holder retain one release after the last use of its loan", () => {
+    const { project, body } = example(`import { drop } from "lang:classes";
+        class Part {
+            count: mut<int32, count>;
+            constructor(count: mut<int32>) { this.count = count; }
+            @drop close(this: mut<Part>): void { this.count += 1; }
+        }
+        class Holder {
+            source: mut<int32, source>;
+            left: origins<Part, left>;
+            right: origins<Part, right>;
+            constructor(source: mut<int32>, left: owned<Part>, right: owned<Part>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+            bump(this: mut<Holder>): void { this.source += 2; }
+        }
+        function consume(h: owned<Holder>): int32 { return h.source; }
+        export function run(early: boolean): int32 {
+            let n: int32 = 3;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let prior: int32 = 0;
+            {
+                let h = new Holder(n, new Part(a), new Part(b));
+                h.bump();
+                if (early) prior = consume(move(h));
+                n += 1;
+            }
+            return 100 * n + 10 * a + b + prior;
+        }`);
+    const occupied = /if let Some\(_\) = h \{([^}]+)\}/.exec(body)?.[1];
+    assert.ok(occupied, body);
+    assert.equal(occupied.match(/h\.take\(\)\.unwrap\(\)/g)?.length, 1, occupied);
+    assert.match(occupied, /Some\(\w+\.left\)/);
+    assert.match(occupied, /Some\(\w+\.right\)/);
+    assert.doesNotMatch(body, /unsafe \{/);
+    checkClient(project, "assert_eq!(library::run(false), 611); assert_eq!(library::run(true), 616);");
+});
+
+test("a field read on only one arm still ends once at the common exit", () => {
+    const { project } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            closes: mut<int32, closes>;
+            tag: int32;
+            constructor(closes: mut<int32>) { this.closes = closes; this.tag = 7; }
+            @drop close(this: mut<Ticket>): void { this.closes += 1; }
+        }
+        class Holder {
+            source: mut<int32, source>;
+            ticket: origins<Ticket, ticket>;
+            constructor(source: mut<int32>, ticket: owned<Ticket>) {
+                this.source = source;
+                this.ticket = move(ticket);
+            }
+            bump(this: mut<Holder>): void { this.source += 1; }
+            follow(this: mut<Holder>, mode: int32): boolean {
+                this.bump();
+                if (mode < 0) throw new Error("before branch");
+                return mode > 0;
+            }
+        }
+        export function run(read: boolean): int32 {
+            let closes: int32 = 0;
+            let source: int32 = 0;
+            let seen: int32 = 0;
+            {
+                let holder = new Holder(source, new Ticket(closes));
+                holder.bump();
+                if (read) {
+                    source += 1;
+                    seen = holder.ticket.tag;
+                }
+            }
+            return 100 * closes + 10 * source + seen;
+        }
+        export function checked(mode: int32): int32 {
+            let closes: int32 = 0;
+            let source: int32 = 0;
+            let seen: int32 = 0;
+            try {
+                let holder = new Holder(source, new Ticket(closes));
+                if (holder.follow(mode)) {
+                    source += 1;
+                    seen = holder.ticket.tag;
+                }
+            } catch (e) {
+                seen = closes * 3;
+            }
+            return 100 * closes + 10 * source + seen;
+        }`);
+    checkClient(
+        project,
+        `
+        assert_eq!(library::run(false), 110);
+        assert_eq!(library::run(true), 127);
+        assert_eq!(library::checked(-1), 113);
+        assert_eq!(library::checked(0), 110);
+        assert_eq!(library::checked(1), 127);
+    `,
+    );
+});
+
+test("a conditional holder retains both fields across disjoint reads after the loan ends", () => {
+    for (const refill of [false, true]) {
+        const { project, body } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            closes: mut<int32, closes>;
+            tag: int32;
+            constructor(closes: mut<int32>, tag: int32) {
+                this.closes = closes;
+                this.tag = tag;
+            }
+            @drop close(this: mut<Ticket>): void { this.closes += 1; }
+        }
+        class Bundle {
+            source: mut<int32, source>;
+            left: origins<Ticket, left>;
+            right: origins<Ticket, right>;
+            constructor(source: mut<int32>, left: owned<Ticket>, right: owned<Ticket>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+            bump(this: mut<Bundle>): void { this.source += 1; }
+        }
+        function finish(bundle: owned<Bundle>): int32 { return bundle.source; }
+        export function run(mode: int32): int32 {
+            let source: int32 = 0;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let c: int32 = 0;
+            let d: int32 = 0;
+            let alternate: int32 = 0;
+            let seen: int32 = 0;
+            {
+                let bundle = new Bundle(source, new Ticket(a, 4), new Ticket(b, 7));
+                bundle.bump();
+                if (mode < 0) {
+                    seen = finish(move(bundle));
+                    ${refill ? "if (mode < -1) bundle = new Bundle(alternate, new Ticket(c, 2), new Ticket(d, 3));" : ""}
+                } else if (mode === 0) {
+                    source += 1;
+                    seen = bundle.left.tag;
+                } else {
+                    source += 2;
+                    seen = bundle.right.tag;
+                }
+                source += 1;
+            }
+            return 100000 * c + 10000 * d + 1000 * a + 100 * b + 10 * source + seen;
+        }`);
+        assert.doesNotMatch(body, /unsafe \{/);
+        checkClient(
+            project,
+            `
+        assert_eq!(library::run(-2), ${refill ? 111121 : 1121});
+        assert_eq!(library::run(-1), 1121);
+        assert_eq!(library::run(0), 1134);
+        assert_eq!(library::run(1), 1147);
+    `,
+        );
+    }
+});
+
+test("a packed constructor wraps reduced fields and preserves the aligned array stride", () => {
+    const { project } = example(`
+        import { attr, packed, align } from "lang:attributes";
+        import { Plain } from "lang:capabilities";
+        attr(packed(1), align(4));
+        class Entry implements Plain {
+            tag: uint8;
+            value: uint32;
+            constructor(tag: uint8, n: uint32) { this.tag = tag; this.value = n; }
+        }
+        export function result(n: uint32): uint32 {
+            let cells: Entry[2] = [new Entry(1, n), new Entry(2, 18)];
+            cells[0].value = cells[0].value + 1;
+            if (cells[1].tag !== 2 || cells[1].value !== 18) throw new Error("neighbor");
+            return cells[0].value;
+        }`);
+    checkClient(project, "assert_eq!(library::result(40)?, 41);");
+});
+
+test("intact and separated arrivals both end all fields with locally handled failures", () => {
+    const { project } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            count: mut<int32, count>;
+            tag: int32;
+            constructor(count: mut<int32>, tag: int32) {
+                this.count = count;
+                this.tag = tag;
+            }
+            @drop close(this: mut<Ticket>): void {
+                try {
+                    if (this.tag !== 0) throw new Error("ticket");
+                    this.count += 1;
+                } catch {
+                    this.count += this.tag;
+                }
+            }
+        }
+        class Bundle {
+            source: mut<int32, source>;
+            left: origins<Ticket, left>;
+            right: origins<Ticket, right>;
+            constructor(source: mut<int32>, left: owned<Ticket>, right: owned<Ticket>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+        }
+        function consume(item: owned<Bundle>): int32 { return item.source; }
+        export function run(replaceOwner: boolean): int32 {
+            let source: int32 = 0;
+            let alternate: int32 = 0;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let c: int32 = 0;
+            let d: int32 = 0;
+            let tag: int32 = 0;
+            {
+                let item = new Bundle(source, new Ticket(a, replaceOwner ? 0 : 1), new Ticket(b, replaceOwner ? 0 : 2));
+                if (replaceOwner) {
+                    tag = consume(move(item));
+                    if (tag === 0) item = new Bundle(alternate, new Ticket(c, 1), new Ticket(d, 2));
+                    source += 1;
+                } else {
+                    source += 1;
+                    tag = item.left.tag;
+                }
+                source += 1;
+            }
+            return a + 10 * b + 100 * c + 1000 * d + 10000 * source + 100000 * tag;
+        }`);
+    checkClient(project, "assert_eq!(library::run(false), 120021); assert_eq!(library::run(true), 22111);");
+});

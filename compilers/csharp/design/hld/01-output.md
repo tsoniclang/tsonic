@@ -54,6 +54,7 @@ Check the remaining files against this list in both directions.
         Managed.cs
         Pending.cs
         Place.cs
+        Ref.cs
         ReferenceHandles.cs
         Word.cs
       text/

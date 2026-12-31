@@ -225,7 +225,8 @@ and retain the declaring link for each inherited member. Never import a
 constructed base until its substitutions are known. Never invent a member to
 widen a reference. When an operation requires a base reference, a
 library can supply a typed CLR function that does the operation.
-Keep `System.Object` as a native handle. A conversion from a more
+Project `System.Object` once as a named native handle, preserving the
+parameter's nullability. Use the same projection for inputs and results. A conversion from a more
 specific CLR reference or a boxed scalar requires that exact supported
 conversion in the selected signature. A missing parameter and a null
 reference remain distinct. Never infer a host conversion from a package

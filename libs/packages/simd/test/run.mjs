@@ -1,3 +1,4 @@
+import { installJavaScript } from "../../../test/javascript.mjs";
 // TSONIC_JS and TSONIC_DRIVER name the JavaScript command and the
 // installed-client driver in the Mojo backend. Use --cost for measurements.
 import assert from "node:assert/strict";
@@ -28,11 +29,6 @@ function required(field) {
 }
 
 function js(cwd) {
-    const target = join(cwd, "node_modules", data.name);
-    mkdirSync(target, { recursive: true });
-    for (const name of ["package.json", "LICENSE", ...data.files]) {
-        cpSync(join(root, name), join(target, name), { recursive: true });
-    }
     const config = { private: true, type: "module", dependencies: { [data.name]: data.version } };
     writeFileSync(join(cwd, "package.json"), JSON.stringify(config));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
@@ -135,6 +131,9 @@ async function run(target, name) {
 }
 
 for (const target of selected.length ? [selected[0].slice(2)] : ["js", "mojo"]) {
+    if (target === "js") {
+        installJavaScript(join(work, target), root);
+    }
     for (const name of cost ? ["cost"] : ["values", "lanes", "access", "whole"]) {
         await run(target, name);
     }

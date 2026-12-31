@@ -9,7 +9,7 @@ import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Assemble the selected receiver only after all installs have succeeded. */
+/** [lld] Assemble the selected receiver only after all installs have succeeded. Pass each logical field through the physical initializer selected by the packed layout. */
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }

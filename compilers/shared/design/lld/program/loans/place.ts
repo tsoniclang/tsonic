@@ -3,6 +3,9 @@
  */
 
 import { design } from "../../design.js";
+import type { Id } from "../../base/identity/id.js";
+import type { Field } from "../../core/storage/layout.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type PlaceId } from "../../core/storage/place.js";
 import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -21,6 +24,16 @@ export class PlaceStart implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The last owned field of a place, identified in the layout of its immediate enclosing type. */
+export class LentField implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly field: Id<Field>;
+
+    constructor(owner: TypeId, field: Id<Field>) {
+        design();
+    }
+}
+
 export class LoanPlaces {
     private readonly program: borrow<Program, program>;
     private readonly nodes: borrow<LoanNodes, nodes>;
@@ -28,6 +41,11 @@ export class LoanPlaces {
     readonly body: uint32;
 
     constructor(program: Program, nodes: LoanNodes, rows: BodyRows, body: uint32) {
+        design();
+    }
+
+    /** [lld] Return the exact owned field for a terminal named field step. No prefix, element, shared field or union arm stands for that field. */
+    terminalField(id: PlaceId): LentField | null {
         design();
     }
 

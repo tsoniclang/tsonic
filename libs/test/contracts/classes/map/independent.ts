@@ -30,7 +30,7 @@ class Lookup<K extends Scalar> {
 import { operators } from "lang:arithmetic";
 class Pair<K extends Scalar, V> {
     private readonly keys: Lookup<K>;
-    private value: V;
+    private value: origins<V, v>;
     constructor(k: K, v: owned<V>) {
         this.keys = new Lookup<K>(k);
         this.value = move(v);

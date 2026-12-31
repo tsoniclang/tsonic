@@ -802,7 +802,9 @@ export class EventSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     /** [lld] Facts of this exact phase supplied by shared. */
     readonly proof: EventProof;
-    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof) {
+    /** [lld] Number of source separations before any entries for physical release alone. */
+    readonly releaseFrom: uint32;
+    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof, releaseFrom: uint32) {
         design();
     }
 }
@@ -847,6 +849,8 @@ export class Event {
     readonly outcomes: Outcomes | List<Outcomes>;
     /** [lld] Before this access, take these fields once in list order. Keep previously evaluated selectors. */
     readonly separations: List<Location>;
+    /** [lld] Index of the first field needed only at release, or the list length. Skip those suffix fields without a target end. Preserve conditional presence. */
+    readonly releaseFrom: uint32;
     /** [lld]
      * At AppendRange.install, and at the event that copies the first part of an
      * Interpolate, the matching destination store when the verified prefix can be

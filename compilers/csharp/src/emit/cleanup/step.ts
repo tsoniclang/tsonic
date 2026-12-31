@@ -5,7 +5,9 @@ import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
+import { Host } from "@program/targets/control/bodies";
+import { storedInput } from "../../layout/loan.js";
+import { armType, blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -114,12 +116,19 @@ export function stepRelease(
     // distinct operations. Only an element can descend into this group.
     const carrier = steps.program.types.carrier(type);
     if (carrier !== null && carrierBlock.same(carrier.kind)) {
-        expand(steps, type, place, routine);
+        expand(steps, type, place, routine, false);
         return;
     }
     const target = releasing.group(type);
+    if (target !== null && carrier !== null && carrierUnsafeCell.same(carrier.kind)) {
+        // The cell has no action of its own. Push takes and clears its only field.
+        let child = location(place);
+        child.fields.push(new Member("cell", null));
+        stepRelease(steps, carrier.element, child, routine, group);
+        return;
+    }
     if (target === null && !compound(steps, type)) {
-        expand(steps, type, place, routine);
+        expand(steps, type, place, routine, false);
         return;
     }
     let call = new ReleaseValue(location(place), null, false);
@@ -137,9 +146,26 @@ export function stepRelease(
     routine.add(move(call), new Line("", 1, 1, true));
 }
 
+// The policy will clear the receiver. Only the selected child ends can
+// have work left in an inline shell with no independent storage.
+function covered(steps: EndStack, type: TypeId): boolean {
+    const program: borrow<Program> = steps.program;
+    if (!ownStruct(program, type) || identity(program, type) || separate(steps.shapes, type)) {
+        return false;
+    }
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        if (field.content.owned() && !steps.releasing.has(field.type) && storage(steps.shapes, field.type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Inline the immediate parts once. Only an edge within the same group
 // can put a child on the current work stack.
-export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, clears: boolean): void {
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
@@ -166,6 +192,14 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         if (hook !== null) {
             const body = steps.shapes.selected.facts.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, false);
+            const selected = steps.shapes.selected.body(body, new Host());
+            const formal = selected.signature.receiver;
+            if (formal !== null) {
+                const receiver = armType(steps.shapes, type);
+                if (storedInput(selected, formal, receiver)) {
+                    invoke.storedReceiver = receiver;
+                }
+            }
             invoke.collect = routine.collecting && releasing.hookThrows(type);
             routine.add(move(invoke), new Line("", 1, 1, true));
         }
@@ -208,7 +242,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) {
         physicalParts(steps, type, place, routine);
     }
-    if (free) {
+    if (free && !(clears && covered(steps, type))) {
         routine.add(new ReleaseValue(location(place), null, true), new Line("", 1, 1, true));
     }
 }

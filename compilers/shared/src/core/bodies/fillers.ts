@@ -46,59 +46,74 @@ export function filled(rows: Body | BodyRows, operation: Operation): SlotId | nu
     return result !== null || !is<Write>(operation) ? result : wholeSlot(rows, operation.place);
 }
 
-// The operation that fills each slot, if there is only one. For a temporary with a loan it says which place was lent, and where a
-// loan for change begins: from there on somebody else can write the place.
-export class Fillers {
-    private readonly rows: borrow<BodyRows, body>;
-    // One more than the only operation that fills each slot, `initial` for an unchanged input or capture, `several` for
-    // a slot with another value, or zero.
-    private sources: Uint32Vector;
+export interface FillSink {
+    fill(this: mut<this>, slot: SlotId, by: OperationId, alias: boolean): void;
+}
 
-    constructor(body: Body | BodyRows) {
-        const rows = bodyRows(body);
-        this.rows = rows;
+class Unique implements FillSink {
+    sources: Uint32Vector;
+
+    constructor(rows: BodyRows) {
         this.sources = zeros(rows.slots.count());
         for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
             if (is<InputSlot | CaptureSlot>(rows.slots.at(new Id<Slot>(position)).role)) {
                 this.sources.replace(position, initial);
             }
         }
-        for (let row: uint32 = 0; row < rows.operations.count(); row += 1) {
-            this.read(new Id<OperationRow>(row));
-        }
     }
 
-    private read(this: mut<Fillers>, id: Id<OperationRow>): void {
-        const operation = this.rows.operations.at(id).operation;
-        if (is<Parts>(operation)) {
-            const slots = partSlots(this.rows, operation);
-            for (let position: uint32 = 0; position < slots.count(); position += 1) {
-                this.fill(slots.at(position), id);
-            }
-            return;
-        }
-        const lent = is<Borrow>(operation) && operation.access.mutable() ? wholeSlot(this.rows, operation.place) : null;
-        if (lent !== null) {
-            this.sources.replace(lent.position, several);
-        }
-        const slot = filled(this.rows, operation);
-        if (slot !== null) {
-            this.fill(slot, id);
-        }
-    }
-
-    private fill(this: mut<Fillers>, slot: SlotId, by: Id<OperationRow>): void {
+    fill(this: mut<Unique>, slot: SlotId, by: OperationId, alias: boolean): void {
         const before = this.sources.at(slot.position);
-        this.sources.replace(slot.position, before === 0 ? by.position + 1 : several);
+        this.sources.replace(slot.position, before === 0 && !alias ? by.position + 1 : several);
+    }
+}
+
+// Keep original parameters separate from later writes. A writable alias
+// can supply a value for which there is no filling operation in this body.
+export function visitFills<Sink extends FillSink>(rows: BodyRows, sink: mut<Sink>): void {
+    for (let row: uint32 = 0; row < rows.operations.count(); row += 1) {
+        const id = new Id<OperationRow>(row);
+        const operation = rows.operations.at(id).operation;
+        if (is<Parts>(operation)) {
+            const slots = partSlots(rows, operation);
+            for (let position: uint32 = 0; position < slots.count(); position += 1) {
+                sink.fill(slots.at(position), id, false);
+            }
+            continue;
+        }
+        const lent = is<Borrow>(operation) && operation.access.mutable() ? wholeSlot(rows, operation.place) : null;
+        if (lent !== null) {
+            sink.fill(lent, id, true);
+        }
+        const slot = filled(rows, operation);
+        if (slot !== null) {
+            sink.fill(slot, id, false);
+        }
+    }
+}
+
+// The operation that fills each slot, if there is only one. For a temporary with a loan it says which place was lent, and where a
+// loan for change begins: from there on somebody else can write the place.
+export class Fillers {
+    private readonly rows: borrow<BodyRows, body>;
+    // One more than the only operation that fills each slot, `initial` for an unchanged input or capture, `several` for
+    // a slot with another value, or zero.
+    private unique: Unique;
+
+    constructor(body: Body | BodyRows) {
+        const rows = bodyRows(body);
+        this.rows = rows;
+        this.unique = new Unique(rows);
+        visitFills(rows, this.unique);
     }
 
     original(slot: SlotId): boolean {
-        return this.sources.at(slot.position) === initial;
+        return this.unique.sources.at(slot.position) === initial;
     }
 
     // The only operation that fills the slot. Null for an input, a capture and a slot that was lent for change: others fill it too.
     source(slot: SlotId): Id<OperationRow> | null {
-        const source = this.sources.at(slot.position);
+        const source = this.unique.sources.at(slot.position);
         return source === 0 || source >= initial ? null : new Id<OperationRow>(source - 1);
     }
 
@@ -117,7 +132,7 @@ export class Fillers {
     // not known.
     lent(slot: SlotId): Borrow | null {
         let at = slot;
-        for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
+        for (let step: uint32 = 0; step < this.unique.sources.count(); step += 1) {
             const operation = this.only(at);
             if (is<Borrow>(operation)) {
                 return operation;
@@ -167,7 +182,7 @@ export class Fillers {
     // A waiting loan can be lent on. Then the place is the one that it refers to.
     private add(lent: PlaceId, places: mut<IdList<Place>>): void {
         let at = lent;
-        for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
+        for (let step: uint32 = 0; step < this.unique.sources.count(); step += 1) {
             const slot = behind(this.rows, at);
             const loan = slot === null ? null : this.waitingLoan(slot);
             if (loan === null) {
@@ -215,14 +230,10 @@ export function functionOrigin(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
-    known: ((slot: SlotId) => boolean) | null,
 ): Taken | ModuleConstantId | OperationId | null {
     let at: Taken | ModuleConstantId | null = value;
     for (let step: uint32 = 0; at !== null && step <= rows.slots.count(); step += 1) {
         if (!is<Id<Slot>>(at)) {
-            return at;
-        }
-        if (known !== null && known(at)) {
             return at;
         }
         const source = fillers.source(at);

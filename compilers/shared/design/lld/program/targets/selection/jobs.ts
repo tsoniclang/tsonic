@@ -65,6 +65,22 @@ export class SupplyGraph {
         design();
     }
 
+    /** [lld]
+     * Follow the existing reaching definitions, call labels, captures,
+     * conversions and projections for this occurrence. For storage only,
+     * follow optional callable payloads and their present arm. An absent
+     * constant and a driver-owned supply have no authored body. Give an
+     * empty list for these witnessed roots, null for an unresolved path
+     * or a cycle without a root. Preserve ordinary resolve and job results.
+     * Driver roots are frame inputs 0 and 1, and install inputs 1 and 2
+     * (kept detach and optional question) and 3 (delivery). Never grant
+     * this to registration input 0, an additional unknown caller or a
+     * writable alias. Include all ordinary calls even at a driver input.
+     */
+    stored(program: Program, body: uint32, value: Taken, operation: OperationId | null): List<Supplier> | null {
+        design();
+    }
+
     carriesJob(body: uint32, slot: SlotId): boolean {
         design();
     }
@@ -88,13 +104,19 @@ export class Jobs {
         design();
     }
 
+    /** [lld] Record the original external receiver submission for the same supplier decision. */
+    bounded(this: mut<Jobs>, site: UseSite): void {
+        design();
+    }
+
     count(): uint32 {
         design();
     }
     site(at: uint32): UseSite {
         design();
     }
-    choice(at: uint32): InstanceId {
+    /** [lld] Direct bounded dispatch has no extra entry. Close all other choices before the next round. */
+    choice(at: uint32): InstanceId | null {
         design();
     }
 

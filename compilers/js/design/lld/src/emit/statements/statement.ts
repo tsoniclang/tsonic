@@ -104,7 +104,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     design();
 }
 
-/** [lld] Bind the source once. Choose the supplied protocol, then request, deliver, visit the body, exhaust and close on their actual edges. A continue resumes the named point. */
+/** [lld] Bind the source once and use testInput to finish a distinct handoff before opening the iterator. Choose the supplied protocol, then request, deliver, visit the body, exhaust and close on their actual edges. A continue resumes the named point. */
 export function writeTraversal(
     frame: mut<Frame>,
     source: Source,

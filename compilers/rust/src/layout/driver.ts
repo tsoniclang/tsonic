@@ -20,8 +20,12 @@ export function valueExecutor(selection: Selection, type: TypeId): boolean {
     return selection.facts.driver.executor !== null && selection.facts.needsExecutorValue(type);
 }
 
-export function externalExecutor(program: Program, id: ExternalId): boolean {
-    return program.external(id).rules.effects.needsExecutor;
+export function externalExecutor(program: Program, selection: Selection, id: ExternalId): boolean {
+    const effects = program.external(id).rules.effects;
+    if (effects.runtime !== null) {
+        return effects.needsExecutor;
+    }
+    return selection.facts.driver.executor !== null && selection.facts.needsExecutorExternal(id);
 }
 
 export function caller(tree: mut<Tree>): Id<Binding> {

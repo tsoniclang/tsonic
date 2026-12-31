@@ -22,10 +22,7 @@ path = "out/rust/main.rs"
 tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
 platform_rust = { path = "node_modules/@tsonic/platform-rust" }
 libc = "0.2"
-toml = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
-sha2 = "0.11"
-tempfile = "3"
 
 [profile.release]
 panic = "abort"
@@ -118,7 +115,7 @@ export async function nativeCommand(destination, runtime, libs) {
         if (file !== "backend/libraries/tool.ts") {
             throw Error("Missing Rust implementation of " + file);
         }
-        for (const name of ["workspace.rs", "tool.rs"]) {
+        for (const name of ["probe.rs", "tool.rs"]) {
             await cp(join(root, "reader", name), join(dirname(out), name));
         }
     }

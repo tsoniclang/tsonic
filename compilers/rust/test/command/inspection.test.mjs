@@ -12,7 +12,7 @@ import {
     truncateSync,
     writeFileSync,
 } from "node:fs";
-import { delimiter, join, relative } from "node:path";
+import { basename, delimiter, dirname, join, relative } from "node:path";
 import test from "node:test";
 import { execute, executeAsync } from "../support/build.mjs";
 import { begin, cargoGraph, documentation } from "../../reader/tool.mjs";
@@ -144,6 +144,7 @@ test("two modules of one crate need one inspection, and the next command needs n
             "app: cargo rustdoc platform_rust",
             "app: cargo rustdoc tsonic_runtime",
             "app: cargo rustdoc tsonic_runtime",
+            "app: cargo tree app",
             "app: rustc -vV",
             "app: rustdoc -vV",
             // An installed package can select a toolchain of its own, so its folder has its own answers.
@@ -166,6 +167,39 @@ test("two modules of one crate need one inspection, and the next command needs n
         commandResult(command, app, "build", 0, env);
         assert.deepEqual(inspected(starts()), ["calc"]);
         assert.deepEqual(contents(join(app, "out")), first);
+    }
+});
+
+// Use an independent registry. Leave the extracted crate and its Cargo marker
+// intact so the reader must validate the archive even on a Cargo cache hit.
+function damagedArchive(folder, home) {
+    const metadata = execute(folder, "cargo", ["metadata", "--format-version", "1", "--locked", "--offline"]);
+    assert.equal(metadata.status, 0, metadata.stderr);
+    const pkg = JSON.parse(metadata.stdout).packages.find(p => p.name === "libc");
+    const source = dirname(pkg.manifest_path);
+    const index = basename(dirname(source));
+    const registry = join(source, "../../..");
+    const copy = path => cpSync(join(registry, path), join(home, "registry", path), { recursive: true });
+    copy(join("index", index, "config.json"));
+    copy(join("index", index, ".cache/li/bc/libc"));
+    copy(join("src", index, basename(source)));
+    const cache = join(home, "registry/cache", index);
+    mkdirSync(cache, { recursive: true });
+    const name = "libc-" + pkg.version + ".crate";
+    writeFileSync(join(cache, name), "damaged");
+    return name;
+}
+
+test("a cached registry archive must match the locked checksum even after extraction", async () => {
+    for (const command of await commandsForInputs()) {
+        const root = temporaryDirectory("rust registry ");
+        const app = join(root, "app");
+        project(app);
+        const home = join(root, "cargo-home");
+        const name = damagedArchive(app, home);
+        const output = commandResult(command, app, "check", 1, { ...process.env, CARGO_HOME: home });
+        assert.ok(output.includes("No cached archive matches Cargo.lock for " + name), output);
+        assert.deepEqual(leftovers(app), []);
     }
 });
 
@@ -235,8 +269,14 @@ test("a build script that declares nothing depends on every file of its package"
         write => {
             write("math/build.rs", "fn main() {}");
             write("math/notes/first.txt", "1");
+            write("math/sample/b", "abc");
+            write("math/sample/a", "");
         },
-        (build, write) => {
+        (build, write, app) => {
+            const entry = readFileSync(entryOf(app, "calc"), "utf8");
+            // SHA-256 of "abc" and of the directory listing a, zero byte, b.
+            assert.ok(entry.includes("file\tba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\t"));
+            assert.ok(entry.includes("file\t59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138\t"));
             write("math/notes/first.txt", "2");
             assert.deepEqual(build(), ["calc"]);
             write("math/notes/second.txt", "1");

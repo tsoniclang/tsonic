@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: One output using a single selection and its published program.
+ * Propagate the thread implementation module boundary to its parent while retaining safe sibling modules.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

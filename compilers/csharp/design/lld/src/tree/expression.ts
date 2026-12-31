@@ -119,8 +119,10 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
-    /** [lld] Copy Invocation.requiresExecutor at the call. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
+    /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
     readonly requiresExecutor: boolean;
+    /** [lld] Body number selected for the worker at this bounded submission. Null keeps the plain dispatch. */
+    scopedWorker: uint32 | null;
     /** [lld] A direct call of the named local declaration has no receiver, dispatch or stored callable. */
     lexical: boolean;
     retainsTask: boolean;
@@ -187,6 +189,8 @@ export class FieldAccess {
     readonly receiver: uint32;
     readonly owner: string;
     readonly field: uint32;
+    /** [lld] Select the concrete cell itself for a whole loan or its installation. */
+    physical: boolean;
     constructor(receiver: uint32, owner: string, field: uint32) {
         design();
     }

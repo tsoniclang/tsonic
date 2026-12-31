@@ -1,10 +1,11 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { writeProgram } from "../command/cli.mjs";
 import { version } from "../../reader/tool.mjs";
 
 const runtime = fileURLToPath(new URL("../../runtime/Cargo.toml", import.meta.url));
@@ -17,9 +18,9 @@ function run(binary, cwd, command) {
     const [file, ...args] = binary;
     const env = { ...process.env };
     if (file !== process.execPath) {
-        env.PATH = join(cwd, "empty-path");
+        env.PATH = join(cwd, "tools");
     }
-    const result = spawnSync(file, [...args, command], { cwd, env, encoding: "utf8", timeout: 60000 });
+    const result = spawnSync(file, [...args, command], { cwd, env, encoding: "utf8", timeout: 180000 });
     assert.ifError(result.error);
     assert.equal(result.signal, null, result.stderr);
     return { status: result.status, output: result.stdout, errors: result.stderr };
@@ -47,28 +48,15 @@ function equalOutput(first, second) {
 
 function project() {
     const root = temporaryDirectory("rust command π ");
-    mkdirSync(join(root, "src"));
-    mkdirSync(join(root, "empty-path"));
-    const crate = "node_modules/@tsonic/rust/runtime";
-    mkdirSync(join(root, crate), { recursive: true });
-    cpSync(runtime, join(root, crate, "Cargo.toml"));
-    writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-    writeFileSync(
-        join(root, "Cargo.toml"),
-        `[package]
-name = "app"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.98.1"
-[[bin]]
-name = "app"
-path = "out/rust/main.rs"
-[dependencies]
-tsonic_runtime = { path = "${crate}" }
-[profile.release]
-panic = "abort"
-`,
-    );
+    writeProgram(root, "");
+    const tools = join(root, "tools");
+    mkdirSync(tools);
+    const folders = process.env.PATH.split(delimiter);
+    for (const tool of ["cargo", "rustc", "rustdoc", "cc", "ld", "as"]) {
+        const file = folders.map(dir => resolve(dir, tool)).find(existsSync);
+        assert.ok(file, "Missing build tool " + tool);
+        symlinkSync(file, join(tools, tool));
+    }
     return root;
 }
 

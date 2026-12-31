@@ -98,7 +98,6 @@ import { Caught, If, Protect, type Statement } from "../../tree/statement.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt } from "../frame/events.js";
 import { type ExpressionId, binary, integer, invoke2, list, member, reference, unary } from "../frame/expression.js";
-import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
 import { constantValue, readConstant } from "../values/constant.js";
 import { arithmetic, convert, relation, single } from "../values/number.js";
@@ -194,10 +193,13 @@ export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     const row = source.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    const point = is<Call<Use, Invocation>>(kind)
+        ? kind.invoke
+        : is<Wait<Use, Suspension>>(kind)
+          ? kind.waiting.point
+          : null;
     if (source.program.types.kind(row.type).same(kindNever)) {
-        return is<Call<Use, Invocation>>(kind)
-            ? delivery(frame, source, eventAt(source.body, kind.invoke), value)
-            : value;
+        return point === null ? value : delivery(frame, source, eventAt(source.body, point), value);
     }
     const home = use.save;
     const place: borrow<Location | null> = use.place;
@@ -218,9 +220,14 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
         const observed = observe(frame, source, use, value, passLocation);
         saved = save(frame, source, use, observed);
     }
-    if (is<Call<Use, Invocation>>(kind)) {
-        saved = delivery(frame, source, eventAt(source.body, kind.invoke), saved);
-        if (samePoint(use.observe, kind.invoke)) {
+    if (point !== null) {
+        const at = eventAt(source.body, point);
+        saved = delivery(frame, source, at, saved);
+        if (is<Wait<Use, Suspension>>(kind)) {
+            const next = at.reachable ? kind.waiting.resume : kind.waiting.ready;
+            saved = completedValue(frame, source, next, saved);
+        }
+        if (samePoint(use.observe, point)) {
             return completedValue(frame, source, use.convert, saved);
         }
     }
@@ -722,27 +729,14 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
     const waiting: borrow<Suspension> = node.waiting;
     const at = eventAt(source.body, waiting.point);
-    if (at.reachable) {
-        suspend(frame, source, waiting);
+    if (at.reachable && !samePoint(waiting.pending, waiting.point)) {
+        complete(frame, source, waiting.pending);
     }
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = unary(frame.link.tree, operatorAwait, promise);
     nativeStep(frame, source, at, closed);
-    const received = protectedOperation(frame, source, at, new Stored(value, null), effect);
-    const result = delivery(frame, source, at, received);
-    frame.enter();
-    if (at.reachable) {
-        resume(frame, source, waiting);
-    } else {
-        complete(frame, source, waiting.ready);
-    }
-    const after = frame.leave();
-    const saved = after.count() === 0 ? result : held(frame, result);
-    for (let i: uint32 = 0; i < after.count(); i += 1) {
-        frame.include(after.at(i));
-    }
-    return saved;
+    return protectedOperation(frame, source, at, new Stored(value, null), effect);
 }
 
 function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {

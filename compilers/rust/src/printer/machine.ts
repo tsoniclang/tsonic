@@ -80,6 +80,10 @@ import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
+export function instructionCast(row: Instruction): boolean {
+    return is<ScalarUnit>(row.operation) && scalarCharCode.same(row.operation.action);
+}
+
 // Machine operands are expressions. The outer printer supplies their recursive operation.
 export class MachinePrinter {
     private readonly expression: origins<Print, expression>;

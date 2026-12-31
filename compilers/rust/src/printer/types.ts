@@ -16,10 +16,11 @@ import {
     lifetimeArguments,
     lifetimeName,
     origin,
+    routinePath,
     typeSpelling,
 } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
-import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
+import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
@@ -47,7 +48,10 @@ class Names implements ImplicitlyCopyable {
     // The first of several names of the content in Tree.lifetimes.
     readonly several: uint32 | null;
 
-    constructor(address: uint32, content: uint32, several: uint32 | null) {
+    readonly permanent: boolean;
+
+    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean) {
+        this.permanent = permanent;
         this.address = address;
         this.content = content;
         this.several = several;
@@ -55,12 +59,12 @@ class Names implements ImplicitlyCopyable {
 
     // Behind a reference.
     inside(): Names {
-        return new Names(this.content, this.content, this.several);
+        return new Names(this.content, this.content, this.several, this.permanent);
     }
 
     // A value that holds its loan itself has one name for both.
     one(): string {
-        return lifetimeName(this.content === 0 ? this.address : this.content);
+        return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
     }
 }
 
@@ -105,13 +109,10 @@ function quantifier(result: Type): string {
 }
 
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
-    if (!bound) {
-        return render(out, tree, type, new Names(0, 0, null));
-    }
-    const address: uint32 = type.address ? type.letter : 0;
-    const content: uint32 = type.content ? type.inside : 0;
-    const several: uint32 | null = type.content ? type.names : null;
-    render(out, tree, type, new Names(address, content, several));
+    const address: uint32 = bound && type.address ? type.letter : 0;
+    const content: uint32 = bound && type.content ? type.inside : 0;
+    const several: uint32 | null = bound && type.content ? type.names : null;
+    render(out, tree, type, new Names(address, content, several, type.permanent));
 }
 
 function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
@@ -123,7 +124,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
         const box = type.name === "boxed-object";
         out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
-        render(out, tree, tree.types.at(inner), new Names(0, 0, null));
+        render(out, tree, tree.types.at(inner), new Names(0, 0, null, false));
         if (type.lifetimes !== 0) {
             out.text(concat(" + ", names.one()));
         } else if (!box) {
@@ -154,7 +155,12 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         const bound = type.name === "optional-bound";
         out.text(bound ? "Option<&'a " : "Option<&");
         if (target !== null) {
-            render(out, tree, tree.types.at(target), bound ? new Names(1, 1, null) : new Names(0, 0, null));
+            render(
+                out,
+                tree,
+                tree.types.at(target),
+                bound ? new Names(1, 1, null, false) : new Names(0, 0, null, false),
+            );
         }
         out.text(">");
         return;
@@ -682,6 +688,26 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     }
 }
 
+export function jobStart(out: mut<Writer>, consuming: boolean, exclusive: boolean): void {
+    const action = consuming ? "consuming(" : exclusive ? "exclusive(" : "new(";
+    out.text(concat("tsonic_runtime::scope::Job::", action));
+}
+
+export function jobCall(out: mut<Writer>, row: JobValue): void {
+    const worker = row.worker;
+    out.text(", |job| ");
+    if (worker !== null) {
+        openCall(out, row.fails);
+        routinePath(out, worker);
+        out.text("(job)");
+        closeCall(out, row.fails, null);
+    } else {
+        const call = row.form.pointer ? "job()" : "job.call()";
+        out.text(row.form.plain ? concat("{ ", concat(call, "; Ok(()) }")) : call);
+    }
+    out.text(row.form.pointer ? ", |_| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
+}
+
 export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
     out.text(capture === null ? ", |_| " : ", |environment| ");
     openCall(out, row.effect);
@@ -761,6 +787,17 @@ export function beginTask(out: mut<Writer>, completion: boolean): void {
 }
 
 // A fallible table can contain a plain implementation.
+export function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    if (fails === null) {
+        return;
+    }
+    if (!fails) {
+        out.text('.expect("verified infallible call")');
+    } else if (propagate) {
+        out.text("?");
+    }
+}
+
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) {
         beginTask(out, false);

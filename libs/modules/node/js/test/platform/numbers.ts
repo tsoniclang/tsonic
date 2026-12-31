@@ -1,5 +1,5 @@
 import { startsWith } from "common:text";
-import { TextEncoder } from "node:util";
+import { TextEncoder } from "js:text";
 import { Buffer } from "node:buffer";
 import { chmodSync, OpenOptions, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";

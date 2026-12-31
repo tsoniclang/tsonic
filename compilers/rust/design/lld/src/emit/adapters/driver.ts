@@ -9,6 +9,7 @@ import type { Refusal } from "@program/targets/refusal";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "../types/typing.js";
 
+/** [lld] Give subscription inputs the content lifetime selected on the installer. Keep registration bounded. */
 export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
     design();
 }

@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/control/select";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -58,7 +59,7 @@ export class NativeValues {
     // By type: the position of its conversion.
     private positions: Uint32Vector;
 
-    constructor(program: Program, shapes: Shapes, conversions: mut<Conversions>) {
+    constructor(program: Program, selection: Selection, shapes: Shapes, conversions: mut<Conversions>) {
         const count = program.types.count();
         let marks = zeros(count);
         let tasks = zeros(count);
@@ -73,6 +74,9 @@ export class NativeValues {
             const shape = shapes.at(type);
             if (is<FunctionShape>(shape)) {
                 connectFunction(program.types, type, around);
+                if (selection.facts.needsExecutorValue(type) || selection.facts.needsExecutorRelease(type)) {
+                    marks.replace(position, 1);
+                }
             } else {
                 connectParts(program, shapes, type, around, holders);
             }

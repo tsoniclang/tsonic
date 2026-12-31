@@ -14,8 +14,10 @@ export function main(): void {
     const count = new Atomic<uint32>(0);
     for (const more of [true, false]) {
         scope(group => {
-            const job: (() => void) & Send = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
+            const job: () => void = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
             group.spawn(move(job));
+            const independent: (() => void) & Send = (): void => {};
+            group.spawn(move(independent));
             group.spawn(() => { count.fetchAdd(1); });
         });
     }
@@ -23,7 +25,40 @@ export function main(): void {
 }
 `;
 
+const workers = `import { executor, scope, slot } from "common:threads";
+import { Atomic } from "common:atomic";
+function current(initial: uint32): uint32 {
+    const local = slot<uint32>(executor, (): uint32 => initial);
+    return local.value;
+}
+export function main(): void {
+    const count = new Atomic<uint32>(0);
+    const parent = slot<uint32>(executor, (): uint32 => 7);
+    scope(group => {
+        group.spawn((): void => { count.fetchAdd(1); });
+        group.spawn((): void => {
+            const local = slot<uint32>(executor, (): uint32 => 1);
+            if (local.value !== 1) throw new Error("direct");
+        });
+        group.spawn((): void => {
+            if (current(2) !== 2) throw new Error("helper");
+        });
+        group.spawn((): void => {
+            if (current(3) !== 3) throw new Error("outer");
+            scope(inner => {
+                inner.spawn((): void => {
+                    if (current(4) !== 4) throw new Error("nested");
+                });
+            });
+            if (current(5) !== 3) throw new Error("outer after join");
+        });
+    });
+    if (count.load() !== 1 || parent.value !== 7 || current(6) !== 7) throw new Error("parent");
+}
+`;
+
 for (const [name, source] of [
+    ["with direct, indirect and nested worker executors beside a plain job", workers],
     ["that wait for a condition", readFileSync(condition, "utf8")],
     ["that are stored before they are given away", stored],
 ]) {

@@ -9,6 +9,7 @@ import type { DriverCalls } from "../tree/driver.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
+/** [lld] Name the lifetime of an owned stop action as static in the cancellation parameter and the driver type alias when its callable has an environment lifetime. */
 export function driverModule(out: mut<Writer>, tree: Tree, calls: DriverCalls): void {
     design();
 }

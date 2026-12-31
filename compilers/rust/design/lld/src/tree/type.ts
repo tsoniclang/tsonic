@@ -44,6 +44,8 @@ export class Type implements ImplicitlyCopyable {
     lifetimes: uint32;
     /** [lld] This occurrence names lifetimes. Interned rows never do. */
     bound: boolean;
+    /** [lld] This occurrence has a static content lifetime. Its own address still uses the selected loan. */
+    permanent: boolean;
     /** [lld] The relation ties the address of the reference. */
     address: boolean;
     /** [lld] The relation ties the content of the reference. */

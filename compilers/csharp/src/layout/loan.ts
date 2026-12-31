@@ -1,4 +1,11 @@
-import { rowAt, rowCount } from "@platform/list";
+import { Id } from "@base/identity/id";
+import type { Field } from "@core/storage/layout";
+import { LentField } from "@program/loans/place";
+import { fieldSuppliers, type FieldSuppliers } from "@program/targets/selection/loan-suppliers";
+import type { TypeRow } from "@types/rows/type-rows";
+import { type Shapes, separate } from "./size.js";
+import { fieldRun } from "./class.js";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import {
     type Result,
@@ -97,4 +104,81 @@ export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boo
                 type.keyword === "global::Tsonic.Runtime.UnionLoan")
         )
     );
+}
+
+// Cells are private implementation storage. A native, packed or published
+// class has a layout determined elsewhere.
+function ordinary(shapes: Shapes, owner: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    const row = program.classLayout(owner);
+    return (
+        row !== null &&
+        row.form.external === null &&
+        row.form.category === null &&
+        !row.form.device &&
+        !row.form.reference &&
+        program.packed(owner) === null &&
+        !shapes.selected.facts.outside.crosses(owner) &&
+        !separate(shapes, owner)
+    );
+}
+
+function backed(shapes: Shapes, target: Field, sources: FieldSuppliers): boolean {
+    if (sources.unresolved || sources.projected || rowCount(sources.whole) === 0) {
+        return false;
+    }
+    const program: borrow<Program> = shapes.program;
+    for (let i: uint32 = 0; i < rowCount(sources.whole); i += 1) {
+        const origin = rowAt(sources.whole, i);
+        if (
+            !is<LentField>(origin) ||
+            !ordinary(shapes, origin.owner) ||
+            program.copies(origin.owner) ||
+            program.field(origin.field).type.position !== target.type.position
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function loanCells(shapes: Shapes): Set<uint32> {
+    const program: borrow<Program> = shapes.program;
+    let cells = new Set<uint32>();
+    let candidates = createList<Id<Field>>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const owner = new Id<TypeRow>(i);
+        if (program.types.open(owner) || !ordinary(shapes, owner)) {
+            continue;
+        }
+        const fields = fieldRun(program, owner);
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const id = program.at(fields, j);
+            const target = program.field(id);
+            if (
+                target.content.owned() ||
+                tagged(program, target.type) ||
+                carried(program, target.type, target.content.read())
+            ) {
+                continue;
+            }
+            appendRow(candidates, id);
+        }
+    }
+    const answers = fieldSuppliers(program, shapes.selected.facts, candidates);
+    for (let i: uint32 = 0; i < rowCount(candidates); i += 1) {
+        const id = rowAt(candidates, i);
+        const sources = rowAt(answers, i);
+        if (!backed(shapes, program.field(id), sources)) {
+            continue;
+        }
+        cells.insert(id.position);
+        for (let k: uint32 = 0; k < rowCount(sources.whole); k += 1) {
+            const origin = rowAt(sources.whole, k);
+            if (is<LentField>(origin)) {
+                cells.insert(origin.field.position);
+            }
+        }
+    }
+    return move(cells);
 }

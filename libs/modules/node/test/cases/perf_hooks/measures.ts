@@ -103,7 +103,7 @@ function checkInvalidOptions(): void {
     negative.end = 10.0;
     try { performance.measure("negative", negative); }
     catch (error) {
-        if (!error.message.startsWith("ERR_PERFORMANCE_INVALID_TIMESTAMP")) throw move(error);
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
         stdout().write("negative duration\n");
     }
 }

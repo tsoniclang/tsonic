@@ -5,6 +5,7 @@ import { FunctionValue } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
 import { type BodyStamps, ExpressionRef } from "../../../core/bodies/structure.js";
 import type { ClosureId, ClosureKey, ModuleConstantId } from "../../../core/storage/key.js";
+import type { Field } from "../../../core/storage/layout.js";
 import { Input } from "../../../core/storage/signature.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -100,7 +101,15 @@ export class Selection {
     private readonly frames: Frames;
     private readonly environments: Environments;
 
-    constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
+    private readonly independent: PairIndex;
+
+    constructor(
+        program: Program,
+        facts: owned<Facts>,
+        bodies: owned<List<SelectedBody>>,
+        independent: owned<PairIndex>,
+    ) {
+        this.independent = move(independent);
         let positions = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
             const row = rowAt(bodies, i);
@@ -119,6 +128,14 @@ export class Selection {
         this.environments = new Environments(program, facts, bodies);
         this.facts = move(facts);
         this.rows = move(bodies);
+    }
+
+    independentInput(body: uint32, position: uint32): boolean {
+        return this.independent.lookup(body + 1, position) !== null;
+    }
+
+    independentField(field: Id<Field>): boolean {
+        return this.independent.lookup(0, field.position) !== null;
     }
 
     frameCircle(body: uint32): uint32 | null {
@@ -166,7 +183,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
             appendRow(rows, move(body));
         }
     }
-    return new Selection(program, move(facts), move(rows));
+    const independent = suppliers.independent(program, facts);
+    return new Selection(program, move(facts), move(rows), move(independent));
 }
 
 function selectedWith(
