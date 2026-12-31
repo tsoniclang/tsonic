@@ -1212,6 +1212,11 @@ an owned callback, a lock failure and removal during delivery.
 Use one start(delay, referenced) in common:timers/wait for timers,
 connection races and idle expiry. C#, Rust and Mojo all call
 executor/timer.start. One queue owns every deadline on that executor.
+Use its task form for a single waiter. When completion competes with
+another operation, give start the delivery callback directly and keep
+the returned detach action. Both forms reserve one ticket and use the
+same registration, queue and cancellation. Never leave a second task
+waiting just to observe the clock.
 
 Reserve the next ordinary loop ticket before suspend. This consumes
 only the number. Both callbacks capture it by value. During registration
