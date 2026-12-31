@@ -84,6 +84,8 @@ export class Order {
     paused: Uint32Vector;
     // By binding: one if an operand is saved in it.
     saved: Uint32Vector;
+    // Explicit stores and updates per root for the native counted loop.
+    writes: Uint32Vector;
     // The reachable finalizers.
     finalizers: List<StatementRef>;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
@@ -111,6 +113,7 @@ export class Order {
         this.waits = 0;
         this.paused = new Uint32Vector(0xffff_ffff);
         this.saved = zeros(rowCount(body.bindings));
+        this.writes = zeros(rowCount(body.bindings));
         this.finalizers = createList<StatementRef>();
     }
     pauses(id: ExpressionRef | StatementRef): boolean {
@@ -412,6 +415,8 @@ function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     const place: borrow<Location | null> = target.place;
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
+        const written = walk.writes.at(place.root.position);
+        walk.writes.replace(place.root.position, written + 1);
         walk.refilled.replace(place.root.position, walk.order);
     }
 }

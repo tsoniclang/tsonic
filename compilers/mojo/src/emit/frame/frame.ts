@@ -388,6 +388,19 @@ export class Frame {
     statement(this: mut<Frame>, value: owned<Statement>): void {
         this.statements.append(this.link.tree.addStatement(move(value)));
     }
+    // Take a single initializer, retaining the complete sequence otherwise.
+    initializer(this: mut<Frame>, start: uint32): Variable | null {
+        if (this.statements.count() !== start + 1) {
+            return null;
+        }
+        const row = this.link.tree.statementAt(this.statements.at(start));
+        if (!is<Variable>(row) || row.value === null) {
+            return null;
+        }
+        this.statements.truncate(start);
+        return row;
+    }
+
     written(): uint32 {
         return this.statements.count();
     }

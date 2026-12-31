@@ -33,6 +33,8 @@ export class Order {
     changes: Uint32Vector;
     /** [lld] By binding: one if an operand is saved in it. */
     saved: Uint32Vector;
+    // Explicit stores and updates per root for the native counted loop.
+    writes: Uint32Vector;
     /** [lld] The reachable finalizers. */
     finalizers: List<StatementRef>;
     /** [lld] The number of waits so far. */

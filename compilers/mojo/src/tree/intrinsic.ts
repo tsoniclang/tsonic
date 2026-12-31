@@ -55,6 +55,7 @@ export const intrinsicNoneType = new Intrinsic("NoneType");
 export const intrinsicSelf = new Intrinsic("Self");
 // An input of a type that Mojo finds itself.
 export const intrinsicAny = new Intrinsic("_");
+export const intrinsicRange = new Intrinsic("range");
 export const intrinsicLen = new Intrinsic("len");
 export const intrinsicInt = new Intrinsic("Int");
 export const intrinsicUInt = new Intrinsic("UInt");
@@ -114,6 +115,7 @@ export function intrinsicName(name: string): boolean {
         name === "Pointer" ||
         name === "NoneType" ||
         name === "rebind" ||
+        name === "range" ||
         name === "len" ||
         name === "Int" ||
         name === "ImmUnsafeAnyOrigin" ||

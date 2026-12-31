@@ -79,6 +79,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           leaving.ts             Loop tests, returns, throws, jumps and the close of a sequence body
           protected.ts           The questions about a protected statement and the arrival of its error
           single.ts              Statements that contain no other statement
+          counted.ts             Native ranges for closed, ascending integer loops
           statement.ts           The single recursive dispatcher for selected statements
           stores.ts              The replacement cut and the single installation into a prepared place
           updates.ts             Destructuring, pattern checks, stores, updates and splits as statements
@@ -586,6 +587,14 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
         var next: Int32 = 0
         next += value + 1
         return next
+
+    def count(limit: Int32) -> Int32:
+        var total: Int32 = 0
+        for i in range(Int32(0), limit):
+            total += i
+        return total
+
+Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
 
 Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
 

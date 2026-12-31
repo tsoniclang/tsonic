@@ -26,7 +26,7 @@ import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
-import type { Statement } from "../../tree/statement.js";
+import type { Statement, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] The physical representation chosen once for this binding. */
@@ -243,6 +243,11 @@ export class Frame {
         design();
     }
     /** [lld] The number of statements written so far, as a mark for `answered`. */
+    // Take a single initializer, retaining the complete sequence otherwise.
+    initializer(this: mut<Frame>, start: uint32): Variable | null {
+        design();
+    }
+
     written(): uint32 {
         design();
     }
