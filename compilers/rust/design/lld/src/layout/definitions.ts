@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
+ * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
  * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
  */
 import { design } from "../../design.js";

@@ -526,9 +526,15 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Reserved import names
+
+Rules 1, 3, 13 and 15. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
+
 ### Generic definitions in Rust
 
-Rule 62. Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with missing or unused binders, target-specific storage, lifetime and cleanup obligations. A closed method requires its specific receiver when its implementation cannot name the owner's parameters. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
+Rule 62. An owned type parameter transferred directly to another owner retains its value representation, including a union value. Refine a read result by its actual return convention. A read of an indexed scalar returned by value requires Copy on the declared type parameter even if the source operation is a loan. A returned address retains its lifetime instead.
+
+Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with missing or unused binders, target-specific storage, lifetime and cleanup obligations. A closed method requires its specific receiver when its implementation cannot name the owner's parameters. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
 
 Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and keep the actuals at each reference. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
 

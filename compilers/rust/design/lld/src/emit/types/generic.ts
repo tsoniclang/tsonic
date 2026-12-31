@@ -1,6 +1,7 @@
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
+ * A read returned by value requires Copy on its open binder. A result delivered by address keeps its loan without that requirement.
  * Excludes: Combining applications, selecting a different mode, inventing a missing origin, or modifying cached closed types.
  */
 import { design } from "../../../design.js";
@@ -35,7 +36,7 @@ export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use
 /** [lld] Attach separate binder lists for the implementation and method. */
 export function bindRoutine(
     tree: mut<Tree>,
-    requirements: PairIndex,
+    requirements: mut<PairIndex>,
     page: Source,
     item: mut<Routine>,
     id: InstanceId,

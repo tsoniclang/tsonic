@@ -926,3 +926,40 @@ test("long parameter and argument groups break at resolved names", () => {
     );
     runClient(project, "fn main() { assert_eq!(library::run(19,2,3,4,5,6,7,8,23),43); }");
 });
+
+test("type import aliases cannot hide Result or None", () => {
+    const source = sourceProject(false);
+    api.addModule(
+        source,
+        "project",
+        "values.ts",
+        Buffer.from(`
+        export class Score { value:int32; constructor(n:int32){ this.value=n; } }
+        export class Extra { value:int32; constructor(n:int32){ this.value=n; } }
+    `),
+    );
+    api.addModule(
+        source,
+        "project",
+        "read.ts",
+        Buffer.from(`
+        import { Score as Result, Extra as None } from "./values";
+        export function run(ok:boolean): int32 {
+            const first = new Result(40);
+            const second:None|null = ok ? new None(2) : null;
+            if(second===null) throw new Error("no value");
+            return first.value + second.value;
+        }
+    `),
+    );
+    api.addRoot(source, "project", "read.ts");
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    const { project, diagnostic } = api.emitRust(assembly, options);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "project/read.rs").text;
+    assert.doesNotMatch(code, /\bas (Result|None)\b/);
+    runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
+});

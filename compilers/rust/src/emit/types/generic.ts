@@ -157,7 +157,7 @@ export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use
 
 export function bindRoutine(
     tree: mut<Tree>,
-    requirements: PairIndex,
+    requirements: mut<PairIndex>,
     page: Source,
     item: mut<Routine>,
     id: InstanceId,
@@ -166,6 +166,20 @@ export function bindRoutine(
         return;
     }
     const owner = receiver(page, id);
+    const result = page.body.signature.result;
+    const open = page.layout.families.source.result(id);
+    if (
+        open !== null &&
+        result.mode.read() &&
+        !page.layout.pointer(result.type, result.mode) &&
+        page.layout.bitwise(result.type)
+    ) {
+        const shape = page.program.types.at(open).shape;
+        if (is<Variable>(shape) && !shape.asked) {
+            const position = indexOf(new Forms(page.program, page.layout), owner, shape);
+            requirements.insert(position, 1, 1);
+        }
+    }
     const offset: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
     const count = page.program.instance(id).application.actuals.count;
     item.ownerParameters = parameters(tree, 0, offset, requirements);

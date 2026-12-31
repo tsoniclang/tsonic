@@ -3,6 +3,7 @@ import type { Families } from "../layout/definitions.js";
  * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
  * Reserve and claim names only for final representatives. Reuse their exact positions for later applications.
  * Use the declaration stem for a generic group when concrete specializations coexist.
+ * Use the same prelude reservation for declarations and consumer aliases.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -30,5 +31,10 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
 }
 
 export function routinePath(item: RoutineName): string {
+    design();
+}
+
+/** [lld] Keep the standard Rust types, operations and constructors visible in every declaration and import scope. */
+export function preludeName(text: string): boolean {
     design();
 }

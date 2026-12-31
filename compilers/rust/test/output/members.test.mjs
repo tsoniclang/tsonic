@@ -129,3 +129,35 @@ test("generic reads split value and address conventions and keep the same split 
     assert.match(body, /fn call_string\(x: &Text,/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("a generic scalar read from indexed storage returns a copy", () => {
+    const { project, diagnostic } = emit(`
+        function at<T>(rows:T[], i:uint32):borrow<T, rows> { return rows[i]; }
+        export function run():int32 {
+            const numbers:int32[]=[42];
+            const flags:boolean[]=[true];
+            return at<boolean>(flags,0) ? at<int32>(numbers,0) : 0;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /fn at<T: Copy>\(/);
+    assert.equal(code.match(/fn at\w*[(<]/g)?.length, 1);
+    runClient(project, "fn main(){assert_eq!(library::run().unwrap(),42);}");
+});
+
+test("an owned union argument can use the same generic push as a scalar", () => {
+    const { project, diagnostic } = emit(`
+        function put<T>(items:mut<T[]>,item:owned<T>):void { items.push(move(item)); }
+        export function run():uint32 {
+            let values:(int32|string)[]=[];
+            let numbers:int32[]=[];
+            put<int32|string>(values,41);
+            put<int32>(numbers,1);
+            return values.len()+numbers.len();
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /fn put<T>\(/);
+    assert.equal(code.match(/fn put\w*[(<]/g)?.length, 1);
+    runClient(project, "fn main(){assert_eq!(library::run(),2);}");
+});

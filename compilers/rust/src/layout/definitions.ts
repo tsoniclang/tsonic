@@ -97,20 +97,34 @@ function distinctAccess(program: Program, selection: Selection, type: TypeId): b
 
 // A sequence of Rust storage choices is an opaque key to shared. Positions
 // below the instance count are reserved for one-off concrete definitions.
-function convention(program: Program, selection: Selection, keys: mut<PairIndex>, id: InstanceId): uint32 {
+function convention(
+    program: Program,
+    selection: Selection,
+    source: Definitions,
+    keys: mut<PairIndex>,
+    id: InstanceId,
+): uint32 {
     const body = selection.body(id.position, new Host());
     let key: uint32 = 0;
+    const output = source.result(id);
+    const result = body.signature.result;
+    if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
+        if (distinctAccess(program, selection, result.type)) {
+            return id.position;
+        }
+        key = pointer(program, result.type, result.mode) ? 1 : 2;
+    }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const open = row.declared;
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
         }
-        if (distinctAccess(program, selection, row.type)) {
+        if (!row.mode.owned() && distinctAccess(program, selection, row.type)) {
             return id.position;
         }
         const address = pointer(program, row.type, row.mode);
-        const next = keys.count() + 1;
+        const next = keys.count() + 3;
         const prior = keys.insert(key, address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }
@@ -153,7 +167,7 @@ function refine(
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
-            const key = convention(program, selection, keys, id);
+            const key = convention(program, selection, source, keys, id);
             bodies.replace(i, key);
         }
     }

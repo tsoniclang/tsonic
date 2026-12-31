@@ -24,11 +24,15 @@ import type { OutputModules } from "./modules.js";
 import { arrowName, closureName, functionName, RustNames, valueWord, constantWord, typeWord } from "./names.js";
 
 // Unqualified Rust prelude names remain available in every file.
-function reserveType(words: mut<RustNames>, scope: string, text: string): void {
+export function preludeName(text: string): boolean {
     const prelude =
         " Option Result Vec Box String Some None Ok Err Clone Copy Drop Sized Send Sync Self core std tsonic_runtime bool char str usize isize u8 u16 u32 u64 u128 i8 i16 i32 i64 i128 f32 f64 ";
+    return findUnits(prelude, concat(" ", concat(text, " ")), 0) !== null;
+}
+
+function reserveType(words: mut<RustNames>, scope: string, text: string): void {
     words.reserve(scope, text);
-    if (findUnits(prelude, concat(" ", concat(text, " ")), 0) !== null) {
+    if (preludeName(text)) {
         words.occupy(scope, text);
     }
 }

@@ -1,5 +1,5 @@
 import { TextIndex } from "@base/text/text-index";
-import { type borrow, type mut, type owned, move, type uint32, Error } from "@platform/core";
+import { type borrow, type mut, type owned, is, move, type uint32, Error } from "@platform/core";
 import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
@@ -12,19 +12,20 @@ export interface ImportNames {
 }
 
 // A layout boundary records the spelling on either side of a line break.
-const openGroup: uint32 = 0;
-const betweenItems: uint32 = 1;
-const closeGroup: uint32 = 2;
-const sourcePosition: uint32 = 3;
-const continuationIndent: uint32 = 4;
+class OpenGroup {}
+class BetweenItems {}
+class CloseGroup {}
+class SourcePosition {}
+class ContinuationIndent {}
+type Edge = OpenGroup | BetweenItems | CloseGroup | SourcePosition | ContinuationIndent;
 
 class Boundary {
-    readonly edge: uint32;
+    readonly edge: Edge;
     readonly depth: uint32;
     readonly broken: string;
 
-    constructor(edge: uint32, depth: uint32, broken: string) {
-        this.edge = edge;
+    constructor(edge: owned<Edge>, depth: uint32, broken: string) {
+        this.edge = move(edge);
         this.depth = depth;
         this.broken = broken;
     }
@@ -342,7 +343,7 @@ function fits(entries: List<Part>, values: List<string>, tail: string, position:
             break;
         }
         const edge: borrow<Boundary | null> = rowAt(entries, i).boundary;
-        if (i > last && edge !== null && (edge.edge === betweenItems || edge.edge === closeGroup)) {
+        if (i > last && edge !== null && (is<BetweenItems>(edge.edge) || is<CloseGroup>(edge.edge))) {
             return width + 1 <= 120;
         }
         width += unitLength(rowAt(values, i));
@@ -384,22 +385,22 @@ class Lines {
     }
 
     split(this: mut<Lines>, out: mut<TextPieces>, edge: Boundary, flat: string, expand: boolean): void {
-        const kind = edge.edge;
-        if (kind === continuationIndent) {
+        const kind: borrow<Edge> = edge.edge;
+        if (is<ContinuationIndent>(kind)) {
             this.indent(out, 0);
             return;
         }
-        if (kind === openGroup) {
+        if (is<OpenGroup>(kind)) {
             appendRow(this.levels, expand);
             if (expand) {
                 this.extra += 1;
             }
         }
-        const broken = kind === closeGroup ? popRow(this.levels) : rowAt(this.levels, rowCount(this.levels) - 1);
+        const broken = is<CloseGroup>(kind) ? popRow(this.levels) : rowAt(this.levels, rowCount(this.levels) - 1);
         if (!broken) {
             return this.write(out, flat);
         }
-        if (kind === closeGroup) {
+        if (is<CloseGroup>(kind)) {
             this.extra -= 1;
         }
         appendText(out, edge.broken);
@@ -435,33 +436,33 @@ export class Parts {
         this.textRun = createText();
     }
 
-    private point(this: mut<Parts>, kind: uint32, depth: uint32, flat: string, broken: string): void {
+    private point(this: mut<Parts>, kind: owned<Edge>, depth: uint32, flat: string, broken: string): void {
         const at = rowCount(this.entries);
         this.record(flat, false);
-        editRow(this.entries, at).boundary = new Boundary(kind, depth, broken);
+        editRow(this.entries, at).boundary = new Boundary(move(kind), depth, broken);
     }
     begin(this: mut<Parts>, depth: uint32, flat: string): uint32 {
         const first = rowCount(this.entries);
-        this.point(openGroup, depth, flat, "");
+        this.point(new OpenGroup(), depth, flat, "");
         appendRow(this.nesting, depth);
         return first;
     }
     separator(this: mut<Parts>): void {
         const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
-        this.point(betweenItems, depth, ", ", ",");
+        this.point(new BetweenItems(), depth, ", ", ",");
     }
     end(this: mut<Parts>, first: uint32, flat: string, broken: string): void {
         const depth = popRow(this.nesting);
         const last = rowCount(this.entries);
         editRow(this.entries, first).last = last;
-        this.point(closeGroup, depth, flat, broken);
+        this.point(new CloseGroup(), depth, flat, broken);
     }
     mark(this: mut<Parts>): void {
-        this.point(sourcePosition, 0, "", "");
+        this.point(new SourcePosition(), 0, "", "");
     }
     continuation(this: mut<Parts>): void {
         if (rowCount(this.nesting) !== 0) {
-            this.point(continuationIndent, 0, "", "");
+            this.point(new ContinuationIndent(), 0, "", "");
         }
     }
 
@@ -543,10 +544,10 @@ export class Parts {
             const edge: borrow<Boundary | null> = part.boundary;
             if (edge === null) {
                 lines.write(out, value);
-            } else if (edge.edge === sourcePosition) {
+            } else if (is<SourcePosition>(edge.edge)) {
                 appendRow(offsets, lines.inserted);
             } else {
-                const expand = edge.edge === openGroup && !fits(this.entries, values, tail, i, lines.column);
+                const expand = is<OpenGroup>(edge.edge) && !fits(this.entries, values, tail, i, lines.column);
                 lines.split(out, edge, value, expand);
             }
         }

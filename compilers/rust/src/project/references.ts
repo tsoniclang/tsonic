@@ -13,7 +13,7 @@ import type { OutputModules } from "../selection/modules.js";
 import type { Layout } from "../layout/layout.js";
 import type { ImportNames } from "../printer/modules/imports.js";
 import { constantWord, externalName, publicIdentifier, typeWord, valueWord } from "../selection/names.js";
-import { routinePath } from "../selection/members.js";
+import { preludeName, routinePath } from "../selection/members.js";
 import { tagged } from "../layout/union.js";
 import { concat } from "../platform/format.js";
 
@@ -98,12 +98,13 @@ export class References implements ImportNames {
         if (name === null) {
             return null;
         }
-        if (this.constants.lookup(path) !== null) {
-            return publicIdentifier(constantWord(name, this.styleNames));
-        }
-        return publicIdentifier(
-            is<Origin>(declaration) ? valueWord(name, this.styleNames) : typeWord(name, this.styleNames),
-        );
+        const styled =
+            this.constants.lookup(path) !== null
+                ? constantWord(name, this.styleNames)
+                : is<Origin>(declaration)
+                  ? valueWord(name, this.styleNames)
+                  : typeWord(name, this.styleNames);
+        return preludeName(styled) ? null : publicIdentifier(styled);
     }
 
     distinguish(path: string, parent: string, name: string): string {
