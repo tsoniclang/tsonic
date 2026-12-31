@@ -202,15 +202,15 @@ export class StaticValue implements ImplicitlyCopyable {
     // A home for a constant of one body. Every other one is a module constant and is read by its name.
     local: boolean;
     readonly constant: boolean;
-    readonly index: uint32;
+    readonly name: string;
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
+    constructor(name: string, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
         this.local = false;
         this.constant = constant;
-        this.index = index;
+        this.name = name;
         this.type = type;
         this.value = value;
         this.lazy = lazy;

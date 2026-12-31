@@ -2,9 +2,9 @@ import { Routines } from "./routines.js";
 import { directories } from "./directories.js";
 import { Id } from "@base/identity/id";
 import type { Binding } from "../tree/binding.js";
-import { Parts } from "./imports.js";
+import { Parts, type ImportNames } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "./files.js";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { arrowType, generics, printType, published, renderType } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
@@ -94,7 +94,7 @@ export class Draft {
         this.authored = createList<Authored>();
     }
 
-    finish(this: owned<Draft>, tail: Parts | null, scopes: TextIndex): RustFile {
+    finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
         const output = this.body.render(this.prefix, this.header, tail, scopes);
         if (output.lines !== 0) {
             for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
@@ -119,8 +119,8 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView>,
-    scopes: TextIndex,
+    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    scopes: ImportNames,
 ): RustFile {
     if (rowCount(rows) === 0) {
         return move(draft).finish(null, scopes);
@@ -138,6 +138,15 @@ export function definitions(
             out.line();
             out.bind(row.name);
             structure(out, tree, row);
+        } else if (is<StaticValue>(row)) {
+            if (!tree.usage.names(concat(prefix, row.name))) {
+                continue;
+            }
+            out.bind(row.name);
+            storage(out, tree, row);
+            if (row.lazy) {
+                appendRow(draft.statics, concat(sliceUnits(prefix, 7, unitLength(prefix)) ?? prefix, row.name));
+            }
         } else if (is<Trait>(row)) {
             out.bind(row.name);
             trait(out, tree, row);
@@ -189,11 +198,11 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.line();
         }
         if (is<StaticValue>(item)) {
-            const name = concat(prefix, concat("VALUE_", decimal(item.index)));
+            const name = concat(prefix, item.name);
             if (!item.local && !tree.usage.names(concat("crate::", name))) {
                 continue;
             }
-            out.bind(concat("VALUE_", decimal(item.index)));
+            out.bind(item.name);
             storage(out, tree, item);
             if (item.lazy) {
                 appendRow(draft.statics, name);
@@ -247,7 +256,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             continue;
         } else if (item.effects.acknowledged) {
             out.qualified = true;
-            boundary(out, tree, item, publicTypes !== null, routines, i);
+            boundary(out, tree, publicTypes !== null, routines, i);
             out.qualified = false;
         } else {
             routines.write(out, tree, i, item);
@@ -270,7 +279,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
 
 // The implementations that classes promise stand apart from their structs,
 // so every other file keeps the lint against unsafe code.
-export function printThreads(tree: Tree, path: string, scopes: TextIndex): RustFile | null {
+export function printThreads(tree: Tree, path: string, scopes: ImportNames): RustFile | null {
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -292,14 +301,11 @@ export function printThreads(tree: Tree, path: string, scopes: TextIndex): RustF
 
 // Only the crate root has native adapters. Keep those private, while
 // preserving the visibility of a routine with an acknowledged operation.
-function boundary(
-    out: mut<Writer>,
-    tree: Tree,
-    row: Routine,
-    native: boolean,
-    routines: Routines,
-    index: uint32,
-): void {
+function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routines, index: uint32): void {
+    const row = tree.items.row(index);
+    if (!is<Routine>(row)) {
+        throw new Error("Missing Rust boundary routine");
+    }
     out.text(native ? "mod ts0_native_" : "mod ts0_index_");
     out.text(row.item.worker);
     out.text(" {");
@@ -537,8 +543,8 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     // A test that the compiler decided can have been the only reader.
     out.text("#[allow(dead_code)]");
     out.line();
-    out.text(row.constant ? "pub(crate) const VALUE_" : "pub(crate) static VALUE_");
-    out.text(decimal(row.index));
+    out.text(row.constant ? "pub(crate) const " : "pub(crate) static ");
+    out.text(row.name);
     out.text(": ");
     if (row.lazy) {
         out.path("std::sync::LazyLock");

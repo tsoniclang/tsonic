@@ -43,7 +43,7 @@ export function emitTypes(
     if (reason !== null) {
         return reason;
     }
-    const failed = globals(tree, program, forms);
+    const failed = globals(tree, program, forms, modules);
     return failed === null ? move(tree) : failed;
 }
 

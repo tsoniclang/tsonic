@@ -5,6 +5,12 @@ import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
 import { concat } from "../platform/format.js";
 
+export interface ImportNames {
+    scope(prefix: string): boolean;
+    preferred(prefix: string, path: string): string | null;
+    distinguish(path: string, parent: string, name: string): string;
+}
+
 // A path refers to the item, including its module. An associated member
 // stays after its owner. A reserved slot for a parameter is plain text.
 class Part {
@@ -20,20 +26,22 @@ class Part {
 }
 
 class Choice {
-    path: string;
-    readonly name: string;
-    conflict: boolean;
+    readonly path: string;
+    readonly source: string;
+    readonly requested: string | null;
+    name: string | null;
 
-    constructor(path: string, name: string) {
+    constructor(path: string, source: string, requested: string | null) {
         this.path = path;
-        this.name = name;
-        this.conflict = false;
+        this.source = source;
+        this.requested = requested;
+        this.name = null;
     }
 }
 
 // Keep the original spelling for unsupported paths such as a provider
 // expression. A generated item has one owning source module.
-function item(path: string, scopes: TextIndex): string {
+function item(path: string, scopes: ImportNames): string {
     if (startsAt(path, 0, "crate::")) {
         let at: uint32 = 7;
         for (;;) {
@@ -41,8 +49,8 @@ function item(path: string, scopes: TextIndex): string {
             if (end === null) {
                 return path;
             }
-            const scope = sliceUnits(path, 0, end) ?? path;
-            if (scopes.lookup(scope) !== null) {
+            const scope = sliceUnits(path, 0, end + 2) ?? path;
+            if (scopes.scope(scope)) {
                 const member = findUnits(path, "::", end + 2);
                 return member === null ? path : (sliceUnits(path, 0, member) ?? path);
             }
@@ -125,7 +133,7 @@ class Group {
 }
 
 class Imports {
-    private readonly scopes: borrow<TextIndex, scopes>;
+    private readonly scopes: borrow<ImportNames, scopes>;
     private readonly prefix: string;
     private names: TextIndex;
     private choices: List<Choice>;
@@ -133,7 +141,7 @@ class Imports {
     private locals: TextIndex;
     lines: uint32;
 
-    constructor(prefix: string, scopes: TextIndex) {
+    constructor(prefix: string, scopes: ImportNames) {
         this.scopes = scopes;
         this.prefix = prefix;
         this.names = new TextIndex(0xffff_fff0);
@@ -166,33 +174,87 @@ class Imports {
             this.bind(name);
             return;
         }
-        const key = this.names.intern(name);
+        const key = this.names.intern(path);
         if (key === null) {
-            throw new Error("Rust import name limit");
+            throw new Error("Rust import limit");
         }
         if (key === rowCount(this.choices)) {
-            appendRow(this.choices, new Choice(path, name));
-        } else if (rowAt(this.choices, key).path !== path) {
-            let current = editRow(this.choices, key);
-            const runtime = startsAt(path, 0, "tsonic_runtime::");
-            const previous = startsAt(current.path, 0, "tsonic_runtime::");
-            if (!current.conflict && runtime && startsAt(current.path, 0, "crate::")) {
-                current.path = path;
-            } else if (!previous || !startsAt(path, 0, "crate::")) {
-                current.conflict = true;
+            appendRow(this.choices, new Choice(path, name, this.scopes.preferred(this.prefix, path)));
+        }
+    }
+
+    // The shortest usable alias is formed from the nearest enclosing module.
+    private alias(choice: Choice, name: string): string | null {
+        if (!startsAt(choice.path, 0, "crate::")) {
+            return null;
+        }
+        let prefix = sliceUnits(choice.path, 0, unitLength(choice.path) - unitLength(choice.source) - 2) ?? "";
+        let suffix = name;
+        for (;;) {
+            const parent = simple(prefix);
+            if (parent === null) {
+                return null;
+            }
+            const word = this.scopes.distinguish(choice.path, parent, suffix);
+            if (this.reserved.lookup(word) === null) {
+                return word;
+            }
+            suffix = word;
+            prefix = sliceUnits(prefix, 0, unitLength(prefix) - unitLength(parent) - 2) ?? "";
+        }
+    }
+
+    private choose(this: mut<Imports>): void {
+        let taken = new TextIndex(0xffff_fff0);
+        let repeated = new TextIndex(0xffff_fff0);
+        for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
+            const row = rowAt(this.choices, i);
+            const word = row.requested ?? row.source;
+            if (taken.lookup(word) !== null) {
+                repeated.intern(word);
+            }
+            taken.intern(word);
+        }
+        for (let pass: uint32 = 0; pass < 3; pass += 1) {
+            for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
+                const row = rowAt(this.choices, i);
+                const word = row.requested ?? row.source;
+                const priority: uint32 = row.requested !== null ? 0 : startsAt(row.path, 0, "crate::") ? 2 : 1;
+                if (
+                    pass !== priority ||
+                    this.reserved.lookup(word) !== null ||
+                    (pass === 2 && repeated.lookup(word) !== null)
+                ) {
+                    continue;
+                }
+                this.reserved.intern(word);
+                editRow(this.choices, i).name = word;
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
+            const row = rowAt(this.choices, i);
+            if (row.name !== null) {
+                continue;
+            }
+            const alias = this.alias(row, row.requested ?? row.source);
+            if (alias !== null) {
+                this.reserved.intern(alias);
+                editRow(this.choices, i).name = alias;
             }
         }
     }
 
     write(this: mut<Imports>, out: mut<TextPieces>): void {
+        this.choose();
         let parents = new TextIndex(0xffff_fff0);
         let groups = createList<Group>();
         for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
             const choice = rowAt(this.choices, i);
-            if (choice.conflict || this.reserved.lookup(choice.name) !== null) {
+            const name = choice.name;
+            if (name === null) {
                 continue;
             }
-            const end = unitLength(choice.path) - unitLength(choice.name) - 2;
+            const end = unitLength(choice.path) - unitLength(choice.source) - 2;
             const parent = sliceUnits(choice.path, 0, end) ?? "";
             const key = parents.intern(parent);
             if (key === null) {
@@ -201,7 +263,7 @@ class Imports {
             if (key === rowCount(groups)) {
                 appendRow(groups, new Group(parent));
             }
-            editRow(groups, key).add(choice.name);
+            editRow(groups, key).add(name === choice.source ? name : concat(choice.source, concat(" as ", name)));
         }
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
             this.lines += rowAt(groups, i).write(out);
@@ -214,24 +276,26 @@ class Imports {
         if (name === null) {
             return reference;
         }
-        if (this.locals.lookup(name) !== null) {
-            return reference;
-        }
-        if (!this.local(path, name)) {
-            const key = this.names.lookup(name);
-            if (
-                key === null ||
-                rowAt(this.choices, key).conflict ||
-                rowAt(this.choices, key).path !== path ||
-                this.reserved.lookup(name) !== null
-            ) {
+        let selected = name;
+        if (this.local(path, name)) {
+            if (this.locals.lookup(name) !== null) {
                 return reference;
             }
+        } else {
+            const key = this.names.lookup(path);
+            if (key === null) {
+                return reference;
+            }
+            const alias = rowAt(this.choices, key).name;
+            if (alias === null) {
+                return reference;
+            }
+            selected = alias;
         }
         if (path === reference) {
-            return name;
+            return selected;
         }
-        return concat(name, sliceUnits(reference, unitLength(path), unitLength(reference)) ?? "");
+        return concat(selected, sliceUnits(reference, unitLength(path), unitLength(reference)) ?? "");
     }
 }
 
@@ -337,7 +401,7 @@ export class Parts {
         return finishText(out);
     }
 
-    render(prefix: string, header: string, definitions: Parts | null, scopes: TextIndex): Rendered {
+    render(prefix: string, header: string, definitions: Parts | null, scopes: ImportNames): Rendered {
         let imports = new Imports(prefix, scopes);
         this.collect(imports);
         if (definitions !== null) {

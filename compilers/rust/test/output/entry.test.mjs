@@ -720,7 +720,7 @@ test("a native client can use two public roots with the same dashed leaf", () =>
         "right::pair_index::read",
     ]);
     for (const parent of ["left", "right"]) {
-        assert.ok(project.manifest.files.includes(`project/${parent}/pair_index.rs`));
+        assert.ok(project.manifest.files.includes(`project/${parent}_directory/pair_index.rs`));
     }
     runClient(
         project,

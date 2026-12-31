@@ -142,8 +142,7 @@ export function globalName(out: mut<Writer>, row: Global): void {
     if (row.lazy) {
         out.text("(*");
     }
-    const name = concat("VALUE_", decimal(row.index));
-    out.path(row.local ? name : concat("crate::tsonic_types::", name));
+    out.path(row.path);
     if (row.lazy) {
         out.text(")");
     }

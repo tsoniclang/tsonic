@@ -68,22 +68,51 @@ export class RoutineNames {
     }
 }
 
+export class ConstantNames {
+    private positions: Uint32Vector;
+    private names: Rows<string>;
+    private paths: Rows<string>;
+
+    constructor(count: uint32) {
+        this.positions = zeros(count);
+        this.names = new Rows<string>();
+        this.paths = new Rows<string>();
+    }
+
+    add(this: mut<ConstantNames>, index: uint32, name: string, path: string): void {
+        this.positions.replace(index, this.names.add(name).position + 1);
+        this.paths.add(path);
+    }
+
+    name(index: uint32): string {
+        return this.names.row(this.positions.at(index) - 1);
+    }
+
+    path(index: uint32): string {
+        return this.paths.row(this.positions.at(index) - 1);
+    }
+}
+
 export class ItemNames {
     readonly structs: StructNames;
     readonly routines: RoutineNames;
+    readonly constants: ConstantNames;
 
-    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>, constants: owned<ConstantNames>) {
         this.structs = move(structs);
         this.routines = move(routines);
+        this.constants = move(constants);
     }
 }
 
 export class EntryContext {
     readonly test: boolean;
+    readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean) {
         this.names = move(names);
         this.test = test;
+        this.styleNames = styleNames;
     }
 }
 
@@ -181,6 +210,7 @@ export class Layout {
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
+    readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
@@ -267,6 +297,7 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
+    readonly constants: borrow<ConstantNames, context>;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
         const form = program.callableOnce(type)
@@ -306,6 +337,7 @@ export class Layout {
     ) {
         this.structs = context.names.structs;
         this.routines = context.names.routines;
+        this.constants = context.names.constants;
         this.fields = new FieldNames(program.types.count(), move(fields));
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
@@ -324,6 +356,7 @@ export class Layout {
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, selection, places, this.boxes);
         this.test = context.test;
+        this.styleNames = context.styleNames;
         this.lazyConstants = zeros(program.constants());
         this.attributes = move(attributes);
         const contents: borrow<TypeContents> = selection.facts.contents;

@@ -14,7 +14,15 @@ import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
 import { tagged, unionName, loanPath, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { RustNames, arrowName, requirementName, publicIdentifier, qualified } from "../selection/names.js";
+import {
+    RustNames,
+    arrowName,
+    requirementName,
+    publicIdentifier,
+    qualified,
+    typeWord,
+    valueWord,
+} from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -103,21 +111,29 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
 }
 
 export class Spellings {
+    private readonly styleNames: boolean;
+    private readonly types: boolean;
     private names: RustNames;
     private seen: TextIndex;
     private repeated: TextIndex;
-    constructor() {
+    constructor(styleNames: boolean, types: boolean) {
+        this.styleNames = styleNames;
+        this.types = types;
         this.names = new RustNames();
         this.seen = new TextIndex(0xffff_fff0);
         this.repeated = new TextIndex(0xffff_fff0);
     }
     add(this: mut<Spellings>, name: string, home: Module | null): void {
-        this.names.reserve("", name);
-        this.note(name);
+        const word = this.word(name);
+        this.names.reserve("", word);
+        this.note(word);
         // A qualified path contains :: and cannot be a source identifier.
         if (home !== null) {
-            this.note(qualified(home.name, publicIdentifier(name)));
+            this.note(qualified(home.name, publicIdentifier(this.word(name)), this.styleNames));
         }
+    }
+    private word(name: string): string {
+        return this.types ? typeWord(name, this.styleNames) : valueWord(name, this.styleNames);
     }
     private note(this: mut<Spellings>, name: string): void {
         if (this.seen.lookup(name) !== null) {
@@ -127,23 +143,23 @@ export class Spellings {
         }
     }
     private spelling(name: string, home: Module | null, word: string): string {
-        if (this.repeated.lookup(name) === null) {
+        if (this.repeated.lookup(this.word(name)) === null) {
             return word;
         }
         if (home === null) {
-            return qualified("", word);
+            return qualified("", word, this.styleNames);
         }
-        const path = qualified(home.name, word);
-        if (this.repeated.lookup(qualified(home.name, publicIdentifier(name))) === null) {
+        const path = qualified(home.name, word, this.styleNames);
+        if (this.repeated.lookup(qualified(home.name, publicIdentifier(this.word(name)), this.styleNames)) === null) {
             return path;
         }
-        return qualified(home.packageInstance, path);
+        return qualified(home.packageInstance, path, this.styleNames);
     }
     get(name: string, home: Module | null): string {
-        return this.spelling(name, home, this.names.authored("", name));
+        return this.spelling(name, home, this.names.authored("", this.word(name)));
     }
     helper(name: string, home: Module | null, suffix: string): string {
-        const proposed = concat(name, suffix);
+        const proposed = this.word(concat(name, suffix));
         const used = this.seen.lookup(proposed) !== null;
         const chosen = used ? concat("ts0_helper_", publicIdentifier(proposed)) : publicIdentifier(proposed);
         return this.spelling(name, home, chosen);
@@ -171,7 +187,7 @@ export function exposeTypes(
         counts.replace(key, count + 1);
     }
     let rows = createList<Projection>();
-    let spellings = new Spellings();
+    let spellings = new Spellings(layout.styleNames, true);
     for (let i: uint32 = 0; i < structs.exposed + structs.sequences.count(); i += 1) {
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
         const row = projection(program, names, type, layout);

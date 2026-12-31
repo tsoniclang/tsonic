@@ -14,19 +14,19 @@ import type { OutputStructs } from "./structs.js";
 import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
 
-import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
+import type { NativeAlias, StaticValue, Struct, Trait, SliceView } from "../tree/item.js";
 import { TextIndex } from "@base/text/text-index";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | NativeAlias | Trait | SliceView>;
+    declarations: List<Struct | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId, name: string, path: string) {
-        this.declarations = createList<Struct | NativeAlias | Trait | SliceView>();
+        this.declarations = createList<Struct | NativeAlias | Trait | SliceView | StaticValue>();
         this.path = path;
         this.name = name;
         this.id = id;
@@ -65,10 +65,12 @@ function child(scope: string, word: string): string {
 }
 
 class Folders {
+    private readonly styleNames: boolean;
     private seen: TextIndex;
     private scopes: List<string>;
 
-    constructor() {
+    constructor(styleNames: boolean) {
+        this.styleNames = styleNames;
         this.seen = new TextIndex(0xffff_fff0);
         this.scopes = createList<string>();
     }
@@ -81,7 +83,7 @@ class Folders {
         for (;;) {
             const slash = findUnits(path, "/", at);
             if (slash === null) {
-                const leaf = moduleWord(sliceUnits(path, at, unitLength(path)) ?? path);
+                const leaf = sliceUnits(path, at, unitLength(path)) ?? path;
                 words.reserve(scope, leaf);
                 file.name = scope;
                 return;
@@ -93,7 +95,7 @@ class Folders {
             }
             if (index === rowCount(this.scopes)) {
                 const part = sliceUnits(path, at, slash) ?? path;
-                const word = words.moduleName(scope, part, true, prefix);
+                const word = words.moduleName(scope, part, true, prefix, this.styleNames);
                 appendRow(this.scopes, child(scope, word));
             }
             scope = rowAt(this.scopes, index);
@@ -115,7 +117,7 @@ function leaf(path: string): string {
 
 // Crate-relative identifiers already carry the collision decision. Strip
 // Rust syntax and the embedding prefix when mapping them to file components.
-function physical(path: string, start: uint32, name: string, prefix: string): string {
+function physical(path: string, start: uint32, name: string, options: RustOptions): string {
     let result = "";
     let at: uint32 = 0;
     while (at < start) {
@@ -123,13 +125,13 @@ function physical(path: string, start: uint32, name: string, prefix: string): st
         if (slash === null) {
             throw new Error("Missing Rust package directory");
         }
-        result = concat(result, concat(moduleWord(sliceUnits(path, at, slash) ?? path), "/"));
+        result = concat(result, concat(moduleWord(sliceUnits(path, at, slash) ?? path, options.styleNames), "/"));
         at = slash + 1;
     }
     at = 0;
     for (;;) {
         const end = findUnits(name, "::", at);
-        const skip: uint32 = startsAt(name, at, "r#") ? 2 : unitLength(prefix);
+        const skip: uint32 = startsAt(name, at, "r#") ? 2 : unitLength(options.modulePrefix);
         result = concat(result, sliceUnits(name, at + skip, end ?? unitLength(name)) ?? name);
         if (end === null) {
             return result;
@@ -183,7 +185,6 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 
 export class OutputModules {
     readonly styleNames: boolean;
-    scopes: TextIndex;
     files: List<OutputModule>;
     private positions: Uint32Vector;
 
@@ -197,11 +198,14 @@ export class OutputModules {
         const prefix = options.modulePrefix;
         this.styleNames = options.styleNames;
         this.files = createList<OutputModule>();
-        this.scopes = new TextIndex(0xffff_fff0);
         this.positions = zeros(program.modules());
         let words = move(roots);
         for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
             const row = rowAt(selection.facts.demand, i);
+            if (row.reason === "Constant") {
+                this.include(row.home, selection);
+                continue;
+            }
             if (row.reason !== "Code") {
                 continue;
             }
@@ -222,7 +226,7 @@ export class OutputModules {
                 this.include(home, selection);
             }
         }
-        let folders = new Folders();
+        let folders = new Folders(options.styleNames);
         const root = entryPackage(program, selection);
         let starts = zeros(rowCount(this.files));
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
@@ -244,16 +248,13 @@ export class OutputModules {
             folders.reserve(editRow(this.files, i), start, words, prefix);
         }
         let taken = new TextIndex(0xffff_fff0);
-        this.scopes.intern("crate::tsonic_types");
-        this.scopes.intern("crate::tsonic_threads");
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
             const scope = rowAt(this.files, i).name;
             const stem = rowAt(this.files, i).path;
-            const name = child(scope, words.moduleName(scope, leaf(stem), false, prefix));
-            this.scopes.intern(concat("crate::", name));
-            let path = physical(stem, starts.at(i), name, prefix);
+            const name = child(scope, words.moduleName(scope, leaf(stem), false, prefix, options.styleNames));
+            let path = physical(stem, starts.at(i), name, options);
             while (taken.lookup(path) !== null) {
-                path = concat(path, "Module");
+                path = concat(path, options.styleNames ? "_module" : "Module");
             }
             taken.intern(path);
             editRow(this.files, i).path = concat(path, ".rs");
@@ -270,7 +271,7 @@ export class OutputModules {
         this.positions.replace(id.position, rowCount(this.files));
     }
 
-    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView): void {
+    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView | StaticValue): void {
         const position = this.positions.at(id.position) - 1;
         appendRow(editRow(this.files, position).declarations, row);
     }

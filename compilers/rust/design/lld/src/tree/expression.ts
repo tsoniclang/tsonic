@@ -265,10 +265,9 @@ export class Launch implements ImplicitlyCopyable {
 }
 
 export class Global implements ImplicitlyCopyable {
-    readonly index: uint32;
-    readonly local: boolean;
+    readonly path: string;
     readonly lazy: boolean;
-    constructor(index: uint32, local: boolean, lazy: boolean) {
+    constructor(path: string, lazy: boolean) {
         design();
     }
 }

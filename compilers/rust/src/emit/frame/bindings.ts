@@ -1,5 +1,5 @@
 import { PairIndex } from "@base/identity/pair-index";
-import { RustNames } from "../../selection/names.js";
+import { RustNames, valueWord } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -173,7 +173,19 @@ export function homes(
         const store: borrow<SharedStorage> = row.storage;
         const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
-        const name = word === null ? null : new LocalName(locals.authored("", word), row.declaration === null, true);
+        const name =
+            word === null
+                ? null
+                : new LocalName(
+                      locals.styled(
+                          "",
+                          word,
+                          valueWord(word, layout.styleNames),
+                          layout.styleNames ? "_value" : "Value",
+                      ),
+                      row.declaration === null,
+                      true,
+                  );
         let member: Member | null = null;
         if (environment !== null) {
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {

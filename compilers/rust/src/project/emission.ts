@@ -1,3 +1,4 @@
+import { References } from "./references.js";
 import { TextIndex } from "@base/text/text-index";
 import { Statements } from "../printer/statement.js";
 import type { Assembly, Program } from "@program/rows/program";
@@ -43,7 +44,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { RustNames, qualified, validModulePrefix } from "../selection/names.js";
+import { RustNames, qualified, validModulePrefix, valueWord, publicIdentifier } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -95,7 +96,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(attributes)) {
         return refused(attributes);
     }
-    const aliases = entryNames(program, selection.facts.entries);
+    const aliases = entryNames(program, selection.facts.entries, options.styleNames);
     if (is<Refusal>(aliases)) {
         return refused(aliases);
     }
@@ -104,7 +105,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     let modules = new OutputModules(program, selection, structs, rootNames(aliases, structs, links), options);
     const names = itemNames(program, output, modules);
-    const context = new EntryContext(options.test, move(names));
+    const context = new EntryContext(options.test, move(names), options.styleNames);
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs);
     const bound =
@@ -148,6 +149,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(arrows);
     }
     // The complete set of uses is known only after the last routine and export.
+    const references = new References(program, modules, output, layout);
     let files = createList<RustFile>();
     const count = rowCount(drafts);
     for (let i: uint32 = 0; i < count / 2; i += 1) {
@@ -155,14 +157,14 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const file = rowAt(modules.files, i);
-        appendRow(files, definitions(popRow(drafts), types, file.declarations, modules.scopes));
+        appendRow(files, definitions(popRow(drafts), types, file.declarations, references));
     }
     if (types.items.count() !== 0) {
-        addTypes(root, types, manifest, files, modules.scopes);
+        addTypes(root, types, manifest, files, references);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
-    appendRow(files, printModule(root, types, start, "", root).finish(null, modules.scopes));
+    appendRow(files, printModule(root, types, start, "", root).finish(null, references));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
@@ -171,7 +173,7 @@ function addTypes(
     types: Tree,
     manifest: mut<RustManifest>,
     files: mut<List<RustFile>>,
-    scopes: TextIndex,
+    scopes: References,
 ): void {
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
@@ -240,7 +242,9 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
         }
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const name = program.field(program.at(fields, j)).name;
-            const word = step ? localField(j) : words.authored("", name);
+            const word = step
+                ? localField(j)
+                : words.styled("", name, valueWord(name, layout.styleNames), layout.styleNames ? "_field" : "Field");
             layout.fields.append(type, word);
         }
     }
@@ -288,18 +292,20 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     return move(row);
 }
 
-function entryNames(program: Program, entries: List<Entry>): List<string> | Refusal {
+function entryNames(program: Program, entries: List<Entry>, styleNames: boolean): List<string> | Refusal {
     let aliases = createList<string>();
     if (program.main !== null) {
         return move(aliases);
     }
-    let functions = new Spellings();
+    let functions = new Spellings(styleNames, false);
     let paths = new TextIndex(0xffff_fff0);
     let roots = createList<string>();
+    let declarations = new TextIndex(0xffff_fff0);
+    let spellings = createList<string>();
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
         const home = program.module(entry.root);
-        const path = qualified(home.packageInstance, qualified(home.name, ""));
+        const path = qualified(home.packageInstance, qualified(home.name, "", styleNames), styleNames);
         const key = paths.intern(path);
         const source = concat(home.packageInstance, concat("/", home.name));
         if (key === null) {
@@ -310,6 +316,16 @@ function entryNames(program: Program, entries: List<Entry>): List<string> | Refu
         } else if (rowAt(roots, key) !== source) {
             const pair = concat(rowAt(roots, key), concat(" and ", source));
             return new Refusal("RUST_LINK", concat("Conflicting Rust public module paths for ", pair), null);
+        }
+        const declaration = declarations.intern(concat(path, publicIdentifier(valueWord(entry.name, styleNames))));
+        if (declaration === null) {
+            return new Refusal("RUST_LINK", "Rust public declaration limit", null);
+        }
+        if (declaration === rowCount(spellings)) {
+            appendRow(spellings, entry.name);
+        } else if (rowAt(spellings, declaration) !== entry.name) {
+            const collision = concat(rowAt(spellings, declaration), concat(" and ", entry.name));
+            return new Refusal("RUST_LINK", concat("Conflicting Rust public names for ", collision), null);
         }
         functions.add(entry.name, home);
     }

@@ -46,19 +46,37 @@ export class RoutineNames {
     }
 }
 
+/** [lld] Selected constants use the same Rust value namespace as functions. The dense source index never becomes a user constant name. */
+export class ConstantNames {
+    constructor(count: uint32) {
+        design();
+    }
+    add(this: mut<ConstantNames>, index: uint32, name: string, path: string): void {
+        design();
+    }
+    name(index: uint32): string {
+        design();
+    }
+    path(index: uint32): string {
+        design();
+    }
+}
+
 export class ItemNames {
     readonly structs: StructNames;
     readonly routines: RoutineNames;
+    readonly constants: ConstantNames;
 
-    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>, constants: owned<ConstantNames>) {
         design();
     }
 }
 
 export class EntryContext {
     readonly test: boolean;
+    readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean) {
         design();
     }
 }
@@ -102,6 +120,7 @@ export class Layout {
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
+    readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
@@ -141,6 +160,7 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
+    readonly constants: borrow<ConstantNames, context>;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
         design();

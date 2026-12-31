@@ -1,3 +1,4 @@
+import type { StaticValue } from "../tree/item.js";
 /** [lld]
  * Owns: The use lines and the order of the items.
  * One inline module per directory. Reference each physical file from its
@@ -5,9 +6,8 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import type { TextIndex } from "@base/text/text-index";
 import { design } from "../../design.js";
-import type { Parts } from "./imports.js";
+import type { Parts, ImportNames } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
 import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
@@ -28,7 +28,7 @@ export class Draft {
     }
 
     /** [lld] Render once, shifting authored declaration and write lines by the use count. */
-    finish(this: owned<Draft>, tail: Parts | null, scopes: TextIndex): RustFile {
+    finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
         design();
     }
 }
@@ -37,8 +37,8 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView>,
-    scopes: TextIndex,
+    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    scopes: ImportNames,
 ): RustFile {
     design();
 }
@@ -54,7 +54,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
 }
 
 /** [lld] Print the promised implementations into a file apart from the structs. Every other file keeps the lint against unsafe code. */
-export function printThreads(tree: Tree, path: string, scopes: TextIndex): RustFile | null {
+export function printThreads(tree: Tree, path: string, scopes: ImportNames): RustFile | null {
     design();
 }
 

@@ -1,4 +1,5 @@
-import { pascalCase } from "@base/text/name-style";
+import { snakeCase, pascalCase, upperSnakeCase } from "@base/text/name-style";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { numberedName } from "@base/text/digits";
 import { rustUnstable, combiningOrder, pairOffsets, pairTails } from "./identifiers.js";
 import { has, numberAt, rowOf } from "@base/text/scalar-rows";
@@ -89,10 +90,6 @@ function stable(text: string): boolean {
     return true;
 }
 
-export function typeWord(source: string, styleNames: boolean): string {
-    return styleNames ? pascalCase(source) : source;
-}
-
 // Rust Reference, edition 2024. A raw prefix cannot turn a path
 // root or the wildcard into an ordinary identifier.
 export function publicWord(text: string): string {
@@ -121,9 +118,21 @@ export function publicWord(text: string): string {
     return result === "" || result === "_" ? "__" : result;
 }
 
-export function moduleWord(source: string): string {
+export function typeWord(source: string, styleNames: boolean): string {
+    return styleNames ? pascalCase(source) : source;
+}
+
+export function valueWord(source: string, styleNames: boolean): string {
+    return styleNames ? snakeCase(source) : source;
+}
+
+export function constantWord(source: string, styleNames: boolean): string {
+    return styleNames ? upperSnakeCase(source) : source;
+}
+
+export function moduleWord(source: string, styleNames: boolean): string {
     const part = startsAt(source, 0, "@") ? (sliceUnits(source, 1, unitLength(source)) ?? source) : source;
-    return publicWord(part);
+    return publicWord(valueWord(part, styleNames));
 }
 
 export function validModulePrefix(text: string): boolean {
@@ -149,7 +158,7 @@ export function identifier(word: string): string {
     return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);
 }
 
-export function qualified(path: string, member: string): string {
+export function qualified(path: string, member: string, styleNames: boolean): string {
     let result = "";
     let start: uint32 = 0;
     for (;;) {
@@ -158,7 +167,7 @@ export function qualified(path: string, member: string): string {
         const suffix = end === null && limit >= start + 3 && startsAt(path, limit - 3, ".ts");
         const part = sliceUnits(path, start, suffix ? limit - 3 : limit);
         if (part !== null) {
-            result = concat(result, concat(identifier(moduleWord(part)), "::"));
+            result = concat(result, concat(identifier(moduleWord(part, styleNames)), "::"));
         }
         if (end === null) {
             return concat(result, member);
@@ -174,8 +183,12 @@ export class RustNames {
     private used: TextIndex;
     private next: Uint32Vector;
     private counts: Uint32Vector;
+    private chosen: TextIndex;
+    private spellings: List<string>;
 
     constructor() {
+        this.chosen = new TextIndex(0xffff_fff0);
+        this.spellings = createList<string>();
         this.reserved = new TextIndex(0xffff_fff0);
         this.used = new TextIndex(0xffff_fff0);
         this.counts = new Uint32Vector(0xffff_fff0);
@@ -198,11 +211,18 @@ export class RustNames {
         return index !== null && this.counts.at(index) > 1;
     }
 
-    moduleName(this: mut<RustNames>, scope: string, source: string, directory: boolean, stem: string): string {
+    moduleName(
+        this: mut<RustNames>,
+        scope: string,
+        source: string,
+        directory: boolean,
+        stem: string,
+        styleNames: boolean,
+    ): string {
         const prefix = concat(scope, "::");
-        let name = moduleWord(source);
+        let name = moduleWord(source, styleNames);
         if (this.used.lookup(concat(prefix, name)) !== null) {
-            const suffix = directory ? "Directory" : "Module";
+            const suffix = styleNames ? (directory ? "_directory" : "_module") : directory ? "Directory" : "Module";
             name = concat(name, suffix);
             while (
                 this.reserved.lookup(concat(prefix, name)) !== null ||
@@ -213,6 +233,28 @@ export class RustNames {
         }
         this.occupy(scope, name);
         return stem === "" ? identifier(name) : concat(stem, name);
+    }
+
+    styled(this: mut<RustNames>, scope: string, source: string, proposed: string, suffix: string): string {
+        const prefix = concat(scope, "::");
+        const index = this.chosen.intern(concat(prefix, source));
+        if (index === null) {
+            throw new Error("Rust spelling limit");
+        }
+        if (index < rowCount(this.spellings)) {
+            return rowAt(this.spellings, index);
+        }
+        let word = publicWord(proposed);
+        while (
+            this.used.lookup(concat(prefix, word)) !== null ||
+            (word !== source && this.reserved.lookup(concat(prefix, word)) !== null)
+        ) {
+            word = concat(word, suffix);
+        }
+        this.occupy(scope, word);
+        const name = identifier(word);
+        appendRow(this.spellings, name);
+        return name;
     }
 
     available(this: mut<RustNames>, source: string): string | null {

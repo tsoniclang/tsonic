@@ -285,7 +285,7 @@ export function main(): void {
     assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
     assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
     assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
-    assert.match(body, /fn readValue\(/);
+    assert.match(body, /fn read_value\(/);
     assert.equal(body.match(/\bimpl Pair \{/g)?.length, 1);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
@@ -413,9 +413,9 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
         "project/main.rs",
         "project/match.rs",
         "project/piece_2.rs",
-        "project/stdModule.rs",
+        "project/std_module.rs",
     ]);
-    assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "stdModule"]);
+    assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "std_module"]);
     for (const folder of ["left", "right"]) {
         assert.ok(root.includes(`#[path = "project/${folder}"] mod ${folder} {`), root);
     }
@@ -423,7 +423,7 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     for (const path of Object.keys(modules)) {
         assert.ok(
             project.files.some(
-                file => file.path === "project/" + path.replace(/^std\.ts$/, "stdModule.ts").replace(/\.ts$/, ".rs"),
+                file => file.path === "project/" + path.replace(/^std\.ts$/, "std_module.ts").replace(/\.ts$/, ".rs"),
             ),
             path,
         );
@@ -480,7 +480,7 @@ export function main(): void {
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("file imports shorten one path once, keep competing items qualified and preserve literal text", () => {
+test("file imports group the two local aliases by module and preserve literal text", () => {
     const input = sourceProject(true);
     const modules = {
         "first.ts":
@@ -503,11 +503,12 @@ test("file imports shorten one path once, keep competing items qualified and pre
     const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "project/main.rs").text;
-    assert.equal(body.match(/^use crate::first::twice;$/gm)?.length, 1);
+    assert.equal(body.match(/^use crate::first::\{(?:count as left, twice|twice, count as left)\};$/gm)?.length, 1);
+    assert.equal(body.match(/^use crate::second::count as right;$/gm)?.length, 1);
     assert.equal(body.match(/\btwice\(/g)?.length, 2);
-    assert.match(body, /crate::first::count\(\)/);
-    assert.match(body, /crate::second::count\(\)/);
-    assert.doesNotMatch(body, /^use crate::(first|second)::count;/m);
+    assert.match(body, /\bleft\(\)/);
+    assert.match(body, /\bright\(\)/);
+    assert.doesNotMatch(body, /crate::(first|second)::count\(\)/);
     assert.match(body, /"crate::first::twice"/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
@@ -550,16 +551,19 @@ test("one Rust 2024 client uses all keyword modules, types, functions, fields an
     api.addRoot(input, "project", "main.ts");
     const checked = api.checkSource(input);
     assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
-    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    const options = api.createOptions();
+    options.styleNames = false;
+    const { project, diagnostic } = api.emitRust(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
     const modules = new Map(
         [...root.matchAll(/path = "project\/([^"]+)\.rs"\] mod ([^;]+);/g)].map(row => [row[1], row[2]]),
     );
     for (const word of keywords) {
-        const name = modules.get(word);
+        const stem = external(word).replace(/^r#/, "");
+        const name = modules.get(stem);
         assert.equal(name, external(word));
-        const file = project.files.find(file => file.path === "project/" + word + ".rs");
+        const file = project.files.find(file => file.path === "project/" + stem + ".rs");
         // Some Rust keywords are illegal declarations in the source language.
         // Exercise their emitted token in every Rust namespace in the same crate.
         file.text +=
@@ -728,4 +732,57 @@ test("character ranges keep their precedence with a typed peer on either side", 
     assert.match(body, /let code = ch as u32;/);
     assert.match(body, /let letter = \(code >= 65 && code <= 90\) \|\| \(97 <= code && code <= 122\);/);
     assert.match(body, /if !letter && !\(code >= 48 && code <= 57\) && code != 43 \{/);
+});
+
+test("Rust styles the consumer alias, paths, entry and named static together unless switched off", () => {
+    const source = sourceProject(false);
+    api.addModule(
+        source,
+        "project",
+        "http-tools/getCount.ts",
+        Buffer.from(`
+        export const settingsName: int32[] = [20, 22];
+        export function readData(indexValue: uint32): int32 { return settingsName[indexValue]; }`),
+    );
+    api.addModule(
+        source,
+        "project",
+        "readTotal.ts",
+        Buffer.from(`
+        import { readData as readValue } from "./http-tools/getCount";
+        export function readTotal(): int32 {
+            const initialValue = readValue(0);
+            return initialValue + readValue(1);
+        }`),
+    );
+    api.addRoot(source, "project", "readTotal.ts");
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    for (const styled of [true, false]) {
+        const options = api.createOptions();
+        if (!styled) options.styleNames = false;
+        api.selectEntry(options, 0);
+        const { project, diagnostic } = api.emitRust(assembly, options);
+        assert.equal(diagnostic, null);
+        const name = styled ? "read_total" : "readTotal";
+        assert.equal(project.manifest.exports[0].symbol, name);
+        const main = project.files.find(row => row.path === `project/${name}.rs`);
+        const file = project.files.find(
+            row => row.path === (styled ? "project/http_tools/get_count.rs" : "project/http_tools/getCount.rs"),
+        );
+        assert.ok(main && file, JSON.stringify(project.manifest.files));
+        assert.ok(main.text.includes(styled ? "read_data as read_value" : "readData as readValue"), main.text);
+        assert.ok(file.text.includes(styled ? "static SETTINGS_NAME:" : "static settingsName:"), file.text);
+        runClient(project, `fn main() { assert_eq!(library::${name}(), 42); }`);
+    }
+});
+
+test("a public style collision identifies both source declarations", () => {
+    const { project, diagnostic } = emit(
+        "export function readKey(): int32 { return 1; } export function read_key(): int32 { return 2; }",
+    );
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(diagnostic.message, /readKey/);
+    assert.match(diagnostic.message, /read_key/);
 });

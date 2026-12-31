@@ -135,7 +135,7 @@ test("a single complete leaf hook runs by Drop on both returns", () => {
         export function use(d: int32): int32 { const x = new Ticket(6); return x.id / d; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /impl Drop for Ticket \{ fn drop\(&mut self\) \{\s*[^;]*::close\(self\);/);
+    assert.match(code, /impl Drop for Ticket \{ fn drop\(&mut self\) \{\s*self\.close\(\);/);
     assert.doesNotMatch(code, /Release::release\(/);
 });
 

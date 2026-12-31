@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -14,12 +14,12 @@ import type { Selected } from "./exports.js";
 import { kindCallable, kindInterface, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { findUnits } from "@platform/strings";
-import { ItemNames, RoutineNames } from "../layout/layout.js";
+import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
 
-import { arrowName, closureName, functionName, RustNames } from "./names.js";
+import { arrowName, closureName, functionName, RustNames, valueWord, constantWord } from "./names.js";
 
 // Unqualified Rust prelude names remain available in every file.
 function reserveType(words: mut<RustNames>, scope: string, text: string): void {
@@ -182,6 +182,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const stem =
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
         reserve(words, module, home, stem);
+        if (home !== null && valueWord(stem, modules.styleNames) === "clone") {
+            words.occupy(home, "clone");
+        }
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
         const row = rowAt(selection.facts.demand, i);
@@ -206,12 +209,47 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const short = spelling(instance, form);
         const stem =
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
-        const name = words.claim(scope, stem);
+        const name = words.styled(
+            scope,
+            stem,
+            valueWord(stem, modules.styleNames),
+            modules.styleNames ? "_function" : "Function",
+        );
         names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }
-    return new ItemNames(move(structs), move(names));
+    const constants = constantNames(program, selection, modules, words);
+    return new ItemNames(move(structs), move(names), move(constants));
 }
 
 export function routinePath(item: RoutineName): string {
     return concat("crate::", concat(item.scope(), concat("::", item.name)));
+}
+
+function constantNames(
+    program: Program,
+    selection: Selection,
+    modules: OutputModules,
+    words: mut<RustNames>,
+): ConstantNames {
+    let constants = new ConstantNames(program.constants());
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const demand = rowAt(selection.facts.demand, i);
+            const id = demand.subject;
+            if (demand.reason !== "Constant" || !is<Id<ModuleConstantKey>>(id)) {
+                continue;
+            }
+            const row = program.constant(id);
+            const module = modules.name(row.module);
+            const proposed = constantWord(row.name, modules.styleNames);
+            if (pass === 0) {
+                words.reserve(module, proposed);
+                continue;
+            }
+            const name = words.claim(module, proposed);
+            const path = concat("crate::", concat(module, concat("::", name)));
+            constants.add(id.position, name, path);
+        }
+    }
+    return move(constants);
 }

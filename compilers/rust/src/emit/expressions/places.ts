@@ -23,7 +23,6 @@ import { fieldPlace } from "../values/storage.js";
 import { resultPassing } from "../../layout/loan.js";
 import { fieldPath } from "../../layout/packed.js";
 import { absence } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
 import type { Binding } from "../../tree/binding.js";
 import {
     Address,
@@ -90,8 +89,9 @@ export function ownerValue(
 }
 
 export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleConstantKey>): ExpressionId {
-    frame.tree.usage.name(concat("crate::tsonic_types::VALUE_", decimal(key.position)));
-    return frame.expression(new Global(key.position, false, page.layout.lazyConstants.at(key.position) !== 0));
+    const path = page.layout.constants.path(key.position);
+    frame.tree.usage.name(path);
+    return frame.expression(new Global(path, page.layout.lazyConstants.at(key.position) !== 0));
 }
 
 // A named constant stays its own pattern. Text has no constant that a pattern could name.

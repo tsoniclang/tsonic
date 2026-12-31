@@ -48,9 +48,9 @@ const row: int32[] = [4, 6, 8];
 export function pair(i: uint32, j: uint32): int32 { return row[i] + row[j]; }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.equal(text.match(/static VALUE_\d+: LazyLock/g)?.length, 1);
+    assert.equal(text.match(/static ROW: LazyLock/g)?.length, 1);
     assert.equal(text.match(/vec!\[/g)?.length, 1);
-    assert.match(text, /\(\*VALUE_\d+\)/);
+    assert.match(text, /\(\*ROW\)/);
 });
 
 test("a narrowed copy does not require Clone on an excluded mutable loan", () => {
@@ -328,11 +328,11 @@ export function main(): Task<void> { return work(); }`,
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(text, /use tsonic_runtime::start::(?:\{[^}]*\bplain\b[^}]*\}|plain);/);
-    const [, entry] = text.match(/\bplain\(\|\| \{ (\w+)::start\(\) \}\)/);
-    const modules = [...text.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];
-    const [source] = modules.filter(([, , name]) => name === entry);
-    assert.ok(source, text);
-    assert.match(project.files.find(file => file.path === source[1]).text, /\bmain\(\)/);
+    const [, entry] = text.match(/\bplain\(\|\| \{ ([\w:]+)::start\(\) \}\)/);
+    const stem = entry.split("::").at(-1);
+    const module = project.files.find(file => file.path.endsWith(`/${stem}.rs`) && file.text.includes("fn start("));
+    assert.ok(module, text);
+    assert.match(module.text, /\bmain\(\)/);
 });
 
 test("an async interface implementation starts its task at the slot call", () => {

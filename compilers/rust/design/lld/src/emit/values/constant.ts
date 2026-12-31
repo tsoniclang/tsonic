@@ -1,3 +1,4 @@
+import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
  * Owns: Constants in place and of a module.
  * Excludes: Reading verification instructions or deciding program behavior.
@@ -25,7 +26,12 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
 }
 
 /** [lld] Publish the lazy flag when storing each named constant. Do not scan finished items. */
-export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>): Refusal | null {
+export function globals(
+    tree: mut<Tree>,
+    program: Program,
+    layout: mut<Layout>,
+    modules: mut<OutputModules>,
+): Refusal | null {
     design();
 }
 

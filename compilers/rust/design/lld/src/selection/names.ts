@@ -29,18 +29,28 @@ export function closureName(id: ClosureId): string {
     design();
 }
 
-/** [lld] Apply shared word formatting for Rust types and enum variants before namespace allocation. */
-export function typeWord(source: string, styleNames: boolean): string {
-    design();
-}
-
 /** [lld] Rust 1.98.1, edition 2024. Prefix the five forms which cannot be raw identifiers. Use underscores for unsupported characters and protect generated names. */
 export function publicWord(text: string): string {
     design();
 }
 
+/** [lld] Apply shared word formatting for Rust types and enum variants before namespace allocation. */
+export function typeWord(source: string, styleNames: boolean): string {
+    design();
+}
+
+/** [lld] Functions, methods, fields, arguments and locals have the same Rust style. */
+export function valueWord(source: string, styleNames: boolean): string {
+    design();
+}
+
+/** [lld] Style a named constant or static before assigning its Rust home. */
+export function constantWord(source: string, styleNames: boolean): string {
+    design();
+}
+
 /** [lld] Give a module component one Rust spelling shared by file emission and public paths. */
-export function moduleWord(source: string): string {
+export function moduleWord(source: string, styleNames: boolean): string {
     design();
 }
 
@@ -61,7 +71,7 @@ export function identifier(word: string): string {
     design();
 }
 
-export function qualified(path: string, member: string): string {
+export function qualified(path: string, member: string, styleNames: boolean): string {
     design();
 }
 
@@ -89,12 +99,24 @@ export class RustNames {
         design();
     }
 
-    /** [lld] Claim a module component within its parent. Prefer the authored component, then a distinguishing file or directory word, numbering only after both are unavailable. Preserve reservations and apply a private embedding prefix before keyword escaping. */
-    moduleName(this: mut<RustNames>, scope: string, source: string, directory: boolean, stem: string): string {
+    /** [lld] Claim a module component within its parent. Prefer the authored component, then a distinguishing file or directory word, preserving already styled source words. Preserve reservations and apply a private embedding prefix before keyword escaping. */
+    moduleName(
+        this: mut<RustNames>,
+        scope: string,
+        source: string,
+        directory: boolean,
+        stem: string,
+        styleNames: boolean,
+    ): string {
         design();
     }
 
     /** [lld] Take the exact word if it is free. The caller tries alternatives before numbering. */
+    /** [lld] Keep one spelling per source declaration in its scope. Preserve shadowing. Give changed spellings a word if an unchanged spelling is already reserved. */
+    styled(this: mut<RustNames>, scope: string, source: string, proposed: string, suffix: string): string {
+        design();
+    }
+
     available(this: mut<RustNames>, source: string): string | null {
         design();
     }
