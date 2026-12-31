@@ -1,5 +1,6 @@
 import {
     Read,
+    Scalar,
     SharedField,
     Cast,
     Conditional,
@@ -64,7 +65,7 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
-import { Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
+import { Binary, Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";
@@ -395,32 +396,53 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     }
 }
 
-// The selected save still names the observation. An immutable scalar in a
-// register already has the required value and cannot change under a sibling.
+// Reading an immutable register has no side effects and cannot observe a later write.
+function stableLeaf(reading: Reading, use: Use): boolean {
+    const source = reading.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    if (is<Literal>(kind)) {
+        return true;
+    }
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const root = reading.body.binding(kind.root);
+    const original: borrow<Storage> = root.storage;
+    return (
+        source.type.same(root.type) &&
+        !root.mutable &&
+        !root.mode.mutable() &&
+        !original.sharedCell &&
+        !original.addressRequired &&
+        !original.captured &&
+        !original.suspended
+    );
+}
+
 function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
     const source = reading.body.expression(use.expression);
     if (use.mode.mutable() || is<MoveValue>(use.access) || !scalar(reading.program.types.kind(source.type))) {
         return false;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    if (!is<Read>(kind) || !is<BindingRef>(kind.root) || !is<Reference>(frame.link.tree.expressions.at(value))) {
+    const native = frame.link.tree.expressions.at(value);
+    if (is<Scalar<Use>>(kind) && is<Binary>(native)) {
+        const right: borrow<Use | null> = kind.right;
+        if (right === null || !stableLeaf(reading, kind.left) || !stableLeaf(reading, right)) {
+            return false;
+        }
+    } else if (!is<Reference>(native) || !stableLeaf(reading, use)) {
         return false;
     }
-    const root = reading.body.binding(kind.root);
     const given = reading.body.binding(id);
-    if (root.mutable || given.mutable || !given.type.same(root.type) || !source.type.same(root.type)) {
+    if (given.mutable || !given.type.same(source.type)) {
         return false;
     }
     const home = rowAt(frame.storage, id.position);
-    const original: borrow<Storage> = root.storage;
     const destination: borrow<Storage> = given.storage;
     return (
         home.field === null &&
         !home.guarded &&
-        !original.sharedCell &&
-        !original.addressRequired &&
-        !original.captured &&
-        !original.suspended &&
         !destination.addressRequired &&
         !destination.sharedCell &&
         !destination.requiresBacking &&

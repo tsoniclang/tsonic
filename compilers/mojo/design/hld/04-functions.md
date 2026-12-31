@@ -471,3 +471,10 @@ for an immutable loan. Never add a copy operation to a ticket.
 - Mojo sees no difference between two elements of one array or list. When a call gets two of them and one is mutable, every one but the last is lent before the call under a name without a tracked origin: `var t: Pointer[Int32, MutUnsafeAnyOrigin] = lendmut(xs[0])`, then `swap(t[], xs[1])`. Shared has proved that they are different.
 - Two values of an imported class are handles and are compared with `is` and `is not`.
 - Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.
+
+### Interface methods
+
+    def next(self, n: Int32) -> Int32:
+        return self.subject[].next(n)
+
+The requirement and the implementing method each keep their name in their own struct. A native callback field uses the selected requirement name. Keep a module function when the receiver has no native method form or the function itself is a value. Dispatch uses the same selected method as a direct call.

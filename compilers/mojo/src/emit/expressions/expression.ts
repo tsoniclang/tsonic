@@ -105,15 +105,15 @@ import { typedInput, test, widen } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { tagged, onlyArm } from "../../layout/union.js";
+import { scalar, tagged, onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Subscript } from "../../tree/expression.js";
+import { Choice, Subscript, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { absent, AbsentLiteral } from "../../tree/literal.js";
 import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
-import { If, Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     return receiveUse(reading, frame, use, false);
@@ -335,6 +335,14 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     return writeUse(reading, frame, node.result);
 }
 
+function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {
+    if (body.count !== 1) {
+        return null;
+    }
+    const row = frame.link.tree.statement(body, 0);
+    return is<Assign>(row) && row.target.same(result) ? row.value : null;
+}
+
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -367,6 +375,7 @@ function writeConditional(
     }
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
+    const before = frame.written();
     const result = joinPlace(reading, frame, id, access);
     const mode = heldAs(frame.link, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
@@ -377,6 +386,18 @@ function writeConditional(
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
     const first = endOther(reading, frame, movedArm(reading, node.no), yes);
     const second = endOther(reading, frame, movedArm(reading, node.yes), no);
+    if (result !== null && !waits && scalar(reading.program.types.kind(reading.body.expression(id).type))) {
+        const chosen = simpleArm(frame, first, result);
+        const other = simpleArm(frame, second, result);
+        if (chosen !== null && other !== null && frame.takeDeclaration(before) !== null) {
+            const native = frame.link.tree.addExpression(new Choice(condition, chosen, other));
+            const at = frame.written();
+            if (node.test.decision !== null) {
+                complete(reading, frame, node.test.decision);
+            }
+            return frame.answered(at, native);
+        }
+    }
     branch(frame, start, middle, new If(condition, first, second));
     if (node.test.decision !== null) {
         complete(reading, frame, node.test.decision);
@@ -983,10 +1004,18 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
         }
         const source = deliveredType(reading, part.value);
         const item = typedInput(frame, source, element, true, value);
-        const name = frame.link.tree.bindings.add(temporary("item", 1));
-        frame.statement(new Variable(name, form, item));
-        const place = reference(frame.link.tree, name);
-        items.append(movedOut(frame.link, element, place));
+        const row = frame.link.tree.expressions.at(item);
+        // A later failure still names the prepared element. Move it only when
+        // all elements have evaluated and the literal takes ownership.
+        if (is<Take>(row) && temporaryName(frame.link.tree, row.place)) {
+            items.append(item);
+        } else {
+            const expression = reading.body.expression(part.value.expression);
+            const name = frame.link.tree.bindings.add(temporary(expression.suggestion, expression.firstSuffix));
+            frame.statement(new Variable(name, form, item));
+            const place = reference(frame.link.tree, name);
+            items.append(movedOut(frame.link, element, place));
+        }
         complete(reading, frame, part.install);
     }
     const array = list(frame.link.tree, items);

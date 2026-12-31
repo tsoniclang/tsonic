@@ -243,8 +243,8 @@ export class Frame {
         design();
     }
     /** [lld] The number of statements written so far, as a mark for `answered`. */
-    // Take a single initializer, retaining the complete sequence otherwise.
-    initializer(this: mut<Frame>, start: uint32): Variable | null {
+    // Take a single declaration, retaining the complete sequence otherwise.
+    takeDeclaration(this: mut<Frame>, start: uint32): Variable | null {
         design();
     }
 

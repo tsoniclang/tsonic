@@ -417,8 +417,8 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         }
         const start = frame.written();
         writeStatement(reading, frame, initial);
-        if (local && !again && !node.testAfterBody && node.step !== null && node.test !== null) {
-            declaration = frame.initializer(start);
+        if (local && !again && reading.body.statement(id).counted !== null) {
+            declaration = frame.takeDeclaration(start);
         }
         if (!local) {
             freshPrefix(frame);
@@ -452,12 +452,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         }
         const single = frame.written() === advance + 1;
         const body = frame.end();
-        if (
-            declaration === null ||
-            condition === null ||
-            !single ||
-            !counted(reading, frame, node, declaration, condition, body)
-        ) {
+        if (declaration === null || condition === null || !single || !counted(frame, declaration, condition, body)) {
             if (declaration !== null) {
                 frame.statement(declaration);
             }

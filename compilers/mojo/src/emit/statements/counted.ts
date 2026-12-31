@@ -1,10 +1,4 @@
-import { Compare, Literal, Read, type ExpressionKind } from "@core/bodies/expressions";
-import { Declare, type Loop, type StatementKind } from "@core/bodies/statements";
-import { BindingRef } from "@core/bodies/structure";
-import { type borrow, is, type mut } from "@platform/core";
-import type { Invocation } from "@program/targets/control/bodies";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
-import type { Order } from "../../selection/order.js";
+import { is, type mut } from "@platform/core";
 import { Block } from "../../tree/block.js";
 import { Binary, Reference } from "../../tree/expression.js";
 import { Intrinsic, intrinsicInt32, intrinsicRange, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -13,66 +7,12 @@ import { operatorAdd, operatorLess } from "../../tree/operator.js";
 import { Assign, For, type Variable } from "../../tree/statement.js";
 import { type ExpressionId, invoke2 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import type { Reading } from "../frame/source.js";
-
-// Re-evaluating the bound must amount to reading the same scalar.
-function stable(reading: Reading, order: Order, test: Use): boolean {
-    const comparison: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-        test.expression,
-    ).kind;
-    if (!is<Compare<Use>>(comparison)) {
-        return false;
-    }
-    const bound: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-        comparison.right.expression,
-    ).kind;
-    if (is<Literal>(bound)) {
-        return true;
-    }
-    if (!is<Read>(bound) || !is<BindingRef>(bound.root)) {
-        return false;
-    }
-    const binding = reading.body.binding(bound.root);
-    return (
-        !binding.mode.mutable() &&
-        !binding.storage.addressRequired &&
-        !binding.storage.sharedCell &&
-        order.writes.at(bound.root.position) === 0
-    );
-}
-
-function isolated(reading: Reading, frame: Frame, node: Loop<Use>): boolean {
-    const start = node.initial;
-    const test: borrow<Use | null> = node.test;
-    const order: borrow<Order | null> = frame.order;
-    if (start === null || test === null || order === null) {
-        return false;
-    }
-    const local: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(start).kind;
-    if (!is<Declare<Use>>(local) || order.writes.at(local.binding.position) !== 1) {
-        return false;
-    }
-    const binding = reading.body.binding(local.binding);
-    return (
-        binding.mode.owned() &&
-        !binding.storage.captured &&
-        !binding.storage.addressRequired &&
-        stable(reading, order, test)
-    );
-}
 
 // Keep the exact checked initializer and bound. The exclusive upper bound
 // makes the final advance representable, even for the largest positive limit.
-export function counted(
-    reading: Reading,
-    frame: mut<Frame>,
-    node: Loop<Use>,
-    initial: Variable,
-    test: ExpressionId,
-    body: Block,
-): boolean {
+export function counted(frame: mut<Frame>, initial: Variable, test: ExpressionId, body: Block): boolean {
     const start = initial.value;
-    if (start === null || body.count === 0 || !isolated(reading, frame, node)) {
+    if (start === null || body.count === 0) {
         return false;
     }
     const type = frame.link.tree.types.at(initial.type).name;

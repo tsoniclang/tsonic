@@ -249,6 +249,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
+        tool.ts                 native access to the installed Mojo compiler and its documentation
     command/
       build.ts                the build line for an application
       describe.ts             the answers of the reader as calls of the shared command
