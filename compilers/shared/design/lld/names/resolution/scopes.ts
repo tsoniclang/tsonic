@@ -1,4 +1,5 @@
 /** [lld]
+ * Expose the binder's resolved import groups to publication in collection order.
  * Keep the resolved declaration for each authored body beside its native reference.
  * Data and work: `bindProject`, immutable queries over the finished tables, pairing resolved types by export then
  *   local name for form comparison and AST order. For binds, follow aliases to the definition. Look up the
@@ -20,7 +21,7 @@ import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId } from "../declarations/declaration.js";
-import { Links } from "../modules/links.js";
+import { type ImportedName, Links } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
 import { Resolution } from "../modules/resolution.js";
 import {
@@ -108,6 +109,13 @@ export class Bindings {
     publishedName(id: DeclarationId): string {
         design();
     }
+    importCount(): uint32 {
+        design();
+    }
+    importAt(position: uint32): ImportedName {
+        design();
+    }
+
     importedValue(site: NodeId): ValueBinding | null {
         design();
     }

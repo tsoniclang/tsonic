@@ -17,6 +17,7 @@ import type { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, omittedAlias, spelling } from "../../names/declarations/declaration.js";
+import { ConstantValue, DeclaredType, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
@@ -26,6 +27,7 @@ import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/do
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { AliasHeader, InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
+import { TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -281,6 +283,7 @@ function build(
         return null;
     }
     publishAliasNames(bindings, headers, rows);
+    publishImports(bindings, headers, rows);
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) {
         return null;
@@ -289,6 +292,39 @@ function build(
         return null;
     }
     return new Start(driver.points(main), move(places));
+}
+
+function publishImports(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+    const syntax = bindings.syntax();
+    for (let i: uint32 = 0; i < bindings.importCount(); i += 1) {
+        const item = bindings.importAt(i);
+        const file = syntax.unitOf(item.local);
+        if (file >= syntax.modules) {
+            continue;
+        }
+        const from = new Id<ModuleKey>(file);
+        const text = spelling(syntax, item.local);
+        const type = item.targets.type;
+        if (is<DeclaredType>(type)) {
+            const header = headers.at(type.owner);
+            if (is<AliasHeader>(header)) {
+                if (!headers.types().open(header.target) && bindings.typeCount(type.owner) === 0) {
+                    rows.addImport(from, header.target, text, item.renamed);
+                }
+            } else {
+                rows.addImport(from, new Origin(bindings.nameNode(type.owner), roleWritten), text, item.renamed);
+            }
+        }
+        const value = item.targets.value;
+        if (is<Family>(value)) {
+            for (let j: uint32 = 0; j < value.count(); j += 1) {
+                const id = bindings.overload(value, j);
+                rows.addImport(from, new Origin(bindings.definition(id), roleWritten), text, item.renamed);
+            }
+        } else if (is<ConstantValue>(value)) {
+            rows.addImport(from, new Origin(bindings.definition(value.owner), roleWritten), text, item.renamed);
+        }
+    }
 }
 
 function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
@@ -301,12 +337,22 @@ function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<Progr
             continue;
         }
         const kind = headers.types().kind(header.target);
-        if (!kind.same(kindRecord) && !kind.same(kindUnion) && !kind.same(kindRefined) && !kind.same(kindCallable)) {
+        if (
+            !kind.same(kindRecord) &&
+            !kind.same(kindUnion) &&
+            !kind.same(kindRefined) &&
+            !kind.same(kindCallable) &&
+            !is<ClassType>(headers.types().at(header.target).shape)
+        ) {
             continue;
         }
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
         if (syntax.unitOf(definition) < syntax.modules && !omittedAlias(syntax, definition)) {
+            const alias = syntax.production(definition);
+            if (!is<TypeAlias>(alias) || alias.parameters !== null) {
+                continue;
+            }
             name(bindings, id, rows);
             rows.aliasNames.add(new AliasName(header.target, id));
         }

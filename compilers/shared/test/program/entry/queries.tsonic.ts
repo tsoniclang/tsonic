@@ -16,7 +16,7 @@ import type { Body } from "../../../src/core/bodies/body.js";
 import { terminalForm } from "../../../src/core/bodies/function.js";
 import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../../src/core/storage/layout.js";
-import { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
+import { ExternalKey, InstanceKey, ModuleConstantKey } from "../../../src/core/storage/key.js";
 import { type Frame, type Route, type Action, RunEnd } from "../../../src/core/bodies/release.js";
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
@@ -627,6 +627,37 @@ export function aliasLayout(program: Program): List<boolean> {
     appendRow(result, program.copies(type));
     for (let i: uint32 = 0; i < program.types.alternativeCount(type); i += 1) {
         appendRow(result, program.copies(program.types.alternative(type, i)));
+    }
+    return move(result);
+}
+
+export function importNames(program: Program): List<string> {
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        const from = entry.root;
+        const type = program.instance(entry.instance).signature.result;
+        appendRow(result, entry.name);
+        appendRow(result, "type");
+        appendRow(result, program.importName(from, type) ?? "-");
+        for (let j: uint32 = 0; j < program.instances(); j += 1) {
+            const instance = program.instance(new Id<InstanceKey>(j));
+            const local = program.importName(from, instance.origin);
+            if (local !== null) {
+                appendRow(result, entry.name);
+                appendRow(result, instance.name);
+                appendRow(result, local);
+            }
+        }
+        for (let j: uint32 = 0; j < program.constants(); j += 1) {
+            const constant = program.constant(new Id<ModuleConstantKey>(j));
+            const local = program.importName(from, constant.origin);
+            if (local !== null) {
+                appendRow(result, entry.name);
+                appendRow(result, constant.name);
+                appendRow(result, local);
+            }
+        }
     }
     return move(result);
 }

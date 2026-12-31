@@ -11,7 +11,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import { ThreadParts } from "../../signatures/types/threads.js";
-import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
+import { ClassType, InterfaceType, type TypeId, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -41,19 +41,20 @@ import type {
     ModuleConstantKey,
 } from "../../core/storage/key.js";
 import { Pool } from "../../core/storage/pool.js";
-import type { Origin } from "../../core/storage/origin.js";
+import { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import {
     type borrow,
     type ImplicitlyCopyable,
+    is,
     Error,
     move,
     type mut,
     type owned,
     type uint32,
 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
@@ -70,6 +71,16 @@ export class AliasName implements ImplicitlyCopyable {
     constructor(type: TypeId, declaration: DeclarationId) {
         this.type = type;
         this.declaration = declaration;
+    }
+}
+
+class LocalSpelling implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly renamed: boolean;
+
+    constructor(text: string, renamed: boolean) {
+        this.text = text;
+        this.renamed = renamed;
     }
 }
 
@@ -117,6 +128,9 @@ export class ProgramRows {
     private threadBounds: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
+    private importOrigins: PairIndex;
+    private importAliases: PairIndex;
+    private spellings: List<LocalSpelling>;
     private names: List<string>;
     private declarations: List<Origin | null>;
 
@@ -158,6 +172,9 @@ export class ProgramRows {
         this.copyOf = new PairIndex();
         this.threadBounds = new PairIndex();
         this.nameOf = new PairIndex();
+        this.importOrigins = new PairIndex();
+        this.importAliases = new PairIndex();
+        this.spellings = createList<LocalSpelling>();
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
     }
@@ -279,6 +296,31 @@ export class ProgramRows {
     }
     implicit(type: TypeId): boolean {
         return this.permission(type) === 2;
+    }
+
+    addImport(
+        this: mut<ProgramRows>,
+        from: ModuleId,
+        declaration: Origin | TypeId,
+        text: string,
+        renamed: boolean,
+    ): void {
+        const next = rowCount(this.spellings);
+        const old = is<Origin>(declaration)
+            ? this.importOrigins.insert(from.position, declaration.node.position, next)
+            : this.importAliases.insert(from.position, declaration.position, next);
+        if (old === null) {
+            appendRow(this.spellings, new LocalSpelling(text, renamed));
+        } else if (renamed && !rowAt(this.spellings, old).renamed) {
+            replaceRow(this.spellings, old, new LocalSpelling(text, true));
+        }
+    }
+
+    imported(from: ModuleId, declaration: Origin | TypeId): string | null {
+        const position = is<Origin>(declaration)
+            ? this.importOrigins.lookup(from.position, declaration.node.position)
+            : this.importAliases.lookup(from.position, declaration.position);
+        return position === null ? null : rowAt(this.spellings, position).text;
     }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
@@ -527,6 +569,17 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         return this.rows.requirementAt(type, position);
     }
+    importName(from: ModuleId, declaration: Origin | TypeId): string | null {
+        const direct = this.rows.imported(from, declaration);
+        if (direct !== null || is<Origin>(declaration)) {
+            return direct;
+        }
+        const shape = this.types.at(declaration).shape;
+        const owner = is<ClassType>(shape) ? shape.declaration : is<InterfaceType>(shape) ? shape.declaration : null;
+        const origin = owner === null ? null : this.rows.declarationOrigin(owner);
+        return origin === null ? null : this.rows.imported(from, origin);
+    }
+
     name(id: DeclarationId): borrow<string, this> {
         return this.rows.nameOfDeclaration(id);
     }
