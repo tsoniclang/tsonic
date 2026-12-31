@@ -29,6 +29,15 @@ export function filled(rows: Body | BodyRows, operation: Operation): SlotId | nu
     design();
 }
 
+/** [lld]
+ * Visit every operation that supplies a slot, including unpacking.
+ * A mutable loan of the whole slot is an unknown write at its own site.
+ * Consumers account for original inputs and captures independently.
+ */
+export function visitFills(rows: BodyRows, visit: (slot: SlotId, by: OperationId, alias: boolean) => void): void {
+    design();
+}
+
 export class Fillers {
     private readonly rows: borrow<BodyRows, body>;
 
@@ -77,7 +86,6 @@ export function functionOrigin(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
-    known: ((slot: SlotId) => boolean) | null,
 ): Taken | ModuleConstantId | OperationId | null {
     design();
 }

@@ -41,7 +41,11 @@ import type { Journal } from "./journal.js";
  * by a separate field follows that field and runs once at its end.
  *
  * Keep the source proof first. For a field needed only at an end,
- * reuse a proved separation of the same installation or choose a safe
+ * reuse a proved separation only when it dominates that end in the
+ * same installation. A separation on one incoming arm cannot supply
+ * a common end. A common boundary subsumes all narrower boundaries
+ * for that field that it dominates before a fresh installation.
+ * Otherwise choose a safe
  * boundary with the same predecessor search. Do not issue a language
  * finding for physical storage alone. Retain the end at its checked
  * point. A fresh installation is independent of an earlier boundary.
