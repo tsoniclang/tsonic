@@ -254,3 +254,24 @@ fn main() {
 }`,
     );
 });
+
+test("a wait delivers the owned optional record before a null test borrows it", () => {
+    const { project, diagnostic } = emit(`
+type Entry = { value: uint32 | null };
+async function read(present: boolean): Task<Entry | null> {
+    if (present) return { value: null };
+    return null;
+}
+export async function has(present: boolean): Task<boolean> {
+    return (await read(present)) !== null;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `use tsonic_runtime::task::Delivery::Delivered;
+        for present in [false, true] {
+            let task = library::has(present, &library::case_driver::Executor)?;
+            assert!(matches!(task.wait().await, Delivered(found) if present == found));
+        }`,
+    );
+});

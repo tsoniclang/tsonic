@@ -42,7 +42,7 @@ Its scope ends with the pair. An enclosing loop cannot carry an earlier delivery
 The future owns the selected executor. Lend that owner at each use. Keeping a reference into the
 same future across a wait would add a second field even for a zero-sized executor.
 
-Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. One event wins even when close and a wake are both queued.
+Use `match wait(task).await` with the exact delivery or close route. Immediate readiness enters the same edge without a synthetic Suspend. Record a paused frame only on Pending. A delivered result stays in the wait until the owning thread actually takes it. The received value owns its union payload. A read of that value borrows the payload after delivery. One event wins even when close and a wake are both queued.
 
 | Site | Delivery |
 | --- | --- |

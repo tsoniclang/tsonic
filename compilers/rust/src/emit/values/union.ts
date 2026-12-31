@@ -14,6 +14,7 @@ import {
     type TypeTest,
     Coalesce,
     ThroughLoan,
+    Wait,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
@@ -195,7 +196,7 @@ export function storedView(page: Source, use: Use): boolean {
         const root = kind.root;
         return is<BindingRef>(root) && page.body.binding(root).mode.read();
     }
-    if (is<Literal>(kind)) {
+    if (is<Literal | Wait<Use, Suspension>>(kind)) {
         return false;
     }
     if (is<Conditional<Use>>(kind)) {

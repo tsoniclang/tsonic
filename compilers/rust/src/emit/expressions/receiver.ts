@@ -10,8 +10,8 @@ import type { Source } from "../frame/source.js";
 import { Forms, contentType } from "../types/typing.js";
 import { array } from "../values/array.js";
 import { identity } from "../../layout/class.js";
-import { fieldPath } from "../../layout/packed.js";
-import { Initializer as Named, ObjectValue } from "../../tree/expression.js";
+import { initializer } from "../types/packing.js";
+import { type Initializer, ObjectValue } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { Assign, Declare } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
@@ -35,13 +35,14 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
         return array(frame, page, type, elements);
     }
     const fields = page.program.fieldsOf(type);
-    let initializers = new IdList<Named>();
+    const forms = new Forms(page.program, page.layout);
+    let initializers = new IdList<Initializer>();
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const part = frame.part(receiver, i);
             const value = frame.tree.receiverUse(part, true, false);
-            const name = fieldPath(page.program, page.layout.fields, type, i);
-            initializers.append(frame.tree.initializers.add(new Named(name, value)));
+            const stored = initializer(frame.tree, forms, type, i, value);
+            initializers.append(frame.tree.initializers.add(stored));
         }
     }
     const values = frame.tree.initializers.run(initializers);

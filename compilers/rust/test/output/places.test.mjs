@@ -819,3 +819,22 @@ test("a conditional holder retains both fields across disjoint reads after the l
         );
     }
 });
+
+test("a packed constructor wraps reduced fields and preserves the aligned array stride", () => {
+    const { project } = example(`
+        import { attr, packed, align } from "lang:attributes";
+        import { Plain } from "lang:capabilities";
+        attr(packed(1), align(4));
+        class Entry implements Plain {
+            tag: uint8;
+            value: uint32;
+            constructor(tag: uint8, n: uint32) { this.tag = tag; this.value = n; }
+        }
+        export function result(n: uint32): uint32 {
+            let cells: Entry[2] = [new Entry(1, n), new Entry(2, 18)];
+            cells[0].value += 1;
+            if (cells[1].tag !== 2 || cells[1].value !== 18) throw new Error("neighbor");
+            return cells[0].value;
+        }`);
+    checkClient(project, "assert_eq!(library::result(40)?, 41);");
+});
