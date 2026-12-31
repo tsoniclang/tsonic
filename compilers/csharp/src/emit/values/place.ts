@@ -94,9 +94,10 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
     let value: uint32 | null = null;
     let base = receiver;
     if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
-        base = is<FieldAccess>(frame.routine.expressions[receiver])
-            ? frame.hold(receiver, "ref ")
-            : frame.keep(receiver);
+        base =
+            native.union && is<FieldAccess>(frame.routine.expressions[receiver])
+                ? frame.hold(receiver, "ref ")
+                : frame.keep(receiver);
     }
     let i = rowCount(part.members);
     while (i !== 0) {
