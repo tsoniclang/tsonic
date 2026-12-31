@@ -126,10 +126,7 @@ function direct(types: Types, type: TypeId, right: StorageRight): boolean {
             ? grantsTransfer(types.nominalCapability(type), right.grant)
             : types.bounds.plainClass(types.nominalOwner(type));
     }
-    if (kind.same(kindBaseProjection)) {
-        return true;
-    }
-    if (kind.same(kindRefined)) {
+    if (kind.same(kindBaseProjection) || kind.same(kindRefined)) {
         return is<CopyRequirement>(right);
     }
     if (kind.numeric()) {

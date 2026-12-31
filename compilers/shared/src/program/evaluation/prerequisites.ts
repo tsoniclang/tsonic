@@ -921,7 +921,8 @@ export class Order {
                     }
                     break;
                 }
-                if (!this.run(bindings, tasks, signatureNeeded(tasks, result.site, result.declaration), reports)) {
+                const dependency = signatureNeeded(tasks, result.site, result.declaration);
+                if (!this.run(bindings, tasks, dependency, reports)) {
                     return false;
                 }
             }

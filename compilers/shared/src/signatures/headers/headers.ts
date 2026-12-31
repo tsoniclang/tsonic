@@ -740,7 +740,7 @@ export class HeaderTasks {
         }
         if (is<NeedConstant | NeedExpression>(need) && is<ConstantAnswer>(answer)) {
             const check = is<NeedExpression>(need) ? refinement(bindings, need.owner) : null;
-            if (check !== null && check.same(need.site)) {
+            if (check !== null && check.same(request.site())) {
                 const definition = bindings.definition(answer.declaration);
                 const form = bindings.syntax().production(definition);
                 if (!is<TypeAlias>(form)) {

@@ -154,7 +154,7 @@ export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Req
     const related = bindings.syntax().span(request.node);
     if (answer !== null && is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
         const value = types.staticValue(answer);
-        if (!is<string>(value) && value.booleanValue() === true) {
+        if (!is<string>(value) && (value.booleanValue() ?? false)) {
             return true;
         }
         const source = new DeclaredSource(bindings, headers, null);

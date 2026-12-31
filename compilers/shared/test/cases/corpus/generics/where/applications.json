@@ -247,7 +247,7 @@
                   "end": 342
                 },
                 {
-                  "at": "throw new Error(\"An order cannot go from draft to sent\");",
+                  "at": "throw new Error(\"An order cannot go from…",
                   "start": 148,
                   "end": 205
                 }
@@ -500,7 +500,7 @@
                   "end": 424
                 },
                 {
-                  "at": "throw new Error(\"Window does not slide evenly\");",
+                  "at": "throw new Error(\"Window does not slide e…",
                   "start": 199,
                   "end": 247
                 }

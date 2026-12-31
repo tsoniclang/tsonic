@@ -229,12 +229,15 @@ class Expressions {
                 return;
             }
         }
-        if ((is<Transfer>(op) && !op.moving) ||
-            (is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined))) {
+        const copied = is<Transfer>(op) && !op.moving ? op.operand : null;
+        const input = is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined)
+            ? op.operand
+            : copied;
+        if (input !== null) {
             const target = frame.targets.copy(row.type, is<ScalarView>(op));
             if (target !== null) {
                 this.push(new CloneInput(visit, target));
-                this.push(Visit.value(op.operand, readPassing));
+                this.push(Visit.value(input, readPassing));
                 return;
             }
         }
@@ -275,7 +278,9 @@ class Expressions {
             }
         } else if (is<Comparison>(op)) {
             this.pair(op.left, op.right, compared(op));
-        } else if (is<Conversion | ScalarView>(op)) {
+        } else if (is<Conversion>(op)) {
+            this.push(Visit.value(op.operand, ownedPassing));
+        } else if (is<ScalarView>(op)) {
             this.push(Visit.value(op.operand, ownedPassing));
         } else if (is<UnaryCalculation>(op)) {
             this.push(Visit.value(op.operand, ownedPassing));

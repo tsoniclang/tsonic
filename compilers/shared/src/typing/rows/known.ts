@@ -324,7 +324,10 @@ export class Known {
         if (is<UnaryCalculation>(meaning)) {
             return this.standings.at(meaning.operand);
         }
-        if (is<Conversion | ScalarView>(meaning)) {
+        if (is<Conversion>(meaning)) {
+            return this.standings.at(meaning.operand);
+        }
+        if (is<ScalarView>(meaning)) {
             return this.standings.at(meaning.operand);
         }
         if (is<Choice>(meaning)) {

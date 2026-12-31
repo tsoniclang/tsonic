@@ -103,6 +103,7 @@ export class Resolver {
     private arrows: NodeList;
     private deferred: List<DeferredName>;
     private checkInputs: NodeList;
+    private predicate: NodeId | null;
     private next: uint32;
     private pendingArrow: NodeId | null;
     private inlineCall: NodeId | null;
@@ -118,6 +119,7 @@ export class Resolver {
         rows: mut<Resolution>,
         reports: mut<Reports>,
     ) {
+        this.predicate = null;
         this.names = new VisibleNames(syntax, declared, links, rows, reports);
         this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
@@ -271,20 +273,13 @@ export class Resolver {
         const count = this.names.syntax.childCount(site);
         if (is<CoreDeclaration>(type)) {
             if (type.isWhere() && count > 1) {
-                const syntax = this.names.syntax;
-                const name = syntax.child(site, 1);
-                if (is<Identifier>(syntax.production(name))) {
-                    const value = this.names.value(owner, name);
-                    if (value === null) {
-                        return this.unknown(name);
-                    }
-                    this.names.rows.behind(name, value);
-                }
+                // The row for the function is allocated only when the cursor reaches its name.
+                this.predicate = this.names.syntax.child(site, 1);
                 for (let i: uint32 = 2; i < count; i += 1) {
-                    const argument = syntax.child(site, i);
+                    const argument = this.names.syntax.child(site, i);
                     this.names.rows.inputs.markCheckInput(argument);
-                    const data = syntax.production(argument);
-                    if (is<Identifier>(data) && syntax.spelling(argument, data) === "_") {
+                    const data = this.names.syntax.production(argument);
+                    if (is<Identifier>(data) && this.names.syntax.spelling(argument, data) === "_") {
                         this.names.rows.inputs.markHole(argument);
                     } else {
                         this.candidate(owner, argument, null);
@@ -357,6 +352,15 @@ export class Resolver {
 
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
+        if (this.predicate !== null && this.predicate.same(site)) {
+            this.predicate = null;
+            const value = this.names.value(owner, site);
+            if (value === null) {
+                return this.unknown(site);
+            }
+            this.names.rows.behind(site, value);
+            return true;
+        }
         if (this.names.rows.pointed.lookup(site.position, 0) !== null) {
             return true;
         }
@@ -583,7 +587,8 @@ export class Resolver {
                 return;
             }
             if (is<BinderValue>(target) && is<TypeAlias>(this.names.syntax.production(target.site))) {
-                this.argumentsOf(owner, site, typeParameters(this.names.syntax, target.site), 0);
+                const formals = typeParameters(this.names.syntax, target.site);
+                this.argumentsOf(owner, site, formals, 0);
                 return;
             }
             if (is<CoreDeclaration>(target) && target.isPatternOperation()) {
@@ -858,7 +863,7 @@ export class Resolver {
         // All binder domains are now visible, even those written after the check.
         for (let i: uint32 = 0; i < this.checkInputs.count(); i += 1) {
             const argument = this.checkInputs.at(i);
-            const syntax = this.names.syntax;
+            const syntax: borrow<Syntax> = this.names.syntax;
             const form = syntax.production(argument);
             const head = is<TypeApplication>(form) ? form.head.of(argument) : argument;
             const type = this.names.rows.inputs.types.at(head);

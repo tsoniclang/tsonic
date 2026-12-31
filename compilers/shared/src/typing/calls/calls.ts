@@ -582,9 +582,13 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const supplied = this.supplied;
-                let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(owner, supplied, false).read(context, reports);
                 const site = syntax.span(this.call);
-                if (actuals === null || !context.headers.complete(omissions(syntax, owner), actuals, reports, site)) {
+                const defaults = omissions(syntax, owner);
+                let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(owner, supplied, false).read(context, reports);
+                if (actuals === null) {
+                    return null;
+                }
+                if (!context.headers.complete(defaults, actuals, reports, site)) {
                     return null;
                 }
                 const application = new Application(owner, null).bind(context.headers, actuals, site, reports);

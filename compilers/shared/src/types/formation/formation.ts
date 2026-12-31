@@ -422,7 +422,8 @@ export class Types {
     refined(this: mut<Types>, base: TypeId, call: SelectedCall, inputs: TypeRange): TypeId {
         const operation = this.operationKey(call);
         const key = this.word(operation, inputs.domain);
-        const known = this.refinements.insert(key, base.position, this.count());
+        const index = this.count();
+        const known = this.refinements.insert(key, base.position, index);
         if (known !== null) {
             return new Id<TypeRow>(known);
         }
@@ -445,7 +446,8 @@ export class Types {
         if (is<Refinement | BaseProjection>(shape) || !this.open(subject)) {
             return this.representation(subject);
         }
-        const known = this.projections.insert(subject.position, 0, this.count());
+        const index = this.count();
+        const known = this.projections.insert(subject.position, 0, index);
         if (known !== null) {
             return new Id<TypeRow>(known);
         }
