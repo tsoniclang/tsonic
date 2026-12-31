@@ -92,6 +92,21 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const ref = new ExpressionRef(body.owner, i);
         const call = definitions.call(id, ref);
+        const requirement = definitions.requirement(id, ref);
+        if (requirement !== null) {
+            if (
+                call !== null ||
+                program.name(requirement.member) === "" ||
+                program.name(program.types.nominalOwner(requirement.contract)) === ""
+            ) {
+                throw new Error("Invalid retained static requirement");
+            }
+            appendRow(result, requirement.owner.position);
+            appendRow(result, requirement.contract.position);
+            appendRow(result, requirement.member.position);
+            appendRow(result, requirement.signature.position);
+            appendRow(result, requirement.actuals.count);
+        }
         if (call !== null && call.actuals.count !== 0) {
             const type = definitions.expression(id, ref);
             if (type !== null) {

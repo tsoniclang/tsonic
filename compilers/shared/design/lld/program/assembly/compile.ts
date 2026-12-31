@@ -11,6 +11,8 @@
  * the callee of a static calculation even when evaluation erased the call.
  * A closed refinement names its selected predicate even if every call
  * made while checking the alias was open.
+ * Publish the names of each retained static contract and member even if
+ * there is no interface value and hence no runtime layout for the bound.
  * Publish source origins only for files represented by program sites.
  * Comparison files and type-only language modules can name declarations
  * without making their source positions part of the emitted program.

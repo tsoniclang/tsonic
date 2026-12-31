@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
-import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindNominal } from "../../types/domains/domains.js";
@@ -187,10 +187,20 @@ export class Definitions {
         return open === null ? null : open.expressions.at(ref.position);
     }
 
-    call(id: InstanceId, ref: ExpressionRef): InstanceKey | null {
+    private target(id: InstanceId, ref: ExpressionRef): InstanceKey | RequirementKey | null {
         this.selected.body(id.position, new Host()).expression(ref);
         const open: borrow<TemplateTypes | null> = this.program.instance(id).code.body.rows.template;
         return open === null ? null : rowAt(open.calls, ref.position);
+    }
+
+    call(id: InstanceId, ref: ExpressionRef): InstanceKey | null {
+        const key = this.target(id, ref);
+        return is<InstanceKey>(key) ? key : null;
+    }
+
+    requirement(id: InstanceId, ref: ExpressionRef): RequirementKey | null {
+        const key = this.target(id, ref);
+        return is<RequirementKey>(key) ? key : null;
     }
 
     refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
