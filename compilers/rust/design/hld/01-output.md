@@ -848,8 +848,9 @@ This includes the address of a final read when shared proves the source
 unchanged. Apply the same place and overlap test to that address. The
 last use alone does not authorize a loan.
 A direct immediate reborrow of a different local stays in its argument.
-Keep the reborrow itself when the input is a changing reference, so that
-the caller can still use it after the call. Do not defer a simultaneous
+Keep the changing reference usable after the call. At a direct call
+with a known reference formal Rust reborrows the local implicitly.
+An owned formal, including an open type parameter, gives no such proof. Do not defer a simultaneous
 grant or move a check or a separation into the call.
 An immutable static already initialized before the call has a stable address
 and cannot conflict with a changing place. Keep a lazy initialization at its
@@ -923,6 +924,11 @@ A fixed loan in a field that does not mention a parameter retains its
 lifetime in an otherwise generic struct. Put lifetime parameters before
 type parameters in the declaration, implementation and uses. Specialize
 an individual method independently when its representation requires it.
+For a field declared as a reference to a type parameter, preserve
+the address lifetime of the field. A nominal argument carries its
+internal lifetimes within the parameter. Do not redeclare those names
+on the enclosing product. Keep a separate layout if the concrete
+field uses a view or another representation in place of the address.
 For open products, attach copy obligations to the stored fields. A typed
 index in a field does not require its domain to be copyable.
 
@@ -932,9 +938,11 @@ The type of an owned argument, mutable argument or result continues to
 follow its selected representation. Keep indirect signatures, unproved
 representations and public entry points separate. A direct call supplies
 an existing reference or borrows the completed operand at handoff.
-For a direct shared read, omit taking the address of a safe load from
-that same reference. Keep reborrows for deferred activations, mutable
-parameters, conversions and indirect calls.
+For a direct reference formal, pass the local reference itself when
+Rust supplies the selected reborrow. Keep the explicit operation for
+a mutable input with a saved place, a loan in the result, a conversion,
+a simultaneous grant or a deferred activation. An indirect call has no
+such permission. A shared read of a safe load keeps the proven address.
 
 Within a refined family, quantify exactly the routine and receiver
 parameters that vary among the selected instances. Compare each slot

@@ -621,7 +621,8 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\*x\.value\)\.number\(\)/);
+    assert.match(text, /\bx\.value\.number\(\)/);
+    assert.doesNotMatch(text, /\(&\*x\.value\)|x\.value\.clone\(\)/);
     checkClient(project, `assert_eq!(library::run(), 7);`);
 });
 

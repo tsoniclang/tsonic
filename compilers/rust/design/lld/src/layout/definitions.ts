@@ -1,12 +1,12 @@
 import type { EndPlan } from "./ends.js";
 /** [lld]
- * A nominal parameter can carry internal loans inside R when no result relates them to the caller. Keep the address convention of &R or &mut R. If the result borrows, preserve the concrete lifetime checks.
+ * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
  * Use separate domains for layout and routine keys. Combine corresponding actuals using shared release classes in slot order. Keep queued recursive payloads separate when the queue stores the concrete payload type.
  * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.
  * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
  * Use the selected union family for a tagged layout only when its arm types have one complete type argument list. Separate unrepresentable lifetime, owner, release and cleanup forms. Resolve the anchor by the selected arm correspondence.
- * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. Refine for a borrowed parameter field, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
+ * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A nominal argument behind a reference retains its own inner loans. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
  * Compare actual Rust access conventions. Split the storage of a class independently of any closed methods. Identify open parameters absent from the chosen storage.

@@ -165,12 +165,21 @@ function supported(program: Program, selection: Selection, source: Definitions, 
     for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
         const field = program.field(program.at(layout.fields, j));
         const open = field.declared;
-        if (
-            open !== null &&
-            program.types.at(open).open &&
-            (!field.content.owned() ||
-                selection.facts.contents.containsLoan(field.type) ||
-                !supportedOpen(program, source, open, field.type))
+        if (open === null || !program.types.at(open).open) {
+            continue;
+        }
+        if (!supportedOpen(program, source, open, field.type)) {
+            return false;
+        }
+        if (field.content.owned()) {
+            if (selection.facts.contents.containsLoan(field.type)) {
+                return false;
+            }
+        } else if (
+            !is<Variable>(program.types.at(open).shape) ||
+            !program.types.kind(field.type).same(kindNominal) ||
+            program.types.carrier(field.type) !== null ||
+            !pointer(program, field.type, field.content)
         ) {
             return false;
         }
@@ -187,13 +196,7 @@ function formal(body: SelectedBody, position: uint32): boolean {
     return false;
 }
 
-function distinctAccess(
-    program: Program,
-    selection: Selection,
-    type: TypeId,
-    read: boolean,
-    lending: boolean,
-): boolean {
+function distinctAccess(program: Program, selection: Selection, type: TypeId, read: boolean): boolean {
     const kind = program.types.kind(type);
     return (
         kind.same(kindCallable) ||
@@ -201,7 +204,7 @@ function distinctAccess(
         (read && kind.same(kindUnion) && (optionalPayload(program, type) === null || viewAddress(program, type))) ||
         kind.same(kindSlice) ||
         program.types.carrier(type) !== null ||
-        ((lending || !kind.same(kindNominal)) && selection.facts.contents.containsLoan(type))
+        (!kind.same(kindNominal) && selection.facts.contents.containsLoan(type))
     );
 }
 
@@ -234,12 +237,11 @@ function convention(
     }
     const output = source.result(id);
     const result = body.signature.result;
-    const lending = program.types.binding(result.origins).count() !== 0;
     if (output !== null && !supportedOpen(program, source, output, result.type)) {
         return id.position;
     }
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
-        if (distinctAccess(program, selection, result.type, result.mode.read(), true)) {
+        if (distinctAccess(program, selection, result.type, result.mode.read())) {
             return id.position;
         }
         key = pointer(program, result.type, result.mode) ? 1 : 2;
@@ -253,7 +255,7 @@ function convention(
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
         }
-        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read(), lending)) {
+        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
             return id.position;
         }
         const uniform = row.mode.read() && (formal(body, i) || row.declaration === null);

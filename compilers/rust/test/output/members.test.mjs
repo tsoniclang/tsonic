@@ -474,3 +474,59 @@ test("static methods keep the receiver's interior loans inside the type paramete
     assert.doesNotMatch(code, /dyn Rule/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("a known exclusive input reborrows the caller's reference through consecutive calls", () => {
+    const { project, diagnostic } = emit(`
+        class Counter {
+            value:int32;
+            constructor(n:int32){this.value=n;}
+        }
+        function increment(item:mut<Counter>):void{item.value+=1;}
+        function twice(item:mut<Counter>):int32{
+            increment(item);
+            increment(item);
+            return item.value;
+        }
+        export function run():int32{let c=new Counter(40);return twice(c);}
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "app/main.rs").text;
+    assert.equal(code.match(/increment\(item\);/g)?.length, 2);
+    assert.match(code, /twice\(&mut c\)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("a borrowed generic field keeps its address distinct from the argument's internal loans", () => {
+    const { project, diagnostic } = emit(`
+        class Amount { value:int32; constructor(n:int32){this.value=n;} }
+        interface Question { ask(this:mut<this>):int32; }
+        class Fixed implements Question { ask(this:mut<Fixed>):int32{return 19;} }
+        class Reading implements Question {
+            readonly source:borrow<Amount,a>;
+            constructor(a:Amount){this.source=a;}
+            ask(this:mut<Reading>):int32{return this.source.value;}
+        }
+        class Walk<Q extends Question> {
+            readonly base:borrow<Amount,b>;
+            question:mut<Q,q>;
+            constructor(b:Amount,q:mut<Q>){this.base=b;this.question=q;}
+            evaluate(this:mut<Walk<Q>>):int32{return this.base.value+this.question.ask();}
+        }
+        export function run():int32 {
+            const b=new Amount(1);
+            const a=new Amount(21);
+            let x=new Fixed();
+            let y=new Reading(a);
+            let first=new Walk<Fixed>(b,x);
+            let second=new Walk<Reading>(b,y);
+            return first.evaluate()+second.evaluate();
+        }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Walk\w*\b/g)?.length, 1);
+    assert.match(text, /struct Walk<'a, 'b, T>/);
+    assert.match(text, /question: &'b mut T/);
+    assert.match(text, /fn new<'a, 'b>\(b: &'a Amount, q: &'b mut T\) -> Walk<'a, 'b, T>/);
+    assert.equal(text.match(/fn evaluate\w*[<(]/g)?.length, 1);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

@@ -1,4 +1,7 @@
 /** [lld]
+ * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
+ * Complete the handoff after every formal has its final argument. Only then consider adjacent inputs and add the caller executor.
+ * At handoff a direct reference formal may reborrow an unchanged local. Preserve the explicit operation on a changing input for a saved, deferred, joint, converted or lending use. Never infer a coercion site from a concrete instantiation of a by-value formal.
  * A witnessed call on an abstract receiver uses its trait method with the same argument evaluation, effects and borrowing already selected for the concrete call.
  * Resolve the formal representation after delivery. In particular use the saved value as the source of an owned read, and the selected place as the source of a reference.
  * A direct shared read of the same type can hand off the existing reference underlying a safe load. Require an immediate read and a shared address. Retain all conversions and deferred reborrows.

@@ -325,17 +325,24 @@ export function prepareInput(
     }
 }
 
-// At a direct shared read the argument has a known reference type.
-// A held or converted operand still needs the established handoff.
-function sharedRead(frame: Frame, value: ExpressionId): ExpressionId {
-    const row = frame.tree.expressionAt(value);
-    if (is<Address>(row) && row.reference && !row.mutable) {
-        const source = frame.tree.expressionAt(row.place);
-        if (is<Load>(source) && source.safe && frame.tree.isReference(source.pointer)) {
-            return source.pointer;
+// A formal &mut T supplies the reborrow. A by-value T may move the
+// reference even if the actual type happens to be a reference.
+function directReference(frame: Frame, value: ExpressionId, changing: boolean): ExpressionId {
+    const address = frame.tree.expressionAt(value);
+    if (!is<Address>(address) || !address.reference || address.mutable !== changing) {
+        return value;
+    }
+    const source = frame.tree.expressionAt(address.place);
+    if (!is<Load>(source) || !source.safe || !frame.tree.isReference(source.pointer)) {
+        return value;
+    }
+    if (changing) {
+        const root = frame.tree.expressionAt(source.pointer);
+        if (!is<Variable>(root) || root.take) {
+            return value;
         }
     }
-    return value;
+    return source.pointer;
 }
 
 // A saved copy may already be the widened parameter. Its home, not
@@ -382,6 +389,7 @@ export function handoff(
         }
         let wanted: TypeId | null = null;
         let address = false;
+        let changing = false;
         if (is<Id<TypeRow>>(signature)) {
             if (
                 is<Callable>(call.target.target) &&
@@ -397,6 +405,7 @@ export function handoff(
             const input = page.program.input(page.program.at(signature.inputs, i));
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
+            changing = input.content.mutable() && !lends && page.program.types.binding(signature.origins).count() === 0;
         }
         const worker = call.target.scopedWorker;
         let operand = values.at(i);
@@ -420,16 +429,25 @@ export function handoff(
             const home = address && lends ? literalHome(frame, page, use) : null;
             const target: borrow<SharedTarget> = call.target.target;
             const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
-            const shared =
+            const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
+            const direct =
                 is<Id<InstanceKey>>(target) &&
                 address &&
-                (mode === null || mode.read()) &&
                 !deferred &&
-                use.mode.read() &&
                 use.save === null &&
-                page.body.expression(use.expression).type.same(wanted);
-            const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
-            const delivered = shared && converted.same(supplied) ? sharedRead(frame, converted) : converted;
+                converted.same(supplied) &&
+                page.body.expression(use.expression).type.same(wanted) &&
+                (use.mode.read()
+                    ? mode === null || mode.read()
+                    : use.mode.mutable() &&
+                      changing &&
+                      mode === null &&
+                      is<Lend>(use.access) &&
+                      is<Immediate>(use.activation) &&
+                      use.convert === null &&
+                      use.separated === null &&
+                      jointGrant(page, use) === null);
+            const delivered = direct ? directReference(frame, converted, use.mode.mutable()) : converted;
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
                 converted.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
@@ -447,6 +465,18 @@ export function handoff(
         }
     }
     proceed(frame, page, call.handoff);
+    finishInputs(frame, page, call, values, lends);
+}
+
+function finishInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+    lends: boolean,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
+    const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const destination: borrow<SharedTarget> = call.target.target;
     if (
         values.count() === 1 &&

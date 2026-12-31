@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
  * Reconstruct open enum arguments from a corresponding nominal arm that supplies the full binder sequence. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.

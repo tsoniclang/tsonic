@@ -637,7 +637,14 @@ export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, p
         // An enum of references has one name for what it refers to.
         const view = !field.content.owned() && !loan && layout.viewAddress(field.type);
         const address: uint32 = loan || view ? last + 1 : 0;
-        const inside: uint32 = layout.selection.independentField(key) ? 0 : insideCount(program, layout, field.type);
+        const declared = field.declared;
+        const parameter =
+            loan &&
+            layout.families.applied(type) &&
+            declared !== null &&
+            is<Variable>(program.types.at(declared).shape);
+        const inside: uint32 =
+            parameter || layout.selection.independentField(key) ? 0 : insideCount(program, layout, field.type);
         const count: uint32 = view && inside !== 0 ? 1 : inside;
         const start: uint32 = loan ? last + 2 : last + 1;
         const first: uint32 = view ? address : start;

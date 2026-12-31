@@ -268,9 +268,17 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
     }
     const field = forms.program.field(forms.program.at(fields, index));
     const open = field.declared;
-    return open === null || !forms.program.types.at(open).open
-        ? storage
-        : argument(tree, forms, null, open, field.type);
+    if (open === null || !forms.program.types.at(open).open) {
+        return storage;
+    }
+    const value = argument(tree, forms, null, open, field.type);
+    if (field.content.owned()) {
+        return value;
+    }
+    let reference = new Type(storage.name, tree.types.add(value), null, null);
+    reference.letter = storage.letter;
+    reference.permanent = storage.permanent;
+    return reference;
 }
 
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
