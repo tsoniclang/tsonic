@@ -689,3 +689,18 @@ second conversion. When an absent arm supplies an owned temporary,
 declare its storage outside the choice and initialize it only on the
 absent edge. The address must survive through the consuming use.
 Neither arm changes the other's evaluation or cleanup.
+
+## File imports
+
+Choose a private Rust spelling once per file. A typed path stays separate
+from literal text until the file's routines and appended definitions are
+known. A name from this module can stand alone. Import an external item
+once in first-use order when its name is free. If another path or binding
+also claims that spelling, retain the qualification. Select the owner of
+an associated item, leaving its member on that owner. Put imports after
+the crate attributes and adjust reported declaration lines accordingly.
+
+This choice affects references in the file only. Keep export paths,
+provider keys, manifest spellings, usage and native embedding identities
+unchanged. Never search completed Rust for identifiers. See the
+[file planner](../lld/src/printer/imports.ts) and [module writer](../lld/src/printer/module.ts).

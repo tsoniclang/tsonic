@@ -3,6 +3,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
+import { Parts } from "./imports.js";
 import type { List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { design } from "../../design.js";
@@ -37,6 +38,7 @@ export class NestedBlocks implements ImplicitlyCopyable {
 }
 
 export class Writer {
+    parts: Parts;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
     readonly blocks: origins<NestedBlocks, blocks>;
     authored: List<Authored>;
@@ -88,6 +90,16 @@ export class Writer {
 
     /** [lld] Write `steps` or `_`, the type, the executor of the stack if the body names it, and the body. */
     endSteps(this: mut<Writer>, type: string): void {
+        design();
+    }
+
+    /** [lld] Keep the item path distinct from surrounding punctuation. */
+    path(this: mut<Writer>, path: string): void {
+        design();
+    }
+
+    /** [lld] Reserve a spelling used by a declaration or binding. */
+    bind(this: mut<Writer>, name: string): void {
         design();
     }
 
