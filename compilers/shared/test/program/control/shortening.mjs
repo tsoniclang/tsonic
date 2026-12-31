@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { compileEntries, readBody } from "../bodies.mjs";
 import assert from "node:assert/strict";
 import { readFileOfCases } from "../../cases/read.mjs";
@@ -134,7 +135,7 @@ export function zeroFill(api) {
     }
 }
 
-export function suggestedStorage(api) {
+function suggestedStorage(api) {
     const sample = compileEntries(
         api,
         [
@@ -160,4 +161,54 @@ export function suggestedStorage(api) {
         assert.equal(binding.suggestion, binding.name);
         assert.equal(binding.firstSuffix, 2);
     }
+}
+
+export function selectionTests(client) {
+    test("storage suggestions preserve the origin of each read, field and call", () => suggestedStorage(client()));
+    test("counted loops require a private integer, stable bound and strict unit step", () => {
+        const api = client();
+        const examples = [
+            ["plain", "i < n", "i += 1", "", true],
+            ["store", "i < n", "i = i + 1", "", true],
+            ["last", "i < 2147483647", "i += 1", "", true],
+            ["inclusive", "i <= n", "i += 1", "", false],
+            ["stride", "i < n", "i += 2", "", false],
+            ["changesCounter", "i < n", "i += 1", "i += 1;", false],
+            ["changesLimit", "i < limit", "i += 1", "limit -= 1;", false],
+            ["computed", "i < f(n)", "i += 1", "", false],
+            ["sameCounter", "i < i", "i += 1", "", false],
+        ];
+        const results = [];
+        for (const [name, test, step, body] of examples) {
+            const code =
+                "function f(x: int32): int32 {return x;} export function run(n: int32): int32 { " +
+                "let total: int32 = 0; let limit = n; for (let i: int32 = 0; " +
+                test +
+                "; " +
+                step +
+                ") { total += i; " +
+                body +
+                " } return total; }";
+            const sample = compileEntries(api, code)("run");
+            const selected = readBody(api, sample);
+            const loop = selected.named("loop")[0].row;
+            const range = loop.counted;
+            results.push([name, range !== null]);
+            if (range !== null) {
+                assert.equal(api.bindingAt(sample, range.counter).name, "i");
+                assert.equal(range.step, 1);
+                assert.equal(range.start.owner.serial, range.counter.owner.serial);
+                assert.equal(range.end.owner.serial, range.counter.owner.serial);
+                assert.equal(selected.expressions[range.start.position].name, "literal");
+                assert.ok(["read", "literal"].includes(selected.expressions[range.end.position].name));
+            }
+            assert.ok(
+                selected.statements.filter(({ name }) => name !== "loop").every(({ row }) => row.counted === null),
+            );
+        }
+        assert.deepEqual(
+            results,
+            examples.map(([name, , , , expected]) => [name, expected]),
+        );
+    });
 }
