@@ -275,8 +275,8 @@ export function omitted(): boolean { return false; }
         const target = source.split("@" + name + "(")[1].match(/ExportCalls\.(Encoded_Call\d+)\(/)[1];
         return source.split(" " + target + "(")[1].split("    }")[0];
     };
-    assert.doesNotMatch(body("echo"), /Loop\.Current/);
-    assert.doesNotMatch(body("seven"), /Loop\.Current/);
+    assert.doesNotMatch(body("Echo"), /Loop\.Current/);
+    assert.doesNotMatch(body("Seven"), /Loop\.Current/);
     for (const row of manifest.exports) {
         assert.ok(source.includes("public static class @" + row.type.split(".").at(-1).replace(/^@/, "")));
         assert.ok(source.includes("@" + row.method + "("));
@@ -750,7 +750,10 @@ test("source modules keep stable paths and call order without line directives", 
     const cwd = temporaryDirectory("csharp modules ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "tsonic.json"),
+        JSON.stringify({ main: "src/main.ts", targets: { csharp: { styleNames: false } } }),
+    );
     writeFileSync(
         join(cwd, "src/main.ts"),
         'import { first } from "./worker";\nexport function main(): void { first(); }',
@@ -860,29 +863,29 @@ export function main(): void {
         assert.equal(names.length, 1, suffix + " in " + files.join(", "));
         return readFileSync(join(out, names[0]), "utf8");
     };
-    assert.match(read("file"), /static class @file\b/);
-    assert.match(read("required"), /static class @required\b/);
-    assert.match(read("record"), /static class @record\b/);
-    assert.match(read("reader"), /using static global::Tsonic\.Generated\.@required;/);
-    assert.match(read("main"), /using static global::Tsonic\.Generated\.@file;/);
-    assert.match(read("main"), /\sone\(/);
-    assert.match(read("record"), /int recordFunc\(/);
-    const left = read("left/work");
-    const right = read("right/work");
-    assert.match(read("model/result"), /struct Result\b[\s\S]*\bint amount\b/);
+    assert.match(read("File"), /static class File\b/);
+    assert.match(read("Required"), /static class Required\b/);
+    assert.match(read("Record"), /static class Record\b/);
+    assert.match(read("Reader"), /using static global::Tsonic\.Generated\.Required;/);
+    assert.match(read("Main"), /using static global::Tsonic\.Generated\.File;/);
+    assert.match(read("Main"), /\sOne\(/);
+    assert.match(read("Record"), /int RecordFunc\(/);
+    const left = read("Left/Work");
+    const right = read("Right/Work");
+    assert.match(read("Model/Result"), /struct Result\b[\s\S]*\bint _amount\b/);
     assert.doesNotMatch(left, /struct Result\b|\bcount_2\b/);
-    assert.match(left, /\btotal\(int count\)/);
+    assert.match(left, /\bTotal\(int count\)/);
     assert.match(left, /for \(int i = 0; i < count; i\+\+\)/);
     assert.match(left, /sum \+= i;/);
-    assert.match(right, /\bextra\(int executor\)/);
+    assert.match(right, /\bExtra\(int executor\)/);
     assert.match(right, /byte small = 8;/);
     assert.match(right, /long baseValue = start;/);
     assert.match(right, /baseValue \+ factor \* by/);
     assert.match(right, /baseValue - \(factor - by\)/);
-    assert.match(left, /namespace left;[\s\S]*static class work\b/);
-    assert.match(right, /namespace right;[\s\S]*static class work\b/);
-    assert.match(read("main"), /using static global::left\.work;/);
-    assert.match(read("main"), /using static global::right\.work;/);
+    assert.match(left, /namespace Left;[\s\S]*static class Work\b/);
+    assert.match(right, /namespace Right;[\s\S]*static class Work\b/);
+    assert.match(read("Main"), /using static global::Left\.Work;/);
+    assert.match(read("Main"), /using static global::Right\.Work;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -926,7 +929,7 @@ export function main(): void {
     assert.equal([...code.matchAll(/\bstruct Guard\b/g)].length, 1);
     assert.doesNotMatch(code, /partial struct Guard\b/);
     assert.match(code, /\/\/ The cleanup must run on either exit\.\s+internal struct Guard\b/);
-    assert.match(code, /\/\/\/ Run one case\.\s+internal static void leave\b/);
+    assert.match(code, /\/\/\/ Run one case\.\s+internal static void Leave\b/);
     assert.match(code, /return; \/\/ early exit/);
     assert.match(code, /\} \/\/ after branch\s+\/\/\s+#error ordinary comment/);
     assert.match(code, /return; \/\/ final exit/);

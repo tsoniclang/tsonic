@@ -61,7 +61,7 @@ export class Symbols {
         this.runtime = runtime;
         this.locations = false;
         this.sourceRoot = "";
-        this.hidden = conflicts(tree, types);
+        this.hidden = conflicts(tree, types, this.modules);
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         this.cellFields = new Map<string, Set<uint32>>();
@@ -538,9 +538,13 @@ export function typeName(type: Type): string {
     return type.address ? `Loan<${name}>` : name;
 }
 
-function conflicts(tree: Tree, types: Struct[]): Set<string> {
+function conflicts(tree: Tree, types: Struct[], modules: SourceFiles): Set<string> {
     let hidden = new Set<string>();
+    for (const file of modules.owners) {
+        hidden.insert(identifierKey(file.value));
+    }
     for (const type of types) {
+        hidden.insert(identifierKey(type.type.keyword));
         if (type.tags.len() !== 0) {
             continue;
         }

@@ -287,7 +287,7 @@ class Probe {
     static void Main() {
         foreach (nint address in new nint[] { 0, 1, -1, nint.MinValue, nint.MaxValue }) {
             var p = new RawAddress<uint>(address);
-            if (main.bytes(p).Address != address) { throw new System.Exception(); }
+            if (global::Tsonic.Generated.Main.Bytes(p).Address != address) { throw new System.Exception(); }
             if (!p.Same(new RawAddress<uint>(address)) || p.Same(new RawAddress<uint>(~address)))
                 throw new System.Exception();
         }

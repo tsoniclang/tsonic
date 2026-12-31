@@ -145,10 +145,10 @@ internal static class SliceCost
 {
     public static int Main()
     {
-        for (int i = 0; i < 1000; i++) if (main.sliceCost(i) != i + 2) return 1;
+        for (int i = 0; i < 1000; i++) if (global::Tsonic.Generated.Main.SliceCost(i) != i + 2) return 1;
         long before = GC.GetAllocatedBytesForCurrentThread();
         int sum = 0;
-        for (int i = 0; i < 10000; i++) sum += main.sliceCost(i);
+        for (int i = 0; i < 10000; i++) sum += global::Tsonic.Generated.Main.SliceCost(i);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         if (sum != 50015000 || bytes != 0) throw new Exception($"sum {sum}, allocated {bytes} bytes");
         return 0;

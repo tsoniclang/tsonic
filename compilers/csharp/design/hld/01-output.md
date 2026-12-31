@@ -237,12 +237,9 @@ code visible to the compiler.
 ## 6. Names
 
 Follow the [shared output policy](../../../shared/design/hld/output.md).
-The C# role table applies before escaping and reserving a name. Use the
-shared case conversion once per authored component. A type takes priority
-over the directory and file of the same name. Use Namespace and Module
-to distinguish them. Use Value and Func for conflicting members. Emit
-caller-visible public conflicts as diagnostics with both source names.
-
+Record exceptions here by rule, cause and measured count. No departure
+has been approved for naming. The [baseline](01b-source-forms.md)
+records open observations separately from accepted departures.
 
 Keep installed aggregate layouts by TypeId for this emission. A recursive edge cannot expose an incomplete layout. Borrow field rows from the program
 during selection. The printer shares local spellings, default declarations and module constant references within one output, indexed by native variable or
@@ -251,11 +248,10 @@ Shapes borrows the selected module owners directly from OutputNames. Resolve nat
 the closed type. Print and check the same spelling. Never link names by substitution in C# or a serialized signature. Refuse a missing owner.
 
 Emit one C# file per contributing module at `generated/<package>/<source path>.cs`.
-Use the logical path from shared, with safe relative components. Keep folders and
-case. A path collision after native normalization changes only the colliding
+Use the logical path from shared, with safe relative components. Style each output component once. A path collision after native normalization changes only the colliding
 leaf. Include declarations and closed applications in the file of their
 definition or selected alias, even if it has no functions. A re-export changes
-no owner. Follow [source forms 1–10 and 26–28](01b-source-forms.md).
+no owner.
 Each directory supplies its namespace and each file with free members
 supplies a static class. Use sorted static imports for simple calls and
 qualify only conflicts. Use the same owner plan for callbacks, exports and
@@ -274,14 +270,14 @@ only for actual identifier collisions. Tags remain the numeric values
 selected by shared. Names do not affect layout, narrowing or public
 conversion methods.
 
-Apply [N13](01b-source-forms.md) before escaping C# keywords with @. The leading @ is
+Apply rules 1–4 and 17–18 before escaping C# keywords with @. The leading @ is
 syntax only. Compare module names against methods, types and local names
 by identifier, including when a value hides a module. Reserve authored names
 before generated ones in each C# scope. Use shared plain stems when unique,
 then the shared closed argument spelling for competing applications. Resolve
 remaining conflicts in stable declaration order, skipping reserved siblings.
 Select names from the ordered alternatives in the shared facts. Keep an
-authored candidate verbatim when C# permits it. Combine generated words
+authored candidate in its selected style when C# permits it. Combine generated words
 as camelCase for parameters and locals and PascalCase for members and
 types. Prefer the destination, then a noun from the producing operation,
 then the type, then the result of the operation. Try the next candidate

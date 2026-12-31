@@ -379,17 +379,17 @@ export function get(): event { return { event: 7 }; }`,
     );
     const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const [type] = types;
-    assert.equal(type.name, "event");
-    assert.equal(type.type, "Unnamed.event");
+    assert.equal(type.name, "Event");
+    assert.equal(type.type, "Unnamed.Event");
     assert.deepEqual(type.aliases, [{ instance: "project", module: "other.ts", name: "event" }]);
-    assert.deepEqual(type.parts, ["Encoded_Field_101_118_101_110_116: int"]);
+    assert.deepEqual(type.parts, ["EventValue: int"]);
     writeFileSync(
         join(cwd, "Probe.cs"),
         `using Api = ${exports[0].type};
 class Probe {
     static void Main() {
-        Unnamed.@event item = Api.get();
-        if (item.Encoded_Field_101_118_101_110_116 != 7 ||
+        Unnamed.Event item = Api.Get();
+        if (item.EventValue != 7 ||
             item.GetType().FullName != "${type.type}") throw new System.Exception();
     }
 }`,
@@ -945,4 +945,102 @@ export function main(): void { const n = read(); }`,
         1,
     );
     assert.match(message, /LINK07.*provider.*Missing namespace Absent/);
+});
+
+test("styled public collisions name both declarations and style off keeps both usable", () => {
+    const exports = { "src/main.ts": ["itemID", "item_id"] };
+    const cwd = project({ targets: { csharp: { exports } } });
+    const source = `export function itemID(): int32 { return 10; }
+export function item_id(): int32 { return 20; }`;
+    const report = build(cwd, source, 1);
+    assert.match(report, /CSHARP_EXPORT/);
+    assert.match(report, /itemID/);
+    assert.match(report, /item_id/);
+    assert.match(report, /ItemId/);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ targets: { csharp: { exports, styleNames: false } } }));
+    build(cwd, source);
+    const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    assert.deepEqual(manifest.exports.map(row => row.method).sort(), ["itemID", "item_id"]);
+    writeFileSync(
+        join(cwd, "Probe.cs"),
+        `using Api = ${manifest.exports[0].type};
+class Probe {
+    static int Main() => Api.itemID() == 10 && Api.item_id() == 20 ? 0 : 1;
+}`,
+    );
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("file hosts keep a sibling directory, authored product and existing Module host distinct", () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const src = join(cwd, "src/catalog");
+    mkdirSync(join(src, "report"), { recursive: true });
+    writeFileSync(
+        join(src, "report.ts"),
+        `export class Report {
+    total: int32;
+    constructor(n: int32) { this.total = n; }
+}
+export function make(): Report { return new Report(1); }`,
+    );
+    writeFileSync(join(src, "report-module.ts"), "export function another(): int32 { return 2; }");
+    writeFileSync(join(src, "report/extra.ts"), "export function extra(): int32 { return 3; }");
+    writeFileSync(join(src, "estimate.ts"), "export function estimate(): int32 { return 4; }");
+    writeFileSync(join(src, "rate.ts"), "export const rate: int32 = 5;");
+    build(
+        cwd,
+        `import { make } from "./catalog/report";
+import { another } from "./catalog/report-module";
+import { extra } from "./catalog/report/extra";
+import { estimate } from "./catalog/estimate";
+import { rate } from "./catalog/rate";
+export function main(): void {
+    if (make().total + another() + extra() + estimate() + rate !== 15) throw new Error("names");
+}`,
+    );
+    const base = join(cwd, "out/csharp/generated/project/Catalog");
+    const read = name => readFileSync(join(base, name + ".cs"), "utf8");
+    assert.match(read("Report"), /struct Report\b/);
+    assert.match(read("Report"), /static class CatalogReportModule\b/);
+    assert.match(read("ReportModule"), /static class ReportModule\b/);
+    assert.match(read("Report/Extra"), /namespace Catalog\.ReportNamespace;/);
+    assert.match(read("Estimate"), /int EstimateFunc\(\)/);
+    assert.match(read("Rate"), /int RateValue\b/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("authored Work Text and Cell coexist with runtime storage, strings and closures", () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    build(
+        cwd,
+        `class Text {
+    message: string;
+    constructor(message: string) { this.message = message; }
+}
+class Cell {
+    number: int32;
+    constructor(number: int32) { this.number = number; }
+}
+class Work {
+    value: Cell;
+    constructor(n: int32) { this.value = new Cell(n); }
+}
+function call(f: (n: int32) => int32): int32 { return f(4); }
+export function main(): void {
+    const amount: int32 = 3;
+    const work = new Work(call((n: int32): int32 => n + amount));
+    const text = new Text("value");
+    if (text.message !== "value" || work.value.number !== 7) throw new Error("collision");
+}`,
+    );
+    const out = join(cwd, "out/csharp");
+    const code = readFileSync(join(out, "generated/project/Main.cs"), "utf8");
+    for (const type of ["Work", "Text", "Cell"]) {
+        assert.match(code, new RegExp("struct " + type + "\\b"));
+    }
+    assert.match(code, /global::Tsonic\.Runtime\.Text\b/);
+    const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+    assert.ok(files.some(name => name.endsWith("/Pending.cs")));
+    assert.ok(files.some(name => name.endsWith("/Loan.cs")));
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

@@ -4,7 +4,6 @@ import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified, type Declarations } from "./platform.js";
 import { distinct, reserveStorage } from "../tree/item.js";
-import { reserveRuntime } from "../tree/names.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -193,7 +192,6 @@ export function prepareShapes(
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     reserveStorage(used);
-    reserveRuntime(used);
     let products: TypeId[] = [];
     let carriers: TypeId[] = [];
     let aliases = new Map<uint32, TypeId>();

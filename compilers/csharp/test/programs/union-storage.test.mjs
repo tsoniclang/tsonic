@@ -306,7 +306,7 @@ export function main(): void {
         .map(name => readFileSync(join(folder, name), "utf8"))
         .join("\n");
     assert.doesNotMatch(code, /^\s*#line\b/m);
-    const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
+    const read = code.match(/internal static int Read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
     assert.ok(read);
     assert.equal(read.match(/Fault\.At\(Messages\.Bounds\)/g)?.length, 2);
     assert.doesNotMatch(code, /FaultSites|\.AtThrow\(|\.ts:\d+:\d+/);
@@ -318,7 +318,7 @@ namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
     static Fault Read(uint i, uint j) {
-        try { main.read(i, j); }
+        try { global::Tsonic.Generated.Main.Read(i, j); }
         catch (Fault f) when (f.Message == "The index is out of range" && f.Origin == null) {
             return f;
         }
@@ -326,7 +326,7 @@ internal static class Probe {
     }
     static void Main() {
         bool explicitFault = false;
-        try { main.fail(); }
+        try { global::Tsonic.Generated.Main.Fail(); }
         catch (Fault f) when (f.Message == "explicit" && f.Origin == null) {
             explicitFault = true;
         }

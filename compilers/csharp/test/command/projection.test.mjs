@@ -62,11 +62,11 @@ export function maybe(value: owned<Error | null>): Error | null { return move(va
     static void Main() {
         const string text = "before\\0after 🦊";
         var input = new ArgumentException(text);
-        if (Api.message(input) != text) throw new Exception("input");
-        Exception fresh = Api.fresh(text);
-        var result = Api.maybe(input);
+        if (Api.Message(input) != text) throw new Exception("input");
+        Exception fresh = Api.Fresh(text);
+        var result = Api.Maybe(input);
         if (fresh.Message != text || result?.Message != text || result == input) throw new Exception("copy");
-        if (Api.maybe(null) != null) throw new Exception("absence");
+        if (Api.Maybe(null) != null) throw new Exception("absence");
     }
 }`,
     );
@@ -87,13 +87,13 @@ export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`,
         `class Probe {
     static void Main() {
         Span<int> xs = stackalloc int[2] { 9, 13 };
-        if (Api.first(xs[1..]) != 13) throw new Exception("read");
-        Api.write(xs);
+        if (Api.First(xs[1..]) != 13) throw new Exception("read");
+        Api.Write(xs);
         if (xs[0] != 19) throw new Exception("write");
-        Api.add(ref xs[0]);
+        Api.Add(ref xs[0]);
         if (xs[0] != 20) throw new Exception("ref");
         string[] words = ["before", "kept"];
-        Api.replaceWord(words);
+        Api.ReplaceWord(words);
         if (words[0] != "after" || words[1] != "kept") throw new Exception("convert");
     }
 }`,
@@ -116,9 +116,9 @@ export function pair(x: Pair): borrow<Pair, x> { return x; }`,
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.bit(31) != 31) throw new Exception("scalar");
-        var p = Api.pair(new() { x=2, y=3 });
-        if (p.x != 2 || p.y != 3) throw new Exception("record");
+        if (Api.Bit(31) != 31) throw new Exception("scalar");
+        var p = Api.Pair(new() { X=2, Y=3 });
+        if (p.X != 2 || p.Y != 3) throw new Exception("record");
     }
 }`,
     );
@@ -152,15 +152,15 @@ export function contains(input: Set<int32>, key: int32): boolean { return input.
         cwd,
         `class Probe {
     static void Main() {
-        using var data = Api.entries();
+        using var data = Api.Entries();
         // HLD 01, single-owner value handles: a consumed handle is empty and an owned result has a fresh one.
-        using var moved = Api.pass(data);
-        if (ReferenceEquals(data, moved) || Api.order(moved) != 21) { throw new Exception("map"); }
-        try { Api.order(data); throw new Exception("consumed"); } catch (ObjectDisposedException) {}
-        using var keys = Api.keys();
-        if (!Api.contains(keys, 3) || Api.contains(keys, 5)) { throw new Exception("set"); }
+        using var moved = Api.Pass(data);
+        if (ReferenceEquals(data, moved) || Api.Order(moved) != 21) { throw new Exception("map"); }
+        try { Api.Order(data); throw new Exception("consumed"); } catch (ObjectDisposedException) {}
+        using var keys = Api.Keys();
+        if (!Api.Contains(keys, 3) || Api.Contains(keys, 5)) { throw new Exception("set"); }
         keys.Dispose();
-        try { Api.contains(keys, 9); throw new Exception("disposed"); } catch (ObjectDisposedException) {}
+        try { Api.Contains(keys, 9); throw new Exception("disposed"); } catch (ObjectDisposedException) {}
     }
 }`,
     );
@@ -184,18 +184,18 @@ export function box(x:Box):int32 { return x.n; }`,
             cwd,
             `class Probe {
     static void Main() {
-        if (Api.weigh(new(){grams=31}) != 31 || Api.width(new(){width=8}) != 8 ||
-            Api.box(new(){n=7}) != 7) throw new Exception();
+        if (Api.Weigh(new(){Grams=31}) != 31 || Api.Width(new(){Width=8}) != 8 ||
+            Api.Box(new(){N=7}) != 7) throw new Exception();
     }
 }`,
         );
         const { exports, types } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
-        assert.match(exports[0].type, /\.main$/);
+        assert.match(exports[0].type, /\.Main$/);
         assert.ok(types.some(t => t.name === "Box" && t.origin.source === "main.ts"));
         assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [
             { instance: "project", module: "main.ts", name: "Mass" },
         ]);
-        const record = types.find(t => t.parts.includes("width: int"));
+        const record = types.find(t => t.parts.includes("Width: int"));
         assert.match(record.name, /^Record_[0-9a-f]{8}$/);
         if (more) {
             assert.equal(record.name, prior);
@@ -223,19 +223,19 @@ export function write(value:mut<Ticket>):void { value.n=13; }`,
         cwd,
         `class Probe {
     static void Main() {
-        var x = Api.create(9);
-        if (!x.GetType().IsSealed || Api.read(x) != 9) throw new Exception("read");
-        if (!ReferenceEquals(x,Api.same(x))) throw new Exception("identity");
+        var x = Api.Create(9);
+        if (!x.GetType().IsSealed || Api.Read(x) != 9) throw new Exception("read");
+        if (!ReferenceEquals(x,Api.Same(x))) throw new Exception("identity");
         var y = x;
-        Api.write(ref y);
-        if (!ReferenceEquals(x,y) || Api.consume(x) != 13) throw new Exception("update");
-        try { Api.read(x); throw new Exception("transfer"); } catch (ObjectDisposedException) {}
+        Api.Write(ref y);
+        if (!ReferenceEquals(x,y) || Api.Consume(x) != 13) throw new Exception("update");
+        try { Api.Read(x); throw new Exception("transfer"); } catch (ObjectDisposedException) {}
         x.Dispose();
-        var z = Api.create(11);
+        var z = Api.Create(11);
         if (ReferenceEquals(z,x)) throw new Exception("reuse");
         z.Dispose();
         z.Dispose();
-        try { Api.read(z); throw new Exception("dispose"); } catch (ObjectDisposedException) {}
+        try { Api.Read(z); throw new Exception("dispose"); } catch (ObjectDisposedException) {}
     }
 }`,
     );
@@ -281,10 +281,10 @@ export declare function mark():void;`,
     static void Main() {
         using var owner = new ${manifest.exports.find(row => row.name === "open").executor}();
         owner.enter(caller => {
-        var pending = Api.open(caller, 17);
-        Api.drain(caller);
+        var pending = Api.Open(caller, 17);
+        Api.Drain(caller);
         var x = pending.GetAwaiter().GetResult();
-        if (Api.read(x) != 17) throw new Exception("lost owner");
+        if (Api.Read(x) != 17) throw new Exception("lost owner");
         if (probe.Counter.Calls != 0) throw new Exception("early cleanup");
         x.Dispose();
         x.Dispose();
@@ -321,16 +321,16 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
         owner.enter(caller => Check(caller).GetAwaiter().GetResult());
     }
     static async System.Threading.Tasks.Task Check(global::Tsonic.Platform.Executor caller) {
-        var values = Api.numbers(${manifest.exports.find(row => row.name === "numbers").executor ? "caller" : ""});
+        var values = Api.Numbers(${manifest.exports.find(row => row.name === "numbers").executor ? "caller" : ""});
         using (var e = values.GetEnumerator()) {
             if (!e.MoveNext() || e.Current != 2) throw new Exception("first");
         }
         try { values.GetEnumerator(); throw new Exception("second reader"); }
         catch (InvalidOperationException) {}
         var text = "";
-        await foreach (var s in Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""})) text += s;
+        await foreach (var s in Api.Words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""})) text += s;
         if (text != "alphabeta") throw new Exception("all");
-        await using var early = Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""}).GetAsyncEnumerator();
+        await using var early = Api.Words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""}).GetAsyncEnumerator();
         if (!await early.MoveNextAsync() || early.Current != "alpha") throw new Exception("early");
     }
 }`,
@@ -414,9 +414,9 @@ export function fail(t:owned<Token<int32>>):void { throw new Error("failure mark
         join(cwd, "src/Events.ts"),
         `import { attr, native } from "lang:attributes";
 import { Events as Api } from "./Events.cs";
-attr(native({binds:Api.mark,thread:"any", requires:"nothing", fails:false}));
+attr(native({binds:Api.Mark,thread:"any", requires:"nothing", fails:false}));
 export declare function mark():void;
-attr(native({binds:Api.pause,thread:"any", requires:"nothing", fails:false}));
+attr(native({binds:Api.Pause,thread:"any", requires:"nothing", fails:false}));
 export declare function pause():void;`,
     );
     writeFileSync(
@@ -433,33 +433,33 @@ public static class Events {
         cwd,
         `using resources;
 class Probe {
-    static void Forget() { _ = Api.make(0); }
+    static void Forget() { _ = Api.Make(0); }
     static void Main() {
         Forget();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         if (Events.Calls != 0) throw new Exception("finalizer");
-        var x = Api.make(5);
+        var x = Api.Make(5);
         void Conflict() {
-            try { Api.transfer(x); throw new Exception("concurrent move"); }
+            try { Api.Transfer(x); throw new Exception("concurrent move"); }
             catch (InvalidOperationException) {}
         }
         Events.During = () => {
             Conflict();
             if (!System.Threading.Tasks.Task.Run(Conflict).Wait(5000)) throw new Exception("lock held");
         };
-        if (Api.hold(x) != 5) throw new Exception("loan");
-        Api.write(ref x);
-        using var y = Api.transfer(x);
-        if (Api.read(y)!=11 || ReferenceEquals(x,y)) throw new Exception("transfer");
-        try { Api.read(x); throw new Exception("moved"); }
+        if (Api.Hold(x) != 5) throw new Exception("loan");
+        Api.Write(ref x);
+        using var y = Api.Transfer(x);
+        if (Api.Read(y)!=11 || ReferenceEquals(x,y)) throw new Exception("transfer");
+        try { Api.Read(x); throw new Exception("moved"); }
         catch (ObjectDisposedException e) when (e.ObjectName=="Token") {}
         x.Dispose();
         y.Dispose();
         y.Dispose();
         if (Events.Calls!=1) throw new Exception("release count");
-        using var z = Api.make(0);
-        try { Api.fail(z); throw new Exception("missing failure"); }
+        using var z = Api.Make(0);
+        try { Api.Fail(z); throw new Exception("missing failure"); }
         catch (Exception e) when (e.Message.Contains("failure marker")) {}
         if (Events.Calls!=2) throw new Exception("failure cleanup");
     }
@@ -519,9 +519,9 @@ export function read(x:Resource):int32 { return x.n; }`,
 using B=${roots[1].owner};
 class Probe {
     static void Main() {
-        using var x=A.make();
-        using var y=B.make();
-        if (A.read(x)!=1 || B.read(y)!=2 || x.GetType()==y.GetType()) throw new System.Exception();
+        using var x=A.Make();
+        using var y=B.Make();
+        if (A.Read(x)!=1 || B.Read(y)!=2 || x.GetType()==y.GetType()) throw new System.Exception();
     }
 }`,
     );
@@ -545,8 +545,8 @@ export function values(x:Slice<int32>):int32[] { return [x[0]]; }`,
         cwd,
         `class Probe {
     static void Main() {
-        var s=Api.snapshot(4);
-        if (s.id!=4 || s.next!=5 || Api.values([7])[0]!=7) throw new Exception();
+        var s=Api.Snapshot(4);
+        if (s.id!=4 || s.next!=5 || Api.Values([7])[0]!=7) throw new Exception();
     }
 }`,
     );
@@ -588,7 +588,7 @@ export function run(n:int32):int32 {
     );
     run(cwd, manifest => {
         assert.equal(manifest.exports[0].executor, null);
-        return `class Probe { static void Main() { if(Api.run(17)!=3) throw new Exception(); } }`;
+        return `class Probe { static void Main() { if(Api.Run(17)!=3) throw new Exception(); } }`;
     });
 });
 
@@ -616,20 +616,20 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
         const data = manifest.exports[0].type.split(".").slice(0, -1).join(".") + ".Data";
         return `class Probe {
     static void Main() {
-        var c = Api.make();
+        var c = Api.Make();
         using (var lease = c) {
-            if (Api.add(ref c)!=6 || Api.add(ref c)!=7) throw new Exception();
+            if (Api.Add(ref c)!=6 || Api.Add(ref c)!=7) throw new Exception();
         }
-        using var database = Api.item();
-        if (Api.read(database)!=17) throw new Exception();
+        using var database = Api.Item();
+        if (Api.Read(database)!=17) throw new Exception();
         var d = new ${data} { n=19 };
-        Api.update(ref d);
-        if (d.n!=20) throw new Exception();
+        Api.Update(ref d);
+        if (d.N!=20) throw new Exception();
     }
 }`;
     });
     const probe = join(cwd, "Probe.cs");
-    writeFileSync(probe, readFileSync(probe, "utf8").replace("var c = Api.make();", "var c = Api.make(); _ = c.n;"));
+    writeFileSync(probe, readFileSync(probe, "utf8").replace("var c = Api.Make();", "var c = Api.Make(); _ = c.n;"));
     const denied = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
@@ -641,7 +641,7 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
 
 test("a compiled public client keeps its named result type after an earlier export is added", () => {
     for (const pkg of ["", "pkg"]) {
-        const space = pkg || "Unnamed";
+        const space = pkg ? "Pkg" : "Unnamed";
         let client;
         for (const more of [false, true]) {
             const names = more ? ["earlier", "f"] : ["f"];
@@ -653,13 +653,13 @@ test("a compiled public client keeps its named result type after an earlier expo
             writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: pkg, version: more ? "1.1.0" : "1.0.0" }));
             run(cwd, manifest => {
                 const owner = manifest.exports.find(row => row.name === "f").type;
-                assert.equal(owner, space + ".main");
-                const record = manifest.types.find(t => t.parts.includes("n: int"));
+                assert.equal(owner, space + ".Main");
+                const record = manifest.types.find(t => t.parts.includes("N: int"));
                 assert.ok(record);
                 const source = `class Client {
     static void Main() {
-        ${space}.${record.name} value = ${owner}.f();
-        if (value.n != 1) throw new Exception();
+        ${space}.${record.name} value = ${owner}.F();
+        if (value.N != 1) throw new Exception();
     }
 }`;
                 if (client === undefined) {
@@ -704,7 +704,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
     run(
         cwd,
         `class Probe {
-        static int Main() => Api.count(true) == 1 && Api.count(false) == 3 ? 0 : 23;
+        static int Main() => Api.Count(true) == 1 && Api.Count(false) == 3 ? 0 : 23;
     }`,
     );
     const root = join(cwd, "out/csharp");
@@ -746,7 +746,7 @@ export function reach(): void { inside(null); }`,
 attr(native({category:"owner",release:"platform"}));
 export declare class Holder<T> { private data: T[]; }`,
     );
-    run(cwd, `class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
+    run(cwd, `class Probe { static void Main() { if (Api.Run() != 42) throw new Exception(); } }`);
     // Later SDK inspection must see a plain consumer without a dependency on generated exports.
     writeFileSync(join(cwd, "Probe.cs"), "class Probe { static void Main() {} }");
     const select = name =>
@@ -808,11 +808,11 @@ export function update(Text: mut<int32>, a0: int32): void { Text += a0; }`,
         cwd,
         `class Probe {
     static void Main() {
-        var value = Api.show(@params:3, _x:5, M0:2, result:"sum",
-            Encoded_x:4);
+        var value = Api.Show(@params:3, _x:5, m0:2, result:"sum",
+            encodedX:4);
         if (value != "sum-14") throw new Exception(value);
         int n = 9;
-        Api.update(a0:5, Text:ref n);
+        Api.Update(a0:5, text:ref n);
         if (n != 14) throw new Exception("ref");
     }
 }`,
@@ -849,7 +849,7 @@ export function dispatchBoth(): int32 {
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.dispatchBoth() != 10) throw new Exception("lost write");
+        if (Api.DispatchBoth() != 10) throw new Exception("lost write");
     }
 }`,
     );
@@ -878,7 +878,7 @@ export function total(): int32 {
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.total() != 19) throw new Exception("union");
+        if (Api.Total() != 19) throw new Exception("union");
     }
 }`,
     );
@@ -910,7 +910,7 @@ export function consume(): int32 {
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.consume() != 16) throw new Exception("receipt");
+        if (Api.Consume() != 16) throw new Exception("receipt");
     }
 }`,
     );
@@ -940,7 +940,7 @@ export function ends(early: boolean): int32 {
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.ends(false) != 1 || Api.ends(true) != 1) throw new Exception("end");
+        if (Api.Ends(false) != 1 || Api.Ends(true) != 1) throw new Exception("end");
     }
 }`,
     );
@@ -973,7 +973,7 @@ export function check(first: boolean): int32 {
         cwd,
         `class Probe {
     static void Main() {
-        if (Api.check(true) != 713 || Api.check(false) != 1307) throw new Exception("selected field");
+        if (Api.Check(true) != 713 || Api.Check(false) != 1307) throw new Exception("selected field");
     }
 }`,
     );

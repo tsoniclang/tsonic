@@ -3,7 +3,6 @@ import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
 import { className, title } from "../layout/platform.js";
-import { reserveRuntime } from "../tree/names.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
 import { executorClass } from "../selection/bounded.js";
@@ -413,7 +412,6 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
     let homes = new Map<uint32, uint32>();
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
-    reserveRuntime(reserved);
     reserved.insert("_");
     for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
         " ",
@@ -490,18 +488,32 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
             occupied.insert(space + "." + item.type.keyword);
         }
     }
+    let pending: uint32[] = [];
     for (const file of result.files) {
         const pieces = file.value.split("/");
         const stem = className(pieces[pieces.len() - 1]);
         const space = result.spaces[file.key];
-        let name = stem;
-        if (reserved.contains(identifierKey(stem)) || occupied.contains(space + "." + stem)) {
-            name = identifierKey(stem) + "Module";
+        if (reserved.contains(identifierKey(stem)) || !occupied.insert(space + "." + stem)) {
+            pending.push(file.key);
+        } else {
+            result.owners.set(file.key, stem);
         }
+    }
+    for (const id of pending) {
+        const pieces = result.files[id].split("/");
+        const space = result.spaces[id];
+        const host = identifierKey(pieces[pieces.len() - 1]) + "Module";
+        let name = host;
+        let index = pieces.len() - 1;
         while (!occupied.insert(space + "." + name)) {
-            name += "Module";
+            if (index === 0) {
+                name += "Module";
+            } else {
+                index -= 1;
+                name = title(identifierKey(pieces[index]), true) + name;
+            }
         }
-        result.owners.set(file.key, name);
+        result.owners.set(id, name);
     }
     return move(result);
 }

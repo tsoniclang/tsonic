@@ -124,9 +124,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         return forms.error(program, payload, "Return a value with a public CLR representation.");
     }
     let row = new Publication(root, entry.name, owner, entry.instance.position, result);
-    const leaf = owner.split(".");
-    const native = memberName(entry.name, names.style);
-    row.native = native === leaf[leaf.len() - 1].split("@").join("") ? native + "Func" : native;
+    row.native = memberName(entry.name, names.style);
     if (read && result.handleId !== null) {
         return forms.error(
             program,
@@ -222,11 +220,9 @@ export function publications(shapes: Shapes, entries: List<Entry>, space: string
         if (is<Refusal>(rows)) {
             return rows;
         }
-        reserveMethods(rows);
-        return move(rows);
+        return reserveMethods(shapes.program, entries, move(rows), names.style);
     }
-    reserveMethods(first);
-    return move(first);
+    return reserveMethods(shapes.program, entries, move(first), names.style);
 }
 
 function selected(
@@ -604,20 +600,40 @@ function remedy(program: Program, id: TypeId): string {
     return "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";
 }
 
-function reserveMethods(rows: mut<Publication[]>): void {
+function reserveMethods(
+    program: Program,
+    entries: List<Entry>,
+    selections: owned<Publication[]>,
+    style: boolean,
+): Publication[] | Refusal {
+    let rows = move(selections);
+    let authored = new Map<string, string>();
     let used = new Set<string>();
-    for (const row of rows) {
-        if (row.native === row.method) {
-            used.insert(row.owner + "." + row.native);
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        const row: borrow<Publication> = rows[i];
+        const key = row.owner + "." + row.native;
+        const previous = authored.get(key);
+        if (style && previous !== null && previous !== row.method) {
+            return new Refusal(
+                "CSHARP_EXPORT",
+                `Public declarations '${previous}' and '${row.method}' both produce '${key}'.`,
+                siteOf(program, rowAt(entries, i).origin),
+            );
         }
+        authored.set(key, row.method);
+        used.insert(key);
     }
     for (let i: uint32 = 0; i < rows.len(); i += 1) {
-        if (rows[i].native !== rows[i].method) {
-            let name = rows[i].native;
-            while (!used.insert(rows[i].owner + "." + name)) {
+        const owner = rows[i].owner;
+        const leaf = owner.split(".");
+        let name = rows[i].native;
+        if (name === leaf[leaf.len() - 1].split("@").join("")) {
+            name += "Func";
+            while (!used.insert(owner + "." + name)) {
                 name += "Func";
             }
             rows[i].native = name;
         }
     }
+    return move(rows);
 }

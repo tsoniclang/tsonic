@@ -6,6 +6,8 @@ import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
+// Rules 4 and 11. Reserve the type name and fields in each instance scope.
+// Allocate methods distinct from their enclosing type before suffixing a conflict.
 export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;

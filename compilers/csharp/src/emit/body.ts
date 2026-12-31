@@ -33,7 +33,7 @@ import type { Layout } from "../layout/layout.js";
 import { distinct } from "../tree/item.js";
 import { AsyncTask, Routine } from "../tree/routine.js";
 import type { Selection } from "@program/targets/control/select";
-import type { Refusal } from "@program/targets/refusal";
+import type { Refusal, SourceSite } from "@program/targets/refusal";
 
 export function writeBody(
     program: Program,
@@ -68,13 +68,7 @@ export function writeBody(
     routine.fallible = signature.fails;
     const site = body.definition.site;
     routine.notes = comments(program, site);
-    for (let i: uint32 = 0; i < program.modules(); i += 1) {
-        const module = program.module(new Id<ModuleKey>(i));
-        if (module.packageInstance === site.instance && module.name === site.source) {
-            routine.sourceModule = i;
-            break;
-        }
-    }
+    routine.sourceModule = declarationModule(program, site);
     if (is<Task>(body.form)) {
         const payload = program.types.argument(signature.result.type, 0);
         const kind = program.types.kind(payload);
@@ -173,4 +167,14 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;
+}
+
+function declarationModule(program: Program, site: SourceSite): uint32 {
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const module = program.module(new Id<ModuleKey>(i));
+        if (module.packageInstance === site.instance && module.name === site.source) {
+            return i;
+        }
+    }
+    return 0;
 }

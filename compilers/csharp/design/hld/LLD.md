@@ -405,23 +405,24 @@ is needed only by a provider.
 
 ## Source forms
 
-Apply the [numbered rules and permitted departures](01b-source-forms.md)
+Apply the [shared output rules](../../../shared/design/hld/output.md)
 to the entire writer. Each decision below uses the checked facts for this
 emission. Resolve identifiers before writing C# expressions.
 
 | Rows | Decision and owner |
 | --- | --- |
-| 1–5, 26–28, 50, 52 | Project emission assigns the package and directory components, declaration homes and file classes. Symbols binds uses, including callbacks and the entry, by identity. Group imports by the consuming file. Reserve child namespaces, authored types and authored siblings first. Extend conflicting declarations by the shortest distinguishing source word, then role, then a free ordinal. Use parseFunc and piValue for class-name conflicts and frameModule beside frame/. Qualify the call on ambiguous imports, hiding or overload changes. Emit sorted imports once. Derive a public owner from package, directory and file. Both the manifest and the client consume the resolved owner and member directly. Keep separate implementation and conversion types in distinct scopes. |
-| 4, 6–7, 36, 49 | Frame binding chooses the receiver from its location and lifetime. Collect instance methods by the selected receiver before printing its fields and body once. A stable borrowed receiver can use extension syntax when the argument order and selected binding are identical. Keep a factory when an ordinary constructor would lose a partial owner. |
-| 8 | Bind a constant to the class of its defining file. Keep first-use materialization separate when effects or dependency order require it. Never run an initializer for an import. |
-| 9–10, 21, 33, 44 | Layout uses the selected public alias, defining home and declaration order from TypeNames. Index facts by type identity even when spellings coincide. Expand illegal open aliases. Constrain generic bodies only on proven common representation, calls, rights, cleanup and cost. Choose closed dispatch for identity-changing boxing. Selection supplies residual operations. |
-| 11–14, 34–35 | Emit a native pattern for disjoint cases. Otherwise use the exact named discriminator and active payload. Reuse a borrowed projection only on the matching stamped decision and taken edge supplied by shared. Invalidation ends reuse. Keep the subject single and each lazy expression on its selected edge. |
-| 15, 40 | Control reconstructs loops from their test, step, exit and continue edges. A stepped continue executes the step once. Use structured control for outer transfers. Native iteration must preserve first advance and child close. |
-| 16–18, 22–24, 36–38, 46, 48 | Expression emission follows the ordered operands and saved places. Use the shared transfer, loan and capture decisions. Retain the smallest binding needed for use count, ordering, failure, address, lifetime, control join, suspension or cleanup. Check destination before replacement. Inline only equivalent text conversions. |
-| 19–20, 25, 37, 40–43 | Control and runtime emission preserve the selected handler and pending outcome through reverse cleanup, including partial fields, temporaries and discarded results. Keep explicit failing and awaited cleanup. Keep a frame for incompatible suspension, cancellation or close. Use the selected thread scope, join, guard and ordered provider. |
-| 29–30, 39, 47, 51, 53 | Literal and machine printers preserve bits, width, overflow and encoding. Native adapters perform the selected conversion once, preserving faults without synthesis of source locations. Reject a missing provider. |
-| 31–32 | Attach notes to surviving declarations, expressions and members. Project configuration owns intentional policy warnings. Remove generated causes of diagnostics. |
-| 45 | Layout selects a value, fixed extent, list, span or durable view from the representation and location proofs. Never copy a reference to manufacture a new identity. |
+| 1–18, 20, 28–29, 70, 77–80 | Project emission assigns the package and directory components, declaration homes and file classes. Symbols binds uses, including callbacks and the entry, by identity. Group imports by the consuming file. Reserve child namespaces, authored types and authored siblings first. Extend conflicting declarations by the shortest distinguishing source word, then role, then a free ordinal. Use parseFunc and piValue for class-name conflicts and frameModule beside frame/. Qualify the call on ambiguous imports, hiding or overload changes. Emit sorted imports once. Derive a public owner from package, directory and file. Both the manifest and the client consume the resolved owner and member directly. Keep separate implementation and conversion types in distinct scopes. |
+| 19, 21–22, 45, 49 | Frame binding chooses the receiver from its location and lifetime. Collect instance methods by the selected receiver before printing its fields and body once. A stable borrowed receiver can use extension syntax when the argument order and selected binding are identical. Keep a factory when an ordinary constructor would lose a partial owner. |
+| 23 | Bind a constant to the class of its defining file. Keep first-use materialization separate when effects or dependency order require it. Never run an initializer for an import. |
+| 24–27, 62–63 | Layout uses the selected public alias, defining home and declaration order from TypeNames. Index facts by type identity even when spellings coincide. Expand illegal open aliases. Constrain generic bodies only on proven common representation, calls, rights, cleanup and cost. Choose closed dispatch for identity-changing boxing. Selection supplies residual operations. |
+| 31–33, 36–40, 75 | Emit a native pattern for disjoint cases. Otherwise use the exact named discriminator and active payload. Reuse a borrowed projection only on the matching stamped decision and taken edge supplied by shared. Invalidation ends reuse. Keep the subject single and each lazy expression on its selected edge. |
+| 34–35, 66 | Control reconstructs loops from their test, step, exit and continue edges. A stepped continue executes the step once. Use structured control for outer transfers. Native iteration must preserve first advance and child close. |
+| 30, 41–48, 50–52, 56, 65 | Expression emission follows the ordered operands and saved places. Use the shared transfer, loan and capture decisions. Retain the smallest binding needed for use count, ordering, failure, address, lifetime, control join, suspension or cleanup. Check destination before replacement. Inline only equivalent text conversions. |
+| 57, 59–60, 64, 67–68 | Control and runtime emission preserve the selected handler and pending outcome through reverse cleanup, including partial fields, temporaries and discarded results. Keep explicit failing and awaited cleanup. Keep a frame for incompatible suspension, cancellation or close. Use the selected thread scope, join, guard and ordered provider. |
+| 53–55, 58, 61, 69 | Literal and machine printers preserve bits, width, overflow and encoding. Native adapters perform the selected conversion once, preserving faults without synthesis of source locations. Reject a missing provider. |
+| 71–74, 76, 79 | Attach notes to surviving declarations, expressions and members. Project configuration owns intentional policy warnings. Remove generated causes of diagnostics. |
+| 49 | Layout selects a value, fixed extent, list, span or durable view from the representation and location proofs. Never copy a reference to manufacture a new identity. |
+
 
 Validate with colliding declarations, external and local calls, aliases,
 type-only modules, confined and retained receivers, and paired observations
@@ -436,3 +437,17 @@ data keys and source paths outside this conversion. Read import aliases
 from Program at the importing module. Sort using directives with the
 native string comparison. Use the C# compiler with nullable flow enabled
 for the complete generated compiler.
+
+
+For rules 4 and 11, public selection compares authored spellings in
+the final owner before applying the enclosing-type suffix. Report
+both source names at the second declaration when styling joins them.
+Reserve every unaffected public member before allocating a generated
+suffix. Never diagnose the suffix as an authored conflict. Resolve file
+hosts after collecting sibling directories, types and unchanged stems.
+Use the nearest unused parent word to distinguish a reserved Module host.
+
+Rules 6, 14 and 15 keep the author's declarations independent of runtime
+versions. No runtime type list participates in layout or file allocation.
+Resolve a conflicting runtime type at its use, qualifying that reference
+inside a scope that can see the authored declaration.
