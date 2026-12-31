@@ -138,10 +138,13 @@ report instead of a folder. Every module of that crate and every later
 question use the kept document, so one command inspects a crate once. One command thereby
 gives one answer about a crate, even if a file changes while it runs.
 
-`reader/tool` asks the toolchain each question once per command: the report
-of a compiler, its installation folder, and the Cargo graph of a folder for a
-target. The reader calls `begin` to forget these answers at startup.
-A failed question is asked again.
+A reader starts with empty answers. Ask for a tool report, installation
+folder or manifest once per working folder and invocation. Remember only
+successful answers. Keep one resolved graph per canonical working folder
+and target. Project imports, native source ownership and documentation
+use that same graph. Compare its lock, workspace and local manifests and
+Cargo settings by content before reuse. Reject a change during discovery
+or inspection. A failed question can be asked again.
 
 The tool returns the bytes of a file or the sorted entry names of a
 directory in UTF-8 separated by zero bytes. The command uses
@@ -490,7 +493,29 @@ The Rust reader describes provider signatures before checking. Keep its internal
 
 ### Reader boundary for the command
 
-The native tool returns a flat preorder of JSON values. Each row contains a key, scalar text, kind and exclusive end row. This keeps native JSON objects out of the compiler. The reader in Tsonic owns the interpretation of rustdoc items. The tool resolves filesystem identities and locked dependency edges, records inspected inputs and supplies a content identity for the selected documentation. The version of rustdoc is part of the key. Format 60 is the first supported schema.
+Both command builds use the same Tsonic reader. The host runs a process
+with the supplied arguments and environment and returns its output unchanged.
+It supplies file and directory contents, file identities, change times and
+exclusive temporary directories. The reader releases each directory on
+success and failure. A pre-existing directory never belongs to the reader.
+
+Use the JSON library for Cargo metadata, each JSON message and rustdoc.
+Build the reader's ordered table directly from the validated document.
+Preserve member order, decoded strings and number spellings. Reject
+duplicate decoded member names and nesting deeper than 1000. Validate
+the entire document before skipping unused fields of rustdoc items.
+Retain safety documentation and span filenames. The first supported
+rustdoc format is 60.
+
+The reader resolves packages by canonical manifest and normal direct
+edges by alias. Cargo's normal tree for the selected application and
+target supplies features. Host procedural macros and target libraries
+use their own products. Apply feature options only to workspace members.
+The reader constructs the inspection question from this selection, the
+compiler report, settings, environment and reached dependencies. It also
+accounts for source files, archives, dependency files and build scripts.
+The command records these inputs and checks the content identity before
+keeping a document.
 
 A cache entry is reusable only for an accounted graph. In particular build scripts, procedural macros, external source links, includes and environment-dependent declarations preclude reuse without an input trace. Keep Cargo outputs separate for each graph. For standard crates use matching installed rustdoc JSON when available. Missing documentation requires the matching toolchain sources. Never install components from the command.
 

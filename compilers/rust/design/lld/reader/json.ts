@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The answers of cargo and rustdoc as one table, and the fields that are left out.
+ * Validate the entire document first, including omitted fields. Reject duplicate decoded
+ * keys and depth above 1000. Retain number spellings, member order, safety docs and filenames.
  * Excludes: What the other fields mean, and the bytes of an entry.
  */
 
@@ -63,10 +65,7 @@ export class Json {
     }
 }
 
-/**
- * The document of the rows of a tool: name, text, kind and the end in rows, from a position on. In a document of Rustdoc
- * the fields of an item that the reader never uses are left out.
- */
-export function jsonOf(rows: string[], base: uint32, rustdoc: boolean): Json {
+/** Read with the JSON library in source order. Omit unused item fields only for Rustdoc. */
+export function jsonOf(source: string, rustdoc: boolean): Json {
     design();
 }

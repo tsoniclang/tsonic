@@ -6,6 +6,7 @@
  */
 
 import { design } from "../design.js";
+import { Graphs } from "../reader/metadata";
 import { Documents, Inspected } from "../reader/loaded";
 import { document } from "./documents";
 
@@ -22,6 +23,7 @@ export class Inspections implements Documents {
         alias: string,
         producer: string,
         modules: string[],
+        graphs: mut<Graphs>,
     ): Inspected | string {
         design();
     }

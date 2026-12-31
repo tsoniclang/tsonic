@@ -5,6 +5,7 @@
  */
 
 import { design } from "../design.js";
+import { Graphs } from "./metadata";
 import { Tools } from "./cargo";
 import { Marker } from "./markers";
 import { Document } from "./document";
@@ -29,6 +30,7 @@ export class Reader {
     /** Where the documents of the crates come from. */
     supplied: Documents;
     tools: Tools;
+    graphs: Graphs;
     folder: string;
     aliases: Map<string, string>;
     members: Set<string>;

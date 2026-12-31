@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import { Graphs } from "./metadata";
 import { Crate, Library } from "./links";
 import { Document } from "./document";
 import { Homes } from "./homes";
@@ -43,7 +44,14 @@ export interface Documents {
      * The document of a crate that a package uses by a name, of the standard library, or of the native files of the
      * application if there are modules. A text says why there is none.
      */
-    document(this: mut<this>, folder: string, alias: string, producer: string, modules: string[]): Inspected | string;
+    document(
+        this: mut<this>,
+        folder: string,
+        alias: string,
+        producer: string,
+        modules: string[],
+        graphs: mut<Graphs>,
+    ): Inspected | string;
 }
 
 /** One inspected crate with its identity, its input files and its public paths. */

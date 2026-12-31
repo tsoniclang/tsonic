@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import { Graphs } from "../reader/metadata";
 
 export function projectIssue(folder: string, output: string, start: boolean): string | null {
     design();
@@ -37,7 +38,7 @@ export class CargoEdges {
         design();
     }
 
-    resolve(this: mut<CargoEdges>, folder: string, module: string): CargoImport {
+    resolve(this: mut<CargoEdges>, folder: string, module: string, graphs: mut<Graphs>): CargoImport {
         design();
     }
 }

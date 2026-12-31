@@ -181,10 +181,12 @@ archive and an intact lock. Compare self-hosted outputs with installed
 libraries and a locked project. The native process must find all required
 Rust tools and must succeed without Node on its search path.
 
-The native host depends on the standard library,
-the runtime, libc and serde_json. Cargo supplies manifest data. No extra
-TOML parser, hash implementation or temporary directory package is needed.
-The reader and writer use their ordinary native linking rules.
+The native command uses the Rust standard library, our runtime and
+platform, and rust-lang's libc for platform operations. The runtime
+itself needs only the standard library. No other registry crate enters
+the command. Cargo supplies manifest data. Stage the same JSON library
+sources for both builds. The reader owns all Cargo and rustdoc decisions
+as described in part 6. The host supplies process and file operations.
 
 The external contract owns the declarations in reader/bytes.ts and
 reader/tool.ts. Keep native facts on each declaration and parameter.
