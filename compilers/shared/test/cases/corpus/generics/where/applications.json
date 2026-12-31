@@ -120,6 +120,14 @@
                   "start": 147,
                   "end": 161
                 }
+              ],
+              "applications": [
+                {
+                  "name": "Count<5>",
+                  "at": "Count<5>",
+                  "start": 216,
+                  "end": 224
+                }
               ]
             }
           ]
@@ -139,6 +147,14 @@
                   "at": "where<even, N>",
                   "start": 147,
                   "end": 161
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Count<5>",
+                  "at": "Count",
+                  "start": 216,
+                  "end": 221
                 }
               ]
             }
