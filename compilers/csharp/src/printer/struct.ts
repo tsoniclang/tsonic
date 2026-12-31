@@ -1,3 +1,4 @@
+import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -95,15 +96,22 @@ function packedFields(lines: mut<string[]>, item: Struct, placement: Placement):
     }
 }
 
-// Only live data arms have fields. A large payload group is a single
-// typed object, with independent storage on a checked copy.
+// Only the active arm occupies an indirect payload. Project its field
+// by reference so loans and in-place changes keep the same place.
 function variant(lines: mut<string[]>, item: Struct): void {
     lines.push("    internal uint Tag;");
     lines.push("    internal Payload Data;");
-    lines.push(item.type.separate ? "    internal sealed class Payload" : "    internal struct Payload");
+    lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        lines.push(`        internal ${typeName(item.fields[i])} a${item.tags[i]};`);
+        const tag = item.tags[i];
+        const field = typeName(item.fields[i]);
+        if (item.type.separate) {
+            lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
+            lines.push(`        internal ref ${field} a${tag} => ref ((Case${tag})this).Item;`);
+        } else {
+            lines.push(`        internal ${field} a${tag};`);
+        }
     }
     lines.push("    }");
     if (item.type.retained) {
@@ -125,9 +133,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
-        lines.push(
-            `        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = present } } : default;`,
-        );
+        lines.push(`        ? ${tagged(item.type, armIndex, "present")} : default;`);
     }
 }
 
@@ -244,9 +250,6 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     }
     lines.push("    {");
     lines.push(`        ${name} result = default;`);
-    if (item.type.separate) {
-        lines.push(`        if (${tag} != 0) result.Data = new Payload();`);
-    }
     lines.push(`        switch (${tag})`);
     lines.push("        {");
     lines.push("            case 0: return result;");
@@ -264,7 +267,10 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
                 : `loan.As<${typeName(part)}>()`
             : `Data.a${arm}`;
         const copy = part.storage() ? ".Copy()" : "";
-        lines.push(`            case ${arm}U: result.Data.a${arm} = ${source}${copy}; break;`);
+        const store = item.type.separate
+            ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
+            : `result.Data.a${arm} = ${source}${copy}`;
+        lines.push(`            case ${arm}U: ${store}; break;`);
     }
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
     lines.push(`            default: throw new global::${error}();`);

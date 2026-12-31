@@ -396,7 +396,8 @@ export function tagged(type: Type, armIndex: uint32, value: string): string {
     if (armIndex === 0) {
         return `default(${type.keyword})`;
     }
-    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload { a${armIndex} = ${value} } }`;
+    const field = type.separate ? `.Case${armIndex} { Item` : ` { a${armIndex}`;
+    return `new ${type.keyword} { Tag = ${armIndex}U, Data = new ${type.keyword}.Payload${field} = ${value} } }`;
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {

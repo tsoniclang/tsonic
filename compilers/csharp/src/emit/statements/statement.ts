@@ -261,7 +261,10 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             } else {
                 value = writeInto(frame, source, initial, binding.type);
             }
-        } else if (binding.mode.owned() && source.layout.shapes.selected.facts.hasDuty(binding.type)) {
+        } else if (
+            binding.mode.owned() &&
+            (frame.routine.variables[home].conditional || source.layout.shapes.selected.facts.hasDuty(binding.type))
+        ) {
             value = frame.add(new Syntax(["default"], []));
         }
         if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
@@ -269,9 +272,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             if (initial !== null && frame.routine.variables[home].mode === "in ") {
                 declaration.materialized = initial.save === null && !addressable(source, initial);
             }
-            if (value !== null || !frame.routine.variables[home].conditional) {
-                frame.emit(move(declaration));
-            }
+            frame.emit(move(declaration));
         }
     }
     completeAt(frame, source, node.complete);

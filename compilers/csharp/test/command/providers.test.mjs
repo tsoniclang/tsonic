@@ -507,6 +507,38 @@ export function main(): void {
     });
 });
 
+test("a guarded owner has storage before its first loop assignment and stored loan", () => {
+    const cwd = temporaryDirectory("guarded owner ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Pending {
+    readonly parts: int32[];
+    constructor(n: int32) { this.parts = [n]; }
+}
+class Reader {
+    private readonly target: borrow<Pending, source>;
+    constructor(source: Pending) { this.target = source; }
+    read(): int32 { return this.target.parts[0]; }
+}
+export function main(): void {
+    let current: Pending;
+    let n: int32 = 0;
+    while (true) {
+        n += 1;
+        current = new Pending(n);
+        const reader = new Reader(current);
+        if (reader.read() !== n) throw new Error("wrong owner");
+        if (n === 2) break;
+    }
+    if (current.parts[0] !== 2) throw new Error("wrong last owner");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
 test("testing the remaining arms of a borrowed union does not copy a move-only payload", () => {
     const cwd = temporaryDirectory("borrowed union tags ");
     invoke(cwd, "new", 0);
