@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Installing into a prepared place or pattern and consuming the replaced storage.
+ * Data and work: Use the known in-bounds element directly for a fixed array pattern. Dynamic positions can be
+ *   absent and use the optional operation.
  * Excludes: Duplicating installation on an ordinary continuation.
  */
 

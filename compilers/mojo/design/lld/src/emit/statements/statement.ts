@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.
+ * Data and work: A protected step can catch failures of the running body. A failure on close passes handlers
+ *   around the suspended body. Preserve handlers inside the finalizer.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 

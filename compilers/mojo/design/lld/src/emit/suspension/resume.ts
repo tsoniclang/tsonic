@@ -17,6 +17,11 @@ export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, a
     design();
 }
 
+/** [lld] The close flag for handlers surrounding a wait in the protected body. */
+export function closingFrame(frame: mut<Frame>): ExpressionId {
+    design();
+}
+
 /** [lld] Take the selected close path for a frame that has never started. */
 export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspension): void {
     design();

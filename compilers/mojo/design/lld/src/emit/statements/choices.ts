@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: What the shared compiler proved about a choice, and the native tests of its labels.
+ * Data and work: Compare a constant label against the active payload of a nullable subject. Use the same
+ *   representation for a mixed chain and an all-constant chain.
  * Excludes: The order of the arms and their bodies.
  */
 

@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The way of an exit: what stands between it and its target, the arrival, and the groups of exits that share one way.
+ * Data and work: A closing departure with an error payload propagates that failure to the closer. Only a close
+ *   without an error ends the step normally.
  * Excludes: The ends on the way, which entries owns.
  */
 
