@@ -181,14 +181,14 @@ function collectionLoop(
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
     const binding = page.body.binding(loop.item);
-    const view =
+    const borrowedUnion =
         !scalar &&
         !is<MoveValue>(access) &&
         binding.mode.read() &&
         page.program.types.kind(binding.type).same(kindUnion);
     const copy =
         !scalar &&
-        !view &&
+        !borrowedUnion &&
         !is<MoveValue>(access) &&
         (is<CopyValue>(access) || !page.layout.pointer(binding.type, binding.mode));
     let iter = source;
@@ -211,7 +211,7 @@ function collectionLoop(
         }
     }
     let item = target;
-    if (view) {
+    if (borrowedUnion && !page.wholeBinding(loop.item)) {
         item = frame.fresh();
         const reference = frame.tree.read(item);
         const place = frame.expression(new Load(reference, true));

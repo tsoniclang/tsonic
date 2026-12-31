@@ -618,3 +618,9 @@ Record that reference on the Rust binding and read the original place
 at every use. An initializer that already carries a view keeps the view.
 Conversions from an individual arm to a complete enum use the formal
 type, including at a selected save before later arguments.
+
+A borrowed element of a collection follows the supplier decision of its
+loop binding. Both a native iterator and a cursor over changing storage
+deliver the reference to the element itself when the binding borrows
+the complete enumeration. Only a binding represented by a view needs
+a conversion at the top of the loop. Neither delivery copies the element.

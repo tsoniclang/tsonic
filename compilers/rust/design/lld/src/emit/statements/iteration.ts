@@ -2,6 +2,8 @@
  * Owns: Native phases of a loop or traversal, including the close edge.
  * A producer cursor that wraps a held initializer in Some must keep the original declaration and its references.
  * Get the primary word of each synthetic role from shared.
+ * A borrowed union item binds the iterator or cursor reference directly for a whole binding.
+ * Only a view binding needs a separate handoff. Both forms suppress an element copy.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 

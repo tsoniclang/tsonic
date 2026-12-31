@@ -443,3 +443,26 @@ export function run():uint32{
     assert.doesNotMatch(body, /\w+Loan/);
     checkClient(project, "assert_eq!(library::run(),8);");
 });
+
+test("borrowed union items keep the element reference in direct and effectful loops", () => {
+    const { body, project } = example(`
+type Item=int32|string;
+function count(item:Item):int32{return is<int32>(item)?item:1;}
+function direct(items:Item[]):int32 {
+    let total:int32=0;
+    for (const item of items) total+=count(item);
+    return total;
+}
+function collect(items:Item[]):int32 {
+    let result:Item[]=[];
+    for (const item of items) result.push(item);
+    return direct(result);
+}
+export function run():int32{
+    const items:Item[]=[4,"s",7];
+    return direct(items)+collect(items);
+}`);
+    assert.match(body, /for item in items/);
+    assert.doesNotMatch(body, /\w+Loan\b/);
+    checkClient(project, "assert_eq!(library::run(),24);");
+});
