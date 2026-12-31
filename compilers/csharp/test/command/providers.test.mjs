@@ -763,7 +763,7 @@ export function main(): void {
     assert.match(method, /ref readonly \w+ left = ref this\.subject;/);
     assert.match(method, /ref readonly \w+ right = ref other\.subject;/);
     for (const name of ["left", "right"]) {
-        assert.equal(method.split(name + ".Data.a.").length - 1, 1, method);
+        assert.equal([...method.matchAll(new RegExp(String.raw`\b${name}\.Data\.a\b`, "g"))].length, 1, method);
     }
     assert.doesNotMatch(method, /\.(?:Copy|clone)\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
@@ -981,8 +981,9 @@ export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`,
     );
     invoke(cwd, "build", 0);
     const code = markedSource(cwd);
-    assert.match(code, /\/\/ source .*odd\\"file/);
-    assert.doesNotMatch(code, /#line .*odd/);
+    assert.doesNotMatch(code, /^\s*#line\b|\/\/ source .*odd/m);
+    const sites = readFileSync(join(cwd, "out/csharp/generated/FaultSites.cs"), "utf8");
+    assert.ok(sites.includes('odd\\"file.ts"'));
 });
 
 test("export refusals name the declaration, offending path and colliding arms", () => {

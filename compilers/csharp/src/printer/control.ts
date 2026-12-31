@@ -129,7 +129,8 @@ class Mapping {
     last: uint32;
 
     constructor(root: string) {
-        this.root = root;
+        // Normal output uses the runtime site table alone.
+        this.root = "";
         this.path = null;
         this.line = 0;
         this.at = 0;
@@ -327,7 +328,7 @@ function render(
             map.place(lines, firstSite(row, value.body));
             lines.push(prefix + "try " + compact);
         } else {
-            if (mapped(row, value)) {
+            if (!map.root.isEmpty() && mapped(row, value)) {
                 map.place(lines, row.sites[id]);
             }
             lines.push(prefix + statement(symbols, row, value));

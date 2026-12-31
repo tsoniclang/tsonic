@@ -29,9 +29,9 @@ function directive(path: string): boolean {
 }
 
 /** [lld]
- * Map the first executable statement of a source line. Suppress repeated mappings for that line and path.
- * Count physical lines from the last directive when a different line is reached. The path stands in the first directive and after a change. The method ends with `#line default`. A project without a
- * source root gets none.
+ * The constructor disables mappings for normal output, even when a source
+ * root is known. Neither place nor end writes a directive or source comment
+ * in that state. Runtime fault sites are collected independently.
  */
 class Mapping {
     readonly root: string;

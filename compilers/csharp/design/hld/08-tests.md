@@ -44,9 +44,10 @@ Require the three identical generations described below and report file, byte an
 * Pass a managed field and an array element by ref through an exported closure and a loan field. Require the original location on reentry, during compacting GC and after failing cleanup. Compare break and continue with no physical cleanup and a return displaced by a failing end.
 
 * Check the tree, names and manifest byte for byte after relocation to
-  another root. Compile with line directives, keyword names, auxiliary
+  another root. Require no line directives by default. Compile with keyword names, auxiliary
   assemblies, transitive resources and a source file outside the output.
-  Demonstrate an actual debugger stop and failure location. Compare
+  Check a debugger stop in generated code. Exercise both a throw and a failed
+  index and require the original file, line and column at runtime. Compare
   Release on the CLR and published NativeAOT for the same clients.
 * Check min/max across widths, modular wraparound, shifts at width and beyond,
   negative zero, rounding ties, NaN, infinities, 16-bit storage and exact

@@ -356,12 +356,13 @@ Do not introduce string conversion, boxing or an extra array for the call.
 Resolve a local fault id through FaultSites.ExternalFault in the generated
 site table. Keep the package base there and preserve the id at every call.
 
-Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels, declarations and tests or scalar expressions with no call or possible fault. For an invalid directive path
-(quote or line separator) or a line outside the CLR range, retain the
-original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Map the first executable statement on a source line. Consecutive parts of that same source line share the directive. At the next distinct source line count physical lines since the previous directive and correct any drift with a number-only directive. Each fault still carries its exact site. Map to the actual source in force, with a path relative to the generated
-unit. Print no directive for a project without a source root. Use hidden lines for language operations and the synthetic module identified by the program's driver roots. A display label alone cannot name a source file. Use one-based line and column for display. Hide scaffolding with
-`#line hidden` and reset at the end of the method. For generated source
-use the reported expansion site. Keep site ids and file/line for runtime faults that require them. Do not promise source lines in native stack
+Emit no `#line` directives by default. The control writer owns that decision.
+C# diagnostics and debugger stepping refer to generated code. A language
+fault keeps its selected path, one-based line and column in the site table,
+including an expansion site and a path containing a quote or separator.
+The table and the lookup at the fault are independent of the debugger and
+the output folder. Keep language driver sites distinct from user paths.
+Do not promise source lines in native stack
 traces. Capture the language message independently of debug symbols.
 
 Use `Tsonic.Exports.Package` followed by each package name scalar encoded as an underscore and decimal digits. For unnamed libraries use the fixed

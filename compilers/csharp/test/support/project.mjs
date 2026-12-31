@@ -41,9 +41,11 @@ export function sdkProject(cwd) {
     );
 }
 
-// The statements alone. A mark of a source line may stand between any two of them.
+// Default output is the source the SDK compiles.
 export function moduleSource(cwd, expectedSymbol) {
-    return markedSource(cwd, expectedSymbol).replace(/^#line .*\n/gm, "");
+    const code = markedSource(cwd, expectedSymbol);
+    assert.doesNotMatch(code, /^\s*#line\b/m);
+    return code;
 }
 
 // Include module-local types and the target helpers referenced by methods.

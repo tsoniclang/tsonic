@@ -10,8 +10,7 @@ import { groups, probes } from "./cases.mjs";
 
 const read = path => readFileSync(path, "utf8");
 
-// Each zero-argument probe occupies one source line. Bind by the ordinary source map.
-// A change in mapping must fail here rather than silently measuring a different routine.
+// Bind each probe by its unique declaration in the generated source module.
 function driver(code, rows) {
     const owner = code
         .slice(0, code.search(/internal static [^\n()]+ probe\w+\(/))
@@ -20,17 +19,11 @@ function driver(code, rows) {
         ?.split(" ")
         .at(-1);
     assert.ok(owner);
-    const methods = [
-        ...code.matchAll(
-            /internal static [^\n()]+ (probe\w+)\((?:[\w@.:]+ (executor))?\)\s*\{([\s\S]*?)#line default/g,
-        ),
-    ];
+    const methods = [...code.matchAll(/^    internal static [^\n()]+ (probe\w+)\((?:[\w@.:]+ (executor))?\)\s*\{/gm)];
     let needsExecutor = false;
     const calls = rows.map(row => {
         const expected = "probe" + row.name[0].toUpperCase() + row.name.slice(1);
-        const matches = methods.filter(
-            match => match[1] === expected && new RegExp("#line " + row.line + "\\s").test(match[3]),
-        );
+        const matches = methods.filter(match => match[1] === expected);
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
         const caller = matches[0][2] ?? "";
         needsExecutor ||= caller !== "";
@@ -85,7 +78,7 @@ for (const group of Object.keys(groups)) {
             lines.unshift('import { byteCount } from "common:text";');
         }
         for (const row of rows) {
-            row.line = lines.push(row.definition);
+            lines.push(row.definition);
         }
         const entry = rows.some(row => row.waits) ? "async function main(): Task<void>" : "function main(): void";
         lines.push(`export ${entry} { ${rows.map(row => row.run).join(" ")} }`);

@@ -121,9 +121,8 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = markedSource(cwd);
-    assert.doesNotMatch(code, /#line .*<generated driver>/);
-    assert.match(code, /\bplain\([^\n]*\)\s*\{\s*#line hidden/);
-    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{\s*#line 3 "[^"]*src\/main\.ts"/);
+    assert.doesNotMatch(code, /^\s*#line\b/m);
+    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{[^}]*\.AtThrow\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -141,7 +140,6 @@ export async function main(): Task<void> {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = markedSource(cwd);
-    assert.doesNotMatch(code, /#line .*<generated driver>/);
-    assert.match(code, /\bstart\(\)\s*\{\s*#line hidden/);
-    assert.match(code, /#line \d+ "[^"]*src\/main\.ts"/);
+    assert.doesNotMatch(code, /^\s*#line\b/m);
+    assert.match(code, /\bstart\(\)\s*\{/);
 });

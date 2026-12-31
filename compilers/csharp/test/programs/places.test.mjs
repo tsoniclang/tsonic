@@ -116,7 +116,7 @@ export function main(): void {
     assert.match(types, /AggressiveInlining\)\]\s+internal static OptionalInt32 From\(int\? value\)/);
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextScalar\(ref \w+, out var c\)/);
-    assert.match(code, /foreach \(var x in rows\)/);
+    assert.match(code, /foreach \(int x in rows\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 

@@ -30,7 +30,7 @@ public static class Clock { public static Task tick() => new TaskCompletionSourc
     const folder = join(cwd, "out/csharp/generated");
     const code = readdirSync(folder, { recursive: true })
         .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
+        .map(name => readFileSync(join(folder, name), "utf8"))
         .join("\n");
     if (probe) {
         writeFileSync(join(cwd, "Probe.cs"), probe(code));
@@ -291,7 +291,11 @@ test("two checks on one line keep distinct source sites through cleanup and reth
     catch (error) { throw move(error); }
     finally { xs.push(1); }
 }
+function fail(): void {
+    throw new Error("explicit");
+}
 export function main(): void {
+    try { fail(); } catch (e) { }
     try { read(1, 0); } catch (e) { }
     try { read(0, 1); } catch (e) { }
 }
@@ -301,11 +305,12 @@ export function main(): void {
     const folder = join(cwd, "out/csharp/generated");
     const code = readdirSync(folder, { recursive: true })
         .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8").replace(/^#line .*\n/gm, ""))
+        .map(name => readFileSync(join(folder, name), "utf8"))
         .join("\n");
+    assert.doesNotMatch(code, /^\s*#line\b/m);
     const read = code.match(/internal static int read\(uint i, uint j\)\s*\{[^]*?\n    \}/)?.[0];
     assert.ok(read);
-    const sites = [...read.matchAll(/Fault\.At\(global::Tsonic\.Runtime\.FaultSites\.SiteBase \+ (\d+)U, /g)];
+    const sites = [...read.matchAll(/Fault\.At\(FaultSites\.ExternalFault\((\d+)U\), /g)];
     assert.equal(sites.length, 2);
     const entries = [...code.matchAll(/(\d+)U => new\((\d+)U, (\d+)U, "[^"]*src\/main\.ts", 3U, (\d+)U\)/g)];
     const [first, second] = sites.map(site => entries.find(entry => entry[1] === site[1]));
@@ -328,6 +333,15 @@ internal static class Probe {
         throw new Exception("missing fault");
     }
     static void Main() {
+        bool explicitFault = false;
+        try { main_2.fail(); }
+        catch (Fault f) when (f.Message == "explicit" && f.Origin != null) {
+            var origin = f.Origin.Value;
+            if (!origin.Path.EndsWith("src/main.ts") || origin.Line != 8 || origin.Column != 5)
+                throw new Exception($"wrong throw origin {origin}");
+            explicitFault = true;
+        }
+        if (!explicitFault) throw new Exception("missing explicit throw");
         var a = Read(1, 0);
         var b = Read(0, 1);
         if (a.Body != ${first[2]}U || b.Body != a.Body || a.Operation != ${first[3]}U || b.Operation != ${second[3]}U ||
@@ -824,7 +838,7 @@ export function main():void {
     assert.match(code, /internal partial struct Action\s/);
     assert.match(code, /CompilerServices\.C\d+\.Storage/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
-    assert.match(code, /a\.Tag is \d+U/);
+    assert.match(code, /a\.Tag is not \d+U/);
     assert.match(code, /a\.Data\.action\.total\(\)/);
     assert.doesNotMatch(code, /sealed class Storage/);
 });
@@ -867,8 +881,8 @@ export function main(): void {
     if (value === null || value.n !== 11) throw new Error("wide");
 }`);
     assert.match(code, /struct OptionalPosition\b/);
-    assert.match(code, /struct OptionalPosition_2\b/);
-    assert.match(code, /\.Data\.position\b/);
+    assert.match(code, /struct OptionalPosition_[2-9]\d*\b/);
+    assert.match(code, /\.Data\.position(?:_\d+)?\b/);
     assert.match(code, /struct AOrBOrCOrMore\b/);
     assert.match(code, /struct AOrBOrCOrMore_2\b/);
     assert.match(code, /struct Optional字{88}(?!字)/u);

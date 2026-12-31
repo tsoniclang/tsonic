@@ -88,7 +88,7 @@ test(
         const worker = "wo\u0001rker";
         writeFileSync(
             join(cwd, "src", worker + ".ts"),
-            "export function value(): int32 { return other(); } function other(): int32 { return 5; }",
+            'export function value(): int32 { const n = other(); if (n !== 5) throw new Error("bad value"); return n; } function other(): int32 { return 5; }',
         );
         build(
             cwd,
@@ -96,9 +96,9 @@ test(
         );
         const { files } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
         const units = files
-            .filter(file => file.startsWith("generated/M_"))
+            .filter(file => file.startsWith("generated/") && file.endsWith(".cs"))
             .map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
-        // A #line directive cannot carry this path. The comment names it with the character escaped.
+        assert.ok(units.every(text => !/^\s*#line\b/m.test(text)));
         assert.ok(units.some(text => text.includes('wo\\U00000001rker.ts"')));
         assert.ok(units.every(text => !text.includes(worker)));
     },

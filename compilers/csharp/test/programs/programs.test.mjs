@@ -28,7 +28,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const output = join(cwd, "out/csharp");
     const code = markedSource(cwd);
-    assert.match(code, /#line .*main\.ts/);
+    assert.doesNotMatch(code, /^\s*#line\b/m);
     assert.match(code, /if \(/);
     const publish = join(root, "publish");
     execFileSync(

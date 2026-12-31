@@ -746,7 +746,7 @@ class Probe {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
-test("source modules keep stable paths and accurate call locations", () => {
+test("source modules keep stable paths and call order without line directives", () => {
     const cwd = temporaryDirectory("csharp modules ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -769,36 +769,23 @@ test("source modules keep stable paths and accurate call locations", () => {
     }
     const before = build();
     assert.equal(before.length, 2);
-    const main = before.find(([, code]) => code.includes("main.ts"));
-    const worker = before.find(([, code]) => code.includes("worker.ts"));
+    const main = before.find(([path]) => path.endsWith("/main.cs"));
+    const worker = before.find(([path]) => path.endsWith("/worker.cs"));
     assert.match(main[0], /\/main\.cs$/);
     assert.match(worker[0], /\/worker\.cs$/);
     assert.match(main[1], /internal static class main_2\b/);
     assert.match(worker[1], /internal static class worker\b/);
     assert.match(main[1], /worker\.first\(\);/);
-    assert.match(worker[1], /#line 2 .*worker\.ts"/);
-    assert.equal(worker[1].match(/worker\.ts/g).length, 1);
-    let logical = 0;
-    const calls = [];
-    for (const line of worker[1].split("\n")) {
-        const marker = /#line (\d+)/.exec(line);
-        if (marker) {
-            logical = Number(marker[1]);
-        } else {
-            if (/^\s*(?:worker\.)?second\(\);/.test(line)) {
-                calls.push(logical);
-            }
-            logical++;
-        }
-    }
-    // The first two calls share a source line. Restore the logical line on the third call.
-    assert.equal(worker[1].match(/^#line 2\b/gm).length, 1);
-    assert.match(worker[1], /\bthird\(\);/);
-    assert.deepEqual(calls, [2, 3]);
+    for (const [, code] of before) assert.doesNotMatch(code, /^\s*#line\b/m);
+    const calls = [...worker[1].matchAll(/^\s*(?:worker\.)?(second|third)\(\);/gm)];
+    assert.deepEqual(
+        calls.map(call => call[1]),
+        ["second", "third", "second"],
+    );
     writeFileSync(source, "\n" + program);
     const after = new Map(build());
     assert.equal(after.get(main[0]), main[1]);
-    assert.notEqual(after.get(worker[0]), worker[1]);
+    assert.equal(after.get(worker[0]), worker[1]);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -867,7 +854,7 @@ export function main(): void {
     const read = suffix => {
         const names = files.filter(name => name.startsWith("generated/") && name.endsWith("/" + suffix + ".cs"));
         assert.equal(names.length, 1, suffix + " in " + files.join(", "));
-        return readFileSync(join(out, names[0]), "utf8").replace(/^#line .*\n/gm, "");
+        return readFileSync(join(out, names[0]), "utf8");
     };
     assert.match(read("file"), /static class @file\b/);
     assert.match(read("required"), /static class @required\b/);

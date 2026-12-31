@@ -315,7 +315,8 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
     ) {
         return;
     }
-    let formal = frame.routine.receiver === slot;
+    const receiver = frame.routine.receiver;
+    let formal = receiver !== null && receiver === slot;
     for (const input of frame.routine.inputs) {
         if (input === slot) {
             formal = true;
