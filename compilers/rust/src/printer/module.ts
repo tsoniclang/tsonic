@@ -1,11 +1,12 @@
+import { Parts } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "./files.js";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { arrowType, generics, parameter, printType, published, renderType } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { binding, functionSpelling, lifetimeArguments, lifetimeName, typeSpelling } from "./names.js";
 import { TextIndex } from "@base/text/text-index";
-import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
 import { enumeration } from "./enum.js";
@@ -80,11 +81,14 @@ function routineLifetimes(tree: Tree, row: Routine): string {
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     const owner = row.item.owner;
+    if (owner === null) {
+        out.bind(row.item.name);
+    }
     if (owner !== null) {
         out.text("impl");
         out.text(ownerLifetimes(tree, row, true));
-        out.text(" crate::");
-        out.text(owner);
+        out.text(" ");
+        out.path(concat("crate::", owner));
         out.text(ownerLifetimes(tree, row, false));
         out.text(" {");
         out.depth += 1;
@@ -138,10 +142,13 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
     out.text(unit ? ")" : ") -> ");
     if (prefix !== null || row.ready) {
-        out.text("impl core::future::Future<Output = ");
+        out.text("impl ");
+        out.path("core::future::Future");
+        out.text("<Output = ");
     }
     if (task) {
-        out.text("tsonic_runtime::task::Delivery<");
+        out.path("tsonic_runtime::task::Delivery");
+        out.text("<");
     } else if (row.effects.fails) {
         out.text("Result<");
     }
@@ -151,7 +158,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (task) {
         out.text(">");
     } else if (row.effects.fails) {
-        out.text(", tsonic_runtime::Failure>");
+        out.text(", ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
     }
     if (prefix !== null || row.ready) {
         out.text("> + 'static + use<>");
@@ -185,7 +194,8 @@ function readyTask(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text("{");
     out.depth += 1;
     out.line();
-    out.text("core::future::ready('ready: ");
+    out.path("core::future::ready");
+    out.text("('ready: ");
     out.inReady = true;
     block(out, tree, row.body);
     out.inReady = false;
@@ -208,7 +218,8 @@ function splitTask(out: mut<Writer>, tree: Tree, row: Routine, prefix: Block): v
     sequence(out, tree, prefix);
     out.inPrefix = false;
     if (row.prefixExits) {
-        out.text("core::ops::ControlFlow::Continue(");
+        out.path("core::ops::ControlFlow::Continue");
+        out.text("(");
     }
     out.text("async move ");
     block(out, tree, row.body);
@@ -221,9 +232,11 @@ function splitTask(out: mut<Writer>, tree: Tree, row: Routine, prefix: Block): v
         out.text("async move { match ts0_next {");
         out.depth += 1;
         out.line();
-        out.text("core::ops::ControlFlow::Break(ready) => ready,");
+        out.path("core::ops::ControlFlow::Break");
+        out.text("(ready) => ready,");
         out.line();
-        out.text("core::ops::ControlFlow::Continue(next) => next.await,");
+        out.path("core::ops::ControlFlow::Continue");
+        out.text("(next) => next.await,");
         out.depth -= 1;
         out.line();
         out.text("} }");
@@ -244,6 +257,8 @@ function endImplementation(out: mut<Writer>, row: Routine): void {
 
 function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string): void {
     out.line();
+    const qualified = out.qualified;
+    out.qualified = true;
     out.text("mod ts0_export_");
     out.text(row.item.worker);
     out.text(" {");
@@ -286,6 +301,7 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
     out.depth -= 1;
     out.line();
     out.text("}");
+    out.qualified = qualified;
 }
 
 // Both storage forms enter the very same future. Only the adapter
@@ -326,7 +342,9 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text("pub(crate) async fn produce_");
     out.text(row.item.worker);
     out.text(generics(row.result));
-    out.text("(ts0_items: tsonic_runtime::sequence::Items<'_, ");
+    out.text("(ts0_items: ");
+    out.path("tsonic_runtime::sequence::Items");
+    out.text("<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -344,17 +362,22 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
             parameter(out, tree, input);
         }
     }
-    out.text(") -> tsonic_runtime::task::Delivery<()> ");
+    out.text(") -> ");
+    out.path("tsonic_runtime::task::Delivery");
+    out.text("<()> ");
     out.ownsExecutor = row.hasExecutor;
     block(out, tree, row.body);
     out.ownsExecutor = false;
 }
 
 function start(out: mut<Writer>, item: Start): void {
-    out.text("fn main() -> std::process::ExitCode {");
+    out.text("fn main() -> ");
+    out.path("std::process::ExitCode");
+    out.text(" {");
     out.depth += 1;
     out.line();
-    out.text("tsonic_runtime::start::plain(|| { ");
+    out.path("tsonic_runtime::start::plain");
+    out.text("(|| { ");
     out.text(item.module);
     out.text("::");
     out.text(item.name);
@@ -382,15 +405,64 @@ export function requiresBoundary(tree: Tree): boolean {
     return false;
 }
 
+export class Draft {
+    readonly prefix: string;
+    private readonly path: string;
+    private readonly header: string;
+    private readonly body: Parts;
+    private variants: List<RustVariant>;
+    private statics: List<string>;
+    private authored: List<Authored>;
+
+    constructor(
+        prefix: string,
+        path: string,
+        header: string,
+        body: owned<Parts>,
+        variants: owned<List<RustVariant>>,
+        statics: owned<List<string>>,
+        authored: owned<List<Authored>>,
+    ) {
+        this.prefix = prefix;
+        this.path = path;
+        this.header = header;
+        this.body = move(body);
+        this.variants = move(variants);
+        this.statics = move(statics);
+        this.authored = move(authored);
+    }
+
+    finish(this: owned<Draft>, tail: Parts | null): RustFile {
+        const output = this.body.render(this.prefix, this.header, tail);
+        if (output.lines !== 0) {
+            for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
+                const row = rowAt(this.authored, i);
+                const shifted = new Authored(row.line + output.lines, row.word, row.declaration, row.write);
+                replaceRow(this.authored, i, move(shifted));
+            }
+        }
+        const emptyVariants = createList<RustVariant>();
+        const variants = move(this.variants);
+        this.variants = move(emptyVariants);
+        const emptyStatics = createList<string>();
+        const statics = move(this.statics);
+        this.statics = move(emptyStatics);
+        const emptyAuthored = createList<Authored>();
+        const authored = move(this.authored);
+        this.authored = move(emptyAuthored);
+        return new RustFile(this.path, output.text, move(variants), move(statics), move(authored));
+    }
+}
+
 export function definitions(
-    file: mut<RustFile>,
+    draft: owned<Draft>,
     tree: Tree,
     rows: List<Struct | NativeAlias | Trait | SliceView>,
-    prefix: string,
-): void {
+): RustFile {
     if (rowCount(rows) === 0) {
-        return;
+        return move(draft).finish(null);
     }
+    const prefix = draft.prefix;
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -401,20 +473,23 @@ export function definitions(
                 continue;
             }
             out.line();
+            out.bind(row.name);
             structure(out, tree, row);
         } else if (is<Trait>(row)) {
+            out.bind(row.name);
             trait(out, tree, row);
         } else if (is<SliceView>(row)) {
             sliceView(out, tree, row);
         } else {
+            out.bind(row.name);
             nativeAlias(out, tree, row);
         }
         out.line();
     }
-    file.text = concat(file.text, out.finish());
+    return move(draft).finish(out.parts);
 }
 
-export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
+export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
     let variants = createList<RustVariant>();
     let statics = createList<string>();
     const statements = new Statements();
@@ -427,10 +502,17 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
     }
+    const header = out.finish();
+    out.parts = new Parts();
+    for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
+        out.parts.shadow(tree.bindings.row(i).spelling);
+    }
     queues(out, tree);
     const calls = tree.driver;
     if (calls !== null) {
+        out.qualified = true;
         driverModule(out, tree, calls);
+        out.qualified = false;
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
@@ -445,6 +527,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             if (!item.local && !tree.usage.names(concat("crate::", name))) {
                 continue;
             }
+            out.bind(concat("VALUE_", decimal(item.index)));
             storage(out, tree, item);
             if (item.lazy) {
                 appendRow(statics, name);
@@ -455,18 +538,22 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.text(" ");
             quote(out, item.text);
         } else if (is<NativeAlias>(item)) {
+            out.bind(item.name);
             nativeAlias(out, tree, item);
         } else if (is<SliceView>(item)) {
             sliceView(out, tree, item);
         } else if (is<Trait>(item)) {
+            out.bind(item.name);
             trait(out, tree, item);
         } else if (is<Arrow>(item)) {
+            out.bind(item.name);
             arrowType(out, tree, item);
         } else if (is<Enumeration | LoanEnum>(item)) {
             const path = concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name));
             if (!tree.usage.names(path)) {
                 continue;
             }
+            out.bind(is<Enumeration>(item) ? item.name : item.name);
             enumeration(out, tree, item);
             const owner = published(root, path);
             const arms = is<Enumeration>(item) ? item.arms : item.arms;
@@ -480,15 +567,19 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             if (!tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
                 continue;
             }
+            out.bind(item.name);
             structure(out, tree, item);
         } else if (is<Module>(item)) {
+            out.bind(item.name);
             childModule(out, item);
         } else if (is<Start>(item)) {
             start(out, item);
         } else if (is<Export>(item)) {
             continue;
         } else if (item.effects.acknowledged) {
+            out.qualified = true;
             boundary(out, tree, item, publicTypes !== null);
+            out.qualified = false;
         } else {
             routine(out, tree, item);
         }
@@ -497,11 +588,21 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     if (publicTypes !== null) {
         scope(out, tree, "");
     }
-    const text = out.finish();
     const empty = createList<Authored>();
     const authored = move(out.authored);
     out.authored = move(empty);
-    return new RustFile(path, text, move(variants), move(statics), move(authored));
+    const rest = new Parts();
+    const body = move(out.parts);
+    out.parts = move(rest);
+    return new Draft(
+        concat("crate::", prefix),
+        path,
+        header,
+        move(body),
+        move(variants),
+        move(statics),
+        move(authored),
+    );
 }
 
 // The implementations that classes promise stand apart from their structs,
@@ -522,7 +623,8 @@ export function printThreads(tree: Tree, path: string): RustFile | null {
         return null;
     }
     const authored = createList<Authored>();
-    return new RustFile(path, out.finish(), createList<RustVariant>(), createList<string>(), move(authored));
+    const output = out.parts.render("crate::tsonic_threads::", "", null);
+    return new RustFile(path, output.text, createList<RustVariant>(), createList<string>(), move(authored));
 }
 
 // Only the crate root has native adapters. Keep those private, while
@@ -607,16 +709,20 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text("Result<");
     }
     if (gate.waits) {
-        out.text("tsonic_runtime::task::Task<");
+        out.path("tsonic_runtime::task::Task");
+        out.text("<");
     } else if (gate.mode === "bound") {
-        out.text("tsonic_runtime::Borrowed<'a, ");
+        out.path("tsonic_runtime::Borrowed");
+        out.text("<'a, ");
     }
     printType(out, tree, row.output);
     if (gate.waits || gate.mode === "bound") {
         out.text(">");
     }
     if (fails) {
-        out.text(", tsonic_runtime::Failure>");
+        out.text(", ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
     }
     out.text(" { ");
     if (gate.waits) {
@@ -636,7 +742,8 @@ function executorArgument(item: Export): string {
 // The task of a waiting entry delivers a value with an end in its owner. The conversion is a part of the same future.
 function waitingEntry(out: mut<Writer>, tree: Tree, item: Export, release: uint32): void {
     if (release === 0) {
-        out.text("tsonic_runtime::task::started(");
+        out.path("tsonic_runtime::task::started");
+        out.text("(");
         invokeEntry(out, tree, item);
         return out.text(", |_| Ok(())) }");
     }
@@ -645,11 +752,23 @@ function waitingEntry(out: mut<Writer>, tree: Tree, item: Export, release: uint3
     if (release === 3) {
         out.text(concat("; let executor = ", concat(executorArgument(item), ".clone()")));
     }
-    out.text("; tsonic_runtime::task::started(async move { match task.await { ");
-    out.text("tsonic_runtime::task::Delivery::Delivered(result) => tsonic_runtime::task::Delivery::Delivered(");
+    out.text("; ");
+    out.path("tsonic_runtime::task::started");
+    out.text("(async move { match task.await { ");
+    out.path("tsonic_runtime::task::Delivery::Delivered");
+    out.text("(result) => ");
+    out.path("tsonic_runtime::task::Delivery::Delivered");
+    out.text("(");
     ownedResult(out, release, "executor");
-    out.text("), tsonic_runtime::task::Delivery::Failed(error) => tsonic_runtime::task::Delivery::Failed(error), ");
-    out.text("tsonic_runtime::task::Delivery::Closed(end) => tsonic_runtime::task::Delivery::Closed(end) } }, ");
+    out.text("), ");
+    out.path("tsonic_runtime::task::Delivery::Failed");
+    out.text("(error) => ");
+    out.path("tsonic_runtime::task::Delivery::Failed");
+    out.text("(error), ");
+    out.path("tsonic_runtime::task::Delivery::Closed");
+    out.text("(end) => ");
+    out.path("tsonic_runtime::task::Delivery::Closed");
+    out.text("(end) } }, ");
     out.text(release === 3 ? "tsonic_runtime::OwnedWith::release) }" : "tsonic_runtime::Owned::release) }");
 }
 
@@ -657,7 +776,10 @@ function ownedResult(out: mut<Writer>, release: uint32, executor: string): void 
     if (release === 3) {
         out.text(concat("tsonic_runtime::OwnedWith::new(result, ", concat(executor, ")")));
     } else if (release === 2) {
-        out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
+        out.path("tsonic_runtime::Owned::new");
+        out.text("(result, ");
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text(")");
     } else if (release === 1) {
         out.text(
             "tsonic_runtime::Owned::new(result, |value| { tsonic_runtime::Release::release(value); ::core::result::Result::Ok(()) })",
@@ -673,7 +795,8 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean, executor:
         out.text("::core::result::Result::Ok(");
     }
     if (gate.mode === "bound") {
-        out.text("tsonic_runtime::Borrowed::bind(");
+        out.path("tsonic_runtime::Borrowed::bind");
+        out.text("(");
     }
     ownedResult(out, gate.release, concat(executor, ".clone()"));
     if (gate.mode === "bound") {
@@ -747,7 +870,8 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     out.text(decimal(row.index));
     out.text(": ");
     if (row.lazy) {
-        out.text("std::sync::LazyLock<");
+        out.path("std::sync::LazyLock");
+        out.text("<");
     }
     printType(out, tree, row.type);
     out.text(row.lazy ? "> = std::sync::LazyLock::new(|| " : " = ");
@@ -795,6 +919,9 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
                 appendRow(children, name);
             }
         } else {
+            if (prefix === "") {
+                out.bind(name);
+            }
             if (item !== null) {
                 exported(out, tree, item, name);
             } else {
@@ -820,12 +947,18 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
     for (let i: uint32 = 0; i < rowCount(children); i += 1) {
         const child = rowAt(children, i);
         functionSpelling(out, child);
+        if (prefix === "") {
+            out.bind(child);
+        }
         out.text("pub mod ");
         out.text(child);
         out.text(" {");
         out.depth += 1;
         out.line();
+        const qualified = out.qualified;
+        out.qualified = true;
         scope(out, tree, concat(prefix, concat(child, "::")));
+        out.qualified = qualified;
         out.depth -= 1;
         out.line();
         out.text("}");

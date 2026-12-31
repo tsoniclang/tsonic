@@ -84,7 +84,8 @@ function namedArguments(tree: Tree, type: Type, names: Names): string {
 
 function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
     if (extent === 0) {
-        out.text("tsonic_runtime::Empty<");
+        out.path("tsonic_runtime::Empty");
+        out.text("<");
         render(out, tree, element, names);
         out.text(">");
         return;
@@ -178,7 +179,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     } else if (names.address !== 0 && type.name === "&mut") {
         out.text(concat("&", concat(lifetimeName(names.address), " mut")));
     } else {
-        out.text(spelling);
+        out.path(spelling);
     }
     out.text(namedArguments(tree, type, names));
     if (inner === null) {
@@ -225,7 +226,9 @@ function result(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(row.form.plain ? ") -> " : ") -> Result<");
     printType(out, tree, row.result);
     if (!row.form.plain) {
-        out.text(", tsonic_runtime::Failure>");
+        out.text(", ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
     }
 }
 
@@ -266,7 +269,8 @@ function environmentBound(out: mut<Writer>, form: ArrowForm): void {
         out.text(">");
         return;
     }
-    out.text("E: tsonic_runtime::TryRelease");
+    out.text("E: ");
+    out.path("tsonic_runtime::TryRelease");
     if (executor !== null) {
         out.text(concat("With<", concat(executor, ">")));
     }
@@ -276,7 +280,9 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
     out.text("fn end(self: Box<Self>");
     const executor = form.executor;
     if (form.recursive) {
-        out.text(", steps: &mut tsonic_runtime::Steps<");
+        out.text(", steps: &mut ");
+        out.path("tsonic_runtime::Steps");
+        out.text("<");
         out.text(queueName(form.group));
         if (executor !== null) {
             out.text(concat(", &", executor));
@@ -285,7 +291,9 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
     } else if (executor !== null) {
         out.text(concat(", executor: &", executor));
     }
-    out.text(") -> Result<(), tsonic_runtime::Failure>");
+    out.text(") -> Result<(), ");
+    out.path("tsonic_runtime::Failure");
+    out.text(">");
 }
 
 function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
@@ -314,7 +322,9 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(" } ");
     environmentEnd(out, row.form);
     if (row.form.recursive) {
-        out.text(" { tsonic_runtime::Step::step(self.0, steps) } }");
+        out.text(" { ");
+        out.path("tsonic_runtime::Step::step");
+        out.text("(self.0, steps) } }");
     } else {
         out.text(
             row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(executor) } }",
@@ -369,7 +379,7 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
     if (!entry.form.plain || producer) {
         openCall(out, entry.effect);
     }
-    out.text(entry.path);
+    out.path(entry.path);
     out.text(entry.form.consumes && !item.local ? "(*environment" : "(environment");
     adapterArguments(out, entry, true);
     if (!entry.form.plain || producer) {
@@ -438,7 +448,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         const sourceGroup = source.form.group;
         const group = row.form.group;
         if (group !== null && sourceGroup !== null && sourceGroup === group) {
-            out.text("return tsonic_runtime::Step::step(f, ");
+            out.text("return ");
+            out.path("tsonic_runtime::Step::step");
+            out.text("(f, ");
             out.steps();
             out.text(") }");
             continue;
@@ -517,7 +529,9 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(concat(source.name, source.form.borrowed ? "<'env>)" : ")"));
     }
     if (row.form.mixed) {
-        out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
+        out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
         out.text(close);
     }
     if (stored) {
@@ -559,7 +573,9 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.line();
     }
     if (row.form.mixed) {
-        out.text("pub fn into_independent(self) -> Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
+        out.text("pub fn into_independent(self) -> Box<dyn FnOnce(bool) -> Result<(), ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
         out.text(bounds);
         out.text("> { let Self::Independent(job) = self else { unreachable!() }; job }");
         out.line();
@@ -672,13 +688,13 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     const effect = row.effect;
     const direct = is<boolean>(effect) && (row.form.plain || effect);
     if (direct && row.arity.accepted === row.arity.forwarded) {
-        return out.text(row.path);
+        return out.path(row.path);
     }
     adapterInputs(out, row);
     if (!direct) {
         openCall(out, effect);
     }
-    out.text(row.path);
+    out.path(row.path);
     out.text("(");
     adapterArguments(out, row, false);
     if (!direct) {
@@ -712,7 +728,7 @@ export function jobCall(out: mut<Writer>, row: JobValue): void {
 export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
     out.text(capture === null ? ", |_| " : ", |environment| ");
     openCall(out, row.effect);
-    out.text(row.path);
+    out.path(row.path);
     out.text(capture === null ? "()" : "(environment)");
     closeCall(out, row.effect, null);
     out.text(capture === null ? ", |()| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
@@ -824,9 +840,12 @@ function releaseArgument(out: mut<Writer>, release: uint32, executor: string | n
         } else {
             out.text(executor);
         }
-        out.text(".clone(); move |value| tsonic_runtime::TryReleaseWith::try_release_with(value, &executor) }");
+        out.text(".clone(); move |value| ");
+        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
+        out.text("(value, &executor) }");
     } else if (release === 2) {
-        out.text(", tsonic_runtime::TryRelease::try_release");
+        out.text(", ");
+        out.path("tsonic_runtime::TryRelease::try_release");
     } else {
         out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
     }
@@ -840,7 +859,9 @@ export function taskResult(out: mut<Writer>, release: uint32, executor: string |
 // The waiting frame owns its executor for longer than this result, so the function borrows it.
 export function heldResult(out: mut<Writer>, release: uint32): void {
     if (release === 3) {
-        out.text(", |value| tsonic_runtime::TryReleaseWith::try_release_with(value, ");
+        out.text(", |value| ");
+        out.path("tsonic_runtime::TryReleaseWith::try_release_with");
+        out.text("(value, ");
         out.executor();
         out.text("))");
     } else {

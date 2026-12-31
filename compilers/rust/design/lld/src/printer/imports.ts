@@ -22,6 +22,11 @@ export class Parts {
         design();
     }
 
+    /** [lld] Reserve a local spelling, including against unqualified references to this module. */
+    shadow(this: mut<Parts>, name: string): void {
+        design();
+    }
+
     bind(this: mut<Parts>, name: string): void {
         design();
     }

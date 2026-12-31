@@ -8,23 +8,29 @@ import type { Parts } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
 import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
-import { RustFile } from "./files.js";
+import { Authored, RustFile, RustVariant } from "./files.js";
 import type { Tree } from "../tree/tree.js";
 
 /** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
 export class Draft {
     readonly prefix: string;
-    readonly body: Parts;
-    file: RustFile;
 
-    constructor(prefix: string, body: owned<Parts>, file: owned<RustFile>) {
+    constructor(
+        prefix: string,
+        path: string,
+        header: string,
+        body: owned<Parts>,
+        variants: owned<List<RustVariant>>,
+        statics: owned<List<string>>,
+        authored: owned<List<Authored>>,
+    ) {
         design();
     }
-}
 
-/** [lld] Close a module without additional type definitions. */
-export function finishModule(draft: owned<Draft>): RustFile {
-    design();
+    /** [lld] Render once, shifting authored declaration and write lines by the use count. */
+    finish(this: owned<Draft>, tail: Parts | null): RustFile {
+        design();
+    }
 }
 
 /** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */

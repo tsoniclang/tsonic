@@ -404,7 +404,8 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
 }
 
 export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
-    out.text("tsonic_runtime::remember(&mut cleanup, ");
+    out.path("tsonic_runtime::remember");
+    out.text("(&mut cleanup, ");
     if (!row.hook) {
         out.text(endCall(true, row.executor));
     }

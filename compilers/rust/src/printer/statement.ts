@@ -171,7 +171,9 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<CloseResult>(row)) {
-        out.text("return tsonic_runtime::task::Delivery::Closed(");
+        out.text("return ");
+        out.path("tsonic_runtime::task::Delivery::Closed");
+        out.text("(");
         const value = row.value;
         if (value === null) {
             out.text("_closed");
@@ -219,7 +221,9 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<IndexGuard>(row)) {
-        out.text("if let Err(ts0_error) = tsonic_runtime::slice::check(");
+        out.text("if let Err(ts0_error) = ");
+        out.path("tsonic_runtime::slice::check");
+        out.text("(");
         out.text(decimal(row.index));
         out.text(", ");
         expression(out, tree, row.limit);
@@ -590,11 +594,15 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const previous = out.forwarding;
     if (row.forward) {
         out.forwarding = row.label;
-        out.text(": Result<(), tsonic_runtime::Failure> = 'finish");
+        out.text(": Result<(), ");
+        out.path("tsonic_runtime::Failure");
+        out.text("> = 'finish");
     } else {
         out.text(": (u32, Result<Option<");
         out.text(row.payloads === 0 ? "()" : "_");
-        out.text(">, tsonic_runtime::Failure>) = 'finish");
+        out.text(">, ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">) = 'finish");
     }
     out.text(label);
     out.text(": ");
@@ -734,11 +742,14 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
     out.text(value === null ? ".await {" : " {");
     out.depth += 1;
     out.line();
-    out.text("tsonic_runtime::task::Delivery::Delivered(()) => (),");
+    out.path("tsonic_runtime::task::Delivery::Delivered");
+    out.text("(()) => (),");
     out.line();
-    out.text("tsonic_runtime::task::Delivery::Failed(_) => unreachable!(),");
+    out.path("tsonic_runtime::task::Delivery::Failed");
+    out.text("(_) => unreachable!(),");
     out.line();
-    out.text("tsonic_runtime::task::Delivery::Closed(_closed) => ");
+    out.path("tsonic_runtime::task::Delivery::Closed");
+    out.text("(_closed) => ");
     failureExit(out, tree, row.closed);
     out.depth -= 1;
     out.line();
@@ -759,7 +770,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(row.waits ? ".next().await {" : ".next() {");
     out.depth += 1;
     out.line();
-    out.text("tsonic_runtime::sequence::Advance::Item(rest, ts0_item) => {");
+    out.path("tsonic_runtime::sequence::Advance::Item");
+    out.text("(rest, ts0_item) => {");
     out.depth += 1;
     out.line();
     out.text(name);
@@ -770,7 +782,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.line();
     out.text("},");
     out.line();
-    out.text("tsonic_runtime::sequence::Advance::Exhausted => ");
+    out.path("tsonic_runtime::sequence::Advance::Exhausted");
+    out.text(" => ");
     block(out, tree, row.exits.exhausted);
     out.text(",");
     out.line();
@@ -782,7 +795,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     failureExit(out, tree, row.exits.failed);
     out.text(",");
     out.line();
-    out.text("tsonic_runtime::sequence::Advance::Closed(_closed) => ");
+    out.path("tsonic_runtime::sequence::Advance::Closed");
+    out.text("(_closed) => ");
     failureExit(out, tree, row.exits.closed);
     out.depth -= 1;
     out.line();
@@ -797,7 +811,8 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
         out.text(binding(tree, target));
         out.text(manual ? " = Some(" : " = ");
     }
-    out.text("tsonic_runtime::receive!(");
+    out.path("tsonic_runtime::receive");
+    out.text("!(");
     expression(out, tree, row.task);
     if (!row.direct) {
         out.text(".wait()");

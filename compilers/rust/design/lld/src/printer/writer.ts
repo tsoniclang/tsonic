@@ -39,6 +39,8 @@ export class NestedBlocks implements ImplicitlyCopyable {
 
 export class Writer {
     parts: Parts;
+    /** [lld] A nested module has no implicit access to imports of its parent. */
+    qualified: boolean;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
     readonly blocks: origins<NestedBlocks, blocks>;
     authored: List<Authored>;

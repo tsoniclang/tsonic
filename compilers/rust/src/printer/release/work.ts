@@ -65,7 +65,8 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
     out.line();
     out.text("}");
     out.line();
-    out.text("impl tsonic_runtime::Work");
+    out.text("impl ");
+    out.path("tsonic_runtime::Work");
     if (executor !== null) {
         out.text("<&");
         out.text(executor);
@@ -125,7 +126,8 @@ function resume(out: mut<Writer>, tree: Tree, row: Work, index: uint32): void {
         enqueue(out, tree, child, method === "unbox" ? "value.into_inner()" : "value");
         out.text(method === "unbox" ? "; Ok(())" : "; } Ok(())");
     } else if (method === "visit") {
-        out.text("tsonic_runtime::Step::step(value, ");
+        out.path("tsonic_runtime::Step::step");
+        out.text("(value, ");
         out.steps();
         out.text(")");
     } else if (method === "native") {

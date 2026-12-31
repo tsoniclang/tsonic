@@ -117,7 +117,11 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text("pub(crate) empty: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("pub(crate) ts0_stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        out.text("pub(crate) ts0_stride: [");
+        out.path("core::mem::MaybeUninit");
+        out.text("<u8>; (");
+        out.path("core::mem::size_of");
+        out.text("::<(");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
             out.text(",");
@@ -165,7 +169,9 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.line();
         out.text("} }");
         out.line();
-        out.text("impl tsonic_runtime::Release for ");
+        out.text("impl ");
+        out.path("tsonic_runtime::Release");
+        out.text(" for ");
         out.text(name);
         out.text(" { #[inline] fn release(self) { drop(self) } }");
         return;
@@ -224,7 +230,9 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.text(item.plain ? ") -> " : ") -> Result<");
     printType(out, tree, item.result);
     if (!item.plain) {
-        out.text(", tsonic_runtime::Failure>");
+        out.text(", ");
+        out.path("tsonic_runtime::Failure");
+        out.text(">");
     }
     if (dispatch) {
         out.text(" { match *self { ");
@@ -251,7 +259,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     if (!item.plain) {
         openCall(out, call.effect);
     }
-    out.text(call.path);
+    out.path(call.path);
     out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
     for (let n: uint32 = 0; n < call.count; n += 1) {
         out.text(", a");
@@ -321,11 +329,15 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         out.text(row.end.forwards || type === null ? ", executor: &" : ", _: &");
         out.text(executor);
     }
-    out.text(") -> Result<(), tsonic_runtime::Failure>");
+    out.text(") -> Result<(), ");
+    out.path("tsonic_runtime::Failure");
+    out.text(">");
     if (type === null) {
         out.text(";");
     } else if (row.end.visit) {
-        out.text(" { tsonic_runtime::Step::step(*self, steps) }");
+        out.text(" { ");
+        out.path("tsonic_runtime::Step::step");
+        out.text("(*self, steps) }");
     } else if (!row.end.releases) {
         out.text(" { Ok(()) }");
     } else {

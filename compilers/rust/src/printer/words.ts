@@ -84,7 +84,8 @@ export function quote(out: mut<Writer>, text: string): void {
 
 export function textValue(out: mut<Writer>, row: TextValue): void {
     if (row.ownedText) {
-        out.text("tsonic_runtime::Text::literal(");
+        out.path("tsonic_runtime::Text::literal");
+        out.text("(");
     }
     quote(out, row.text);
     if (row.ownedText) {
@@ -105,7 +106,9 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
 
 export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
     out.text(byte ? " as u32 { n @ 0..=127 => Ok(n as u8), " : " as u32 { n @ 0..=65535 => Ok(n as u16), ");
-    out.text("_ => Err(tsonic_runtime::fault::conversion(");
+    out.text("_ => Err(");
+    out.path("tsonic_runtime::fault::conversion");
+    out.text("(");
     quote(out, site);
     out.text(propagate ? ")) }?" : ")) }");
 }
