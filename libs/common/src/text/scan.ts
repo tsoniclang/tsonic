@@ -1,14 +1,6 @@
-import { unitWidth } from "./positions";
-import { scalarAt } from "./units";
+import { Position } from "./positions";
+import { firstMatch } from "./needle";
 
-// The caller has checked the starting position and a one-unit needle.
-export function findUnit(text: string, part: string, from: uint32): uint32 | null {
-    const code = scalarAt(part, 0);
-    if (code === null) return null;
-    let offset: uint32 = 0;
-    for (const scalar of text) {
-        if (offset >= from && scalar.code === code) return offset;
-        offset += unitWidth(scalar.code);
-    }
-    return null;
+export function scan(text: string, part: string, from: Position): Position | null {
+    return firstMatch(part, from);
 }

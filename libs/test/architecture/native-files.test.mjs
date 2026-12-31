@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        28,
-        "af23d857ae5bed555a0eb979ce8690900c86526b21f4da657287859bf4d7ba03",
-        "Ada and Juno, 31 December 2026, 16c1b668e5. Borrow UTF-16 input for synchronous text operations.",
+        35,
+        "8536ee05a3a722cfcea3974e7f3152efaf11478f64764cc4284451389d5d0b45",
+        "Ada and Kira, 31 December 2026, f7922272ea. Scan a single UTF-16 unit in the borrowed suffix.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
