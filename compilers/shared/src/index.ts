@@ -349,8 +349,8 @@ function state(project: mut<SourceProject>, id: string, name: string, row: State
     project.input.state(new StatementInput(id, name, row));
 }
 
-function stated(subject: Subject | null, position: uint32, fact: Fact | null): Statement | null {
-    return subject === null || fact === null ? null : new Statement(subject, position, fact);
+function stated(subject: Subject | null, position: uint32, fact: owned<Fact | null>): Statement | null {
+    return subject === null || fact === null ? null : new Statement(subject, position, move(fact));
 }
 
 export function stateFact(
@@ -396,7 +396,7 @@ export function stateRequires(
 ): void {
     const rule =
         condition === "required" && text === null ? new Requires(new Required()) : requiresNamed(condition, text);
-    state(project, id, "requires", stated(subjectNamed(subject), position, rule));
+    state(project, id, "requires", stated(subjectNamed(subject), position, move(rule)));
 }
 
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {

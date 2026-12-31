@@ -190,6 +190,7 @@ export class Members {
             return null;
         }
         const data = syntax.production(row.definition);
+        const isStatic = beside(data);
         if (is<Field>(data)) {
             const slot = this.counts.at(owner.position);
             this.fields.insert(owner.position, slot, id.position);
@@ -204,7 +205,7 @@ export class Members {
             return null;
         }
         const key = nameId(syntax, row.name);
-        if (beside(data)) {
+        if (isStatic) {
             const prior = this.statics.insert(owner.position, key.position, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }

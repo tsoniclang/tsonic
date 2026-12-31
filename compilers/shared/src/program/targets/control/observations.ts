@@ -1,5 +1,5 @@
 import type { TemplateTypes } from "../../../core/bodies/body.js";
-import { bindingName, Suggestion } from "../selection/suggestions.js";
+import { BodyNames, Suggestion } from "../selection/suggestions.js";
 import { Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
@@ -39,7 +39,7 @@ import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import { Advance, Element, Scalar } from "../../../core/operations/control.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
@@ -96,6 +96,7 @@ import {
     observationEffect,
     borrowedCopy,
     requiresSave,
+    directRights,
     directSubjects,
     jointActivation,
     modeOf,
@@ -148,13 +149,14 @@ function insertion(target: Target): boolean {
     return is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action);
 }
 
-function directOperand(homes: Homes, slot: SlotId, use: Use): boolean {
+function directOperand(homes: Homes, slot: SlotId, use: Use, code: Verified, maker: OperationId): boolean {
+    const state = homes.state(slot);
     return (
-        homes.state(slot).direct() &&
+        state.singleDemand() &&
         homes.consumers().at(slot.position) === 1 &&
         !homes.required(slot.position) &&
         use.until.count === 0 &&
-        use.support.count === 0
+        directRights(code, maker, use, state.rights)
     );
 }
 
@@ -184,7 +186,7 @@ function readObservations(code: Verified, points: PointUses, makers: Fillers, ho
         }
         const at = tree.link(maker).point;
         const node = at.node;
-        const direct = directOperand(homes, slot, use);
+        const direct = directOperand(homes, slot, use, code, maker);
         if (
             is<ExpressionRef>(node) &&
             at.phase <= points.observed(node).phase &&
@@ -206,8 +208,10 @@ export class Observations {
     readonly domain: Domain;
     readonly owner: BodyStamp;
     readonly code: borrow<Verified, program>;
+    readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;
     readonly homes: Homes;
+    readonly movedPlaces: Uint32Vector;
     readonly unresolved: ExpressionRef | null;
     private readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
@@ -228,11 +232,12 @@ export class Observations {
         this.domain = domain;
         this.owner = owner;
         this.code = code;
+        this.names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
-        homes.transferred(transfers);
+        this.movedPlaces = homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
         let unresolved: ExpressionRef | null = null;
@@ -415,8 +420,7 @@ export class Observations {
         }
         const maker = this.makers.source(slot);
         const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
-        const value: string | Suggestion =
-            written === null ? bindingName(this.program, this.code, this.points, slot, source) : written;
+        const value: string | Suggestion = written === null ? this.names.binding(this.points, slot, source) : written;
         let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
         sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
@@ -714,7 +718,7 @@ export class Observations {
         if (home !== null) {
             return home;
         }
-        const direct = isTemporary(this.code.body.slot(slot)) && directOperand(this.homes, slot, use);
+        const direct = isTemporary(this.code.body.slot(slot)) && directOperand(this.homes, slot, use, this.code, maker);
         return this.homes.state(slot).suspended ||
             requiresSave(this.code, this.homes.outline, maker, site, direct ? this.points : null)
             ? this.binding(slot)

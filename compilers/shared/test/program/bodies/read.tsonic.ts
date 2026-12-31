@@ -53,6 +53,7 @@ import {
     select,
     selectWithFrameStorage,
     type Selection,
+    type UnionSupply,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
 import { allBindings } from "./projection.tsonic.js";
@@ -232,6 +233,40 @@ export function mutablePart(assembly: Assembly, selection: Selection, owner: str
         }
     }
     return null;
+}
+
+export function bindingSupply(selection: Selection, body: SelectedBody, position: uint32): UnionSupply | null {
+    return selection.unions.binding(body.number, position);
+}
+
+export function capturedSupply(selection: Selection, position: uint32): UnionSupply | null {
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (selection.facts.index.body(i)) {
+            const body = selection.body(i, new Host());
+            const id = body.id;
+            if (is<Id<ClosureKey>>(id)) {
+                return selection.unions.capture(id, position);
+            }
+        }
+    }
+    throw new Error("Expected a selected closure");
+}
+
+export function fieldSupply(
+    assembly: Assembly,
+    selection: Selection,
+    owner: string,
+    position: uint32,
+): UnionSupply | null {
+    const program: borrow<Program> = assembly.program;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const layout = program.classLayout(type);
+        if (layout !== null && layout.name === owner && position < layout.fields.count) {
+            return selection.unions.field(program.at(layout.fields, position));
+        }
+    }
+    throw new Error("Expected a selected field");
 }
 
 export function constantLoanEscapes(selection: Selection, id: ModuleConstantId): boolean {

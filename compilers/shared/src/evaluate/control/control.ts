@@ -8,6 +8,7 @@ import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, Cursor, loopBody, loopStep } from "../../core/bodies/walk.js";
 import { type BlockId, Raising, Value } from "../../core/bodies/ways.js";
 import {
+    type Site,
     AfterLoop,
     Caller,
     CallerError,
@@ -101,7 +102,7 @@ export function fail(
 
 function leave(machine: mut<Machine>, source: Source, account: mut<Account>, operation: OperationId, row: Leave): void {
     const code = codeOf(source, machine.frame().code);
-    const edge = new Edge(operation, wayLeft);
+    const edge: Site = new Edge(operation, wayLeft);
     const exit = row.exit;
     if (!is<ThrowExit>(exit)) {
         machine.depart(code, edge, null, null);

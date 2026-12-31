@@ -475,7 +475,8 @@ export class ReleaseSteps {
         const when = step.when;
         const guard: uint32 = is<ByFlag>(when) ? when.flag.position + 2 : is<IfReady>(when) ? 1 : 0;
         const plain: uint32 = step.plain ? 2 : 0;
-        const flags = this.pair(guard, clears ? plain + 1 : plain);
+        const mask = step.construction ? plain + 4 : plain;
+        const flags = this.pair(guard, clears ? mask + 1 : mask);
         const slot = this.pair(step.place.position, flags);
         const use = this.pair(slot, evidence === null ? 0 : evidence + 1);
         const known = this.actions.insert(use, continuation, next);

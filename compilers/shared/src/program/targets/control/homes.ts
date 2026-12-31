@@ -358,7 +358,7 @@ export class SlotState {
         this.backing = false;
     }
 
-    direct(): boolean {
+    singleDemand(): boolean {
         return (
             this.demands === 1 &&
             !this.conditional &&
@@ -366,8 +366,7 @@ export class SlotState {
             !this.backing &&
             !this.captured &&
             !this.escapes &&
-            !this.suspended &&
-            rowCount(this.rights) === 0
+            !this.suspended
         );
     }
 }
@@ -863,7 +862,8 @@ export class Homes {
                         isTemporary(code.body.slot(value)) &&
                         (internalValue(code, points, makers, work.write, value) ||
                             (immediate.at(work.write.position) === 1 &&
-                                state.direct() &&
+                                state.singleDemand() &&
+                                rowCount(state.rights) === 0 &&
                                 directStore(code, points, outline, makers.source(value), work.write)))
                     ) {
                         computed.replace(work.write.position, 1);
@@ -893,7 +893,8 @@ export class Homes {
         this.marks = move(marks);
     }
 
-    transferred(this: mut<Homes>, transfers: Transfers): void {
+    transferred(this: mut<Homes>, transfers: Transfers): Uint32Vector {
+        let movedPlaces = new Uint32Vector(0xffff_ffff);
         const code: borrow<Verified> = transfers.code;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (!transfers.moves(id)) {
@@ -908,10 +909,12 @@ export class Homes {
                     state.readOnlyInput = false;
                     if (place.steps.count !== 0) {
                         state.partial = true;
+                        movedPlaces.append(op.place.position);
                     }
                 }
             }
         }
+        return move(movedPlaces);
     }
 
     immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
@@ -925,11 +928,12 @@ export class Homes {
         if (!is<Call>(call) || immediateInput(program, selected, code, call, use) === null || !code.reached(maker)) {
             return false;
         }
-        const op = code.body.row(maker).operation;
+        const instruction = code.body.row(maker);
+        const op = instruction.operation;
         if (!is<Arithmetic | Unary | Not | Compare | Test | Call>(op)) {
             return false;
         }
-        const value = filled(code.body, op);
+        const value = filled(code.body, instruction.operation);
         if (value === null || !isTemporary(code.body.slot(value)) || !isTemporary(code.body.slot(loan))) {
             return false;
         }

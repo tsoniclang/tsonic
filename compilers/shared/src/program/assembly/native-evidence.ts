@@ -4,7 +4,15 @@ import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { nameAt } from "../../names/declarations/outline.js";
-import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import {
+    move,
+    type owned,
+    is,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { SourceText } from "../../platform/text.js";
 import {
     AllowedNumber,
@@ -164,8 +172,8 @@ export class Evidence {
         return false;
     }
 
-    private add(this: mut<Evidence>, part: Part, site: uint32, fact: Fact | null): boolean {
-        if (fact === null || !this.item.state(new Statement(part.subject, part.position, fact))) {
+    private add(this: mut<Evidence>, part: Part, site: uint32, fact: owned<Fact | null>): boolean {
+        if (fact === null || !this.item.state(new Statement(part.subject, part.position, move(fact)))) {
             return this.refuse(site);
         }
         return true;
@@ -284,7 +292,7 @@ export class Evidence {
                 this.reports.report(Finding.plain(issueEXTERNAL02, this.file.rows.span(residual), null));
                 return false;
             }
-            return this.add(part, site, fact);
+            return this.add(part, site, move(fact));
         }
         const fact = scalar(this.file, key, site);
         return this.add(part, site, fact);

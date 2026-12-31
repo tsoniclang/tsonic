@@ -237,7 +237,40 @@ export function immediateReads(api) {
     }
 }
 
+function directLoans(api) {
+    const source = `
+        class Row {
+            value: int32;
+            constructor(n: int32) { this.value = n; }
+            get(i: int32): int32 { return i + this.value; }
+        }
+        class Table {
+            row: Row;
+            constructor(n: int32) { this.row = new Row(n); }
+        }
+        function read(row: Row, i: int32): int32 { return row.get(i); }
+        export function receiver(t: Table, i: int32): int32 { return t.row.get(t.row.get(i)); }
+        export function argument(t: Table, i: int32): int32 { return read(t.row, i - 1); }
+        export function indexed(rows: Row[], i: uint32, n: int32): int32 { return read(rows[i], n - 1); }
+        export function temporary(n: int32): int32 { return read(new Row(n), n - 1); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    for (const name of ["receiver", "argument", "indexed", "temporary"]) {
+        const body = api.textBody(api.textSelection(assembly, name), name, null);
+        const call = result(api, body).value;
+        const loan = name === "receiver" ? call.receiver : call.inputs[0];
+        assert.equal(api.variantAccess(loan.access), "Lend", name);
+        assert.ok(loan.support.length, name);
+        if (name === "indexed" || name === "temporary") {
+            assert.ok(loan.save, name);
+        } else {
+            assert.equal(loan.save, null, name);
+        }
+    }
+}
+
 export function strictArguments(api) {
+    directLoans(api);
     const indices = Array.from({ length: 32 }, (_, i) => i);
     const parameters = indices.map(i => "value" + i + ": owned<int32>").join(", ");
     const argumentsInOrder = indices.map(i => "piece(" + i + ")").join(", ");

@@ -23,6 +23,7 @@ import {
     TypeAlias,
 } from "../syntax/nodes/declaration.js";
 import {
+    contractExternalClass,
     contractClass,
     moduleExportList,
     moduleTypeExport,
@@ -33,7 +34,7 @@ import type { ParsedFile } from "../syntax/events/file.js";
 import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/tokens/leaves.js";
 import { Parts } from "../syntax/nodes/parts.js";
 import { patternNames } from "../syntax/grammar/pattern-names.js";
-import { externalClass, Identifier } from "../syntax/nodes/production.js";
+import { Identifier } from "../syntax/nodes/production.js";
 
 // A module that is missing, with the names that are used from it and the first place that asks.
 export class WantedModule {
@@ -378,7 +379,7 @@ export class Requests {
     private memberNames(this: mut<Requests>, file: ParsedFile, spaces: TextIndex, owners: Uint32Vector): void {
         for (let node: uint32 = 0; node < file.count(); node += 1) {
             const data = file.rows.production(node);
-            if (is<Contract>(data) && externalClass(data)) {
+            if (is<Contract>(data) && data.role.same(contractExternalClass)) {
                 // A bound class checks its declarations even if no expression calls them.
                 this.declaredMembers(file, node, data);
             } else if (is<Member>(data)) {

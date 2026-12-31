@@ -251,7 +251,7 @@ function hookCode(stamps: mut<BodyStamps>, t: TicketTypes, sequence: TypeId, dam
     f.blocks = blockOccurrences(body);
     const enter = path(f, new Route(new Normal(), null, new First(new Id<Block>(0))));
     const fail = path(f, new Route(new Raising(slot(2)), null, new CallerError(slot(2))));
-    const release = f.releases.add(new Release(new Id<Place>(0), sequence, always, false));
+    const release = f.releases.add(new Release(new Id<Place>(0), sequence, always, false, false));
     const work = f.actions.add(
         new Action(rootScope(), new RunEnd(release), null, fail, new Run<FlagChange, VerifiedPool>(0, 0)),
     );

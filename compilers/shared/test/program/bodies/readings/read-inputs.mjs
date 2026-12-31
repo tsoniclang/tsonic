@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { types, programs } from "../../../cases/generated/inputs.mjs";
-import { selection } from "../readings.mjs";
+import { checked, selection } from "../readings.mjs";
 
 const tag = `
     class Tag implements Copy {
@@ -283,6 +283,46 @@ function heldReads(api, header) {
     assert.ok(first.support.length);
 }
 
+function laterChoices(api) {
+    const source =
+        tag +
+        `
+        function check(x: Tag, y: Tag, n: int32): int32 { return x.code + y.code + n; }
+        function change(x: mut<Tag>): int32 { x.code = 3; return x.code; }
+        export function same(x: Tag, y: Tag, yes: boolean): int32 {
+            return check(x, y, x.matches(y) ? (yes ? x.code : y.code) : 0);
+        }
+        export function left(x: mut<Tag>, y: Tag, yes: boolean): int32 {
+            return check(x, y, yes ? change(x) : 0);
+        }
+        export function nested(x: Tag, y: mut<Tag>, yes: boolean, more: boolean): int32 {
+            return check(x, y, yes ? 1 : (more ? 0 : change(y)));
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    for (const [name, stable] of [
+        ["same", [true, true]],
+        ["left", [false, true]],
+        ["nested", [true, false]],
+    ]) {
+        const body = api.textBody(api.textSelection(assembly, name), name, null);
+        const outer = body.rows.expressions.find(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 3,
+        );
+        const earlier = outer.kind.value.inputs.slice(0, 2);
+        assert.deepEqual(
+            earlier.map(input => input.sourceUnchanged),
+            stable,
+            name,
+        );
+        assert.deepEqual(
+            earlier.map(input => input.save === null),
+            stable,
+            name,
+        );
+    }
+}
+
 function projectedReads(api) {
     const header = `
         class Item implements Copy {
@@ -392,6 +432,7 @@ function assertProjected(api, header, cases) {
 }
 
 export function readInputs(api) {
+    laterChoices(api);
     projectedReads(api);
     delayedOwners(api);
     argumentNames(api);

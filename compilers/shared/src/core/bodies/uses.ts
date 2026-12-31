@@ -1,5 +1,14 @@
 import { Id } from "../../base/identity/id.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import {
     mutablePassing,
@@ -97,10 +106,10 @@ export class OperandUse implements ImplicitlyCopyable {
     readonly recipient: Recipient;
     readonly access: PassingMode;
 
-    constructor(action: UseAction, subject: Subject, recipient: Recipient, access: PassingMode) {
+    constructor(action: UseAction, subject: Subject, recipient: owned<Recipient>, access: PassingMode) {
         this.action = action;
         this.subject = subject;
-        this.recipient = recipient;
+        this.recipient = move(recipient);
         this.access = access;
     }
 }
@@ -187,7 +196,8 @@ class Accesses implements InputSink {
         appendRow(this.rows, new OperandUse(usePut, slot, new None(), this.body.slot(slot).content));
     }
 
-    outputs(this: mut<Accesses>, op: Operation): void {
+    outputs(this: mut<Accesses>, row: OperationRow): void {
+        const op = row.operation;
         if (is<Leave>(op)) {
             // Only the pending return acquires the slot. A displaced return still needs its Lose.
             const exit = op.exit;
@@ -205,11 +215,11 @@ class Accesses implements InputSink {
                 this.put(parts.at(i));
             }
         } else {
-            const back = returnedTo(op);
+            const back = returnedTo(row.operation);
             if (back !== null) {
                 this.put(back);
             }
-            const result = resultOf(op);
+            const result = resultOf(row.operation);
             if (result !== null) {
                 this.put(result);
             }
@@ -218,11 +228,11 @@ class Accesses implements InputSink {
 }
 
 export function orderedUses(body: Body, id: OperationId): List<OperandUse> {
-    const op = body.row(id).operation;
+    const row = body.row(id);
     let uses = createList<OperandUse>();
-    let out = new Accesses(body, op, uses);
-    visitInputs(out, body.rows, op);
-    out.outputs(op);
+    let out = new Accesses(body, row.operation, uses);
+    visitInputs(out, body.rows, row.operation);
+    out.outputs(row);
     return move(uses);
 }
 

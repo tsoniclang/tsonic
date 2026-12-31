@@ -224,7 +224,7 @@ export class TypedRows {
         design();
     }
 
-    statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
+    statement(this: mut<TypedRows>, node: NodeId, action: owned<Action>): StatementId {
         design();
     }
 

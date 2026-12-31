@@ -12,7 +12,7 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import { Origin, roleClosing } from "../../core/storage/origin.js";
 import type { Parts } from "../../core/operations/parts.js";
 import { CaptureSlot, isResult, isTemporary, Slot, type SlotId } from "../../core/storage/slot.js";
-import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { dutyNothing } from "./evidence.js";
 import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
@@ -93,7 +93,8 @@ export class Scopes {
     // The last fill of a slot is the first one seen here. Its operation also gives the release order of temporaries.
     private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects): void {
         for (let row = body.rows.operations.count(); row > 0; row -= 1) {
-            const operation = body.rows.operations.at(new Id<OperationRow>(row - 1)).operation;
+            const instruction: borrow<OperationRow> = body.rows.operations.at(new Id<OperationRow>(row - 1));
+            const operation = instruction.operation;
             if (is<Scope>(operation)) {
                 if (this.operations.at(operation.mark.position) !== 0) {
                     throw new Error("Repeated scope boundary");
@@ -114,7 +115,7 @@ export class Scopes {
                     this.fill(body, subjects, slots.at(position - 1), row);
                 }
             } else {
-                const slot = filled(body.rows, operation);
+                const slot = filled(body.rows, instruction.operation);
                 if (slot !== null) {
                     this.fill(body, subjects, slot, row);
                 }

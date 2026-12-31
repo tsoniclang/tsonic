@@ -15,8 +15,9 @@
  * role or projection below. It reserves source names and tries every candidate in order after
  * styling and keyword handling. Only local necessity and final spelling belong to the writer.
  */
+import type { TypeNames } from "../../types/public-names.js";
 import { design } from "../../../design.js";
-import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -85,8 +86,14 @@ export const fieldRole = new ValueRole("field", null);
 export const errorRole = new ValueRole("error", null);
 export const liveRole = new ValueRole("live", null);
 
-/** [lld] Name the selected alternative by its closed type. For a sole present arm of an optional, keep the tested subject first. */
-export function armNames(program: Program, union: TypeId, arm: TypeId, subject: Suggestion | null): Suggestion {
+/** [lld] Use the selected closed type name from TypeNames, including the chosen local or exported alias for a record and the language name for a primitive. Do not resolve aliases again. For a sole present arm of an optional, keep the tested subject first. */
+export function armNames(
+    program: Program,
+    names: TypeNames,
+    union: TypeId,
+    arm: TypeId,
+    subject: Suggestion | null,
+): Suggestion {
     design();
 }
 
@@ -105,23 +112,24 @@ export function elementNames(
     design();
 }
 
-/** [lld]
- * Walk through casts, prefix effects, dereferences and waits to the producer.
- * Preserve reads. Stored calls prefer an authored destination, an operation noun,
- * then the closed result type and a qualified result. Name operations, conditions,
- * branch completions and constructors for their results. Read only resolved operands.
- */
-export function expressionName(program: Program, code: Verified, points: PointUses, id: ExpressionRef): Suggestion {
-    design();
-}
+/** [lld] The selected body borrows its verified code and the selection's existing table of closed type names for every naming query. */
+export class BodyNames {
+    constructor(program: Program, names: TypeNames, code: Verified) {
+        design();
+    }
 
-/** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Source identifies the producer when present or the body for input roles. */
-export function bindingName(
-    program: Program,
-    code: Verified,
-    points: PointUses,
-    slot: SlotId,
-    source: OperationId | BodyId,
-): Suggestion {
-    design();
+    /** [lld]
+     * Walk through casts, prefix effects, dereferences and waits to the producer.
+     * Preserve reads. Stored calls prefer an authored destination, an operation noun,
+     * then the closed result type and a qualified result. Name operations, conditions,
+     * branch completions and constructors for their results. Read only resolved operands.
+     */
+    expression(points: PointUses, id: ExpressionRef): Suggestion {
+        design();
+    }
+
+    /** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Source identifies the producer when present or the body for input roles. */
+    binding(points: PointUses, slot: SlotId, source: OperationId | BodyId): Suggestion {
+        design();
+    }
 }

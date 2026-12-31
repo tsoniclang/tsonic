@@ -73,7 +73,8 @@ class Unique implements FillSink {
 export function visitFills<Sink extends FillSink>(rows: BodyRows, sink: mut<Sink>): void {
     for (let row: uint32 = 0; row < rows.operations.count(); row += 1) {
         const id = new Id<OperationRow>(row);
-        const operation = rows.operations.at(id).operation;
+        const instruction: borrow<OperationRow> = rows.operations.at(id);
+        const operation = instruction.operation;
         if (is<Parts>(operation)) {
             const slots = partSlots(rows, operation);
             for (let position: uint32 = 0; position < slots.count(); position += 1) {
@@ -85,7 +86,7 @@ export function visitFills<Sink extends FillSink>(rows: BodyRows, sink: mut<Sink
         if (lent !== null) {
             sink.fill(lent, id, true);
         }
-        const slot = filled(rows, operation);
+        const slot = filled(rows, instruction.operation);
         if (slot !== null) {
             sink.fill(slot, id, false);
         }

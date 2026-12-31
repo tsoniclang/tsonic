@@ -388,7 +388,7 @@ export class Ledger {
             return this.storage.element(region, owner, known, step.type);
         }
         // The key of an entry is apart from its value, but not from the key of another one.
-        return is<ArmStep>(step) ? region : this.storage.element(region, owner, null, stepType(step));
+        return is<ArmStep>(step) ? region : this.storage.element(region, owner, null, step.type);
     }
 
     private follow(this: mut<Ledger>, held: Lending, reach: mut<Reach>, type: TypeId): void {

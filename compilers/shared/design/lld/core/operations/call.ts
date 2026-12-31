@@ -14,7 +14,7 @@ import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
 import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BodyId, ExternalId, InstanceId } from "../storage/key.js";
@@ -99,7 +99,7 @@ export class Call implements ImplicitlyCopyable {
     readonly target: Target;
     readonly inputs: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId | null, target: Target, inputs: Run<Taken, BodyPool>) {
+    constructor(result: SlotId | null, target: owned<Target>, inputs: Run<Taken, BodyPool>) {
         design();
     }
 }
@@ -113,6 +113,10 @@ export class ElementAccess implements ImplicitlyCopyable {
     constructor(type: TypeId, use: ElementUse, clears: boolean, spreads: boolean) {
         design();
     }
+}
+
+export function machineElementUse(target: MachineTarget): ElementAccess | null {
+    design();
 }
 
 export function elementUse(target: Target): ElementAccess | null {

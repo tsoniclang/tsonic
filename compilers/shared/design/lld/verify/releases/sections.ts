@@ -1,7 +1,7 @@
 /** [lld]
  * Owns: Index journal entries by point and scope. Share list suffixes within a section by both continuations. Across
  *   departures in a body, index release actions by the checked step and its continuations. Keep the intervals crossed
- *   by each transfer.
+ *   by each transfer. Include the construction distinction when sharing end actions.
  * Excludes: Choosing owners or destinations
  */
 

@@ -483,7 +483,8 @@ export function taskPrefix(view: Observations): StatementRef | Point | null {
                 return needsInput(code, prefix) ? null : new StatementRef(view.owner, node.position);
             }
         }
-        const op = code.body.row(id).operation;
+        const instruction = code.body.row(id);
+        const op = instruction.operation;
         if (pauses && is<Decision | Await>(op)) {
             return needsInput(code, prefix) ? null : view.point(point);
         }
@@ -491,7 +492,7 @@ export function taskPrefix(view: Observations): StatementRef | Point | null {
         if (is<Scope>(op)) {
             appendRow(pending, new ProofCursor(op.body, 0));
         } else if (is<Decision | Repeat | Protect | Advance>(op)) {
-            const children = blocksOf(op);
+            const children = blocksOf(instruction.operation);
             for (let i = rowCount(children); i !== 0; i -= 1) {
                 appendRow(pending, new ProofCursor(rowAt(children, i - 1), 0));
             }

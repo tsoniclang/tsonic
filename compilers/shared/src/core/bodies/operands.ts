@@ -286,7 +286,8 @@ export class OperandSources {
             if (!code.reached(id)) {
                 continue;
             }
-            const op = code.body.row(id).operation;
+            const instruction = code.body.row(id);
+            const op = instruction.operation;
             if (is<Parts>(op)) {
                 const slots = partSlots(code.body, op);
                 for (let j: uint32 = 0; j < slots.count(); j += 1) {
@@ -300,7 +301,7 @@ export class OperandSources {
                     joined.replace(lent.position, conflict);
                 }
             }
-            const slot = filled(code.body, op);
+            const slot = filled(code.body, instruction.operation);
             if (slot === null || makers.source(slot) !== null) {
                 continue;
             }

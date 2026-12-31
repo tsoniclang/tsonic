@@ -8,7 +8,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../../platform
 import type { Ledger } from "./access.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
-import type { Operation, OperationId } from "../../core/operations/operation.js";
+import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
@@ -235,6 +235,7 @@ function parts(rows: BodyRows, form: Parts, slot: uint32): Source {
 }
 
 function incoming(rows: BodyRows, by: OperationId, op: Operation, slot: uint32): Source {
+    const whole: borrow<Operation> = op;
     const same = new Source(slot, null);
     const fresh = new Source(slot, rows.slots.count() + by.position);
     if (is<Write>(op)) {
@@ -249,7 +250,7 @@ function incoming(rows: BodyRows, by: OperationId, op: Operation, slot: uint32):
     if (is<Parts>(op)) {
         return parts(rows, op, slot);
     }
-    const result = resultOf(op);
+    const result = resultOf(whole);
     if (result === null || result.position !== slot) {
         return same;
     }
@@ -299,7 +300,8 @@ class Transfers {
             if (by === null) {
                 continue;
             }
-            const op = rows.operations.at(by).operation;
+            const instruction: borrow<OperationRow> = rows.operations.at(by);
+            const op = instruction.operation;
             if (is<Parts>(op)) {
                 const slots = partSlots(rows, op);
                 for (let j: uint32 = 0; j < slots.count(); j += 1) {
@@ -311,7 +313,7 @@ class Transfers {
                     editRow(definitions, root.position).append(i);
                 }
             } else {
-                const slot = resultOf(op);
+                const slot = resultOf(instruction.operation);
                 if (slot !== null) {
                     editRow(definitions, slot.position).append(i);
                 }
@@ -378,8 +380,9 @@ class Transfers {
     private install(records: mut<Records>, id: RequestId, edge: uint32, op: Write, by: OperationId): void {
         const rows: borrow<BodyRows> = records.body.rows;
         const request = records.comparisons.at(id.position);
-        const left = incoming(rows, by, op, request.left);
-        const right = incoming(rows, by, op, request.right);
+        const operation: Operation = op;
+        const left = incoming(rows, by, operation, request.left);
+        const right = incoming(rows, by, operation, request.right);
         const place = rows.places.at(op.place);
         const root = place.root;
         const partial = place.steps.count !== 0 && is<Id<Slot>>(root);
@@ -462,7 +465,8 @@ class Transfers {
             this.before(records, id, edge, request.left, request.right);
             return;
         }
-        const op = records.body.rows.operations.at(by).operation;
+        const instruction: borrow<OperationRow> = records.body.rows.operations.at(by);
+        const op = instruction.operation;
         // Both positions arise on this one execution. Its checked return
         // proves compatibility before the signature merges their origins.
         // A single supply of one position has no mixed pair from a later
@@ -491,8 +495,8 @@ class Transfers {
         } else if (is<ArrayBuild | ClosureBuild>(op)) {
             this.build(records, inputs, id, edge, by);
         } else {
-            const left = incoming(records.body.rows, by, op, request.left);
-            const right = incoming(records.body.rows, by, op, request.right);
+            const left = incoming(records.body.rows, by, instruction.operation, request.left);
+            const right = incoming(records.body.rows, by, instruction.operation, request.right);
             this.transfer(records, id, edge, left, right);
         }
     }

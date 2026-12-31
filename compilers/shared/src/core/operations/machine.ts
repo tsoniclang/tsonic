@@ -7,7 +7,14 @@ import {
     builtAtomicExchange,
     builtFetchAdd,
 } from "../../types/builtins/operations.js";
-import { Error as CompilerError, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import {
+    move,
+    type owned,
+    Error as CompilerError,
+    type ImplicitlyCopyable,
+    is,
+    type uint32,
+} from "../../platform/core.js";
 import {
     type OrderChoice,
     type OrderArgument,
@@ -323,8 +330,8 @@ export class MachineTarget implements ImplicitlyCopyable {
     readonly operation: MachineOp;
     readonly type: TypeId;
 
-    constructor(operation: MachineOp, type: TypeId) {
-        this.operation = operation;
+    constructor(operation: owned<MachineOp>, type: TypeId) {
+        this.operation = move(operation);
         this.type = type;
     }
 
@@ -335,7 +342,8 @@ export class MachineTarget implements ImplicitlyCopyable {
         }
         if (is<ListAction>(operation)) {
             const action = operation.action;
-            const at: uint32 = is<Resize>(action) || listInsert.same(action) ? 2 : listPush.same(action) ? 1 : 0;
+            const at: uint32 =
+                is<Resize>(action) || listInsert.same(operation.action) ? 2 : listPush.same(operation.action) ? 1 : 0;
             return at !== 0 && index === at ? types.argument(this.type, 0) : null;
         }
         const put = is<Storage>(operation) && storagePut.same(operation.action) && index === 2;

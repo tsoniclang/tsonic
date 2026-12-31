@@ -432,6 +432,7 @@ class Walk<Q extends Question> {
 
     // What the operation says about the slots that it fills.
     private fills(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
+        const whole: borrow<Operation> = operation;
         if (is<Test>(operation)) {
             this.test(id, operation);
             return;
@@ -460,7 +461,7 @@ class Walk<Q extends Question> {
             const answer = is<Id<Slot>>(value) ? this.held(value) : scalar === null ? undecided : truthOf(scalar);
             this.pass(is<Id<Slot>>(value) ? value : null, slot, answer);
         } else {
-            const slot = resultOf(operation);
+            const slot = resultOf(whole);
             if (slot !== null) {
                 const value =
                     this.asks && is<Arithmetic | Unary | Convert | Compare>(operation)
@@ -594,6 +595,7 @@ class Walk<Q extends Question> {
         if (!this.ways.reached(id)) {
             throw new Error("An instance gets to an operation that no type can reach");
         }
+        const waits = suspends(operation);
         if (is<Choose>(operation)) {
             this.choose(id, operation, level.list);
             return;
@@ -609,7 +611,7 @@ class Walk<Q extends Question> {
         if (!nested && fails && !is<Write>(operation)) {
             this.go(routeError);
         }
-        if (suspends(operation)) {
+        if (waits) {
             this.go(routeClosed);
         }
         if (this.opens(id, operation)) {

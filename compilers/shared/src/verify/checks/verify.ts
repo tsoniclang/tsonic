@@ -236,7 +236,8 @@ function reaching(points: Points, course: Course, point: uint32, slot: SlotId, s
             }
             const by = points.definition(edge);
             if (by !== null) {
-                const operation = course.body.row(by).operation;
+                const instruction = course.body.row(by);
+                const operation = instruction.operation;
                 if (is<Write>(operation)) {
                     const root = course.body.rows.places.at(operation.place).root;
                     if (is<Id<Slot>>(root) && root.same(slot)) {
@@ -249,7 +250,7 @@ function reaching(points: Points, course: Course, point: uint32, slot: SlotId, s
                         continue;
                     }
                 } else {
-                    const result = filled(course.body, operation);
+                    const result = filled(course.body, instruction.operation);
                     if (result !== null && result.same(slot)) {
                         sources.insert(0, 0, 0);
                         continue;

@@ -6,7 +6,8 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
-import type { ActionId } from "../../../core/bodies/release.js";
+import type { List } from "../../../platform/list.js";
+import type { ActionId, Support } from "../../../core/bodies/release.js";
 import type { Transfers } from "../selection/transfers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
@@ -155,6 +156,20 @@ export function observationEffect(code: Verified, points: PointUses, ref: Expres
  * Report absence to the caller. Never synthesize a slot or cross an arm.
  */
 export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
+    design();
+}
+
+/** [lld]
+ * A direct operand normally has no rights or support. Permit its own
+ * single, temporary read loan of a fixed place taken by a call. The
+ * checked support and every recorded right must certify that same
+ * grant and backing, with no parent duty, selector or retained use.
+ * This keeps the loan at its original evaluation point. It permits
+ * neither a later acquisition nor a change to the backing or lifetime.
+ * The caller still proves one demand, one consumer, no separate home
+ * and the strict evaluation interval. Preserve any computed backing.
+ */
+export function directRights(code: Verified, maker: OperationId, use: Use, rights: List<Support>): boolean {
     design();
 }
 

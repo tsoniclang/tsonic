@@ -10,7 +10,7 @@ export { observedPresence } from "./operands.js";
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
-import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { OperationId } from "../operations/operation.js";
@@ -29,7 +29,7 @@ export class OperandUse implements ImplicitlyCopyable {
     readonly recipient: Recipient;
     readonly access: PassingMode;
 
-    constructor(action: UseAction, subject: Subject, recipient: Recipient, access: PassingMode) {
+    constructor(action: UseAction, subject: Subject, recipient: owned<Recipient>, access: PassingMode) {
         design();
     }
 }

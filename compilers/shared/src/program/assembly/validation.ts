@@ -136,7 +136,8 @@ function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean
 // Check the representation without visiting any unwritten element.
 function validArray(program: Program, value: AggregateConstant | FilledConstant): boolean {
     const types: borrow<Types> = program.types;
-    const type = storedType(value);
+    const constant: Constant = value;
+    const type = storedType(constant);
     if (!types.kind(type).same(kindArray)) {
         return is<AggregateConstant>(value);
     }
@@ -565,8 +566,8 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
             }
             return validMachineCall(program, body, op, target);
         }
-        const external = externalOfTarget(target);
-        const direct = bodyOfTarget(target);
+        const external = externalOfTarget(op.target);
+        const direct = bodyOfTarget(op.target);
         let signature: CallSignature;
         if (external !== null) {
             if (external.position >= program.externals()) {

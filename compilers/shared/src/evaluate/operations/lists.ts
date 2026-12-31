@@ -7,7 +7,6 @@ import {
     listInsert,
     listLen,
     type ListAction,
-    type ListActionKind,
     listPop,
     listPush,
     listRemove,
@@ -102,14 +101,14 @@ export class ListCall {
     private readonly id: OperationId;
     private readonly code: borrow<Verified, site>;
     private readonly call: Call;
-    private readonly operation: ListActionKind | SliceAction;
+    private readonly operation: ListAction | SliceAction;
     private readonly element: TypeId;
 
     constructor(source: Source, site: Instruction, target: ListAction | SliceAction) {
         this.id = site.id;
         this.code = site.code;
         this.call = site.call;
-        this.operation = is<ListAction>(target) ? target.action : target;
+        this.operation = target;
         this.element = source.types().argument(site.type, 0);
     }
 
@@ -147,7 +146,8 @@ export class ListCall {
         if (given === null) {
             return;
         }
-        const taken = !is<SliceAction>(this.operation) && listAppendOwned.same(this.operation) ? given.value : null;
+        const taken =
+            !is<SliceAction>(this.operation) && listAppendOwned.same(this.operation.action) ? given.value : null;
         const place = taken === null ? location(given) : null;
         let count: uint32 = 0;
         if (place !== null) {
@@ -305,15 +305,16 @@ export class ListCall {
     }
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | Growth | null {
-        const operation = this.operation;
+        const target = this.operation;
         const place = location(takeLoan(machine, this.code, inputOf(this.code, this.call, 0)));
-        if (is<SliceAction>(operation)) {
+        if (is<SliceAction>(target)) {
             const fault = this.part(machine, source, place);
             if (fault === null) {
                 machine.advance(source);
             }
             return fault;
         }
+        const operation = target.action;
         if (listSwap.same(operation)) {
             const fault = this.exchange(machine, source, account, place);
             if (fault === null) {
@@ -352,7 +353,7 @@ export class ListCall {
             }
         } else {
             // Reserve evaluates its count, but the interpreter charges only for live elements.
-            if (!listReserve.same(operation)) {
+            if (!listReserve.same(target.action)) {
                 throw new Error("Unknown operation of a list");
             }
             this.number(machine, source, 1);

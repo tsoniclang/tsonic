@@ -7,7 +7,7 @@ import type { Body, BodyRows } from "../../../core/bodies/body.js";
 import { filled, functionInput } from "../../../core/bodies/fillers.js";
 import { Begin, ClosureBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
-import type { OperationId } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Unpack } from "../../../core/operations/parts.js";
 import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
 import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../../core/storage/key.js";
@@ -512,7 +512,8 @@ class Scan {
 
     private operation(this: mut<Scan>, program: Program, selection: SupplyScope, site: Site): void {
         const rows: borrow<BodyRows> = selection.bodies.code(program, site.body).body.rows;
-        const operation = rows.operations.at(site.id).operation;
+        const instruction: borrow<OperationRow> = rows.operations.at(site.id);
+        const operation = instruction.operation;
         if (is<ClosureBuild>(operation)) {
             this.build(program, selection, site, operation);
             return;
@@ -537,7 +538,7 @@ class Scan {
             this.write(program, selection, site, operation);
             return;
         }
-        const result = filled(rows, operation);
+        const result = filled(rows, instruction.operation);
         if (result === null || is<Begin>(operation) || !carries(program, selection, rows.slots.at(result).type)) {
             return;
         }

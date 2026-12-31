@@ -102,7 +102,7 @@ export function data(f: mut<Facts>, index: uint32): Run<Use, VerifiedPool> {
 }
 
 export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change: string): Id<Action> {
-    const step = f.releases.add(new Release(new Id<Place>(index), type, always, false));
+    const step = f.releases.add(new Release(new Id<Place>(index), type, always, false, false));
     const cannot = new Impossible(f.proofs.add(new ResolvedEffect()));
     let changes = new IdList<FlagChange>();
     if (change === "opposite" || change === "single") {

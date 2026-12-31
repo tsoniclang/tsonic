@@ -128,11 +128,12 @@ export class SlotState {
     }
 
     /** [lld]
-     * Require one demand with no competing right, backing, conditional
-     * presence, partial use, capture, escape or suspension. This only
-     * admits the interval proof. It does not establish the consumer.
+     * Require one demand with no backing duty, conditional presence,
+     * partial use, capture, escape or suspension. For a separate store
+     * require no rights as well. For an operand require directRights.
+     * These conditions only admit the interval and consumer proof.
      */
-    direct(): boolean {
+    singleDemand(): boolean {
         design();
     }
 }
@@ -233,8 +234,9 @@ export class Homes {
     /** [lld]
      * Account for selected transfers exactly as for destructive loads.
      * An input must own its value and moving a field leaves a partial owner.
+     * Return the projected places whose copies became transfers.
      */
-    transferred(this: mut<Homes>, transfers: Transfers): void {
+    transferred(this: mut<Homes>, transfers: Transfers): Uint32Vector {
         design();
     }
 

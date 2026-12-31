@@ -21,7 +21,7 @@ import {
     type Quoted,
     Widen,
 } from "../../core/operations/build.js";
-import { Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { Call, machineElementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import {
     type Arithmetic,
     type Bound,
@@ -246,7 +246,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         table.change(receiver, true, at.number, id);
         return;
     }
-    const access = elementUse(target);
+    const access = machineElementUse(target);
     if (is<Storage>(action)) {
         if (storageTransfer.same(action.action)) {
             const other = at.taken(call, 2);
@@ -451,6 +451,7 @@ function checkResult(table: LoanTable, at: LoanBody, first: uint32, slot: SlotId
 }
 
 function checkResults(table: LoanTable, at: LoanBody, first: uint32, operation: Operation): void {
+    const whole: borrow<Operation> = operation;
     if (is<Pin>(operation)) {
         return;
     }
@@ -467,7 +468,7 @@ function checkResults(table: LoanTable, at: LoanBody, first: uint32, operation: 
     ) {
         return;
     }
-    const result = resultOf(operation);
+    const result = resultOf(whole);
     if (result !== null) {
         checkResult(table, at, first, result);
     }

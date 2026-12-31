@@ -67,7 +67,7 @@ export class Results {
     constructor() {
         design();
     }
-    put(this: mut<Results>, value: Taken | null): void {
+    put(this: mut<Results>, value: owned<Taken | null>): void {
         design();
     }
     take(this: mut<Results>): Taken | null {

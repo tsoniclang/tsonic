@@ -106,10 +106,10 @@ export function validCollection(program: Program, body: Body, op: Call, target: 
     if (is<Resize>(step)) {
         return validResize(program, body, op, step, element);
     }
-    if (listPop.same(step)) {
+    if (listPop.same(action.action)) {
         return result !== null;
     }
-    if (listRemove.same(step)) {
+    if (listRemove.same(action.action)) {
         // The bounds check still runs for never[]. There is no value on its normal edge.
         if (program.types.kind(element).same(kindNever)) {
             return result === null;
