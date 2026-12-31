@@ -144,7 +144,10 @@ export function enterCleanup(
         if (is<OrderedStart>(at)) {
             ordered(frame, source, entry, at);
         } else if (is<StepRef>(at)) {
-            writeGeneral(frame, source, new GeneralRange(entry.key, at, null), installation, protectedWork);
+            const scope = entry.scope;
+            if (scope === null || frame.limits.at(scope.position) !== loopLimit) {
+                writeGeneral(frame, source, new GeneralRange(entry.key, at, null), installation, protectedWork);
+            }
         }
         popRow(frame.samples);
         key = entry.success;

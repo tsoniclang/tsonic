@@ -57,6 +57,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] Magnitude of a nonnegative number literal. Deferred functions have no literal value. */
+    magnitude(value: Id<Expression>): uint32 | null {
+        design();
+    }
+
     /** [lld] A completed binary operand, independent of unfinished deferred functions. */
     binary(value: Id<Expression>): Binary | null {
         design();

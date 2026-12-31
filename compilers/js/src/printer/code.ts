@@ -451,16 +451,16 @@ export class Code {
             this.key(name);
             this.out.text(";");
         }
-        this.out.line();
         if (item.fields.count !== 0) {
-            this.out.line();
+            this.out.breakLine();
         }
+        this.out.line();
         this.note(item.maker.binding, true);
         this.out.text("constructor");
         this.routine(item.maker.routine);
         for (let i: uint32 = 0; i < item.methods.count; i += 1) {
             const method = this.tree.methods.at(this.tree.methods.item(item.methods, i));
-            this.out.line();
+            this.out.breakLine();
             this.out.line();
             this.note(method.body.binding, true);
             if (method.body.form.waits) {

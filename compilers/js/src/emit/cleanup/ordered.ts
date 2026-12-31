@@ -4,7 +4,17 @@ import { type Departure, EntryKey } from "@program/targets/control/events";
 import { loopLimit, silentChain, silentTransfer } from "../frame/events.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { type Cleanup, type End, EndValue, Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import {
+    Action,
+    type Cleanup,
+    type End,
+    EndValue,
+    NoWork,
+    Ordered,
+    OrderedStart,
+    StepRef,
+    type Work,
+} from "@program/targets/control/cleanup";
 import { Group, If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -78,13 +88,60 @@ export function nativeLimits(source: Source): Uint32Vector {
     return move(limits);
 }
 
+// A scope can name the final action directly, without an ordered region.
+function terminalEnd(cleanup: Cleanup, scope: ScopeRef, owner: BindingRef): boolean {
+    let found = false;
+    for (let i: uint32 = 0; i < rowCount(cleanup.entries); i += 1) {
+        const entry = rowAt(cleanup.entries, i);
+        const own = entry.scope;
+        if (own === null || own.position !== scope.position) {
+            continue;
+        }
+        if (
+            rowCount(entry.sample) !== 0 ||
+            rowCount(entry.changes) !== 0 ||
+            entry.onFailure !== null ||
+            entry.failure !== null ||
+            entry.install !== null ||
+            is<EntryKey>(entry.success)
+        ) {
+            return false;
+        }
+        const start = entry.start;
+        if (is<NoWork>(start)) {
+            continue;
+        }
+        if (!is<StepRef>(start)) {
+            return false;
+        }
+        const plan = rowAt(cleanup.generals, start.plan.position);
+        const step = rowAt(plan.steps, start.position);
+        if (!is<Action>(step) || rowCount(step.before) !== 0 || step.success !== null || step.failure !== null) {
+            return false;
+        }
+        const work: borrow<Work> = step.work;
+        if (!is<EndValue>(work) || work.hook !== null || rowCount(work.value.path) !== 0) {
+            return false;
+        }
+        const root = work.value.root;
+        if (!is<BindingRef>(root) || root.position !== owner.position) {
+            return false;
+        }
+        found = true;
+    }
+    return found;
+}
+
 // Whether a native loop can end its source itself, as JavaScript does at every way out of the loop.
 // After a failure of the body it would keep that failure, so a close that can fail too stays explicit.
 export function closedByLoop(frame: Frame, source: Source, owner: BindingRef): boolean {
     const cleanup: borrow<Cleanup> = source.cleanup;
     const scope = source.body.binding(owner).scope;
     const region = rowAt(cleanup.regions, scope.position);
-    if (region === null || !is<Ordered>(region.form) || rowCount(region.form.ends) !== 1) {
+    if (region === null) {
+        return terminalEnd(cleanup, scope, owner);
+    }
+    if (!is<Ordered>(region.form) || rowCount(region.form.ends) !== 1) {
         return false;
     }
     // An open finally writes the end already.

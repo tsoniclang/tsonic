@@ -36,7 +36,7 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
     design();
 }
 
-/** [lld] Permit a simple interpolation of eligible operands, a literal or a direct read with no save and no explicit acquisition, observation, Literal.install or Use.convert work. Apply this also to a spread source. */
+/** [lld] Permit a simple interpolation of eligible operands, a literal or a direct read with no save except for an unnamed value consumed by the literal itself. Require no explicit acquisition, observation, Literal.install or Use.convert work. Apply this also to a spread source. */
 function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     design();
 }

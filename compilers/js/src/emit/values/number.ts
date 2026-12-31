@@ -344,6 +344,24 @@ function bitwise(operator: NumericOperator): boolean {
     return operator.same(opBitAnd) || operator.same(opBitOr) || operator.same(opBitXor);
 }
 
+// A later integer conversion already maps both signs of zero to the same value.
+function underCoercion(tree: Tree, value: ExpressionId): ExpressionId {
+    const addition = tree.binary(value);
+    if (addition !== null && addition.operator.same(operatorAdd)) {
+        const zero = tree.magnitude(addition.right);
+        const remainder = tree.binary(addition.left);
+        if (zero !== null && zero === 0 && remainder !== null && remainder.operator.same(operatorRemainder)) {
+            return addition.left;
+        }
+    }
+    return value;
+}
+
+function lowMask(tree: Tree, value: ExpressionId): boolean {
+    const mask = tree.magnitude(value);
+    return mask !== null && mask < 0x80000000;
+}
+
 // The result of an operation with two operands. `site` is null if it cannot fail. Its checks become statements of the frame.
 export function arithmetic(
     frame: mut<Frame>,
@@ -382,7 +400,13 @@ export function arithmetic(
         const sum = binary(frame.link.tree, symbol(operator), first, second);
         return reduced(frame, domain, sum);
     }
-    const value = binary(frame.link.tree, symbol(operator), left, right);
+    const a = underCoercion(frame.link.tree, left);
+    const b = underCoercion(frame.link.tree, right);
+    const symbolOf = symbol(operator);
+    const value = binary(frame.link.tree, symbolOf, a, b);
+    if (symbolOf.same(operatorBitAnd) && (lowMask(frame.link.tree, a) || lowMask(frame.link.tree, b))) {
+        return value;
+    }
     if (bitwise(operator)) {
         // Bit operations on a uint32 give a signed number. Every other type keeps its range.
         return width(domain) === 32 && !signed(domain) ? wrap(frame.link.tree, domain, value) : value;

@@ -307,7 +307,7 @@ test("deprecated declarations keep their name and parameter position and cannot 
         assert.ok(text.includes("/** @name " + name + "\n * @deprecated " + message + " */"), text);
     }
     for (const [declaration, message] of [
-        ["class Box {", "old init"],
+        ["    constructor(x)", "old init"],
         ["    get()", escaped],
         ["function sum(", escaped],
     ]) {

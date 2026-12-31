@@ -16,7 +16,7 @@ import {
 } from "@core/bodies/expressions";
 import { ExpressionRef, type Point, sameNode, type StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
-import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
+import { Lend, SelectOnly, MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape, ObjectShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
@@ -210,11 +210,18 @@ export function directObject(frame: Frame, source: Source, node: Construct<Use>,
 
 function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     const row = source.body.expression(use.expression);
+    const saved = use.save;
     if (
-        use.save !== null ||
-        !quiet(frame, source, use.observe) ||
-        (use.convert !== null && !quiet(frame, source, use.convert))
+        saved !== null &&
+        (!frame.homes.unnamed(saved) ||
+            !source.body.binding(saved).mode.owned() ||
+            source.ends(saved) ||
+            is<Lend | SelectOnly>(use.access) ||
+            frame.homes.key(saved) !== null)
     ) {
+        return false;
+    }
+    if (!quiet(frame, source, use.observe) || (use.convert !== null && !quiet(frame, source, use.convert))) {
         return false;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;

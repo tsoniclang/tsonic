@@ -68,6 +68,11 @@ pair. Interpret the upper pair alone as signed for int128. The existing
 64-bit literal printer can write each part exactly. A literal, a value
 from a container and a result of an operation all denote one bigint.
 
+For a number remainder keep positive zero at any observable boundary. An
+immediate integer sum, difference or bit operation that already coerces its
+result can omit the sign correction. A uint32 AND with a nonnegative signed
+32-bit mask already has the required range.
+
 Reduce with `BigInt.asIntN` or `BigInt.asUintN` at the domain width.
 Check a potentially zero divisor and the uint32 shift count before the
 operation. Normalize the signed minimum divided by minus one. Use the
@@ -107,6 +112,10 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 | await | User and compiler | Await of an already resolved promise still takes a microtask. |
 
 ## 3. Classes and records
+
+Dense list and fixed array literals consume their elements left to right. An
+unnamed single-use save without an end can be the literal element itself.
+Preserve separate construction for observable installation or acquisition.
 
 Use [private classes](#private-classes) when every selected operation preserves that form. Use an object literal for plain data if `Construct.parts` already gives its field order and each initialization, partial acquisition, fault and completion occurs at the same instant.
 

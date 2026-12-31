@@ -34,7 +34,7 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
     design();
 }
 
-/** [lld] Apply width, signedness and the selected binary policy after both operands. */
+/** [lld] Apply width, signedness and the selected binary policy after both operands. Elide a redundant remainder sign correction only under immediate integer coercion. A low mask already clears the sign bit of uint32. */
 export function arithmetic(
     frame: mut<Frame>,
     operation: NumericOperation,

@@ -16,6 +16,11 @@ export class Writer {
         design();
     }
 
+    /** [lld] End the current line without indenting a following empty line. */
+    breakLine(this: mut<Writer>): void {
+        design();
+    }
+
     line(this: mut<Writer>): void {
         design();
     }

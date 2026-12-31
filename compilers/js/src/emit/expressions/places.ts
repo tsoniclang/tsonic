@@ -13,7 +13,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, loopLimit } from "../frame/events.js";
 import { declare, storeSlot } from "../frame/declarations.js";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
@@ -212,7 +212,9 @@ function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean 
     }
     return (
         takes(frame, use, is<Lend | SelectOnly>(use.access) ? takesOriginal : takesValue) &&
-        (!source.layout.releasing.has(home.type) || !source.ends(id))
+        (!source.layout.releasing.has(home.type) ||
+            !source.ends(id) ||
+            frame.limits.at(home.scope.position) === loopLimit)
     );
 }
 

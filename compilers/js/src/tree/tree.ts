@@ -117,6 +117,15 @@ export class Tree {
         return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
     }
 
+    /** [lld] Magnitude of a nonnegative number literal. Deferred functions have no literal value. */
+    magnitude(value: Id<Expression>): uint32 | null {
+        if (!this.repeatable(value)) {
+            return null;
+        }
+        const row = this.expressions.at(value);
+        return is<IntegerLiteral>(row) && !row.negative ? row.magnitude : null;
+    }
+
     binary(value: Id<Expression>): Binary | null {
         if ((this.nativeValues.at(value.position) & binaryBit) === 0) {
             return null;

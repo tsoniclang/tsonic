@@ -7,6 +7,7 @@ import {
     decision,
     delivery,
     knownDecision,
+    enclosed,
     load,
     consumed,
     protectedOperation,
@@ -722,6 +723,16 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
+    const waiting: borrow<Suspension> = node.waiting;
+    const at = eventAt(source.body, waiting.point);
+    const pending = at.reachable && !samePoint(waiting.pending, waiting.point);
+    if (
+        !enclosed(frame, source, at) &&
+        quiet(frame, source, node.task.handoff) &&
+        (!pending || quiet(frame, source, waiting.pending))
+    ) {
+        frame.direct.insert(node.task.expression.position, 0, takesValue);
+    }
     const operand = transferUse(frame, source, node.task);
     const task = completedValue(frame, source, node.task.handoff, operand);
     const driver = source.layout.selection.facts.driver;
@@ -742,9 +753,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         }
     }
     const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
-    const waiting: borrow<Suspension> = node.waiting;
-    const at = eventAt(source.body, waiting.point);
-    if (at.reachable && !samePoint(waiting.pending, waiting.point)) {
+    if (pending) {
         complete(frame, source, waiting.pending);
     }
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
@@ -905,7 +914,7 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
             const value = writeUse(frame, source, part.source);
             items.append(frame.link.tree.addExpression(new Spread(value.value)));
         } else if (!is<FieldGroup<Use>>(part)) {
-            items.append(writeUse(frame, source, part.value).value);
+            items.append(writeWhole(frame, source, part.value).value);
         }
     }
     return new Stored(list(frame.link.tree, items), null);

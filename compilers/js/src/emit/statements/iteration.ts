@@ -132,6 +132,12 @@ function chooseLoop(frame: mut<Frame>, source: Source, loop: Walk): void {
     }
     const scope = source.body.binding(owner).scope;
     const explicit = frame.limits.at(scope.position);
+    if (
+        rowAt(source.cleanup.regions, scope.position) === null &&
+        (!quiet(frame, source, loop.source.handoff) || requestWork(frame, source, loop))
+    ) {
+        return;
+    }
     frame.limits.replace(scope.position, loopLimit);
     if (requestWork(frame, source, loop)) {
         frame.limits.replace(scope.position, explicit);
@@ -343,7 +349,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const supply = foreign ? opened(frame, source, loop, collection.value) : collection.value;
     // A native loop reads its iterable once.
     const once = direct || is<Cursor<Use> | Scalars>(protocol) || (is<Producer>(protocol) && !controlled);
-    const sequence = once ? supply : frame.keep(supply, "items");
+    const stable = controlled && !foreign && loop.source.save !== null && frame.link.tree.isName(supply);
+    const sequence = once || stable ? supply : frame.keep(supply, "items");
     frame.enter();
     if (!controlled) {
         nativeRequest(frame, source, loop);

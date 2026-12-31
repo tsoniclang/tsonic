@@ -174,7 +174,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     design();
 }
 
-/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Hold the task and complete Use.handoff first: the other owners of the operand end there, before the wait starts, and an end that fails leaves the task to its enclosing owner. Complete a distinct pending point before suspension. Protect the await, leaving successful delivery and resumption to observedUse. A rejected task supplies no result. */
+/** [lld] Evaluate the task once. Allow creation inside await only for a direct use with quiet handoff and pending and no separate enclosing handler or release. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Hold the task and complete Use.handoff first: the other owners of the operand end there, before the wait starts, and an end that fails leaves the task to its enclosing owner. Complete a distinct pending point before suspension. Protect the await, leaving successful delivery and resumption to observedUse. A rejected task supplies no result. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
     design();
 }
