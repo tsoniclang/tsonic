@@ -21,6 +21,7 @@ export class Symbols {
     readonly payloads: Map<uint32, string>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
+    bodies: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     /** [lld] Receiver signatures using a stable address, from the method declaration. A list clone delegate adapts its readonly seed to this formal. */

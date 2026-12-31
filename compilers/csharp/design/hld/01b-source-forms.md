@@ -66,7 +66,8 @@ failure, lifetime, identity, rights and performance take precedence. The
 * 1–8, 26–28, 50, 52. Qualify only for ambiguity, shadowing, a foreign
   receiver or overload selection. Distinguish paths and packages by the
   shortest source component. Reserve child directories before file classes.
-  Use frameModule for frame.ts beside frame/. Within one namespace distinguish
+  Use frameModule for frame.ts beside frame/ and cryptoModule for crypto.ts
+  declaring type crypto. Within one namespace distinguish
   duplicate type declarations by file. C# forbids members named for the
   enclosing type. Keep class parse and rename the function parse in parse.ts
   to parseFunc. Apply row 8 to constants. Reserve authored alternatives first.

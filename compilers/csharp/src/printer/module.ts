@@ -194,12 +194,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         positions.set(file.key, parts.len());
         parts.push(new Part(file.value, symbols.modules.owners[file.key]));
     }
-    for (const item of types) {
-        const home = symbols.modules.homes.get(item.id);
-        if (home !== null) {
-            parts[positions[home]].members.push(printType(item));
-        }
-    }
     const shared = parts.len();
     parts.push(new Part("CompilerServices", "CompilerServices"));
     helpers(symbols, parts, shared, tree);
@@ -229,7 +223,18 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             append(parts, position, lines);
         } else {
             const owner = row.variables[receiver].type.keyword;
-            parts[position].members.push(`internal partial struct ${owner}\n{\n${lines.join("\n")}\n}\n`);
+            if (!symbols.bodies.containsKey(owner)) {
+                let methods: string[] = [];
+                symbols.bodies.set(owner, move(methods));
+            }
+            symbols.bodies[owner].push(lines.join("\n"));
+        }
+    }
+    for (const item of types) {
+        const home = symbols.modules.homes.get(item.id);
+        if (home !== null) {
+            const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
+            parts[positions[home]].members.push(printType(item, members));
         }
     }
     symbols.sourceRoot = root;

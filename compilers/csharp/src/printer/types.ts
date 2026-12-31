@@ -22,6 +22,7 @@ export class Symbols {
     readonly payloads: Map<uint32, string>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
+    bodies: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly storedReceivers: Set<uint32>;
@@ -141,6 +142,7 @@ export class Symbols {
             ends.insert(row.method);
         }
         this.environmentEnds = move(ends);
+        this.bodies = new Map<string, string[]>();
         this.constructors = move(constructors);
         this.patternLocal = "arm";
         this.cleanupFailure = "failure";

@@ -920,7 +920,9 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /\/\/ The cleanup must run on either exit\.\s+internal partial struct Guard\b/);
+    assert.equal([...code.matchAll(/\bstruct Guard\b/g)].length, 1);
+    assert.doesNotMatch(code, /partial struct Guard\b/);
+    assert.match(code, /\/\/ The cleanup must run on either exit\.\s+internal struct Guard\b/);
     assert.match(code, /\/\/\/ Run one case\.\s+internal static void leave\b/);
     assert.match(code, /return; \/\/ early exit/);
     assert.match(code, /\} \/\/ after branch\s+\/\/\s+#error ordinary comment/);

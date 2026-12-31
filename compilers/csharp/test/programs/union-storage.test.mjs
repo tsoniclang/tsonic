@@ -402,7 +402,7 @@ export function main(): void {
         generated => {
             // A source loan would prevent replacement. Exercise the generated snapshot directly.
             const union = generated.match(
-                /internal partial struct (All)[^{}]*\{\s*internal uint Tag;\s*internal Payload Data;\s*internal abstract class Payload/,
+                /internal struct (All)[^{}]*\{\s*internal uint Tag;\s*internal Payload Data;\s*internal abstract class Payload/,
             )[1];
             const first = generated.match(/class Case(\d+) : Payload \{ internal Alt599 Item;/)[1];
             const second = generated.match(/class Case(\d+) : Payload \{ internal Alt0 Item;/)[1];
@@ -799,7 +799,7 @@ export function main():void {
     if(t.read()!==11) throw new Error("member");
 }
 `);
-    assert.match(code, /internal partial struct Ticket(?:_\d+)?\s/);
+    assert.match(code, /internal struct Ticket(?:_\d+)?\s/);
     assert.match(code, /internal Ticket(?:_\d+)?\(int n\)/);
     assert.match(code, /internal readonly int read\(\)/);
     assert.match(code, /ref this\.numberID/);
@@ -822,7 +822,7 @@ export function main():void {
     const b = widen(new Payload(7));
     if (!is<Action>(a) || a.total() !== 16 || !is<Payload>(b) || b.value !== 7) throw new Error("scope");
 }`);
-    assert.match(code, /internal partial struct Action\s/);
+    assert.match(code, /internal struct Action\s/);
     assert.match(code, /CompilerServices\.C\d+\.Storage/);
     // A test and the reads behind it name the tag and the arm; no pattern introduces a name.
     assert.match(code, /a\.Tag is not \d+U/);

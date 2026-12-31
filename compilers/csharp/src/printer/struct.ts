@@ -26,7 +26,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
     return lines.len() === 1 ? "" : lines.join("\n") + "\n";
 }
 
-export function printType(item: Struct): string {
+export function printType(item: Struct, members: string[] | null): string {
     let lines: string[] = [];
     leading(lines, item.notes, "", true);
     const placement: borrow<Placement | null> = item.placement;
@@ -46,7 +46,7 @@ export function printType(item: Struct): string {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -81,6 +81,14 @@ export function printType(item: Struct): string {
     }
     if (item.type.retained && item.tags.len() === 0) {
         recordStorage(lines, item);
+    }
+    if (members !== null) {
+        for (const body of members) {
+            if (lines[lines.len() - 1] !== "{") {
+                lines.push("");
+            }
+            lines.push(body);
+        }
     }
     lines.push("}");
     return lines.join("\n") + "\n";

@@ -237,7 +237,8 @@ function writeTypes(
     }
     for (const item of types) {
         if (!symbols.modules.homes.containsKey(item.id)) {
-            layouts.push(printType(item));
+            const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
+            layouts.push(printType(item, members));
         }
     }
     if (layouts.len() !== 0) {
