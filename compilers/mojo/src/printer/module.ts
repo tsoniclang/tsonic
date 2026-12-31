@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { Binding } from "../tree/binding.js";
 import { appendText, createText, finishText } from "@platform/unicode";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -83,17 +85,31 @@ function hidden(code: Code): string {
     return out.finish();
 }
 
+function declaredBinding(item: Item): Id<Binding> | null {
+    if (is<FunctionItem>(item)) {
+        return item.binding;
+    }
+    if (is<AliasItem>(item)) {
+        return item.binding;
+    }
+    if (is<ConstantItem>(item)) {
+        return item.binding;
+    }
+    return is<StructItem>(item) ? item.binding : null;
+}
+
 // The names of the module itself come first, because other modules use them. Then nothing of the module changes them.
 function declare(code: mut<Code>, tree: Tree): void {
     const count = tree.items.count();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let position: uint32 = 0; position < count; position += 1) {
             const item = tree.items.row(position);
-            if (is<Import | Deprecation>(item)) {
-                continue;
-            }
-            const binding = item.binding;
-            if (tree.bindings.at(binding).fixed === (pass === 0) && !code.text.names.declared(binding)) {
+            const binding = declaredBinding(item);
+            if (
+                binding !== null &&
+                tree.bindings.at(binding).fixed === (pass === 0) &&
+                !code.text.names.declared(binding)
+            ) {
                 code.declare(binding);
             }
         }

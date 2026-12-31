@@ -40,7 +40,8 @@ export function joinPlace(
         return null;
     }
     const form = contentType(frame.link, type, access);
-    const name = frame.link.tree.bindings.add(temporary("result", 1));
+    const row = reading.body.expression(id);
+    const name = frame.link.tree.bindings.add(temporary(row.suggestion, row.firstSuffix));
     if (pauses(frame, id)) {
         const keep = runtime1(frame.link, runtimeKeep, form);
         const make = typeValue(frame.link.tree, keep);

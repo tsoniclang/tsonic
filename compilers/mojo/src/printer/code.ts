@@ -561,20 +561,9 @@ export class Code {
             return;
         }
         this.text.out.text(" = ");
-        // The declaration supplies the scalar type. Keep real conversions and inferred widths.
-        const call = this.tree.expressions.at(value);
-        if (is<Invoke>(call) && call.inputs.count === 1) {
-            const expected = this.tree.types.at(row.type).name;
-            const callee = this.tree.expressions.at(call.callee);
-            if (is<Intrinsic>(expected) && is<Intrinsic>(callee) && expected.name === callee.name) {
-                const argument = this.tree.expressions.item(call.inputs, 0);
-                const literal = this.tree.expressions.at(argument);
-                if (is<IntegerLiteral | FloatLiteral>(literal)) {
-                    return this.expression(argument, choiceStrength);
-                }
-            }
-        }
-        this.expression(value, choiceStrength);
+        const expected = this.tree.types.at(row.type).name;
+        const givenValue = is<Intrinsic>(expected) ? this.tree.contextual(value, expected.name) : value;
+        this.expression(givenValue, choiceStrength);
     }
 
     // The value of `x = x + value`, or null.

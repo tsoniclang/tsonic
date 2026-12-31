@@ -64,7 +64,7 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
             continue;
         }
         const rights: borrow<Storage> = row.storage;
-        const field: string | null = suspended && frameField(body, position) ? (row.name ?? "value") : null;
+        const field: string | null = suspended && frameField(body, position) ? (row.name ?? row.suggestion) : null;
         if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
             appendRow(result, new Home(null, null, false, false, null));
             continue;
@@ -444,7 +444,7 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
     for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
         const field = rowAt(storage, i).field;
         if (field !== null && rowAt(body.bindings, i).name === null) {
-            const chosen = names.suggested(0, field, 1, repeated.has(0, field));
+            const chosen = names.suggested(0, field, rowAt(body.bindings, i).firstSuffix, repeated.has(0, field));
             let home = editRow(storage, i);
             home.field = chosen;
         }

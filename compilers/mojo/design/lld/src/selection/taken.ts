@@ -23,3 +23,19 @@ export class TakenNames {
         design();
     }
 }
+
+// Count only competing declarations in a single native scope. A unique short
+// name wins. Otherwise try closed arguments before numbering equal stems.
+export class Stems {
+    constructor() {
+        design();
+    }
+
+    request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
+        design();
+    }
+
+    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string): string {
+        design();
+    }
+}

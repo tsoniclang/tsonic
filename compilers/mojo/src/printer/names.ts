@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
 import type { Binding } from "../tree/binding.js";
 import { intrinsicName } from "../tree/intrinsic.js";
 import { plain } from "./words.js";
@@ -132,15 +132,14 @@ export class Names {
 
     // The first free name with a number.
     private free(this: mut<Names>, plain: string, base: uint32, first: uint32): uint32 {
-        const stem = concat(plain, "_");
         let number = this.next.at(base);
         if (number < first) {
             number = first;
         }
-        let word = this.word(concat(stem, decimal(number)));
+        let word = this.word(numberedName(plain, number));
         while (this.taken.at(word) !== 0 || this.requests.at(word) !== 0) {
             number += 1;
-            word = this.word(concat(stem, decimal(number)));
+            word = this.word(numberedName(plain, number));
         }
         this.next.replace(base, number + 1);
         return word;

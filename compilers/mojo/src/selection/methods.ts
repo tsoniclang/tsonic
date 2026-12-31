@@ -5,7 +5,7 @@ import { CallableConstant, type Constant } from "@core/storage/constant";
 import { type borrow, move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { appendRow, createList, type List, rowAt } from "@platform/list";
+import { appendRow, createList, exchangeRow, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
@@ -14,7 +14,7 @@ import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
-import { TakenNames } from "./taken.js";
+import { Stems, TakenNames } from "./taken.js";
 
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
@@ -101,6 +101,7 @@ export class Methods {
         this.transfers = createList<string | null>();
         const blocked = separate(program);
         let names = new TakenNames();
+        let stems = new Stems();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const eligible =
@@ -123,10 +124,21 @@ export class Methods {
             }
             this.next.replace(i, this.heads.at(group));
             this.heads.replace(group, i + 1);
-            appendRow<string | null>(this.names, names.free(group, program.instance(id).name));
+            stems.request(group, program.instance(id).name, layout.selected.facts.names.instance(id));
+            appendRow<string | null>(this.names, null);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
+            for (let at = this.heads.at(i); at !== 0; at = this.next.at(at - 1)) {
+                const id = new Id<InstanceKey>(at - 1);
+                const name = stems.choose(
+                    names,
+                    i,
+                    program.instance(id).name,
+                    layout.selected.facts.names.instance(id),
+                );
+                exchangeRow<string | null>(this.names, at - 1, name);
+            }
             if (needsTransfer(program, layout, type)) {
                 if (this.heads.at(i) === 0) {
                     reserveFields(program, names, type);

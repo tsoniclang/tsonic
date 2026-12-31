@@ -235,7 +235,9 @@ export class Frame {
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const name = this.link.tree.bindings.add(new Binding(row.name));
+        const name = this.link.tree.bindings.add(
+            row.name === null ? temporary(row.suggestion, row.firstSuffix) : new Binding(row.name),
+        );
         this.names.replace(id.position, name.position + 1);
         return name;
     }

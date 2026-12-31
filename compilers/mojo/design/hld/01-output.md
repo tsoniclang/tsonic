@@ -475,6 +475,8 @@ For a source file `stats/counts.ts`, the native file in the package is `stats/co
 
 Shared supplies the path, declaring module, stem of each type and function instance, and the origin or role of each required save. Use these facts only for spelling. In particular a saved expression is still a temporary for transfer purposes. A target-only binding takes its native role, such as `cursor`, `error` or `result`. One cursor is `cursor`. Two in a scope are `cursor_1` and `cursor_2`. Keep an authored `count` ahead of a store named for it, which gets `count_2`. Skip every occupied name. Sibling scopes may reuse names. An implicit executor uses the same rule as a generated local.
 
+A single closed application of `Stack` is `Stack`. With both integer and text stacks in that module, use `Stack_int32` and `Stack_string`. Count applications in the native scope, including methods in the same struct. Distinguish equal expanded names by a number only when needed.
+
 Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
 
 Use the input or expression itself when its only use can stay in place. Keep storage for ordering, mutation, failure, lifetime, repeated observation or a native representation change. A typed numeric destination accepts its literal directly. An expression needing a particular numeric width without that context still supplies its type.
@@ -579,6 +581,14 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 [Part 8](08-tests.md) describes the groups.
 
 ## 11. Native forms
+
+    def total(value: Int32) -> Int32:
+        var next: Int32 = 0
+        next += value + 1
+        return next
+
+Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
+
 
 Shared owns the type, order of uses, transfer, access, storage group, support, possible outcomes and cleanup. The Mojo writer chooses the native representation within those facts. Use a native expression when it preserves those observations. A change of representation needs a language feature or a measured cost. Cost gives no permission to bypass a native check.
 
