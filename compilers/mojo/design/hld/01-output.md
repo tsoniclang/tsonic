@@ -627,6 +627,20 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 
 A typed upper bound supplies the domain of a zero-based range. For a literal upper bound with no type preserve the typed start. Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
 
+A continue in a range takes the native step. In a pre-test loop with
+a single local arithmetic advance, write the advance on fallthrough
+and immediately before a continue to that loop. Use the destination
+of the transfer after the selected cleanup. If a finalizer could
+intervene, the step requires statements, the test comes after the
+body or execution can resume there, keep a single shared step at the
+next entry. Do not move a step before a pending finalizer.
+
+A traversal by element index or scalar offset tests its current limit
+in the while header when the request emits no work before the test and
+exhaustion only leaves the loop. Test the limit anew on every request.
+Keep an explicit exit in the body when exhaustion has cleanup or when
+resumption must skip the request.
+
 Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
 
 

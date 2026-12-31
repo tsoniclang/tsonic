@@ -31,7 +31,7 @@ import type { StatementRef } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
 import { Error, is, move } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
-import { rowAt, rowCount, appendRow, popRow } from "@platform/list";
+import { rowAt, rowCount, appendRow, popRow, editRow } from "@platform/list";
 import type { List } from "@platform/list";
 import { signalLeft, signalCompleted, Task, ConstructorBody } from "@program/targets/control/bodies";
 import { Impossible, Outcomes, ReturnResult, Path, Normal, ContinueHere } from "@program/targets/control/events";
@@ -78,7 +78,7 @@ import {
     writeCloseBody,
 } from "./leaving.js";
 import { answers, continued, catchBoundary, oneWay, receiveError, comes } from "./protected.js";
-import { counted } from "./counted.js";
+import { counted, localAdvance, writeCounter } from "./counted.js";
 import { writeDeclare, writeEvaluate, writeOffer } from "./single.js";
 import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
 import {
@@ -434,7 +434,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         }
         const start = frame.written();
         writeStatement(reading, frame, initial);
-        if (local && !again && reading.body.statement(id).counted !== null) {
+        if (local && !frame.body.canSuspend && reading.body.statement(id).counted !== null) {
             declaration = frame.takeDeclaration(start);
         }
         if (!local) {
@@ -469,16 +469,16 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         }
         const single = frame.written() === advance + 1;
         const body = frame.end();
-        if (declaration === null || condition === null || !single || !counted(frame, declaration, condition, body)) {
-            if (declaration !== null) {
-                frame.statement(declaration);
-            }
-            frame.statement(new While(condition, body));
-        }
+        const range =
+            declaration === null || condition === null || !single ? null : counted(frame, declaration, condition, body);
+        const suite = range === null ? body : new Block(body.first, body.count - 1);
+        writeCounter(frame, declaration, condition, range, suite);
     } else {
         const start = frame.body.canSuspend ? atEntry(frame) : truth(frame.link.tree, true);
-        const first = frame.temporary(start, false);
-        frame.begin();
+        const first = frame.body.canSuspend ? frame.temporary(start, false) : null;
+        if (first !== null) {
+            frame.begin();
+        }
         const advance = frame.mark();
         frame.begin();
         complete(reading, frame, node.onContinue);
@@ -489,14 +489,40 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
             testLoop(reading, frame, test, node.exhausted, false);
         }
         const next = frame.end();
-        advanceStep(frame, advance, first, next);
-        if (!post && test !== null) {
-            testLoop(reading, frame, test, node.exhausted, false);
+        const simple = post || first !== null ? null : localAdvance(frame, next);
+        if (simple !== null) {
+            frame.begin();
+            const condition = test === null ? null : testLoop(reading, frame, test, node.exhausted, true);
+            const range =
+                declaration === null || condition === null ? null : counted(frame, declaration, condition, next);
+            if (range === null) {
+                const owner = rowCount(frame.loops) - 1;
+                editRow(frame.loops, owner).advance = simple;
+            }
             freshPrefix(frame);
+            writeStatement(reading, frame, node.body);
+            if (range === null && !alwaysLeaves(reading, node.body)) {
+                frame.statement(simple);
+            }
+            const body = frame.end();
+            writeCounter(frame, declaration, condition, range, body);
+        } else {
+            if (declaration !== null) {
+                frame.statement(declaration);
+            }
+            const flag = first ?? frame.temporary(start, false);
+            if (first === null) {
+                frame.begin();
+            }
+            advanceStep(frame, advance, flag, next);
+            if (!post && test !== null) {
+                testLoop(reading, frame, test, node.exhausted, false);
+                freshPrefix(frame);
+            }
+            writeStatement(reading, frame, node.body);
+            const body = frame.end();
+            frame.statement(new While(null, body));
         }
-        writeStatement(reading, frame, node.body);
-        const body = frame.end();
-        frame.statement(new While(null, body));
     }
     loopLabel(frame, node.label);
     finishLoop(frame);
@@ -965,14 +991,14 @@ export function request(
         each(reading, frame, loop, source);
         exhaust(reading, frame, loop);
     } else {
-        const held = nextItem(reading, frame, loop, source);
-        if (held && rowAt(frame.storage, loop.item.position).field !== null) {
+        const round = nextItem(reading, frame, loop, source);
+        if (round.held && rowAt(frame.storage, loop.item.position).field !== null) {
             freshPrefix(frame);
         }
         writeStatement(reading, frame, loop.body);
         complete(reading, frame, loop.onContinue);
         const body = frame.end();
-        frame.statement(new While(null, body));
+        frame.statement(new While(round.test, body));
         loopLabel(frame, loop.label);
     }
     if (protectedLoop) {

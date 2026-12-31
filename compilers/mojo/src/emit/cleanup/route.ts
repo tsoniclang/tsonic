@@ -163,6 +163,10 @@ export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean):
         frame.statement(new Assign(name, value));
     }
     if (local && again) {
+        const advance = rowAt(frame.loops, count - 1).advance;
+        if (advance !== null) {
+            frame.statement(advance);
+        }
         frame.statement(jumpContinue);
     } else {
         frame.statement(jumpBreak);

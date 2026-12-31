@@ -1,3 +1,4 @@
+/** [lld] Preserve the exact step on each path. For an ordinary continued pre-test loop with a single local advance, keep the condition in the header. A proven range supplies its own advance. Otherwise attach the assignment only to the destination loop and emit it on normal fallthrough. Keep the original guarded back edge for suspension, finalization, a compound step or a post-test. */
 /** [lld] Attach the published label to the actual for or while after writing a source loop, including a counted loop, a traversal or a producer. */
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.

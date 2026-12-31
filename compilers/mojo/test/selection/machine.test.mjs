@@ -556,3 +556,50 @@ test("a prepend finishes reading its destination before replacement", () => {
         "prepend-to-place",
     );
 });
+
+test("native loop headers keep the advance on each continue and after cleanup", () => {
+    const source = `
+        function count(n: int32): int32 {
+            let total: int32 = 0;
+            for (let depth: int32 = n; depth > 0; depth -= 1) {
+                if (depth === 3) continue;
+                if (depth === 1) break;
+                total += depth;
+            }
+            for (let k: int32 = 0; k < n; k += 1) {
+                if (k === 2) continue;
+                total += k;
+            }
+            return total;
+        }
+        function width(text: string): int32 {
+            let total: int32 = 0;
+            for (const c of text) {
+                if (c.code === 65) continue;
+                total += 1;
+            }
+            return total;
+        }
+        function ended(n: int32): int32 {
+            let seen: int32 = 0;
+            for (let i: int32 = n; i > 0; i -= 1) {
+                try {
+                    if (i === 2) continue;
+                    seen += 1;
+                } finally {
+                    seen += i;
+                }
+            }
+            return seen;
+        }
+        export function main(): void {
+            if (count(4) !== 10 || count(0) !== 0) throw new Error("advance");
+            if (width("A🙂λ") !== 2 || width("") !== 0) throw new Error("scalars");
+            if (ended(3) !== 8) throw new Error("finally");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const text = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /while depth > 0:/);
+    assert.match(text, /while [^\n]+ < len\([^\n]+\.as_bytes\(\)\):/);
+    assert.equal(runOutput(files, "native-loop-headers"), "");
+});

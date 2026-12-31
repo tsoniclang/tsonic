@@ -1,3 +1,4 @@
+/** [lld] The advance of a local continue is the already selected simple assignment, or null when the loop header handles the transfer. */
 /** [lld] Field homes live on the block stack. Distinguish roots by source binding from nested parents by their actual native field expression. Reuse the same home for every subsequent projection within that scope. */
 /** [lld] For authored local bindings and fallback suggestions pass the selected spelling to the native binding. Retain the source stem for scope priority. */
 import type { Suggestion } from "@program/targets/selection/suggestions";
@@ -28,7 +29,7 @@ import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
-import type { Statement, Variable } from "../../tree/statement.js";
+import type { Assign, Statement, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] The physical representation chosen once for this binding. */
@@ -310,6 +311,7 @@ export class LoopBoundary {
     readonly loop: StatementRef;
     readonly signal: Id<Binding>;
     crossings: List<Crossing>;
+    advance: Assign | null;
     constructor(loop: StatementRef, signal: Id<Binding>) {
         design();
     }

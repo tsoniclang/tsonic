@@ -577,10 +577,12 @@ export class LoopBoundary {
     readonly loop: StatementRef;
     readonly signal: Id<Binding>;
     crossings: List<Crossing>;
+    advance: Assign | null;
     constructor(loop: StatementRef, signal: Id<Binding>) {
         this.loop = loop;
         this.signal = signal;
         this.crossings = createList<Crossing>();
+        this.advance = null;
     }
 }
 
