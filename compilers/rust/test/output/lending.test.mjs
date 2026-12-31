@@ -538,7 +538,7 @@ test("a loop over a list uses the loop of Rust", () => {
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path === "app/main.rs").text;
-    assert.match(body, /for &item in xs \{\s*if item == 0i32 \{\s*continue;\s*\}\s*total \+= item;\s*\}/);
+    assert.match(body, /for &item in xs \{\s*if item == 0 \{\s*continue;\s*\}\s*total \+= item;\s*\}/);
 });
 
 test("a producer restores its owner only when the request delivers an item", () => {

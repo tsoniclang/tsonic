@@ -191,7 +191,7 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     } else if (type.name === "tsonic_runtime::Borrowed") {
         out.text("<'a, ");
     } else {
-        out.text(reference ? " " : "<");
+        out.text(reference ? (type.name === "&" && names.address === 0 ? "" : " ") : "<");
     }
     render(out, tree, tree.types.at(inner), inside);
     const second = type.second;

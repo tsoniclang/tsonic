@@ -1,4 +1,5 @@
 /** [lld]
+ * A constant test still evaluates its operand. Group its block in an operator.
  * Owns: Scope of a borrowed place and the patterns that reach below an arm of a union.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

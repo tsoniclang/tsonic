@@ -698,3 +698,21 @@ test("conditional work stays on the right of native boolean operators", () => {
     }`,
     );
 });
+
+test("character ranges keep their precedence with a typed peer on either side", () => {
+    const { project, diagnostic } = emit(`
+        export function named(part: string): boolean {
+            for (const ch of part) {
+                const code = ch.code;
+                const letter = (code >= 65 && code <= 90) || (97 <= code && code <= 122);
+                if (!letter && !(code >= 48 && code <= 57) && code !== 43) return false;
+            }
+            return true;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn named\(part: &Text\)/);
+    assert.match(body, /let code = ch as u32;/);
+    assert.match(body, /let letter = \(code >= 65 && code <= 90\) \|\| \(97 <= code && code <= 122\);/);
+    assert.match(body, /if !letter && !\(code >= 48 && code <= 57\) && code != 43 \{/);
+});

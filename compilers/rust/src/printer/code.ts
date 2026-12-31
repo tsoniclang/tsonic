@@ -193,9 +193,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         expression(out, tree, row.value);
         out.text(")");
     } else if (is<Negated>(row)) {
-        out.text("!(");
-        expression(out, tree, row.value);
-        out.text(")");
+        out.text("!");
+        operand(out, tree, row.value, rustTightest);
     } else if (is<Binary>(row)) {
         binary(out, tree, row);
     } else {
@@ -298,6 +297,7 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
+        (is<Matches>(row) && is<boolean>(row.tags)) ||
         (is<Instruction>(row) && instructionCast(row)) ||
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
@@ -320,22 +320,30 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
         out.text(")");
         return;
     }
-    const level = row.operator.level();
-    operand(out, tree, row.left, row.operator.compares() ? level + 1 : level);
-    out.text(" ");
-    out.text(row.operator.text);
-    out.text(" ");
     const operator = row.operator.text;
-    if (operator === "&" || operator === "|" || operator === "^") {
-        const right = tree.expressionAt(row.right);
-        if (is<Literal>(right) && is<Variable>(tree.expressionAt(row.left))) {
-            const digits = inferredInteger(right);
-            if (digits !== null) {
-                return out.text(digits);
-            }
-        }
+    const level = row.operator.level();
+    const comparison = row.operator.compares();
+    const bitwise = operator === "&" || operator === "|" || operator === "^";
+    const leftLevel = operator === "||" ? 2 : comparison ? level + 1 : level;
+    const rightLevel = operator === "||" ? 2 : level + 1;
+    const left = tree.expressionAt(row.left);
+    const right = tree.expressionAt(row.right);
+    const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;
+    if (first === null) {
+        operand(out, tree, row.left, leftLevel);
+    } else {
+        out.text(first);
     }
-    operand(out, tree, row.right, level + 1);
+    out.text(" ");
+    out.text(operator);
+    out.text(" ");
+    const typed = (comparison && !is<Literal>(left)) || (bitwise && is<Variable>(left));
+    const last = typed && is<Literal>(right) ? inferredInteger(right) : null;
+    if (last === null) {
+        operand(out, tree, row.right, rightLevel);
+    } else {
+        out.text(last);
+    }
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressionAt(id);

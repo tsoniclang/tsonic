@@ -421,7 +421,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /\bcompareExchange\(\w+, \w+, \w+\) != 1i32/);
+    assert.match(body, /\bcompareExchange\(\w+, \w+, \w+\) != 1/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -492,7 +492,7 @@ test("ordered tests run a failing suffix only on a miss", () => {
             else if (later(x) === 3) n = 9;
             return n + 1;
         }`);
-    assert.match(body, /if x == 1i32 \{[\s\S]*if 2i32 == x \{[\s\S]*if later\(x\)\? == 3i32 \{/);
+    assert.match(body, /if x == 1 \{[\s\S]*if 2 == x \{[\s\S]*if later\(x\)\? == 3 \{/);
     checkClient(
         project,
         `

@@ -75,7 +75,8 @@ import { ioConstructor } from "./foreign.js";
 import { narrow, quote } from "./words.js";
 import { routinePath } from "./names.js";
 import type { Writer } from "./writer.js";
-import { AtomicMethod, TextValue, type Instruction, type Expression } from "../tree/expression.js";
+import { Character } from "../tree/literal.js";
+import { AtomicMethod, Field, Variable, TextValue, type Instruction, type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
@@ -401,9 +402,18 @@ export class MachinePrinter {
             quote(out, row.place);
             return out.text(propagate ? "))?" : "))");
         }
-        out.text(scalarCharCode.same(a) ? "(" : "match (");
+        if (!scalarCharCode.same(a)) {
+            out.text("match ");
+        }
+        const input = tree.expressionAt(tree.expressions.item(row.inputs, 0));
+        const grouped = !is<Variable | Field | Character>(input);
+        if (grouped) {
+            out.text("(");
+        }
         this.input(out, tree, row, 0);
-        out.text(")");
+        if (grouped) {
+            out.text(")");
+        }
         if (scalarCharCode.same(a)) {
             out.text(" as u32");
         } else {
