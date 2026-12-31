@@ -204,7 +204,13 @@ function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void 
         if (names) {
             out.text(concat("a", concat(decimal(i), ": ")));
         }
-        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+        const type = tree.types.at(tree.types.item(row.inputs, i));
+        const group = type.inner;
+        if (names && i === 0 && row.scoped && group !== null) {
+            out.text(concat("&", concat(tree.types.at(group).name, "<'env, '_>")));
+        } else {
+            printType(out, tree, type);
+        }
     }
 }
 

@@ -76,6 +76,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
     }
     const cases = tree.suppliers.run(suppliers);
     let row = new Arrow(arrowName(id), run, result, form, cases);
+    row.scoped = given.count() !== 0 && forms.layout.environments.group(given.at(0)) && form.borrowed;
     row.firstCase = tree.closures.count();
     environments(tree, forms, id);
     row.afterCases = tree.closures.count();

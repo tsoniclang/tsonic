@@ -20,6 +20,7 @@ import type { ResultBinding } from "@types/rows/origins";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
+import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { closureName } from "../selection/names.js";
 import { internal } from "../selection/diagnostic.js";
@@ -66,8 +67,10 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const lending = bodyLending(page, signature, outputType, origins);
     const output = bound ? lentType(frame.tree, bare, lending, lending.result()) : bare;
     let inputs = new IdList<Parameter>();
+    const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
-        const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
+        const captures = concat("crate::tsonic_types::", environmentName(id));
+        const environment = new Type(scoped ? concat(captures, "<'scope>") : captures, null, null, null);
         const closure = page.program.closure(id);
         const exclusive = page.layout.environments.mutates(id);
         const mode = page.program.callableOnce(closure.type)
@@ -99,7 +102,12 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
         const index = receiver === null ? i : i + 1;
         const id = rowAt(signature.parameters, i);
-        const type = lentInput(frame, page, id, bound ? lending : null, index);
+        let type = lentInput(frame, page, id, bound ? lending : null, index);
+        const group = type.inner;
+        if (scoped && i === 0 && group !== null) {
+            const region = concat(frame.tree.types.at(group).name, "<'scope, '_>");
+            type = new Type("&", frame.tree.types.add(new Type(region, null, null, null)), null, null);
+        }
         const name = frame.name(id);
         inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
     }
@@ -117,6 +125,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    item.scoped = scoped;
     item.prefix = frame.prefix;
     item.prefixExits = frame.prefixExits;
     const form = page.body.form;
@@ -129,6 +138,19 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     item.hasExecutor = hasExecutor;
     return item;
+}
+
+// The body of a scope can lend a captured place to a job, so its captures live as long as the jobs of the group.
+function lendsToJobs(page: Source, signature: Signature, id: Id<ClosureKey>): boolean {
+    if (rowCount(signature.parameters) === 0) {
+        return false;
+    }
+    const layout: borrow<Layout> = page.layout;
+    const first = page.body.binding(rowAt(signature.parameters, 0)).type;
+    return (
+        layout.environments.group(first) &&
+        layout.environments.lifetime(layout.selection.facts.bodies.closure(id), true)
+    );
 }
 
 // Rust writes the first input of a method as `self` when it is the class itself or a reference to it.
