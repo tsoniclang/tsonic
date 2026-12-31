@@ -7,7 +7,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
-import { discard, loaded } from "../frame/frame.js";
+import { discard, loaded, ordinaryLoan } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
 import {
     type Expression,
@@ -176,7 +176,7 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
         const type = frame.routine.expressionTypes[base];
         if (row.children.len() === 1) {
             if (type.address && type.refReturn.isEmpty()) {
-                return new Origin(base, true, at, index);
+                return new Origin(ordinaryLoan(frame, base), true, at, index);
             }
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
                 const arm = frame.routine.expressionTypes[at];
@@ -239,8 +239,12 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
 // A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     const outer = frame.type;
+    const type = frame.routine.expressionTypes[value];
+    if (type.address && type.cell) {
+        return ordinaryLoan(frame, value);
+    }
     const field: borrow<Expression> = frame.routine.expressions[value];
-    if (is<FieldAccess>(field) && frame.routine.expressionTypes[value].cell) {
+    if (is<FieldAccess>(field) && type.cell) {
         let direct = new FieldAccess(field.receiver, field.owner, field.field);
         direct.physical = true;
         frame.type = frame.routine.expressionTypes[value];

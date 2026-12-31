@@ -1,4 +1,13 @@
-import { type Frame, callOnly, discard, factoryHome, loaded, stableHome, retainLocal } from "../frame/frame.js";
+import {
+    type Frame,
+    callOnly,
+    discard,
+    factoryHome,
+    loaded,
+    ordinaryLoan,
+    stableHome,
+    retainLocal,
+} from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -171,7 +180,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (frame.routine.variables[index].type.stackOnly) {
         callOnly(frame, value);
     }
-    const input = frame.routine.expressionTypes[value];
+    let initial = ordinaryLoan(frame, value);
+    const input = frame.routine.expressionTypes[initial];
     const keepSlice =
         input.view &&
         frame.routine.variables[index].type.view &&
@@ -186,7 +196,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.routine.variables[index] = descriptor;
     }
     const target = frame.routine.variables[index].type;
-    let initial = value;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
     } else if (target.union && destination.mode.owned()) {
@@ -376,7 +385,7 @@ function stabilizeRoot(frame: mut<Frame>, use: Use): void {
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
-        return native.cell ? (partLoan(frame, value) ?? value) : value;
+        return ordinaryLoan(frame, value);
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -447,9 +456,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {
-        const address = frame.routine.expressionTypes[selected].cell
-            ? (partLoan(frame, selected) ?? selected)
-            : selected;
+        const address = ordinaryLoan(frame, selected);
         frame.type = outer;
         return address;
     }

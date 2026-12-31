@@ -324,6 +324,47 @@ export function main(): void {
     assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
 });
 
+test("a saved loan and a projection through a stored cell retain the original owner", () => {
+    const { fields, code } = storedField(`import { borrow, mut } from "lang:ownership";
+class Item {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+class Owner {
+    item: Item;
+    constructor() { this.item = new Item(8); }
+}
+class Pair {
+    first: borrow<Item, first>;
+    second: borrow<int32, second>;
+    constructor(first: Item, second: int32) {
+        this.first = first;
+        this.second = second;
+    }
+    total(): int32 { return this.first.value + this.second; }
+}
+class View {
+    item: borrow<Item, item>;
+    constructor(item: Item) { this.item = item; }
+    read(): int32 {
+        const pair = new Pair(this.item, this.item.value);
+        return pair.total();
+    }
+}
+export function main(): void {
+    let owner = new Owner();
+    {
+        const view = new View(owner.item);
+        if (view.read() !== 16) throw new Error("first");
+    }
+    owner.item.value = 12;
+    const next = new View(owner.item);
+    if (next.read() !== 24) throw new Error("next");
+}`);
+    assert.match(fields, /\bCell<@?Item\w*> @?item;/);
+    assert.match(code, /Loan\.Of\(.*\.item\)/);
+});
+
 test("a stored loan with an element among its sources keeps a descriptor for every source", () => {
     const { fields } = storedField(`import { borrow, owned } from "lang:ownership";
 class Box {

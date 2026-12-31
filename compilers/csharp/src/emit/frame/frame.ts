@@ -161,14 +161,15 @@ export class Frame {
     }
 
     hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
-        const type = this.routine.expressionTypes[value];
+        const initial = ordinaryLoan(this, value);
+        const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         let variable = new Variable(type, mode, this.routine.current);
         variable.name = distinct("value", this.routine.taken);
         this.requests.runtime.type(type);
         this.routine.variables.push(variable);
         const site = this.routine.expressionSites[value];
-        this.routine.add(new Declare(local, value, false), site);
+        this.routine.add(new Declare(local, initial, false), site);
         const outer = this.type;
         this.type = type;
         const result = this.value(new Reference(local), site);
@@ -274,6 +275,21 @@ export function callOnly(frame: mut<Frame>, value: uint32): void {
         }
         frame.requests.retained.set(method, count - 1);
     }
+}
+
+// A field can hold a concrete cell. Saved addresses and projection bases carry Loan<T>.
+export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
+    const type = frame.routine.expressionTypes[value];
+    if (!type.address || !type.cell) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = type;
+    frame.type.cell = false;
+    frame.requests.runtime.addresses = true;
+    const loan = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [value]));
+    frame.type = outer;
+    return loan;
 }
 
 // The value behind a stored loan. A performed call has no value to read any more.
