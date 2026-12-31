@@ -14,19 +14,17 @@ import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Entry, InstallValue } from "@program/targets/control/cleanup";
 
-/** [lld] Own the prepared operands of one replacement across both successful and failing ends. The destination determines how to install. A native variable or direct field has Mojo initialization tracking, including an out receiver during construction. A take through a pointer or another untracked projection instead requires fillplace. Never decide this from the incoming type. Nested cleanup gets its own installation. `old` is the type of an old value that no step of the plan has ended. */
+/** [lld] Own the prepared operands of one replacement across both successful and failing ends. The destination determines how to install. A native variable or direct field has Mojo initialization tracking, including an out receiver during construction. A take through a pointer or another untracked projection instead requires fillplace. Never decide this from the incoming type. Nested cleanup gets its own installation. */
 export class Installation implements ImplicitlyCopyable {
     readonly place: ExpressionId;
     readonly value: ExpressionId;
     readonly pointer: uint32 | null;
     readonly empty: boolean;
-    readonly old: TypeId | null;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, old: TypeId | null) {
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
         this.empty = empty;
-        this.old = old;
     }
 }
 

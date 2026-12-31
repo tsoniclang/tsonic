@@ -261,8 +261,6 @@ A planned value that is still there is a defect of the compiler and stops the pr
 
 **A write into a mutable input or an owner behind a pointer.** Assignment in Mojo ends the old value. When the plan has ended it already, write with `fillplace`. This also holds for a field whose type has a planned release in a method that changes its object. Only the receiver of a constructor starts without old values.
 
-**A store through a loan without an end in the plan.** The plan names no end when the old value ends without any effect that a program can see. The place is still occupied, because nothing can be moved out of a loan. A type that Mojo does not end by itself therefore gives its old value back, and the store ends it: `exchangeplace(s[], new^).release()`. The place is behind a loan when its root is not owned or when its path goes through a stored loan. For an owned root the plan names every end of an old value, so a store without one finds a vacant place and uses `fillplace`.
-
 **Heads of errors.** A handler that waits needs its error after the wait. Give the native exception its own name, fill the kept variable of the program from it, and take it at the start of the handler.
 
 **Flags and storage.** Initialize Region.initial in order on every scope activation. Snapshot Entry.sample before departure and entry changes. Apply each enabled write once with the indicated unless guard. Skip the before list of an inactive end. Save live flags across a pause.
