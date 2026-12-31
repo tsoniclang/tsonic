@@ -127,6 +127,44 @@ export async function main(): Task<void> {
 );
 
 kernel(
+    "checked-tile",
+    "a checked side length determines the static shared area in a generic kernel",
+    `import { Gpu, Buffer } from "gpu:core";
+import { comptime, where } from "lang:comptime";
+
+function tileFits(side: uint32): boolean {
+    return side > 0 && side <= 16 && (side & (side - 1)) === 0;
+}
+function area<Side extends comptime<uint32>>(): uint32 { return Side * Side; }
+
+function blur<Side extends comptime<uint32> & where<tileFits, Side>>(gpu: Gpu, values: Buffer<float32>): void {
+    gpu.each(values.len(), at => {
+        const cells = at.cells(values);
+        const tile = at.shared<float32, area<Side>>();
+        tile.store(at.index, cells.load(at.index));
+        const sum = at.wave.join(tile.load(at.index), (a, b) => a + b);
+        cells.store(at.index, sum / float32(area<Side>()));
+    });
+}
+
+export async function main(): Task<void> {
+    const gpu = await Gpu.first();
+    if (gpu === null) throw new Error("No device");
+    const values = gpu.buffer<float32>([1, 2, 3, 4]);
+    blur<2>(gpu, values);
+    const result = await values.read();
+    for (const pixel of result) {
+        if (pixel !== 2.5) throw new Error("Tile average");
+    }
+}
+`,
+    (core, main) => {
+        assert.match(core, /\.shared\[Float32, 4, \d+\]/);
+        assert.doesNotMatch(main, /\btileFits\b/);
+    },
+);
+
+kernel(
     "bound",
     "both checked faults retain their source and the queue recovers",
     `import { Gpu } from "gpu:core";

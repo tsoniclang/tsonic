@@ -63,6 +63,15 @@ import { assumes, explicitCopy, implicitCopy, offersCopy } from "../../types/rel
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
+export class AliasName implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+    constructor(type: TypeId, declaration: DeclarationId) {
+        this.type = type;
+        this.declaration = declaration;
+    }
+}
+
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
@@ -89,6 +98,7 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     aliases: Arena<ExportedAlias>;
+    aliasNames: Arena<AliasName>;
     pool: Pool<ProgramPool>;
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
@@ -132,6 +142,7 @@ export class ProgramRows {
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
         this.aliases = new Arena<ExportedAlias>();
+        this.aliasNames = new Arena<AliasName>();
         this.pool = new Pool<ProgramPool>();
         this.descriptions = new Descriptions();
         this.roots = new PairIndex();

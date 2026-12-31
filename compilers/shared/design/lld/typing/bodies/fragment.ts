@@ -22,6 +22,16 @@ import { type ExpressionId } from "../rows/expressions.js";
 import type { Unresolved } from "../rows/returned.js";
 import { Return, type StatementId } from "../rows/statements.js";
 
+/** [lld] Form a single direct boolean call in the ordinary declaration context, preserving its typed operands. */
+export function predicateTerm(
+    context: mut<Context>,
+    node: NodeId,
+    expected: TypeId,
+    reports: mut<Reports>,
+): TypeId | null {
+    design();
+}
+
 /** [lld] Bind the checked tree to the declaration. Both local and module quotes have no run-time initializer. */
 export function declareQuote(
     context: mut<Context>,

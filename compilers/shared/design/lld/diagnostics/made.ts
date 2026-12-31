@@ -86,7 +86,7 @@ export class MadePlaces {
         design();
     }
 
-    applications(span: Span, lines: SourceIndex): List<LocatedApplication> {
+    applications(span: Span, lines: SourceIndex, checks: List<Application> | null): List<LocatedApplication> {
         design();
     }
 }

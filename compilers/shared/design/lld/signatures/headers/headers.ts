@@ -139,6 +139,13 @@ export class HeaderTasks {
         design();
     }
 
+    /** [lld] Validate complete headers immediately. If any type or declared
+     * predicate needs evaluation, validate once after completing both.
+     */
+    needsEvaluation(): boolean {
+        design();
+    }
+
     taskCount(): uint32 {
         design();
     }

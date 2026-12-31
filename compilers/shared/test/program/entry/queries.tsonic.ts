@@ -51,6 +51,7 @@ import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
 import { frameBody, makerOf } from "../../../src/program/targets/selection/ready.js";
+import { numberedName } from "../../../src/base/text/digits.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
@@ -627,6 +628,30 @@ export function aliasLayout(program: Program): List<boolean> {
     for (let i: uint32 = 0; i < program.types.alternativeCount(type); i += 1) {
         appendRow(result, program.copies(program.types.alternative(type, i)));
     }
+    return move(result);
+}
+
+export function outputNames(program: Program): List<string> {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        appendRow(entries, program.entry(i));
+    }
+    const names = new TypeNames(program, entries);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        const type = program.instance(entry.instance).signature.result;
+        const home = names.home(type);
+        appendRow(result, names.path(entry.root));
+        appendRow(result, names.instance(entry.instance));
+        appendRow(result, names.plainType(type));
+        appendRow(result, names.type(type));
+        appendRow(result, home === null ? "" : names.path(home));
+    }
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        appendRow(result, names.instance(new Id<InstanceKey>(i)));
+    }
+    appendRow(result, numberedName("count", 2));
     return move(result);
 }
 

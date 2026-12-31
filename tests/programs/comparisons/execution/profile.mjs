@@ -2,7 +2,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { Session } from "node:inspector/promises";
 import { basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const frontend = fileURLToPath(new URL("../../../../compilers/shared/src/", import.meta.url));
 // Their time counts to the stage that calls them.
@@ -47,9 +47,14 @@ export function owners(modules, sources) {
 
 async function load(backend) {
     const compiled = join(backend, "dist/compiler");
-    const paths = (await readdir(compiled)).filter(path => /^module\d+\.mjs$/.test(path));
+    const paths = (await readdir(compiled, { recursive: true }))
+        .filter(path => path.endsWith(".mjs") && !path.startsWith("platform/") && path !== "platform.mjs")
+        .sort();
     const modules = await Promise.all(
-        paths.map(async path => ({ path, text: await readFile(join(compiled, path), "utf8") })),
+        paths.map(async path => ({
+            path: pathToFileURL(join(compiled, path)).href,
+            text: await readFile(join(compiled, path), "utf8"),
+        })),
     );
     return owners(modules, [
         ...(await sourcesOf(frontend, "")),
@@ -73,7 +78,7 @@ export function divided({ nodes, samples, timeDeltas }, stageOf) {
             return stages.get(id);
         }
         const { functionName, url } = byId.get(id).callFrame,
-            own = stageOf.get(basename(url));
+            own = stageOf.get(url) ?? stageOf.get(basename(url));
         const result =
             functionName === "(garbage collector)"
                 ? collector

@@ -8,10 +8,41 @@ import { basename, join } from "node:path";
 import test from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import ts from "typescript";
+import { loadCompiler, compilerEntries } from "../../bootstrap/load.mjs";
+import { writeCompiler } from "../../bootstrap/emit.mjs";
 import { separateProject } from "./inventory.ts";
 import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
 import { packageFiles } from "../../bootstrap/tar.mjs";
 import { clientImports } from "../../scripts/client-imports.mjs";
+
+test("a compiler graph round trips nested module names and rejects escaping paths", async () => {
+    const root = await mkdtemp(join(".temp", "module-graph-"));
+    const entry = (module, name) => ({ module, name, result: "Direct", parameters: [] });
+    const exports = [entry("pkg/one/leaf.mjs", "first"), entry("pkg/two/leaf.mjs", "second")];
+    const files = exports.map(({ module, name }, i) => ({
+        path: module,
+        text: "export function " + name + "() {return " + i + "}",
+    }));
+    const directory = join(root, "compiler");
+    await writeCompiler(directory, { project: { files, bindings: [], exports } }, { files: [] });
+    const api = await loadCompiler(directory);
+    assert.equal(api.first(), 0);
+    assert.equal(api.second(), 1);
+    assert.equal(compilerEntries([entry("module24.mjs", "seed")]).length, 1);
+    for (const path of [
+        "a/../../x.mjs",
+        "/x.mjs",
+        "a/./x.mjs",
+        "a//x.mjs",
+        "a\\b/x.mjs",
+        "D:/x.mjs",
+        "a/b.ts",
+        "platform/x.mjs",
+        "a/\0x.mjs",
+    ]) {
+        assert.throws(() => compilerEntries([entry(path, "bad")]), /Invalid compiler export/);
+    }
+});
 
 test("client imports come only from module declarations", () => {
     const bytes = Buffer.from(`

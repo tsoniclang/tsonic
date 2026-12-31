@@ -601,6 +601,114 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "An implementing method must declare the same checks after renaming its parameters.",
+      "cases": [
+        {
+          "name": "method-different",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "size",
+              "start": 285,
+              "end": 289,
+              "related": [
+                {
+                  "at": "size",
+                  "start": 127,
+                  "end": 131
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "method-missing",
+          "library": true,
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "size",
+              "start": 285,
+              "end": 289,
+              "related": [
+                {
+                  "at": "size",
+                  "start": 127,
+                  "end": 131
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "method-renamed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Forwarding the same alias twice keeps each distinct static input.",
+      "cases": [
+        {
+          "name": "forwarded-pair",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "forwarded-second",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "sum<2, 7>()",
+              "start": 364,
+              "end": 375,
+              "reason": "even(7) returned false",
+              "related": [
+                {
+                  "at": "where<even, N>",
+                  "start": 147,
+                  "end": 161
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Count<7>",
+                  "at": "Count<B>",
+                  "start": 292,
+                  "end": 300
+                },
+                {
+                  "name": "sum<2, 7>",
+                  "at": "sum<2, 7>()",
+                  "start": 364,
+                  "end": 375
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

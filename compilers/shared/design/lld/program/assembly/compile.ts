@@ -1,9 +1,12 @@
 /** [lld]
+ * Publish closed structural alias declarations from program modules while headers are available. Keep them separate from library exports. Do not select any new body or layout for a name.
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
  * Publish the name of every declaration printed by a closed type, including
  * the callee of a static calculation even when evaluation erased the call.
+ * A closed refinement names its selected predicate even if every call
+ * made while checking the alias was open.
  * Publish source origins only for files represented by program sites.
  * Comparison files and type-only language modules can name declarations
  * without making their source positions part of the emitted program.

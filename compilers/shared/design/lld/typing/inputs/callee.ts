@@ -114,6 +114,17 @@ export class Projection implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Complete supplied alias arguments with the same defaults as an ordinary type use. */
+export function aliasArguments(
+    context: mut<Context>,
+    owner: DeclarationId,
+    supplied: NodeId | null,
+    node: NodeId,
+    reports: mut<Reports>,
+): TypeList | null {
+    design();
+}
+
 export function checkInput(context: mut<Context>, request: Projection, reports: mut<Reports>): TypeRange | null {
     design();
 }

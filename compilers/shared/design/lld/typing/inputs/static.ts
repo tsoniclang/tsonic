@@ -44,9 +44,19 @@ export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: N
     design();
 }
 
+/** [lld] Fit a written literal to the expected scalar domain before forming a predicate input. */
+export function checkLiteral(
+    context: mut<Context>,
+    node: NodeId,
+    expected: TypeId | null,
+    reports: mut<Reports>,
+): TypeId | null {
+    design();
+}
+
 // [lld] Register a demand at its use, including a direct read of an
 // [lld] associated constant. The evaluation driver owns sharing the answer.
-export function demand(context: mut<Context>, node: NodeId, term: TypeId, requireTrue: boolean): void {
+export function demand(context: mut<Context>, node: NodeId, term: TypeId, marker: NodeId | null): void {
     design();
 }
 

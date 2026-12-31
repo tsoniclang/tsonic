@@ -22,7 +22,8 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { InspectedHeaders } from "../../signatures/types/publication.js";
+import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
+import { AliasHeader, InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
@@ -33,6 +34,7 @@ import {
     ClassType,
     ConstructorType,
     InterfaceType,
+    Refinement,
     SelectedCall,
     Signature,
     StaticCalculation,
@@ -54,7 +56,7 @@ import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
-import { Assembly, Program, ProgramRows } from "../rows/program.js";
+import { AliasName, Assembly, Program, ProgramRows } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
@@ -276,6 +278,24 @@ function build(
     if (!bodies.finish(0, headers, demand, rows, reports)) {
         return null;
     }
+    // An alias can supply a spelling even when it is not an export.
+    // Publishing it must not make its layout reachable.
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = bindings.declarationAt(i);
+        const header = headers.at(id);
+        if (!is<AliasHeader>(header) || headers.types().open(header.target)) {
+            continue;
+        }
+        const kind = headers.types().kind(header.target);
+        if (!kind.same(kindRecord) && !kind.same(kindUnion) && !kind.same(kindRefined) && !kind.same(kindCallable)) {
+            continue;
+        }
+        const syntax = bindings.syntax();
+        if (syntax.unitOf(bindings.definition(id)) < syntax.modules) {
+            name(bindings, id, rows);
+            rows.aliasNames.add(new AliasName(header.target, id));
+        }
+    }
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) {
         return null;
@@ -310,6 +330,9 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         }
         if (is<InterfaceType>(shape)) {
             name(bindings, shape.declaration, rows);
+        }
+        if (is<Refinement>(shape)) {
+            name(bindings, shape.call.target, rows);
         }
         if (is<StaticCalculation>(shape)) {
             const call = shape.operation;
