@@ -447,22 +447,26 @@ export function run():uint32{
 test("borrowed union items keep the element reference in direct and effectful loops", () => {
     const { body, project } = example(`
 type Item=int32|string;
-function count(item:Item):int32{return is<int32>(item)?item:1;}
-function direct(items:Item[]):int32 {
+function direct():int32 {
+    const items:Item[]=[4,"s",7];
     let total:int32=0;
-    for (const item of items) total+=count(item);
+    for (const item of items) {
+        if (is<int32>(item)) total+=item; else total+=1;
+    }
     return total;
 }
 function collect(items:Item[]):int32 {
     let result:Item[]=[];
     for (const item of items) result.push(item);
-    return direct(result);
+    return result.len()===3?1:0;
 }
 export function run():int32{
-    const items:Item[]=[4,"s",7];
-    return direct(items)+collect(items);
+    let values:Item[]=[3,"t"];
+    values.push(7);
+    return direct()+collect(values);
 }`);
-    assert.match(body, /for item in items/);
+    assert.match(body, /for item in &items/);
+    assert.match(body, /let item = &items\[index\];/);
     assert.doesNotMatch(body, /\w+Loan\b/);
-    checkClient(project, "assert_eq!(library::run(),24);");
+    checkClient(project, "assert_eq!(library::run(),13);");
 });

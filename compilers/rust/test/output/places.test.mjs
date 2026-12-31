@@ -607,7 +607,7 @@ test("a checked local loan retains its chosen element when the index changes", (
 });
 
 test("a failed constructor ends either the installed field or the assembled receiver", () => {
-    const { body } = example(`import { drop } from "lang:classes";
+    const { body, project } = example(`import { drop } from "lang:classes";
 
         class Part {
             value: int32;
@@ -631,8 +631,11 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (pair_result_first); \};[^]*(\w+) = Pair \{ first: \1,[^]*Release::release\(\2\);/,
+        /\{ let _released = (pair_result_first); \};[^]*(\w+) = Pair \{ first: \1,[^]*\{ let _released = \2; \};/,
     );
+    assert.match(body, /impl Drop for Part [^]*?self\.close\(\);/);
+    assert.doesNotMatch(body, /impl Drop for Pair /);
+    checkClient(project, "assert!(library::read(0).is_err());assert_eq!(library::read(4)?,3);");
 });
 
 test("nested fixed mutable arguments split a repeated outer index only once", () => {
