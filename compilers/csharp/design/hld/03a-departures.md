@@ -73,6 +73,13 @@ exit with that duty. A shorter suffix can start in the enclosing region
 or use a typed acquisition flag where native nesting cannot express
 the entry. Never wrap each use in its own copy of the scope ends.
 
+Check both successors of a protected interval. Once the writer leaves
+an end to CLR unwinding, later ends on that exit must also unwind in
+enclosing protected scopes. If either success or failure continues
+with explicit work, emit the interval at the departure in the supplied
+order. For example, when a finalizer throws, its local must end before
+the displaced return value even if the local's own end cannot fail.
+
 For each `OrderedEnd` test its sampled condition if present. A false
 condition skips both `before` and the end. A true condition applies
 `before` once, then calls `writeEnd` at the supplied site. Place
