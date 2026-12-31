@@ -1,4 +1,6 @@
 import type { TypeNames } from "../../types/public-names.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { choiceSource } from "./sources.js";
 import { Id } from "../../../base/identity/id.js";
 import {
     type ExpressionKind,
@@ -660,14 +662,25 @@ function suppliedBy(code: Verified, points: PointUses, child: Child, slot: SlotI
 }
 
 export class BodyNames {
+    private choices: PairIndex;
     private readonly program: borrow<Program, program>;
     private readonly names: borrow<TypeNames, names>;
     private readonly code: borrow<Verified, code>;
 
     constructor(program: Program, names: TypeNames, code: Verified) {
+        this.choices = new PairIndex();
         this.program = program;
         this.names = names;
         this.code = code;
+    }
+
+    // Neither arm is a unique producer. Name the shared temporary for
+    // the complete expression that supplies the destination.
+    choice(this: mut<BodyNames>, points: PointUses, id: ExpressionRef): void {
+        const source = choiceSource(this.code, points, id);
+        if (source !== null) {
+            this.choices.insert(0, source.slot.position, id.position);
+        }
     }
 
     private projection(op: Projection<Child>, type: TypeId, target: string | null): Suggestion {
@@ -859,6 +872,10 @@ export class BodyNames {
                 }
                 return this.expression(points, node);
             }
+        }
+        const choice = this.choices.lookup(0, slot.position);
+        if (choice !== null) {
+            return this.expression(points, new ExpressionRef(code.body.structure().owner, choice));
         }
         return Suggestion.result(null, typeNoun(program, home.type), null, "value");
     }

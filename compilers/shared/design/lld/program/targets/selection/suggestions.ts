@@ -17,7 +17,7 @@
  */
 import type { TypeNames } from "../../types/public-names.js";
 import { design } from "../../../design.js";
-import type { borrow, ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -118,6 +118,11 @@ export class BodyNames {
         design();
     }
 
+    /** [lld] When both arms install into the same anonymous temporary, associate the slot with the complete choice while visiting its expression. No arm alone names the result. */
+    choice(this: mut<BodyNames>, points: PointUses, id: ExpressionRef): void {
+        design();
+    }
+
     /** [lld]
      * Walk through casts, prefix effects, dereferences and waits to the producer.
      * Preserve reads. Stored calls prefer an authored destination, an operation noun,
@@ -128,7 +133,7 @@ export class BodyNames {
         design();
     }
 
-    /** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Suggest count for the hidden length measured before an index or insertion check. Preserve the expression name for the result of an explicit length call. Source identifies the producer when present or the body for input roles. */
+    /** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Suggest count for the hidden length measured before an index or insertion check. Preserve the expression name for the result of an explicit length call. A temporary filled by the two arms of a choice takes the expression suggestion of that choice, including its actual destination parameter. Source identifies the producer when present or the body for input roles. */
     binding(points: PointUses, slot: SlotId, source: OperationId | BodyId): Suggestion {
         design();
     }

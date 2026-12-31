@@ -196,6 +196,44 @@ export function selectionTests(client) {
         assert.equal(advance.install.occupied, true);
     });
 
+    test("saved choices keep the formal name of each constructor argument", () => {
+        const api = client();
+        const entries = compileEntries(
+            api,
+            `
+            class Contract {
+                sends: boolean;
+                shares: boolean;
+                once: boolean;
+                constructor(sends: boolean, shares: boolean, once: boolean) {
+                    this.sends = sends;
+                    this.shares = shares;
+                    this.once = once;
+                }
+            }
+            export function run(previous: Contract | null, sends: boolean, shares: boolean, once: boolean): boolean {
+                const contract = new Contract(
+                    sends || (previous !== null && previous.sends),
+                    shares || (previous !== null && previous.shares),
+                    once || (previous !== null && previous.once),
+                );
+                return contract.sends;
+            }
+        `,
+        );
+        const body = readBody(api, entries("run"));
+        const inputs = body.named("call").find(row => row.value.inputs.length === 3).value.inputs;
+        for (const [index, formal] of ["sends", "shares", "once"].entries()) {
+            const input = inputs[index];
+            assert.equal(body.expression(input).row.suggestion, formal);
+            assert.ok(input.save, formal);
+            const binding = api.bindingAt(body.sample, input.save);
+            assert.equal(binding.name, null);
+            assert.equal(binding.suggestion, formal);
+            assert.equal(binding.firstSuffix, 2);
+        }
+    });
+
     test("stored calls keep authored destinations and offer noun, type and result in order", () => {
         const api = client();
         const inspect = source => readBody(api, compileEntries(api, source)("run"));
