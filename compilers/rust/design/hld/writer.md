@@ -611,3 +611,11 @@ when the source expression actually produces that loan. A reading
 parameter or a type that can be lent is insufficient evidence.
 Group scalar code casts at native operator boundaries that require it.
 A plain assignment or argument needs no enclosing parentheses.
+
+When a read input has Use.sourceUnchanged, the selected source can
+supply that read through invocation. Apply this evidence to both an
+implicit copy and a transferable final read. An intermediate binding
+for receiver activation keeps a reference to the place, or its read
+view. Moving a final occurrence into that binding can invalidate an
+earlier loan of the same place. Keep scalar arguments by value. This
+permission covers no saved snapshot, owned argument or later mutation.

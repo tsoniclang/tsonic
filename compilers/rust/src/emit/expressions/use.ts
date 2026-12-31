@@ -240,14 +240,15 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         }
         return borrowPlace(frame, page, use, selectedPlace, true);
     }
-    if (is<MoveValue>(use.access)) {
+    const stable = use.sourceUnchanged && use.mode.read();
+    if (!stable && is<MoveValue>(use.access)) {
         const selected = frame.tree.expressionAt(value);
         if (is<Payload | Extract>(selected)) {
             return takeArm(frame, page, use, value);
         }
     }
     if (
-        is<CopyValue>(use.access) &&
+        (stable || is<CopyValue>(use.access)) &&
         use.mode.read() &&
         use.save === null &&
         page.layout.pointer(expression.type, use.mode)

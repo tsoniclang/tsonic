@@ -53,7 +53,9 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
         const place = frame.tree.dereference(value);
         return borrowPlace(frame, page, use, place, true);
     }
-    const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
+    const lent = is<Lend>(use.access)
+        ? use.mode.read() && use.place !== null
+        : is<CopyValue>(use.access) || use.sourceUnchanged;
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
     if (!lent || !union || storedView(page, use)) {

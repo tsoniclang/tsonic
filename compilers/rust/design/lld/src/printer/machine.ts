@@ -14,6 +14,10 @@ import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
+export function instructionCast(row: Instruction): boolean {
+    design();
+}
+
 export class MachinePrinter {
     constructor(expression: owned<Print>) {
         design();

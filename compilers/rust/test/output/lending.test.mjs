@@ -751,3 +751,38 @@ export function below(text: string, limit: uint32): boolean {
         assert!(!library::below(&Text::from("λ0"), 48));`,
     );
 });
+
+test("a repeated final read through a deferred receiver keeps the earlier place available", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    x: string;
+    v: string | int32 | null;
+    constructor() { this.x = "a"; this.v = "b"; }
+    pick(): string | int32 {
+        if (this.v === null) throw new Error("null");
+        return this.v;
+    }
+    add(this: mut<Row>, x: string, y: string): string { this.x = x + y; return this.x; }
+}
+function both(out: mut<Row>, s: string): string {
+    const item = s;
+    return out.add(item, item);
+}
+function conditional(flag: boolean, input: string): string {
+    const name = flag ? input : "a";
+    return pair(name, flag ? name : "-");
+}
+function pair(a: string, b: string): string { return a + b; }
+function update(out: mut<Row>): string { return out.add(out.x, "z"); }
+export function run(): string {
+    let out = new Row();
+    const before = both(out, "a");
+    const after = update(out);
+    const word = out.pick();
+    return before + after + conditional(true, "q") + conditional(false, "q") + (is<string>(word) ? word : "-");
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path.endsWith("/m0.rs")).text;
+    assert.doesNotMatch(text, /Clone::clone\(&item\)/);
+    checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
+});

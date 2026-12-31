@@ -55,8 +55,7 @@ import {
     Vector,
 } from "../tree/expression.js";
 import { ArrowForm } from "../tree/type.js";
-import { ScalarUnit, scalarCharCode } from "@core/operations/machine";
-import { MachinePrinter } from "./machine.js";
+import { instructionCast, MachinePrinter } from "./machine.js";
 import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
@@ -315,12 +314,11 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32): void {
     const row = tree.expressionAt(id);
     if (is<Literal>(row)) {
-        // Binary operands get their floating type from the operation. Only the
-        // receiver of a method needs its type before lookup.
+        // Only method lookup needs an explicit floating type here.
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
-        (is<Instruction>(row) && is<ScalarUnit>(row.operation) && scalarCharCode.same(row.operation.action)) ||
+        (is<Instruction>(row) && instructionCast(row)) ||
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
         (is<Binary>(row) && !row.operator.method && row.operator.level() < level);

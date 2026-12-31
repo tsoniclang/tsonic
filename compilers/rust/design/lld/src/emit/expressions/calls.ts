@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The native call boundary after child evaluation.
  * At handoff use saved operand types before taking addresses. Keep deferred selections at their activation.
+ * A hold before activation keeps a stable read of an owned union by reference, including its last use.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 
@@ -46,7 +47,7 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
     design();
 }
 
-/** [lld] Take the address of a union place that a later input could still change. The view of its arm follows at the handoff. */
+/** [lld] Hold the address of a stable union place until invocation, including a transferable last read. The view of its arm follows at the handoff. */
 export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
