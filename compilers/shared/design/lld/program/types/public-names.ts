@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Stable names of selected public types and aliases
  * Excludes: Native spelling
+ * Include the base, selected declaration, receiver, actuals, selection
+ * and ordered inputs when naming a refinement. The spelling of a local
+ * alias cannot distinguish two union arms.
  */
 
 import { design } from "../../design.js";

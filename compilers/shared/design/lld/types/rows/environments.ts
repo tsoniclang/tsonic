@@ -77,6 +77,19 @@ export class Environments {
     }
 }
 
+/** [lld] Retain the chain per use. A cached answer carries no caller identity. */
+export class CheckApplication implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly receiver: TypeId | null;
+    readonly inputs: TypeRange;
+    readonly site: Span;
+    readonly caller: uint32 | null;
+
+    constructor(owner: DeclarationId, receiver: TypeId | null, inputs: TypeRange, site: Span, caller: uint32 | null) {
+        design();
+    }
+}
+
 export class Request implements ImplicitlyCopyable {
     readonly term: TypeId;
     readonly environment: Environment;
@@ -85,7 +98,9 @@ export class Request implements ImplicitlyCopyable {
     /** [lld] A false answer fails this use even when supplied from the term cache. */
     readonly requireTrue: boolean;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean) {
+    readonly path: uint32 | null;
+
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
         design();
     }
 }
@@ -94,7 +109,11 @@ export class CalculationMark implements ImplicitlyCopyable {
     readonly requests: uint32;
     readonly fits: uint32;
 
-    constructor(requests: uint32, fits: uint32) {
+    readonly paths: uint32;
+    readonly deferred: uint32;
+    readonly origins: uint32;
+
+    constructor(requests: uint32, fits: uint32, paths: uint32, deferred: uint32, origins: uint32) {
         design();
     }
 }
@@ -103,6 +122,14 @@ export class Calculations {
     /** [lld] Check sites in declaration order, before any application needs their truth. */
     checks: IdList<Node>;
     constructor() {
+        design();
+    }
+
+    through(this: mut<Calculations>, step: CheckApplication): uint32 {
+        design();
+    }
+
+    path(position: uint32): CheckApplication {
         design();
     }
 
@@ -142,6 +169,10 @@ export class Calculations {
         design();
     }
 
+    /** [lld] A predicate is identified by consuming owner and projected term.
+     * Keep value requests in a separate space indexed by initializer site.
+     * Roll back registrations, use paths and per-owner counts as one unit.
+     */
     defer(this: mut<Calculations>, index: uint32): void {
         design();
     }

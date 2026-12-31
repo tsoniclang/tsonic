@@ -52,7 +52,8 @@
  * Evaluate the observed operand exactly once. Retain its place and substituted predicate on an open
  * Test. Preserve existing control flow and cleanup on both successors. A static method consumes only
  * written arguments and never constructs a receiver.
- * For ScalarView extraction emit a scalar read. For a required check
+ * A ScalarView reads the operand once. Its Widen operation transfers
+ * that owned value at Convert without a second read. For a required check
  * publish the exact checked input after success, without recomputation
  * or another predicate call. In a dependent body wait for the application
  * to supply the answer. Do not change the effects of surrounding operands.

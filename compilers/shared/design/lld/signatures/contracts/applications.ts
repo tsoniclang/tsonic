@@ -17,10 +17,54 @@ import { type TypeId, type TypeRange, type TypeList, Variable } from "../../type
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { Environment } from "../../types/rows/environments.js";
+import type { Headers } from "./completed.js";
+import type { Span } from "../../source/span.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Request, Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application } from "../inputs/kinds.js";
+
+export class Actuals implements ImplicitlyCopyable {
+    readonly enclosing: Environment | null;
+    readonly callable: Environment | null;
+
+    constructor(enclosing: Environment | null, callable: Environment | null) {
+        design();
+    }
+
+    project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+
+    /** [lld] Substitute the inputs and retain the call even when it has an answer. */
+    projectCheck(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+
+    /** [lld] Close each caller's arguments at the same time as the checked inputs. */
+    checkPath(
+        headers: mut<Headers>,
+        use: Request,
+        owner: DeclarationId,
+        receiver: TypeId | null,
+        site: Span,
+        reports: mut<Reports>,
+    ): uint32 | null {
+        design();
+    }
+
+    checks(
+        headers: mut<Headers>,
+        owner: DeclarationId,
+        receiver: TypeId | null,
+        consumer: DeclarationId,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+}
 
 // [lld] Map constructor entries by declaration position. Preserve fixed inputs
 // [lld] of a partially applied nominal and leave the other enclosing formals free.

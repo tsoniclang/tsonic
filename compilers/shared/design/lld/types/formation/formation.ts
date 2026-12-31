@@ -60,6 +60,11 @@ export class Types {
     at(id: TypeId): borrow<TypeRow, this> {
         design();
     }
+    /** [lld] Use the kind of the representation for physical layout and display only. */
+    storageKind(id: TypeId): Kind {
+        design();
+    }
+
     kind(id: TypeId): Kind {
         design();
     }

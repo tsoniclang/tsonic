@@ -6,6 +6,7 @@
  * origin requirements hold.
  */
 
+import type { Actuals } from "../contracts/applications.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -23,6 +24,10 @@ export class Specialization implements ImplicitlyCopyable {
     readonly locals: Environment | null;
 
     constructor(enclosing: Environment | null, callable: Environment | null, locals: Environment | null) {
+        design();
+    }
+
+    scope(): Actuals {
         design();
     }
 
