@@ -757,3 +757,58 @@ test("a field read on only one arm still ends once at the common exit", () => {
     `,
     );
 });
+
+test("a conditional holder retains both fields across disjoint reads after the loan ends", () => {
+    const { project, body } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            closes: mut<int32, closes>;
+            tag: int32;
+            constructor(closes: mut<int32>, tag: int32) {
+                this.closes = closes;
+                this.tag = tag;
+            }
+            @drop close(this: mut<Ticket>): void { this.closes += 1; }
+        }
+        class Bundle {
+            source: mut<int32, source>;
+            left: origins<Ticket, left>;
+            right: origins<Ticket, right>;
+            constructor(source: mut<int32>, left: owned<Ticket>, right: owned<Ticket>) {
+                this.source = source;
+                this.left = move(left);
+                this.right = move(right);
+            }
+            bump(this: mut<Bundle>): void { this.source += 1; }
+        }
+        function finish(bundle: owned<Bundle>): int32 { return bundle.source; }
+        export function run(mode: int32): int32 {
+            let source: int32 = 0;
+            let a: int32 = 0;
+            let b: int32 = 0;
+            let seen: int32 = 0;
+            {
+                let bundle = new Bundle(source, new Ticket(a, 4), new Ticket(b, 7));
+                bundle.bump();
+                if (mode < 0) {
+                    seen = finish(move(bundle));
+                } else if (mode === 0) {
+                    source += 1;
+                    seen = bundle.left.tag;
+                } else {
+                    source += 2;
+                    seen = bundle.right.tag;
+                }
+                source += 1;
+            }
+            return 1000 * a + 100 * b + 10 * source + seen;
+        }`);
+    assert.doesNotMatch(body, /unsafe \{/);
+    checkClient(
+        project,
+        `
+        assert_eq!(library::run(-1), 1121);
+        assert_eq!(library::run(0), 1134);
+        assert_eq!(library::run(1), 1147);
+    `,
+    );
+});
