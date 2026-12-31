@@ -85,8 +85,11 @@ export class Transfers {
 /** [lld]
  * Permit the original input through handoff only for an implicit copy whose
  * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. For a single local
- * read loan of a named place, use PointUses.supporting at acquisition.
+ * by simultaneous arguments and their parent rights. For a constant local
+ * with one verified read grant, accept a direct read borrow of its backing
+ * or a call returning a read loan. Use the original holder and the checked
+ * PointUses.supporting at acquisition. Do not replay the producer or use
+ * a supporting owner as the address of a returned reference.
  * Protect the loan, its owners, selectors and required parent grants.
  * Preserve every dependent slot through and including the call. Later reads of
  * that grant do not retain the new copy. The consumer must still be unique
