@@ -1,4 +1,9 @@
 /** [lld]
+ * The Type row is the single demand for a representation. A test of a
+ * narrowed place reads its carrier. The flow subset in the proof is not
+ * a value, place or expression of its own. Its presence in a signature,
+ * field, delivery or actual expression demands the ordinary Type row even
+ * when the same subset was tested elsewhere. End still requests Type.
  * Defer receiver-bound job entry until supplier demand is known. Always demand the submission itself.
  * Owns: Close selected uses and keep their reasons, homes and first sites
  *   and select the frame for retained starts and either form of background handoff
