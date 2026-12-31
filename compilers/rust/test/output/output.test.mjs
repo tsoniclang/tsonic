@@ -699,3 +699,18 @@ test("a named Rust enum and its loan serve nullable and required uses", () => {
     assert.match(code, /ShapeLoan::Square\(/);
     assert.doesNotMatch(code, /Union_\d+|Nominal_[a-f\d]{8}/);
 });
+
+test("an expanded closed class uses its alias in a Rust case and in the payload", () => {
+    const { project, diagnostic } = emit(`
+        class Id<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+        type SlotId = Id<int32>;
+        type Key = SlotId | string;
+        function make(n: int32): Key { return new Id<int32>(n); }
+        export function run(n: int32): boolean { return is<SlotId>(make(n)); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /pub struct SlotId\b/);
+    assert.match(code, /SlotId\(SlotId\)/);
+    assert.match(code, /Key::SlotId\(/);
+    assert.doesNotMatch(code, /Id_int32|Nominal_[a-f\d]{8}/);
+});

@@ -11,6 +11,7 @@ import { ItemNames } from "../layout/layout.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
 
+/** [lld] Use the configured type style before reserving names in a module or enum. Native discovery has no module plan and uses the default style for generated names. */
 export function structNames(program: Program, selected: Selected | null, modules: OutputModules | null): StructNames {
     design();
 }
