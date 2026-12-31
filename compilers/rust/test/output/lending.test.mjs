@@ -606,6 +606,21 @@ test("a borrowed replacement saves the destination and input until Install", () 
     assert.match(body, /(_v\d+) = [^;]+;\s*\{ let _released = std::mem::replace\(&mut \*r, \1\); \};/);
 });
 
+test("a field behind a loan keeps the store when its old value needs no end", () => {
+    const { project, diagnostic } = emit(`import { type Block, allocate, capacity } from "lang:storage";
+
+        class Rows {
+            private links: Block<int32>;
+            constructor() { this.links = allocate<int32>(0); }
+            grow(this: mut<Rows>, n: uint32): void { let links = allocate<int32>(n); this.links = move(links); }
+            size(): uint32 { return capacity(this.links); }
+        }
+        export function run(): uint32 { let rows = new Rows(); rows.grow(4); rows.grow(9); return rows.size(); }
+    `);
+    assert.equal(diagnostic, null);
+    checkClient(project, "assert_eq!(library::run(), 9);");
+});
+
 test("a proven impossible choice and a call without a return cannot fall through", () => {
     const { project, diagnostic } = emit(`
         function stop(): never { return stop(); }
