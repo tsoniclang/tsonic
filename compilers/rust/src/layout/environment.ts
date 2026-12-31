@@ -106,7 +106,7 @@ export class Environments {
         }
     }
 
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, loans: Uint32Vector) {
         this.tokens = zeros(program.types.count());
         this.independents = zeros(program.types.count());
         this.demanding = zeros(selected.facts.bodies.count);
@@ -173,7 +173,7 @@ export class Environments {
                 if (
                     (!plain && pointer(program, capture.type, capture.content)) ||
                     (capture.content.read() && viewAddress(program, capture.type)) ||
-                    selected.facts.contents.containsLoan(capture.type)
+                    loans.at(capture.type.position) !== 0
                 ) {
                     this.scope(number, true);
                     if (stored) {

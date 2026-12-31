@@ -18,6 +18,7 @@ export function needsFrame(body: SelectedBody): boolean {
 }
 
 /** [lld] Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
+/** [lld] Apply independentInput to the content of the incoming parameter, counting the receiver. Keep the lifetime of its address. */
 export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
     design();
 }

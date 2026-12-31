@@ -27,6 +27,7 @@ export function generics(result: Type): string {
 }
 
 /** [lld] Print the selected type. Synchronous producer results always have the one Sequence interface. No alternate concrete producer return path. */
+/** [lld] A permanent occurrence prints a static content lifetime even inside an optional or reference. Preserve a separate reference address. */
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
     design();
 }

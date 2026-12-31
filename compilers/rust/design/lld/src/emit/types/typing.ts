@@ -59,6 +59,7 @@ export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): ui
 }
 
 /** [lld] The type of a field with the names that its struct gives it. Called for the declaration of a struct. */
+/** [lld] An independent field stores a permanent environment, including behind Option. Never change a shared value row. */
 export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
     design();
 }

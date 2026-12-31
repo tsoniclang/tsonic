@@ -73,12 +73,15 @@ export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
     }
     if (install !== null) {
         const register = valueType(tree, forms, input(forms, install, 0));
-        const detach = valueType(tree, forms, input(forms, install, 1));
-        const question = valueType(tree, forms, input(forms, install, 2));
+        let detach = valueType(tree, forms, input(forms, install, 1));
+        let question = valueType(tree, forms, input(forms, install, 2));
         const deliver = action(tree, forms, input(forms, install, 3), true);
         if (register === null || detach === null || question === null) {
             return internal("suspension inputs", null);
         }
+        const body = forms.layout.selection.facts.bodies.instance(install);
+        detach.permanent = forms.layout.selection.independentInput(body, 1);
+        question.permanent = forms.layout.selection.independentInput(body, 2);
         subscription = new InstallCall(selectedCall(forms, install), register, detach, question, deliver);
         stop = action(tree, forms, forms.program.instance(install).signature.result, false);
     }

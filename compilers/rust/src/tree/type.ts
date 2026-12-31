@@ -52,6 +52,7 @@ export class Type implements ImplicitlyCopyable {
     lifetimes: uint32;
     // This occurrence names lifetimes. Cached value rows never do.
     bound: boolean;
+    permanent: boolean;
     // Which part of a reference the relation ties: its address, its content or both.
     address: boolean;
     content: boolean;
@@ -78,6 +79,7 @@ export class Type implements ImplicitlyCopyable {
         this.inside = 1;
         this.names = null;
         this.declared = 1;
+        this.permanent = false;
         this.bound = false;
         this.second = second;
         this.extent = extent;

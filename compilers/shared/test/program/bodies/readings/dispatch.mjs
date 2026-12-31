@@ -119,3 +119,54 @@ export function closureUses(api) {
         );
     }
 }
+
+export function callableStorage(api) {
+    for (const forward of [false, true]) {
+        const through = value => (forward ? `pass<Poll>(${value})` : value);
+        const source = `
+            type Poll = () => int32;
+            function pass<T>(f: owned<T>): T { return move(f); }
+            function stable(): int32 { return 7; }
+            class Saved {
+                readonly ask: origins<Poll, f>;
+                constructor(f: owned<Poll>) { this.ask = move(f); }
+            }
+            class Mixed {
+                readonly ask: origins<Poll, f>;
+                constructor(f: owned<Poll>) { this.ask = move(f); }
+            }
+            function keep(f: owned<Poll | null>): int32 {
+                if (f === null) return 0;
+                const saved = new Saved(move(f));
+                return saved.ask();
+            }
+            function observe(f: owned<Poll>): int32 { return f(); }
+            function overwrite(f: owned<Poll>): int32 { f = stable; return f(); }
+            function both(f: owned<Poll>): int32 {
+                const mixed = new Mixed(move(f));
+                return mixed.ask();
+            }
+            export function run(v: int32): int32 {
+                const a = keep(${through("stable")}) + keep(null);
+                const b = observe(${through("() => v")});
+                return a + b + overwrite(() => v) + both(${through("stable")}) + both(${through("() => v")});
+            }
+            export function unknown(f: owned<Poll>): int32 { return keep(move(f)); }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        for (const [name, expected] of [
+            ["keep", true],
+            ["observe", false],
+            ["overwrite", false],
+            ["both", false],
+        ]) {
+            assert.equal(api.independentFormal(selected, name, 0), expected, name + " forward=" + forward);
+        }
+        assert.equal(api.independentMember(assembly, selected, "Saved", 0), true);
+        assert.equal(api.independentMember(assembly, selected, "Mixed", 0), false);
+        const outside = api.textSelection(assembly, "unknown");
+        assert.equal(api.independentFormal(outside, "keep", 0), false);
+        assert.equal(api.independentMember(assembly, outside, "Saved", 0), false);
+    }
+}

@@ -2,6 +2,9 @@
  * Own the published selection after demand and point coverage succeed.
  * Facts has no dependency on control. No partially built selection escapes.
  */
+import type { Id } from "../../../base/identity/id.js";
+import type { PairIndex } from "../../../base/identity/pair-index.js";
+import type { Field } from "../../../core/storage/layout.js";
 import { design } from "../../../design.js";
 import type { ClosureId, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Input } from "../../../core/storage/signature.js";
@@ -33,7 +36,22 @@ export class Selection {
      * order. Each Input copies the slot type and content. Keep no loan of
      * program. A layout requires neither a host body nor a device call.
      */
-    constructor(program: Program, facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
+    constructor(
+        program: Program,
+        facts: owned<Facts>,
+        bodies: owned<List<SelectedBody>>,
+        independent: owned<PairIndex>,
+    ) {
+        design();
+    }
+
+    /** [lld] Read the storage proof for one incoming host formal including the receiver. Missing means false. */
+    independentInput(body: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Read the proof shared by all installations of this closed field. Missing means false. */
+    independentField(field: Id<Field>): boolean {
         design();
     }
 

@@ -11,7 +11,8 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import { Unpack } from "../../../core/operations/parts.js";
 import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
 import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../../core/storage/key.js";
-import { FieldStep, TargetStep, type PlaceId, type Taken } from "../../../core/storage/place.js";
+import { AbsentConstant } from "../../../core/storage/constant.js";
+import { ArmStep, FieldStep, TargetStep, type PlaceId, type Taken } from "../../../core/storage/place.js";
 import { type Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
@@ -25,7 +26,7 @@ import {
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { boundReceiver } from "../../../source/facts.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
-import type { TypeContents } from "../../types/type-contents.js";
+import { optionalPayload, type TypeContents } from "../../types/type-contents.js";
 import { kindCallable, kindRecord } from "../../../types/domains/domains.js";
 import { type BodyList, SlotSpace } from "../../rows/body-list.js";
 import { argument, buildAt, namedFunction } from "../../rows/function-source.js";
@@ -87,6 +88,10 @@ const local: uint32 = 0;
 const captured: uint32 = 1;
 const unresolved: uint32 = 1;
 const outsideCaller: uint32 = 2;
+// These are witnesses for storage, never an authored invocation.
+const retained: uint32 = 3;
+const absent: uint32 = 4;
+const payload: uint32 = 5;
 
 // Walk backwards. Context zero is the submitted input. Every other context
 // names one returned path plus one. Its formal inputs and the waiting callers
@@ -182,7 +187,8 @@ class Table {
         return this.reads.lookup(base, operation.position) ?? base;
     }
 
-    gather(node: uint32): List<Supplier> | null {
+    gather(node: uint32, storage: boolean): List<Supplier> | null {
+        let witnessed = false;
         let search = new Search(node);
         let seen = new PairIndex();
         let found = createList<Supplier>();
@@ -193,7 +199,20 @@ class Table {
             if (unknown === unresolved || (unknown === outsideCaller && context === 0)) {
                 return null;
             }
-            if (this.starts.first(at) === 0 && this.incoming.first(at) === 0) {
+            if (unknown === retained || unknown === absent || unknown === payload) {
+                if (!storage) {
+                    return null;
+                }
+                if (unknown === absent || (unknown === retained && context === 0)) {
+                    witnessed = true;
+                }
+            }
+            if (
+                unknown !== retained &&
+                unknown !== absent &&
+                this.starts.first(at) === 0 &&
+                this.incoming.first(at) === 0
+            ) {
                 return null;
             }
             for (let e = this.starts.first(at); e !== 0; e = this.starts.next(e)) {
@@ -206,7 +225,7 @@ class Table {
                 search.follow(context, this.labels.at(e), this.incoming.target(e));
             }
         }
-        return rowCount(found) === 0 ? null : move(found);
+        return !witnessed && rowCount(found) === 0 ? null : move(found);
     }
 }
 
@@ -222,7 +241,11 @@ class Site implements ImplicitlyCopyable {
 
 function carries(program: Program, selection: SupplyScope, type: TypeId): boolean {
     const kind = program.types.kind(type);
-    return kind.same(kindCallable) || (kind.same(kindRecord) && selection.contents.functions(type));
+    if (kind.same(kindCallable) || (kind.same(kindRecord) && selection.contents.functions(type))) {
+        return true;
+    }
+    const present = optionalPayload(program, type);
+    return present !== null && program.types.kind(present).same(kindCallable);
 }
 
 class Scan {
@@ -411,7 +434,7 @@ class Scan {
         }
         const target = namedFunction(program.rows, value);
         if (target === null) {
-            this.table.unknown.replace(to, unresolved);
+            this.table.unknown.replace(to, is<AbsentConstant>(program.value(value)) ? absent : unresolved);
         } else {
             this.table.start(to, new Supplier(site.body, target, value, site.id, position));
         }
@@ -527,9 +550,29 @@ class Scan {
                 ? operation.place
                 : null;
         if (source !== null) {
-            const root = rows.places.at(source).root;
+            const place = rows.places.at(source);
+            const root = place.root;
             if (is<Id<Slot>>(root)) {
                 const read = this.table.read(site.body, root, site.id);
+                if (place.steps.count === 1) {
+                    const step = rows.steps.at(rows.pool.at(place.steps, 0));
+                    const type = rows.slots.at(root).type;
+                    const present = optionalPayload(program, type);
+                    if (
+                        is<ArmStep>(step) &&
+                        present !== null &&
+                        present.same(step.type) &&
+                        program.types.kind(step.type).same(kindCallable)
+                    ) {
+                        this.table.unknown.replace(to, payload);
+                        if (is<Borrow>(operation) && operation.access.mutable()) {
+                            this.table.unknown.replace(read, unresolved);
+                            this.aliases.append(read);
+                        }
+                        this.connect(read, to);
+                        return;
+                    }
+                }
                 const from = this.path(rows, read, source);
                 if (from !== null) {
                     if (is<Borrow>(operation) && operation.access.mutable()) {
@@ -561,6 +604,23 @@ class Scan {
         }
     }
 
+    // The registration callback runs in the caller. The remaining install
+    // values and the frame callbacks belong to the driver across calls.
+    private driver(
+        this: mut<Scan>,
+        program: Program,
+        selection: SupplyScope,
+        body: uint32,
+        first: uint32,
+        end: uint32,
+    ): void {
+        const inputs = selection.bodies.code(program, body).body.inputs;
+        for (let i: uint32 = 0; i < inputs.count && i < end; i += 1) {
+            const node = this.table.space.listed(program, selection.bodies, body, false, i);
+            this.table.unknown.replace(node, i < first ? outsideCaller : retained);
+        }
+    }
+
     run(this: mut<Scan>, program: Program, selection: SupplyScope): void {
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) {
@@ -572,8 +632,18 @@ class Scan {
             }
             if (body < selection.bodies.instances) {
                 const instance = new Id<InstanceKey>(body);
+                const driver = selection.index.driver;
+                const frame = driver.frame;
+                const install = driver.install;
                 if (selection.index.entry(instance)) {
                     this.outside(program, selection, body);
+                } else if (!selection.dispatch.indirectCaller(body)) {
+                    if (frame !== null && frame.same(instance)) {
+                        this.driver(program, selection, body, 0, 2);
+                    }
+                    if (install !== null && install.same(instance)) {
+                        this.driver(program, selection, body, 1, 4);
+                    }
                 }
             }
             const code = selection.bodies.code(program, body);
@@ -595,13 +665,25 @@ export class SupplyGraph {
         this.table = move(table);
     }
 
+    stored(program: Program, body: uint32, value: Taken, operation: OperationId | null): List<Supplier> | null {
+        if (is<Id<Slot>>(value)) {
+            const node =
+                operation === null ? this.table.space.at(body, value) : this.table.read(body, value, operation);
+            return this.table.gather(node, true);
+        }
+        if (is<AbsentConstant>(program.value(value))) {
+            return createList<Supplier>();
+        }
+        return this.resolve(program, body, value, operation);
+    }
+
     carriesJob(body: uint32, slot: SlotId): boolean {
         return this.table.jobs.at(this.table.space.at(body, slot)) !== 0;
     }
 
     resolve(program: Program, body: uint32, value: Taken, operation: OperationId | null): List<Supplier> | null {
         if (is<Id<Slot>>(value)) {
-            return this.table.gather(this.table.read(body, value, operation));
+            return this.table.gather(this.table.read(body, value, operation), false);
         }
         const instance = namedFunction(program.rows, value);
         if (instance === null) {

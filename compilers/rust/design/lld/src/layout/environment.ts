@@ -3,6 +3,7 @@
  * Excludes: Propagating retained suppliers or transfers through the call graph.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../design.js";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
@@ -29,7 +30,8 @@ export class Environments {
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
 
-    constructor(program: Program, selected: Selection) {
+    /** [lld] Use the loans still carried by the captured storage after independent fields have been accounted for. */
+    constructor(program: Program, selected: Selection, loans: Uint32Vector) {
         design();
     }
 
