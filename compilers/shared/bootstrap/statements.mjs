@@ -15,7 +15,6 @@ const wholeFacts = [
     "encoded",
     "deviceRole",
     "devicePlace",
-    "deviceBody",
     "deviceFeature",
     "runtime",
     "callsThroughResult",
@@ -288,7 +287,10 @@ function namedOf(prefix, text, operations) {
 
 // Convert the catalog's ordered input rows at the declaration that owns them.
 // The current compiler receives exactly this text, with no second facts input.
-function literal(value) {
+function literal(value, name = null) {
+    if ((name === "deviceBody" || name === "comptimeBody") && typeof value === "object" && value?.reference) {
+        return value.reference;
+    }
     if (Array.isArray(value)) {
         return "[" + value.map(literal).join(", ") + "]";
     }
@@ -299,7 +301,7 @@ function literal(value) {
         "{ " +
         Object.entries(value)
             .filter(([, item]) => item !== undefined)
-            .map(([key, item]) => key + ": " + literal(item))
+            .map(([key, item]) => key + ": " + literal(item, key))
             .join(", ") +
         " }"
     );

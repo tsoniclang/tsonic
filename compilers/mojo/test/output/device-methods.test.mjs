@@ -93,7 +93,7 @@ export function choose<T extends uint32 | int32>(self: Lane, value: T, site: uin
         { name: "Lane", facts: { category: "value", device: true } },
         {
             name: "Lane.pick",
-            facts: { ...device, deviceBody: "chosen", devicePlace: true, inputs: [{ escapes: "no" }] },
+            facts: { ...device, deviceBody: { reference: "chosen" }, devicePlace: true, inputs: [{ escapes: "no" }] },
         },
         { name: "Lane.shared", facts: { ...device, deviceRole: "shared", inputs: [] } },
         { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },

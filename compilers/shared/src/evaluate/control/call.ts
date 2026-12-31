@@ -82,11 +82,9 @@ function targetOf(machine: Machine, source: Source, code: Verified, call: Call):
     if (is<Id<InstanceKey>>(target)) {
         return target;
     }
-    if (is<Id<ExternalKey>>(target)) {
-        return target;
-    }
-    if (is<ValueTarget>(target)) {
-        return functionOf(machine, source, code, target).target;
+    if (is<Id<ExternalKey>>(target) || is<ValueTarget>(target)) {
+        const callee = is<ValueTarget>(target) ? functionOf(machine, source, code, target).target : target;
+        return is<Id<ExternalKey>>(callee) ? (source.comptimeBody(callee) ?? callee) : callee;
     }
     if (!is<SlotTarget>(target)) {
         throw new Error("A closed body has no open target");

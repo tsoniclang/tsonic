@@ -247,6 +247,26 @@ export class Bindings {
         const shape = this.tree.items.nativeExport(file, this.publishedName(source));
         return shape === null ? value : new NativeValue(shape, file);
     }
+    bindBody(this: mut<Bindings>, id: DeclarationId, site: NodeId, device: boolean): boolean {
+        const family = this.family(nameId(this.tree, site));
+        if (family === null || family.count() !== 1) {
+            return false;
+        }
+        const body = this.overload(family, 0);
+        const node = this.definition(body);
+        const data = this.tree.production(node);
+        if (!is<Routine>(data) || data.body === null || this.parent(body) !== null || this.tree.outlined(node)) {
+            return false;
+        }
+        this.providers.insert(id.position, device ? 3 : 4, body.position);
+        return true;
+    }
+
+    pairedBody(id: DeclarationId, device: boolean): DeclarationId | null {
+        const found = this.providers.lookup(id.position, device ? 3 : 4);
+        return found === null ? null : this.declarationAt(found);
+    }
+
     nativeReference(id: DeclarationId): NodeId | null {
         const site = this.providers.lookup(id.position, 0);
         return site === null ? null : new Id<Node>(site);

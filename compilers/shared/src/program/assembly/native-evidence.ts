@@ -145,6 +145,8 @@ export class Evidence {
     private reports: mut<Reports, reports>;
     private item: mut<Item, item>;
     binding: uint32 | null;
+    comptimeBody: uint32 | null;
+    deviceBody: uint32 | null;
     private whole: uint32 | null;
 
     constructor(file: ParsedFile, reports: mut<Reports>, item: mut<Item>) {
@@ -152,6 +154,8 @@ export class Evidence {
         this.item = item;
         this.reports = reports;
         this.binding = null;
+        this.comptimeBody = null;
+        this.deviceBody = null;
         this.whole = null;
     }
 
@@ -212,6 +216,17 @@ export class Evidence {
 
     private field(this: mut<Evidence>, part: Part, key: string, site: uint32): boolean {
         const whole = part.subject.same(subjectWhole);
+        if (key === "comptimeBody" || key === "deviceBody") {
+            if (!whole || !is<Identifier>(this.file.rows.production(site))) {
+                return this.refuse(site);
+            }
+            if (key === "deviceBody") {
+                this.deviceBody = site;
+            } else {
+                this.comptimeBody = site;
+            }
+            return true;
+        }
         if (whole && key === "binds") {
             const form = this.file.rows.production(site);
             if (is<Member>(form)) {

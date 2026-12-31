@@ -93,7 +93,6 @@ export class NativeLenders {
 
 export class Members {
     nativeLenders: NativeLenders | null;
-    deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
     conformance: Conformance;
@@ -103,7 +102,6 @@ export class Members {
     constructor() {
         this.storage = new Storage();
         this.nativeLenders = null;
-        this.deviceBodies = new PairIndex();
         this.scalarCalls = new ScalarCalls();
         this.asts = new AstTypes();
         this.contracts = new Contracts();
@@ -154,15 +152,6 @@ export class Headers {
     module(id: DeclarationId): uint32 | null {
         return this.declarations.module(id);
     }
-    bindDevice(this: mut<Headers>, method: DeclarationId, body: DeclarationId): void {
-        this.members.deviceBodies.insert(method.position, 0, body.position);
-    }
-
-    deviceBody(method: DeclarationId): DeclarationId | null {
-        const body = this.members.deviceBodies.lookup(method.position, 0);
-        return body === null ? null : new Id<Declaration>(body);
-    }
-
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void {
         this.declarations.answer(id, term);
     }

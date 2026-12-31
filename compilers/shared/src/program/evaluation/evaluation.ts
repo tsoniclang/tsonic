@@ -6,7 +6,7 @@ import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { ChangedElement, Constant, ConstantId } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Cleanup, CleanupPart, Field } from "../../core/storage/layout.js";
 import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -16,6 +16,7 @@ import type { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Quotations } from "../../types/formation/quotations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import type { Demand } from "../applications/demand.js";
 import type { ProgramRows } from "../rows/program.js";
 
 // The language of the interpreter is verified core. The request and its callees share a private id space.
@@ -25,9 +26,11 @@ export class Evaluation implements Source {
     private readonly root: InstanceId;
     private readonly inside: boolean;
 
+    private readonly calls: borrow<Demand, calls>;
     private readonly answers: borrow<PairIndex, ready>;
 
-    constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex) {
+    constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex, calls: Demand) {
+        this.calls = calls;
         this.inside = inside;
         this.answers = ready;
         this.rows = rows;
@@ -41,6 +44,10 @@ export class Evaluation implements Source {
     operand(): boolean {
         return this.inside;
     }
+    comptimeBody(id: ExternalId): InstanceId | null {
+        return this.calls.comptimeBody(id);
+    }
+
     ready(id: InstanceId): boolean {
         return id.position < this.rows.instances.count();
     }

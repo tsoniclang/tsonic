@@ -20,7 +20,7 @@ import { type Declaration, type DeclarationId, spelling } from "../../names/decl
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
-import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
+import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
@@ -116,7 +116,7 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
         return false;
     }
     const syntax = bindings.syntax();
-    if (!bindDeviceBodies(bindings, headers, reports)) {
+    if (!checkPairedBodies(bindings, headers, reports)) {
         return false;
     }
     if (!moduleQuotes(bindings, headers, reports)) {

@@ -87,6 +87,8 @@ function install(
     let item = new Item(identifier(bindings, site), key, name, name, new ItemPlace(null, form));
     const file = bindings.syntax().fileOf(site);
     let reference: NodeId | null = null;
+    let computation: NodeId | null = null;
+    let device: NodeId | null = null;
     if (
         first + 1 !== end ||
         !file.parsed.readSystem(site.position - file.start, request.node.position - file.start, item)
@@ -98,9 +100,24 @@ function install(
                 return false;
             }
         }
+        if (evidence.comptimeBody !== null) {
+            computation = new Id<Node>(file.start + evidence.comptimeBody);
+        }
+        if (evidence.deviceBody !== null) {
+            device = new Id<Node>(file.start + evidence.deviceBody);
+        }
         const local = evidence.binding;
         if (local !== null) {
             reference = new Id<Node>(file.start + local);
+        }
+    }
+    if (computation !== null || device !== null) {
+        const operation = bindings.syntax().production(site);
+        if (!is<Routine>(operation) || !externalOperation(operation) ||
+            (computation !== null && (bindings.parent(id) !== null || !bindings.bindBody(id, computation, false))) ||
+            (device !== null && (bindings.parent(id) === null || !bindings.bindBody(id, device, true)))) {
+            reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
+            return false;
         }
     }
     if (!allowed(bindings, id, item, reference)) {
