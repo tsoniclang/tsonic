@@ -643,3 +643,36 @@ export function main(): void {
     assert.equal(body.match(/^ {8}else if \(/gm)?.length, 2, body);
     assert.match(body, /else\n {8}\{\n {12}int remaining = n - 2;\n {12}if /);
 });
+
+test("a selected static bound shares a readonly requirement and its forwarding caller", () => {
+    const code = run(`interface Rule { score(): int32; }
+class First implements Rule { score(): int32 { return 1; } }
+class Second implements Rule { score(): int32 { return 2; } }
+function ask<R extends Rule>(rule: R): int32 { return rule.score(); }
+function again<U extends Rule>(rule: U): int32 { return ask<U>(rule); }
+export function main(): void {
+    if (again(new First()) !== 1 || again(new Second()) !== 2) throw new Error("static bound");
+}`);
+    assert.equal(code.match(/interface IRule</g)?.length, 1);
+    assert.match(code, /static abstract int Score\(in TSelf /);
+    assert.match(code, /int Ask<T>\(in T rule\) where T : struct, IRule<T>/);
+    assert.match(code, /int Again<T>\(in T rule\) where T : struct, IRule<T>/);
+    assert.match(code, /return T\.Score\((?:in )?rule\)/);
+    assert.doesNotMatch(code, /\(IRule<|\bas IRule</);
+});
+
+test("a selected writable bound dispatches as an instance member without a second receiver", () => {
+    const code = run(`interface Step { next(this: mut<this>, n: int32): int32; }
+class First implements Step { next(this: mut<this>, n: int32): int32 { return n + 1; } }
+class Second implements Step { next(this: mut<this>, n: int32): int32 { return n + 2; } }
+function advance<R extends Step>(value: mut<R>, n: int32): int32 { return value.next(n); }
+export function main(): void {
+    let first = new First();
+    let second = new Second();
+    if (advance(first, 4) !== 5 || advance(second, 4) !== 6) throw new Error("writable bound");
+}`);
+    assert.match(code, /interface IStep\s+\{\s+int Next\(int n\);/);
+    assert.match(code, /int Advance<T>\(ref T value, int n\) where T : struct, IStep/);
+    assert.match(code, /return value\.Next\(n\)/);
+    assert.doesNotMatch(code, /static abstract int Next/);
+});

@@ -97,7 +97,21 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
+export class Contract {
+    readonly name: string;
+    exact: boolean;
+    members: Map<uint32, uint32>;
+    witnesses: Map<uint32, uint32>;
+    constructor(name: string) {
+        this.name = name;
+        this.exact = false;
+        this.members = new Map<uint32, uint32>();
+        this.witnesses = new Map<uint32, uint32>();
+    }
+}
+
 export class Tree {
+    contracts: Map<uint32, Contract>;
     root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
@@ -109,6 +123,7 @@ export class Tree {
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
+        this.contracts = new Map<uint32, Contract>();
         this.root = null;
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];

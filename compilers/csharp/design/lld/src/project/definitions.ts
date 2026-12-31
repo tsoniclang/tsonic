@@ -13,6 +13,8 @@ import type { Tree } from "../tree/tree.js";
 /** [lld] Recurse through applied nominal arguments before binding the outer occurrence. Respect closed arguments at any depth. */
 /** [lld] Omit a fixed owner argument from an open routine application without dropping the routine's independent binder or shifting the owner's item policy slots. */
 /** [lld] Refine separately any routine whose selected witness cannot be called with the available CLR constraints. Do not share an unconstrained direct parameter when the selected layout requires release. */
+/** [lld] Collect direct interface requirements from shared by expression occurrence. Admit an implementation only with a compatible native value receiver and matching selected signatures for every used member. Project obligations by binder position through open calls. Use the static abstract form only for an exact receiver. Discard contracts with no surviving varying receiver. */
+/** [lld] Collect dependent nominal expression types alongside bindings and results before spelling any parameter. The closed expression supplies the family and the open occurrence supplies its position map. */
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();
 }

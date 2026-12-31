@@ -28,6 +28,9 @@ export class Symbols {
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
+    /** [lld] Selected native interface lists per declaring type and the ordinary methods which implement them. */
+    interfaces: Map<string, string[]>;
+    implementations: Set<uint32>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     /** [lld] Receiver signatures using a stable address, from the method declaration. A list clone delegate adapts its readonly seed to this formal. */

@@ -39,6 +39,8 @@ export class Symbols {
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
     bodies: Map<string, string[]>;
+    interfaces: Map<string, string[]>;
+    implementations: Set<uint32>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly storedReceivers: Set<uint32>;
@@ -162,6 +164,8 @@ export class Symbols {
         }
         this.environmentEnds = move(ends);
         this.bodies = new Map<string, string[]>();
+        this.interfaces = new Map<string, string[]>();
+        this.implementations = new Set<uint32>();
         this.constructors = move(constructors);
         this.patternLocal = "arm";
         this.cleanupFailure = "failure";

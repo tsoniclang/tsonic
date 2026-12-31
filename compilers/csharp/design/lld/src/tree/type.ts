@@ -4,7 +4,9 @@ import type { ImplicitlyCopyable } from "@platform/core";
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     parameter: string;
+    /** [lld] Pair the selected expression's open and closed types so a dependent field which is never bound still selects the correct nominal family. */
     origin: uint32 | null;
+    application: uint32 | null;
     runner: string;
     item: string;
     itemPolicy: string;

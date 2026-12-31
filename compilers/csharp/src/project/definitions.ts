@@ -9,15 +9,32 @@ import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { kindList } from "@types/domains/domains";
-import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { InterfaceType, ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { copiedInput, retainedLoan } from "../layout/loan.js";
 import { plainType, scalarName } from "../layout/shape.js";
 import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
 import { Direct, type Routine } from "../tree/routine.js";
-import type { Tree } from "../tree/tree.js";
+import { className, title } from "../layout/platform.js";
+import type { ImplicitlyCopyable } from "@platform/core";
+import { Contract, type Tree } from "../tree/tree.js";
+
+class Criterion implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly contract: uint32;
+    readonly name: string;
+    readonly exact: boolean;
+    constructor(position: uint32, contract: uint32, name: string, exact: boolean) {
+        this.position = position;
+        this.contract = contract;
+        this.name = name;
+        this.exact = exact;
+    }
+}
 
 class Parameters {
+    bounds: Criterion[];
+    qualifiers: Map<uint32, string>;
     owner: uint32;
     fixed: Set<uint32>;
     names: string[];
@@ -32,6 +49,8 @@ class Parameters {
 
     constructor(owner: uint32) {
         this.owner = owner;
+        this.bounds = [];
+        this.qualifiers = new Map<uint32, string>();
         this.fixed = new Set<uint32>();
         this.names = [];
         this.actuals = [];
@@ -117,14 +136,35 @@ class Parameters {
 
     constraints(): string {
         let where = "";
-        for (const slot of this.policies) {
-            if (this.fixed.contains(slot.key)) {
+        for (let i: uint32 = 0; i < this.names.len(); i += 1) {
+            if (this.fixed.contains(i)) {
                 continue;
             }
-            const name = this.names[slot.key];
-            where += ` where ${name} : struct where ${name}Items : struct, Items<${name}>`;
+            let suffix = "";
+            const name = this.names[i];
+            for (const bound of this.bounds) {
+                if (bound.position === i) {
+                    suffix += ", " + bound.name + (bound.exact ? "<" + name + ">" : "");
+                }
+            }
+            if (!suffix.isEmpty() || this.policies.containsKey(i)) {
+                where += ` where ${name} : struct` + suffix;
+            }
+            if (this.policies.containsKey(i)) {
+                where += ` where ${name}Items : struct, Items<${name}>`;
+            }
         }
         return where;
+    }
+
+    require(this: mut<Parameters>, item: Criterion): boolean {
+        for (const known of this.bounds) {
+            if (known.contract === item.contract && known.position === item.position) {
+                return false;
+            }
+        }
+        this.bounds.push(item);
+        return true;
     }
 
     list(declaration: boolean): string {
@@ -307,6 +347,16 @@ function parameters(
             return null;
         }
     }
+    for (const item of row.expressionTypes) {
+        if (
+            item.origin !== null &&
+            item.application !== null &&
+            !plan.products.containsKey(item.origin) &&
+            !plan.collect(program, table, new Id<TypeRow>(item.origin), new Id<TypeRow>(item.application))
+        ) {
+            return null;
+        }
+    }
     for (const actual of plan.actuals) {
         if (actual.isEmpty()) {
             return null;
@@ -400,9 +450,6 @@ function expressionNames(program: Program, row: Routine, plan: mut<Parameters>):
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
         const origin = row.expressionTypes[i].origin;
-        if (is<Invoke>(item) && item.requirement !== null) {
-            return false;
-        }
         if (is<Aggregate>(item) && item.receiver !== null) {
             const factory = plan.slots.get(item.receiver);
             if (factory !== null) {
@@ -437,6 +484,9 @@ function expressionNames(program: Program, row: Routine, plan: mut<Parameters>):
 function applyNames(row: mut<Routine>, plan: Parameters): void {
     row.parameters = plan.list(true);
     row.constraints = plan.constraints();
+    for (const call of plan.qualifiers) {
+        qualify(row.expressions[call.key], call.value);
+    }
     row.transfer = plan.transfer;
     row.result.parameter = plan.result;
     for (const slot of plan.reads) {
@@ -449,6 +499,12 @@ function applyNames(row: mut<Routine>, plan: Parameters): void {
     for (const part of plan.expressions) {
         row.expressionTypes[part.key].parameter = part.value;
         setFactory(row.expressions[part.key], part.value);
+    }
+}
+
+function qualify(item: mut<Expression>, owner: string): void {
+    if (is<Invoke>(item)) {
+        item.qualifier = owner;
     }
 }
 
@@ -550,6 +606,222 @@ function memberInputs(
 
 // The caller must agree on passing and the lifetime of a result. The
 // actual type spelling never forms part of the key for an open position.
+function nativeSignature(row: Routine): string {
+    const receiver = row.receiver;
+    if (
+        receiver === null ||
+        row.explicitReceiver ||
+        row.representative !== row.method ||
+        row.constructs ||
+        !row.executor.isEmpty() ||
+        !is<Direct>(row.execution) ||
+        !row.result.refReturn.isEmpty() ||
+        row.result.address ||
+        row.result.indirect ||
+        !row.parameters.isEmpty() ||
+        row.attributes.len() !== 0 ||
+        row.captures.len() !== 0
+    ) {
+        return "";
+    }
+    const self = row.variables[receiver];
+    if (
+        !self.type.parameter.isEmpty() ||
+        self.type.stackOnly ||
+        self.type.separate ||
+        (self.mode !== "in " && self.mode !== "ref ")
+    ) {
+        return "";
+    }
+    let parts: string[] = [row.authored, self.mode, self.scoped ? "scoped" : "", row.result.keyword];
+    for (const slot of row.inputs) {
+        if (slot !== receiver) {
+            const input = row.variables[slot];
+            if (input.type.address || input.type.indirect || !input.type.parameter.isEmpty()) {
+                return "";
+            }
+            parts.push((input.scoped ? "scoped " : "") + input.mode + input.type.keyword);
+        }
+    }
+    return parts.join("|");
+}
+
+class Requirements {
+    contracts: Map<uint32, Contract>;
+    invalid: Set<uint32>;
+    exact: Set<uint32>;
+    rows: Map<uint32, uint32>;
+    taken: Set<string>;
+
+    constructor() {
+        this.contracts = new Map<uint32, Contract>();
+        this.invalid = new Set<uint32>();
+        this.exact = new Set<uint32>();
+        this.rows = new Map<uint32, uint32>();
+        this.taken = new Set<string>();
+    }
+
+    observe(this: mut<Requirements>, program: Program, tree: Tree, item: Invoke): void {
+        const use = item.requirement;
+        if (use === null || this.invalid.contains(use.contract)) {
+            return;
+        }
+        const type = new Id<TypeRow>(use.contract);
+        const shape = program.types.at(type).shape;
+        const target = this.rows.get(item.method);
+        if (
+            target === null ||
+            !item.direct ||
+            item.native ||
+            item.lexical ||
+            item.slot !== null ||
+            !is<InterfaceType>(shape) ||
+            program.types.open(type)
+        ) {
+            this.invalid.insert(use.contract);
+            return;
+        }
+        const witness: borrow<Routine> = tree.methods[target];
+        const key = nativeSignature(witness);
+        const receiver = witness.receiver;
+        if (receiver === null || key.isEmpty()) {
+            this.invalid.insert(use.contract);
+            return;
+        }
+        if (!this.contracts.containsKey(use.contract)) {
+            const name = distinct("I" + className(title(program.name(shape.declaration), true)), this.taken);
+            this.contracts.set(use.contract, new Contract(name));
+        }
+        const prior = this.contracts[use.contract].members.get(use.member);
+        if (prior !== null && nativeSignature(tree.methods[this.rows[prior]]) !== key) {
+            this.invalid.insert(use.contract);
+            return;
+        }
+        if (witness.variables[receiver].mode === "in ") {
+            this.contracts[use.contract].exact = true;
+            this.exact.insert(item.method);
+        }
+        this.contracts[use.contract].members.set(use.member, item.method);
+        this.contracts[use.contract].witnesses.set(item.method, use.member);
+    }
+
+    collect(this: mut<Requirements>, program: Program, table: ShapeTable, tree: Tree): void {
+        for (const type of table.aggregates) {
+            this.taken.insert(type.keyword);
+        }
+        for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+            this.rows.set(tree.methods[i].method, i);
+        }
+        for (const row of tree.methods) {
+            for (const item of row.expressions) {
+                if (is<Invoke>(item) && item.requirement !== null) {
+                    this.observe(program, tree, item);
+                }
+            }
+        }
+        for (const entry of this.contracts) {
+            let members = new Map<string, Set<uint32>>();
+            for (const method of entry.value.witnesses) {
+                const row: borrow<Routine> = tree.methods[this.rows[method.key]];
+                const receiver = row.receiver;
+                if (receiver !== null) {
+                    const name = row.variables[receiver].type.keyword;
+                    if (!members.containsKey(name)) {
+                        members.set(name, new Set<uint32>());
+                    }
+                    if (!members[name].insert(method.value)) {
+                        this.invalid.insert(entry.key);
+                    }
+                }
+            }
+            for (const owner of members) {
+                if (owner.value.len() !== entry.value.members.len()) {
+                    this.invalid.insert(entry.key);
+                }
+            }
+        }
+    }
+
+    bind(program: Program, row: Routine, plan: mut<Parameters>): boolean {
+        for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
+            const item: borrow<Expression> = row.expressions[i];
+            if (!is<Invoke>(item)) {
+                continue;
+            }
+            const use = item.requirement;
+            if (use === null) {
+                continue;
+            }
+            const receiver = program.types.at(new Id<TypeRow>(use.owner)).shape;
+            if (
+                !is<Variable>(receiver) ||
+                receiver.asked ||
+                receiver.declaration.position !== plan.owner ||
+                receiver.position >= plan.names.len() ||
+                this.invalid.contains(use.contract)
+            ) {
+                return false;
+            }
+            if (plan.fixed.contains(receiver.position)) {
+                continue;
+            }
+            const contract = this.contracts[use.contract];
+            plan.require(new Criterion(receiver.position, use.contract, contract.name, contract.exact));
+            if (this.exact.contains(item.method)) {
+                plan.qualifiers.set(i, plan.names[receiver.position]);
+            }
+        }
+        return true;
+    }
+}
+
+function forwarded(program: Program, item: Invoke, plans: Map<uint32, Parameters>, owner: uint32): Criterion[] {
+    let answer: Criterion[] = [];
+    const target: borrow<Parameters | null> = plans.get(item.method);
+    if (target !== null) {
+        for (const bound of target.bounds) {
+            if (bound.position < item.openArguments.len()) {
+                const type = new Id<TypeRow>(item.openArguments[bound.position]);
+                const arg = program.types.at(type).shape;
+                if (is<Variable>(arg) && !arg.asked && arg.declaration.position === owner) {
+                    answer.push(new Criterion(arg.position, bound.contract, bound.name, bound.exact));
+                }
+            }
+        }
+    }
+    return move(answer);
+}
+
+function obligations(program: Program, tree: Tree, plans: mut<Map<uint32, Parameters>>): Set<uint32> {
+    let used = new Set<uint32>();
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const row of tree.methods) {
+            if (!plans.containsKey(row.method)) {
+                continue;
+            }
+            const owner = plans[row.method].owner;
+            for (const item of row.expressions) {
+                if (is<Invoke>(item) && item.openArguments.len() !== 0 && item.direct && !item.native) {
+                    const add = forwarded(program, item, plans, owner);
+                    for (const bound of add) {
+                        if (!plans[row.method].fixed.contains(bound.position) && plans[row.method].require(bound)) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (const plan of plans) {
+        for (const bound of plan.value.bounds) {
+            used.insert(bound.contract);
+        }
+    }
+    return move(used);
+}
+
 function representation(row: Routine, plan: Parameters): string {
     let parts: string[] = [
         row.result.refReturn,
@@ -622,6 +894,8 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
     if (candidates.len() === 0) {
         return;
     }
+    let requirements = new Requirements();
+    requirements.collect(program, table, tree);
     let plans = new Map<uint32, Parameters>();
     let forms = new Map<string, uint32>();
     for (const row of tree.methods) {
@@ -634,7 +908,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
             continue;
         }
         let plan = parameters(program, selected, table, row, null);
-        if (plan === null) {
+        if (plan === null || !requirements.bind(program, row, plan)) {
             routines.replace(number, number + 1);
         } else {
             const form = representation(row, plan);
@@ -660,18 +934,26 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         }
         if (positions.len() < plans[number].names.len()) {
             let partial = parameters(program, selected, table, tree.methods[i], positions);
-            if (partial === null) {
+            if (partial === null || !requirements.bind(program, tree.methods[i], partial)) {
                 throw new Error("Missing C# application after fixing constant positions");
             }
             plans.set(number, move(partial));
         }
         tree.methods[i].representative = primary;
-        if (number === primary) {
-            const plan: borrow<Parameters> = plans[number];
-            applyNames(tree.methods[i], plan);
+    }
+    const used = obligations(program, tree, plans);
+    for (const key of used) {
+        let contract = requirements.contracts.remove(key);
+        if (contract !== null) {
+            tree.contracts.set(key, move(contract));
         }
     }
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        const number = tree.methods[i].method;
+        const plan: borrow<Parameters | null> = plans.get(number);
+        if (plan !== null && number === tree.methods[i].representative) {
+            applyNames(tree.methods[i], plan);
+        }
         applications(program, plans, tree.methods[i]);
     }
 }

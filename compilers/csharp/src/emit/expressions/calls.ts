@@ -1,3 +1,4 @@
+import { Obligation } from "../../tree/expression.js";
 import type { Definitions } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
@@ -117,6 +118,7 @@ export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRe
         const open = source.layout.shapes.table.definitions.expression(caller, id);
         if (open !== null && source.program.types.open(open)) {
             frame.routine.expressionTypes[value].origin = open.position;
+            frame.routine.expressionTypes[value].application = source.body.expression(id).type.position;
         }
     }
 }
@@ -128,8 +130,13 @@ function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): vo
         (source.body.definition.owner !== null || rowCount(source.body.definition.actuals) !== 0)
     ) {
         const definitions: borrow<Definitions> = source.layout.shapes.table.definitions;
-        if (definitions.requirement(caller, id) !== null) {
-            code.requirement = id.position;
+        const requirement = definitions.requirement(caller, id);
+        if (requirement !== null) {
+            code.requirement = new Obligation(
+                requirement.owner.position,
+                requirement.contract.position,
+                requirement.member.position,
+            );
             return;
         }
         const open = definitions.call(caller, id);

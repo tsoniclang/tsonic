@@ -16,6 +16,7 @@ import {
 
 /** [lld] A native list keeps the target-typed collection expression and its capacity. An open block uses the receiver parameter for both Adopt and Create. A dense plain inline array calls Fixed.Create with one collection expression for the scoped span. Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
 /** [lld] Use the native Text.Literal descriptor directly over a quoted CLR literal. It has no per-use allocation or failing operation. */
+/** [lld] Qualify exact requirement calls by their open receiver type and retain the receiver as the first argument. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
 }

@@ -5,6 +5,7 @@ import { Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 
+/** [lld] Render each constrained interface once. Declare implementing instance methods public on the internal struct. Forward exact readonly static members explicitly without materializing an interface value. */
 export function programScope(runtime: boolean): string {
     design();
 }

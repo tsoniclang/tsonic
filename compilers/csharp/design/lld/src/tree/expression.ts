@@ -123,10 +123,21 @@ export class View implements ImplicitlyCopyable {
     }
 }
 
+export class Obligation implements ImplicitlyCopyable {
+    readonly owner: uint32;
+    readonly contract: uint32;
+    readonly member: uint32;
+    constructor(owner: uint32, contract: uint32, member: uint32) {
+        design();
+    }
+}
+
 export class Invoke {
     constructed: string;
-    /** [lld] Expression occurrence of a selected open interface requirement. The closed witness still supplies the concrete call. */
-    requirement: uint32 | null;
+    /** [lld] Selected owner, contract and member from the open requirement at this expression occurrence. The closed witness still supplies the concrete call. */
+    requirement: Obligation | null;
+    /** [lld] For a constrained static method the open receiver qualifies the call. An empty qualifier keeps ordinary instance dispatch. */
+    qualifier: string;
     openArguments: uint32[];
     typeArguments: string;
     /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */

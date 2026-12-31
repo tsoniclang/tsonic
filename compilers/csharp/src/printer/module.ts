@@ -98,11 +98,12 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
           : "";
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
+    const visibility = symbols.implementations.contains(row.method) ? "public " : "internal ";
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") +
               (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
-            : `internal ${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
+            : `${visibility}${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
     const head = "    " + signature;
@@ -260,6 +261,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         }
     }
     symbols.active = null;
+    contracts(symbols, parts[shared], tree);
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {
@@ -307,6 +309,76 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     symbols.host = "";
     symbols.sourceRoot = root;
     return move(parts);
+}
+
+function requirementMember(symbols: Symbols, row: Routine, owner: string, contract: string): string {
+    const receiver = row.receiver;
+    if (receiver === null) {
+        throw new Error("Missing selected C# interface receiver");
+    }
+    const self = row.variables[receiver];
+    const exact = self.mode === "in ";
+    const declaration = owner.isEmpty();
+    let inputs: string[] = [];
+    let args: string[] = [];
+    if (exact) {
+        inputs.push((self.scoped ? "scoped " : "") + "in " + (declaration ? "TSelf" : owner) + " " + self.name);
+    }
+    for (const id of row.inputs) {
+        if (id !== receiver) {
+            const input = row.variables[id];
+            inputs.push((input.scoped ? "scoped " : "") + input.mode + typeName(input.type) + " " + input.name);
+            args.push(input.mode + input.name);
+        }
+    }
+    const name = symbols.method(row.method);
+    const modifier = declaration ? (exact ? "static abstract " : "") : "static ";
+    const target = declaration ? name : contract + "." + name;
+    const head = "    " + modifier + typeName(row.result) + " " + target;
+    const tail = declaration ? ";" : " => " + self.name + "." + name + "(" + args.join(", ") + ");";
+    return methodHeader(head, inputs, tail);
+}
+
+function contracts(symbols: mut<Symbols>, shared: mut<Part>, tree: Tree): void {
+    for (const entry of tree.contracts) {
+        const contract = entry.value;
+        const name = contract.name;
+        const declaration = contract.exact ? name + "<TSelf> where TSelf : struct, " + name + "<TSelf>" : name;
+        let lines: string[] = ["internal interface " + declaration, "{"];
+        for (const member of contract.members) {
+            const sample: borrow<Routine> = tree.methods[symbols.rows[member.value]];
+            lines.push(requirementMember(symbols, sample, "", ""));
+        }
+        lines.push("}");
+        shared.members.push(lines.join("\n"));
+        let owners = new Set<string>();
+        for (const witness of contract.witnesses) {
+            const row: borrow<Routine> = tree.methods[symbols.rows[witness.key]];
+            const receiver = row.receiver;
+            if (receiver === null) {
+                throw new Error("Missing selected C# interface receiver");
+            }
+            const owner = row.variables[receiver].type.keyword;
+            const applied = contract.exact ? name + "<" + owner + ">" : name;
+            if (owners.insert(owner)) {
+                if (!symbols.interfaces.containsKey(owner)) {
+                    let bases: string[] = [];
+                    symbols.interfaces.set(owner, move(bases));
+                }
+                symbols.interfaces[owner].push(applied);
+            }
+            if (row.variables[receiver].mode === "in ") {
+                if (!symbols.bodies.containsKey(owner)) {
+                    let body: string[] = [];
+                    symbols.bodies.set(owner, move(body));
+                }
+                const forward = requirementMember(symbols, row, owner, applied);
+                symbols.bodies[owner].push(forward);
+            } else {
+                symbols.implementations.insert(row.method);
+            }
+        }
+    }
 }
 
 function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {

@@ -667,3 +667,20 @@ a call of a fixed routine. Carry the requirement's occurrence through
 the native call tree. A witness whose receiver has no matching native
 constraint must retain its closed dispatch and force a separate body.
 A stored union descriptor cannot stand in for a value parameter.
+
+### Native requirement calls under rule 62
+
+A shared routine calls an interface requirement through the corresponding
+value parameter with a struct constraint. Preserve the selected passing
+form. A writable receiver uses an ordinary instance member. A readonly
+receiver that would incur a defensive copy uses one static abstract
+member with an explicit readonly self parameter. Its implementation
+forwards to the selected readonly method. No interface object, heap
+allocation or dynamic target lookup is required.
+
+Use the selected contract, member and receiver positions to group calls.
+Compare native signatures before admitting a group. An implementation
+must have every member used by the group. Keep incompatible groups
+concrete. Emit a constraint only for a varying receiver. Forward its
+obligations through open applications. Emit only the interfaces and
+implementations required by surviving generic routines.

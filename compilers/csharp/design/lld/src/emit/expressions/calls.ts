@@ -9,6 +9,7 @@ import type { Invoke } from "../../tree/expression.js";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
 
 /** [lld] Attach the shared open expression identity to the chosen value before saving its type on a temporary. */
+/** [lld] At the original occurrence retain only the selected receiver, interface and member positions for requirement planning. Never synthesize a shared expression reference. */
 export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
     design();
 }

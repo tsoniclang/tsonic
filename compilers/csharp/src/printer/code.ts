@@ -161,7 +161,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         args.push(operand(symbols, row, callee));
     }
     const direct = value.direct && !value.native && value.slot === null;
-    const member = direct && symbols.members.contains(value.method);
+    const member = direct && value.qualifier.isEmpty() && symbols.members.contains(value.method);
     const ctor = direct ? symbols.constructors.get(value.method) : null;
     const extension = direct && symbols.extensions.contains(value.method);
     let target = "";
@@ -176,21 +176,23 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         args.push(`${symbols.qualified(worker)}`);
     }
     const slot = value.slot;
-    const name = value.lexical
-        ? symbols.method(value.method)
-        : extension
-          ? `${target}.${symbols.method(value.method)}`
-          : member
-            ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
-            : ctor !== null
-              ? "new " + symbols.spelling(value.constructed.isEmpty() ? ctor : value.constructed)
-              : slot !== null
-                ? `CompilerServices.I${value.method}_${slot}`
-                : value.native
-                  ? `CompilerServices.N${value.method}`
-                  : !value.direct
-                    ? `CompilerServices.D${value.method}`
-                    : `${symbols.qualified(value.method)}`;
+    const name = !value.qualifier.isEmpty()
+        ? value.qualifier + "." + symbols.method(value.method)
+        : value.lexical
+          ? symbols.method(value.method)
+          : extension
+            ? `${target}.${symbols.method(value.method)}`
+            : member
+              ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
+              : ctor !== null
+                ? "new " + symbols.spelling(value.constructed.isEmpty() ? ctor : value.constructed)
+                : slot !== null
+                  ? `CompilerServices.I${value.method}_${slot}`
+                  : value.native
+                    ? `CompilerServices.N${value.method}`
+                    : !value.direct
+                      ? `CompilerServices.D${value.method}`
+                      : `${symbols.qualified(value.method)}`;
     const head = name + symbols.spelling(value.typeArguments);
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
     const inputs =

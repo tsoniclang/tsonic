@@ -160,9 +160,21 @@ export class View implements ImplicitlyCopyable {
     }
 }
 
+export class Obligation implements ImplicitlyCopyable {
+    readonly owner: uint32;
+    readonly contract: uint32;
+    readonly member: uint32;
+    constructor(owner: uint32, contract: uint32, member: uint32) {
+        this.owner = owner;
+        this.contract = contract;
+        this.member = member;
+    }
+}
+
 export class Invoke {
     constructed: string;
-    requirement: uint32 | null;
+    requirement: Obligation | null;
+    qualifier: string;
     openArguments: uint32[];
     typeArguments: string;
     readonly requiresExecutor: boolean;
@@ -180,6 +192,7 @@ export class Invoke {
     constructor(method: uint32, requiresExecutor: boolean) {
         this.constructed = "";
         this.requirement = null;
+        this.qualifier = "";
         this.openArguments = [];
         this.typeArguments = "";
         this.requiresExecutor = requiresExecutor;

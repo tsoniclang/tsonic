@@ -4,6 +4,7 @@ export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     parameter: string;
     origin: uint32 | null;
+    application: uint32 | null;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -81,6 +82,7 @@ export class Type implements ImplicitlyCopyable {
         this.keyword = keyword;
         this.parameter = "";
         this.origin = null;
+        this.application = null;
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";

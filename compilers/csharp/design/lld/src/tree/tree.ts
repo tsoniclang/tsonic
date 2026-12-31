@@ -72,7 +72,19 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One selected interface. Members map requirement declarations to sample routines. Witnesses map each concrete method to its requirement. A static member requires a self parameter on the interface. */
+export class Contract {
+    readonly name: string;
+    exact: boolean;
+    members: Map<uint32, uint32>;
+    witnesses: Map<uint32, uint32>;
+    constructor(name: string) {
+        design();
+    }
+}
+
 export class Tree {
+    contracts: Map<uint32, Contract>;
     root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
