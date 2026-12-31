@@ -578,9 +578,9 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     }
     out.text(" Err(error) } } }");
 }
-
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
+    let first: uint32 = 0;
     if (is<Foreign>(row)) {
         const worker = row.worker;
         if (worker !== null) {
@@ -601,13 +601,21 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         }
     } else if (is<Builtin>(row)) {
         out.path(row.path);
+    } else if (row.item.directMethod() && (groups === null || groups.at(0) === 0)) {
+        const id = tree.expressions.item(row.inputs, 0);
+        const receiver = tree.expressionAt(id);
+        const place = is<Address>(receiver) ? receiver.place : id;
+        const base = tree.expressionAt(place);
+        postfix(out, tree, is<Load>(base) && base.safe ? base.pointer : place);
+        out.text(concat(".", row.item.name));
+        first = 1;
     } else {
         routinePath(out, row.item);
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
-    for (let i: uint32 = 0; i < inputs.count; i += 1) {
-        if (i !== 0) {
+    for (let i: uint32 = first; i < inputs.count; i += 1) {
+        if (i !== first) {
             out.text(", ");
         }
         if (groups !== null && groups.at(i) !== 0) {

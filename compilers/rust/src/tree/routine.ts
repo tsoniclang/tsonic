@@ -1,3 +1,5 @@
+import { findUnits } from "@platform/strings";
+import { concat } from "../platform/format.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
@@ -47,11 +49,24 @@ export class RoutineName implements ImplicitlyCopyable {
     readonly owner: string | null;
     readonly name: string;
 
-    constructor(module: string, worker: string, owner: string | null, name: string) {
+    readonly method: boolean;
+
+    constructor(module: string, worker: string, owner: string | null, name: string, method: boolean) {
         this.module = module;
         this.worker = worker;
+        this.method = method;
         this.owner = owner;
         this.name = name;
+    }
+
+    directMethod(): boolean {
+        if (!this.method) {
+            return false;
+        }
+        // A blanket implementation on a reference can precede autoderef to Self.
+        const traits =
+            " clone clone_from into try_into as_ref as_mut to_owned clone_into to_string eq ne lt le gt ge cmp partial_cmp min max clamp drop ";
+        return findUnits(traits, concat(" ", concat(this.name, " ")), 0) === null;
     }
 
     scope(): string {
@@ -92,7 +107,7 @@ export class Routine implements ImplicitlyCopyable {
         this.hasExecutor = false;
         this.ownerLifetimes = 0;
         this.ownerNames = null;
-        this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
+        this.item = is<string>(name) ? new RoutineName("", name, null, name, false) : name;
         this.inputs = inputs;
         this.result = result;
         this.body = body;

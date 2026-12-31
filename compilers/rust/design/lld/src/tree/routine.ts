@@ -41,7 +41,14 @@ export class RoutineName implements ImplicitlyCopyable {
     readonly owner: string | null;
     readonly name: string;
 
-    constructor(module: string, worker: string, owner: string | null, name: string) {
+    readonly method: boolean;
+
+    constructor(module: string, worker: string, owner: string | null, name: string, method: boolean) {
+        design();
+    }
+
+    /** [lld] Use the selected receiver unless a Rust trait can intercept the call. */
+    directMethod(): boolean {
         design();
     }
 

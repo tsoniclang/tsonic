@@ -71,8 +71,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     let ownerNames: uint32 | null = null;
     const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
     if (receiver !== null) {
-        if (associated !== null && !effects.yields) {
-            markSelf(frame, page, receiver, associated);
+        if (is<Id<InstanceKey>>(id) && page.layout.routines.at(id).method) {
+            frame.tree.markReceiver(frame.name(receiver));
         }
         const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
         const name = frame.name(receiver);
@@ -140,18 +140,6 @@ function lendsToJobs(page: Source, signature: Signature, id: Id<ClosureKey>): bo
         layout.environments.group(first) &&
         layout.environments.lifetime(layout.selection.facts.bodies.closure(id), true)
     );
-}
-
-// Rust writes the first input of a method as `self` when it is the class itself or a reference to it.
-function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string): void {
-    const type = frame.type(page, id);
-    const inner = type.inner;
-    const loan = type.name === "&" || type.name === "&mut";
-    const target = inner === null ? type : loan ? frame.tree.types.at(inner) : null;
-    if (target !== null && target.name === concat("crate::", owner)) {
-        const name = frame.name(id);
-        frame.tree.markReceiver(name);
-    }
 }
 
 function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Lending | null, index: uint32): Type {

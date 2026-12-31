@@ -10,6 +10,8 @@ class Counter implements Read {
     constructor(n: int32) { this.value = n; }
     read(): int32 { return this.value; }
     type(): int32 { return this.value; }
+    into(): int32 { return this.value; }
+    reset(this: mut<Counter>): void { this.add(1); }
     clone(): int32 { return this.value; }
     take(this: owned<Counter>): int32 { return this.value; }
     advance(this: owned<Counter>): int32 { this.value += 1; return this.value; }
@@ -24,7 +26,9 @@ class Label {
 }
 function readIt(x: Read): int32 { return x.read(); }
 export function main(): void {
-    let c = new Counter(3);
+    let c = new Counter(2);
+    c.reset();
+    if (c.into() !== 3) throw new Error("trait collision");
     c.add(Counter.start());
     if (c.read() !== 7 || readIt(c) !== 7) throw new Error("wrong receiver");
     if (c.choose<int32>(2) !== 7 || c.choose<boolean>(true) !== 7) throw new Error("wrong member");
@@ -42,6 +46,11 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /impl Counter \{/);
+    assert.match(code, /self\.add\(1(?:i32)?\)/);
+    assert.match(code, /c\.reset\(\)/);
+    assert.match(code, /Counter::into\(&c\)/);
+    assert.match(code, /c\.r#type\(\)/);
+    assert.match(code, /label\.get\(\)/);
     assert.match(code, /fn new\(/);
     assert.match(code, /fn read\(&self\)/);
     assert.match(code, /fn add\(&mut self, /);
