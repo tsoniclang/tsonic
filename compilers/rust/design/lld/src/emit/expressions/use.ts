@@ -1,4 +1,5 @@
 /** [lld]
+ * A use of a separate field other than pure selection observes the field, as does a projection through it.
  * Moving an owned optional field with release work takes the field itself, including a move of all arms.
  * Owns: The observation of a place and the consumption of a value at its use.
  * When saving a loan, reborrow a changing source. Convert to the saved form at the selected observation.

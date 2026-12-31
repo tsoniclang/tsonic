@@ -1,5 +1,5 @@
 /** [lld]
- * A non-conditional owned input with a carried lifetime and Storage.replacesInput needs a local lifetime at its home.
+ * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
