@@ -299,11 +299,12 @@ the selected storage on the binding. A second list of fields would
 repeat that decision. Both sequence forms keep the request mode and
 read the single unopened close block from `Routine.unopened`.
 A nonsuspending method builds Job directly from its completed CLR task
-or stored Fault. The local async form captures a value Start, initialized
-with the release policy. Pass it by reference to Job.Wait. Obtain its
-Owner only for a pending child or a cursor gate. Attach the CLR task
-after invoking the local function. A Start without an owner must receive
-a completed task. An explicit activation instead passes itself.
+or stored Fault. The local async form captures a nullable execution.
+Pass it by reference to Job.Wait. Create it only for a pending child
+or a cursor gate. Evaluate the local function first, then take the
+execution and apply the result release policy. With no execution,
+the CLR task must already be complete. An explicit activation passes
+itself.
 
 A Job holds either that completed task with owner thread and release
 policy or the sole execution which owns the outcome. Check the thread

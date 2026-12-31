@@ -31,7 +31,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean):
     design();
 }
 
-/** [lld] Write a local async function when no explicit activation is required. Capture the result policy in the value Start and attach the returned CLR task after the body starts. Do not allocate the execution at entry. */
+/** [lld] Write a local async function when no explicit activation is required. Capture a nullable execution. Pass the returned CLR task first, the execution second and the release policy last so the body starts before the execution is read. Do not allocate the execution at entry. */
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     design();
 }
