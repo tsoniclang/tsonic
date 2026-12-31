@@ -140,9 +140,27 @@ printSignature(view: Inspection, signature: Signature): Read<string>
 | DeclarationRow | Kind, declared name when present, declaration site and node when written, enclosing declaration when present, declared type and available signatures |
 | ContextRow | The source definition or a checked specialization with its ordered actual types and values. The declaration identifies the owner. |
 | TypeRow | Type kind, declaring identity when nominal, type arguments and constituent types in compiler order, including element, alternatives, callable signature and closed lengths where present |
+| ConditionRow | The selected predicate's name and its fixed inputs as type handles in argument order |
 | MemberRow | Name, member kind, declaration when present, access, instantiated type and ordered signatures |
 | CallRow | Dispatch kind, selected declaration or requirement when static, receiver when present, actual type arguments, selected signature and concrete instance when known |
 | SignatureRow | Generic parameters and constraints, receiver, ordered inputs with names, types, passing modes and optional or rest status, result type, result origins and call requirements |
+
+For a named refinement, `typeInfo` returns kind `refinement`. Its
+`base` is the scalar type after expanding aliases. Its `conditions`
+are in declaration order. A named refinement currently has one check.
+For `Between<1, 12>` with `where<inRange, _, Low, High>`, the condition
+names `inRange` and refers to the static values `1` and `12`.
+Omit every argument supplied by the value being checked. The predicate
+name is for display. Only the checked type handle identifies the type.
+Other kinds have a null `base` and no conditions. These fields leave
+`parts` unchanged.
+
+For `base(k)` in a generic definition where `k` has type `K`, an
+unresolved `base(K)` has kind `base`. Its single entry in `parts`
+is the existing type handle for `K`. A closed context exposes the
+resolved scalar type. For example, a named `uint8` gives `uint8`,
+and `base` on `uint16` gives `uint16`. A scalar identity stays the
+same type even in the definition.
 
 Each row uses the corresponding owner's alternatives. An absent property
 of one alternative is not an inference from a spelling. For a call through

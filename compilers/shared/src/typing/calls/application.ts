@@ -306,12 +306,12 @@ export class Apply implements ImplicitlyCopyable {
                 site,
                 reports,
             );
-            if (
-                bound === null ||
-                !bound
-                    .scope()
-                    .checks(context.headers, chosen.declaration, chosen.owner, context.declaration, site, reports)
-            ) {
+            if (bound === null) {
+                return faulty(context, rows, node);
+            }
+            const scope = bound.scope();
+            const use = scope.application(chosen.declaration, chosen.owner, site);
+            if (!scope.checks(context.headers, use, context.declaration, reports)) {
                 return faulty(context, rows, node);
             }
         }
