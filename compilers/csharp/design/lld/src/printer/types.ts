@@ -62,6 +62,7 @@ export class Symbols {
     supportImports: string;
 
     /** [lld] Seed each member scope with its container, then resolve all uses against the same module and member names. */
+    /** [lld] Index the receiver convention of every selected method even when a sibling supplies its declaration. */
     constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
         design();
     }

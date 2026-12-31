@@ -173,6 +173,18 @@ export class Layout {
             return recursive ? aggregateType(this.shapes, own) : null;
         }
         this.active.insert(own.position);
+        if (this.shapes.table.products.containsKey(own.position)) {
+            for (let i: uint32 = 0; i < program.types.argumentCount(own); i += 1) {
+                const argument = program.types.argument(own, i);
+                if (
+                    this.shapes.table.indices.at(argument.position) !== 0 &&
+                    !this.active.contains(argument.position) &&
+                    this.select(program, argument) === null
+                ) {
+                    return null;
+                }
+            }
+        }
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(own); i += 1) {
                 const arm = program.types.member(own, i);

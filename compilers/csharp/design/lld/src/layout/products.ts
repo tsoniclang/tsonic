@@ -24,6 +24,7 @@ export class Product {
     constructor(primary: uint32, owner: uint32) {
         design();
     }
+    /** [lld] Spell the open self only for the same nominal declaration and an exact ordered correspondence of its type parameter slots. */
     parameter(program: Program, open: TypeId | null): string | null {
         design();
     }

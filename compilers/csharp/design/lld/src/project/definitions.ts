@@ -8,6 +8,7 @@ import type { Tree } from "../tree/tree.js";
 /** [lld] Keep every admitted constructor out of free routine refinement, even when a sibling must remain closed. */
 /** [lld] An explicit receiver factory has no enclosing product parameters. Open the slots of member constructors only. */
 /** [lld] Supply a closed argument from its selected scalar or inline value layout. At a bare type parameter join a direct scalar read with an ordinary readonly record read using in. Exclude explicit input homes, retained loans, interior mutation and byref-like values. Keep the result lifetime in the signature key. */
+/** [lld] Select one instance method per shared routine and product family. Retain closed explicit receivers. Use each member's declared result, binding and expression origins in the owner's open scope. */
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();
 }

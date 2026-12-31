@@ -296,6 +296,25 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
             plan.slots.set(i, name);
         }
     }
+    readInputs(program, selected, table, row, plan);
+    if (!expressionNames(program, row, plan)) {
+        return null;
+    }
+    if (!plan.transfer.isEmpty()) {
+        plan.transfer = distinct("Take", taken);
+    }
+    return move(plan);
+}
+
+function readInputs(
+    program: Program,
+    selected: Selection,
+    table: ShapeTable,
+    row: Routine,
+    plan: mut<Parameters>,
+): void {
+    const id = new Id<InstanceKey>(row.method);
+    const body = selected.body(row.method, new Host());
     for (const slot of row.inputs) {
         const variable = row.variables[slot];
         if (
@@ -309,7 +328,7 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
         }
         const ref = new BindingRef(body.owner, slot);
         const binding = body.binding(ref);
-        const open = definitions.binding(id, ref);
+        const open = table.definitions.binding(id, ref);
         if (
             open !== null &&
             is<Variable>(program.types.at(open).shape) &&
@@ -319,13 +338,6 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
             plan.reads.insert(slot);
         }
     }
-    if (!expressionNames(program, row, plan)) {
-        return null;
-    }
-    if (!plan.transfer.isEmpty()) {
-        plan.transfer = distinct("Take", taken);
-    }
-    return move(plan);
 }
 
 function expressionNames(program: Program, row: Routine, plan: mut<Parameters>): boolean {
@@ -414,35 +426,65 @@ function setFactory(item: mut<Expression>, name: string): void {
     }
 }
 
-function constructorInputs(program: Program, selected: Selection, table: ShapeTable, row: mut<Routine>): void {
+function memberInputs(
+    program: Program,
+    selected: Selection,
+    table: ShapeTable,
+    row: mut<Routine>,
+    members: mut<Map<uint32, Map<uint32, uint32>>>,
+): boolean {
     const body = selected.body(row.method, new Host());
     const owner = body.definition.owner;
-    if (owner === null) {
-        return;
+    const receiver = row.receiver;
+    if (owner === null || receiver === null) {
+        return false;
     }
     const product = table.products.get(owner.position);
     if (product === null) {
-        return;
+        return false;
     }
-    row.constructorName = product.stem;
     const id = new Id<InstanceKey>(row.method);
+    if (row.constructs) {
+        row.constructorName = product.stem;
+    }
+    const group = table.definitions.groups.routine(id).position;
+    const family = product.primary;
+    if (!members.containsKey(family)) {
+        members.set(family, new Map<uint32, uint32>());
+    }
+    const leader = members[family].get(group);
+    if (leader !== null) {
+        row.representative = leader;
+        return true;
+    }
+    members[family].set(group, row.method);
+    row.result.parameter = product.parameter(program, table.definitions.result(id)) ?? "";
+    for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+        const origin = row.variables[i].type.origin;
+        const open =
+            i < rowCount(body.bindings)
+                ? table.definitions.binding(id, new BindingRef(body.owner, i))
+                : origin === null
+                  ? null
+                  : new Id<TypeRow>(origin);
+        row.variables[i].type.parameter =
+            i === receiver ? product.stem + product.parameters() : (product.parameter(program, open) ?? "");
+    }
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
-        if (is<Aggregate>(item)) {
-            const origin = item.receiver;
-            if (origin !== null) {
-                const open = table.definitions.binding(id, new BindingRef(body.owner, origin));
-                setFactory(row.expressions[i], product.parameter(program, open) ?? "");
-            }
+        const origin = row.expressionTypes[i].origin;
+        const name =
+            is<Aggregate>(item) && item.receiver !== null
+                ? row.variables[item.receiver].type.parameter
+                : origin === null
+                  ? ""
+                  : (product.parameter(program, new Id<TypeRow>(origin)) ?? "");
+        if (!name.isEmpty()) {
+            row.expressionTypes[i].parameter = name;
+            setFactory(row.expressions[i], name);
         }
     }
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const ref = new BindingRef(body.owner, i);
-        if (!body.binding(ref).type.same(owner)) {
-            const open = table.definitions.binding(id, ref);
-            row.variables[i].type.parameter = product.parameter(program, open) ?? "";
-        }
-    }
+    return true;
 }
 
 // The caller must agree on passing and the lifetime of a result. The
@@ -471,13 +513,17 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         fields.replace(i, product === null ? i : product.primary);
     }
     let candidates = new Set<uint32>();
+    let members = new Map<uint32, Map<uint32, uint32>>();
+    let admitted = new Set<uint32>();
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (
-            tree.methods[i].constructs &&
+            tree.methods[i].receiver !== null &&
             !tree.methods[i].explicitReceiver &&
-            tree.methods[i].method < program.instances()
+            tree.methods[i].method < program.instances() &&
+            memberInputs(program, selected, table, tree.methods[i], members)
         ) {
-            constructorInputs(program, selected, table, tree.methods[i]);
+            admitted.insert(tree.methods[i].method);
+            continue;
         }
         const row: borrow<Routine> = tree.methods[i];
         if (row.method < program.instances() && row.constructorName.isEmpty()) {
@@ -496,7 +542,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         const number = row.method;
         if (
             number >= program.instances() ||
-            !row.constructorName.isEmpty() ||
+            admitted.contains(number) ||
             !candidates.contains(definitions.groups.routine(new Id<InstanceKey>(number)).position)
         ) {
             continue;

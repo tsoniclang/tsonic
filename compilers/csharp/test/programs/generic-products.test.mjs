@@ -34,6 +34,27 @@ export function main(): void {
     assert.match(code, /Count<int>\(/);
 });
 
+test("a generic receiver keeps its self type and a method demanded only on a later application", () => {
+    const code = run(`type Marker = { label: int32 };
+class Stamp<T> {
+    position: uint32;
+    constructor(n: uint32) { this.position = n; }
+    same(other: Stamp<T>): boolean { return this.position === other.position; }
+    positive(): boolean { return this.position > 0; }
+}
+export function main(): void {
+    const a = new Stamp<int32>(1);
+    const b = new Stamp<boolean>(2);
+    const c = new Stamp<Marker>(3);
+    if (!a.same(a) || !b.same(b) || !c.same(c) || !c.positive()) throw new Error("member");
+}`);
+    assert.equal(code.match(/internal struct Stamp/g)?.length, 1);
+    assert.equal(code.match(/bool Same\(in Stamp<T> other\)/g)?.length, 1);
+    assert.equal(code.match(/bool Positive\(\)/g)?.length, 1);
+    assert.match(code, /new Stamp<Marker>\(3/);
+    assert.match(code, /c\.Positive\(\)/);
+});
+
 test("a generic product and its constructor preserve independent field binders", () => {
     const code = run(`class Pair<A, B> {
     left: origins<A, a>;

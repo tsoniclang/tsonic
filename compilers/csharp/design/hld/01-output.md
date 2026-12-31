@@ -620,3 +620,17 @@ a value argument. A fixed scalar in the same signature stays a value.
 Preserve owned arguments, explicit input copies, writable locations,
 retained loans and the native return convention. Choose the signature
 before requesting refinement and install it only on a shared definition.
+
+### Receiver definitions under rules 19, 21 and 62
+
+A closed argument can distinguish two applications even if no field
+stores it. Keep such arguments in the declaration and name their actual
+CLR types at use sites. Select the layouts used only in those type
+arguments as dependencies of the owner.
+
+Keep an ordinary method on its generic value type. Compare selected
+members by declaration and shared routine group. Demand of a method
+by just one application does not require an additional type. A second
+incompatible implementation of the same member requires a split.
+Use the open self type for the receiver and for each matching occurrence
+in the member signature. A matching closed type alone proves nothing.

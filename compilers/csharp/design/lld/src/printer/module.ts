@@ -26,6 +26,7 @@ export class Part {
 /** [lld] Emit a capture environment as an internal nested partial struct of CompilerServices so methods on receiver structs can construct it. For ReadyTask return a Job with the completed CLR task, including a stored Fault and the result release policy. */
 /** [lld] Resolve the binding type and its static tags together under the file reservations. Group instance methods by receiver and emit one complete struct in its defining namespace. Use a file class for free members only. Resolve and sort imports for the file and correct the mapping root by folder depth. Keep shared helpers in CompilerServices. There is no site table. */
 /** [lld] Add an implicit receiver return at the end of a factory only if the body can fall through. */
+/** [lld] Attach instance bodies by their declaring type, including a body demanded first on a later closed application. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]): Part[] {
     design();
 }

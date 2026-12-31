@@ -1,6 +1,6 @@
 import { kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
-import { Variable, type TypeId } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 
 export class Product {
     readonly primary: uint32;
@@ -63,6 +63,19 @@ export class Product {
             }
             const item = this.names[position];
             return `ListBlock<${item}, ${item}Items>`;
+        }
+        const shape = program.types.at(open).shape;
+        if (
+            is<ClassType>(shape) &&
+            shape.declaration.position === this.owner &&
+            program.types.argumentCount(open) === this.names.len()
+        ) {
+            for (let i: uint32 = 0; i < this.names.len(); i += 1) {
+                if (this.slot(program, program.types.argument(open, i)) !== i) {
+                    return null;
+                }
+            }
+            return this.stem + this.parameters();
         }
         const index = this.slot(program, open);
         return index === null ? null : this.names[index];

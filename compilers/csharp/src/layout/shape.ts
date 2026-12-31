@@ -1,10 +1,10 @@
-import type { Representatives } from "@program/targets/definitions";
+import type { Definitions, Representatives } from "@program/targets/definitions";
 import { Product } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { rowCount } from "@platform/list";
-import { Host, ConstructorBody } from "@program/targets/control/bodies";
+import { Host, ConstructorBody, Ordinary } from "@program/targets/control/bodies";
 import { carrierName, payloadNames } from "./union.js";
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
@@ -787,8 +787,8 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
             continue;
         }
         if (
-            !product.policies.contains(i) ||
             identity(shapes.program, actual) ||
+            !shapes.program.types.withoutAbsence(actual).same(actual) ||
             (!ownStruct(shapes.program, actual) && !kind.same(kindUnion) && !kind.same(kindString))
         ) {
             return null;
@@ -826,50 +826,109 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
     return families[key].stem + "<" + families[key].actuals.join(", ") + ">";
 }
 
-// One CLR type has one set of instance members. Keep applications separate
-// if a selected constructor or method would require a second declaration.
+// Disjoint method demand is compatible. Only the same declared member
+// can have competing selected implementations on a nominal family.
+class Members {
+    constructorGroup: uint32;
+    methods: Map<uint32, uint32>;
+
+    constructor() {
+        this.constructorGroup = 0;
+        this.methods = new Map<uint32, uint32>();
+    }
+
+    join(this: mut<Members>, next: Members): boolean {
+        if (this.constructorGroup !== next.constructorGroup) {
+            return false;
+        }
+        for (const entry of next.methods) {
+            const present = this.methods.get(entry.key);
+            if (present !== null && present !== entry.value) {
+                return false;
+            }
+        }
+        for (const entry of next.methods) {
+            this.methods.set(entry.key, entry.value);
+        }
+        return true;
+    }
+}
+
 function memberGroups(
     shapes: Shapes,
     candidates: Map<uint32, Product>,
     blocked: mut<Set<uint32>>,
-): Map<uint32, uint32> {
-    let constructors = new Map<uint32, uint32>();
+): Map<uint32, Members> {
+    let members = new Map<uint32, Members>();
+    for (const candidate of candidates) {
+        members.set(candidate.key, new Members());
+    }
+    const definitions: borrow<Definitions> = shapes.table.definitions;
     for (let i: uint32 = 0; i < shapes.program.instances(); i += 1) {
         if (!shapes.selected.facts.index.body(i)) {
             continue;
         }
         const body = shapes.selected.body(i, new Host());
         const owner = body.definition.owner;
-        if (owner === null) {
+        if (owner === null || blocked.contains(owner.position)) {
             continue;
         }
         const product: borrow<Product | null> = candidates.get(owner.position);
-        if (product === null || blocked.contains(owner.position)) {
+        if (product === null) {
             continue;
         }
         const id = new Id<InstanceKey>(i);
-        if (
-            !is<ConstructorBody>(body.form) ||
-            rowCount(body.definition.actuals) !== 0 ||
-            constructors.containsKey(owner.position)
-        ) {
+        const group = definitions.groups.routine(id).position;
+        if (rowCount(body.definition.actuals) !== 0) {
             blocked.insert(owner.position);
             continue;
         }
-        constructors.set(owner.position, shapes.table.definitions.groups.routine(id).position + 1);
-        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
-            const ref = new BindingRef(body.owner, j);
-            if (body.binding(ref).type.same(owner)) {
+        if (is<ConstructorBody>(body.form)) {
+            if (members[owner.position].constructorGroup !== 0) {
+                blocked.insert(owner.position);
                 continue;
             }
-            const open = shapes.table.definitions.binding(id, ref);
+            members[owner.position].constructorGroup = group + 1;
+        } else {
+            const key = shapes.program.instance(id).application;
+            if (
+                !is<Ordinary>(body.form) ||
+                body.signature.receiver === null ||
+                key.made() ||
+                product.parameter(shapes.program, definitions.result(id)) === null
+            ) {
+                blocked.insert(owner.position);
+                continue;
+            }
+            members[owner.position].methods.set(key.declaration().position, group);
+        }
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const ref = new BindingRef(body.owner, j);
+            const open = definitions.binding(id, ref);
             if (product.parameter(shapes.program, open) === null) {
                 blocked.insert(owner.position);
                 break;
             }
         }
     }
-    return move(constructors);
+    return move(members);
+}
+
+function compatible(leaders: mut<Map<uint32, Members>>, next: Members, type: uint32): uint32 | null {
+    let owners: uint32[] = [];
+    for (const leader of leaders) {
+        owners.push(leader.key);
+    }
+    for (const owner of owners) {
+        if (leaders[owner].join(next)) {
+            return owner;
+        }
+    }
+    let first = new Members();
+    first.constructorGroup = next.constructorGroup;
+    first.join(next);
+    leaders.set(type, move(first));
+    return null;
 }
 
 function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
@@ -895,21 +954,19 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
         }
     }
     let blocked = new Set<uint32>();
-    const constructors = memberGroups(shapes, candidates, blocked);
-    let leaders = new Map<uint32, Map<uint32, uint32>>();
+    const members = memberGroups(shapes, candidates, blocked);
+    let leaders = new Map<uint32, Map<uint32, Members>>();
     let result = new Map<uint32, Product>();
     for (const type of products) {
         if (blocked.contains(type.position) || !candidates.containsKey(type.position)) {
             continue;
         }
         const group = groups.layout(type).position;
-        const member = constructors.get(type.position) ?? 0;
         if (!leaders.containsKey(group)) {
-            leaders.set(group, new Map<uint32, uint32>());
+            leaders.set(group, new Map<uint32, Members>());
         }
-        const leader = leaders[group].get(member);
+        const leader = compatible(leaders[group], members[type.position], type.position);
         if (leader === null) {
-            leaders[group].set(member, type.position);
             continue;
         }
         if (!result.containsKey(leader)) {

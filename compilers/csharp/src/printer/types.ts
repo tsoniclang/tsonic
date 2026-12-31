@@ -99,15 +99,18 @@ export class Symbols {
             if (row.constructs && !row.explicitReceiver && receiverSlot !== null) {
                 constructors.set(row.method, row.variables[receiverSlot].type.keyword);
             }
-            if (row.representative !== row.method) {
-                continue;
-            }
             const formal = row.receiver;
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
                 if (extension(row, formal)) {
                     extensions.insert(row.method);
                 }
+            }
+            if (formal !== null && !row.explicitReceiver && !row.constructs) {
+                members.insert(row.method);
+            }
+            if (row.representative !== row.method) {
+                continue;
             }
             if (row.lexical) {
                 names.set(row.method, row.authored);
@@ -118,9 +121,6 @@ export class Symbols {
             }
             const receiver = row.receiver;
             if (receiver !== null && !row.explicitReceiver) {
-                if (!row.constructs) {
-                    members.insert(row.method);
-                }
                 names.set(row.method, row.authored);
             } else {
                 const owner = containers.get(row.method);

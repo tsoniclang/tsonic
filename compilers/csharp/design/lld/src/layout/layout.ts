@@ -48,6 +48,7 @@ export class Layout {
         design();
     }
 
+    /** [lld] Visit unselected aggregate arguments of a written generic type as declaration dependencies. An active argument already has a declaration in progress. */
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         design();
     }
