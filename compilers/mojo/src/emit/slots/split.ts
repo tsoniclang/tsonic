@@ -24,6 +24,11 @@ import { FieldPath, type Location } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
+    const order: borrow<Order | null> = frame.order;
+    const joint = order === null ? null : order.whenWhole();
+    if (joint !== null && joint.position === statement.position) {
+        joinParts(reading, frame);
+    }
     const splits: borrow<Splits | null> = frame.splits;
     if (splits === null || frame.link.inDevice()) {
         return;
@@ -133,7 +138,7 @@ function looseObject(reading: Reading, frame: Frame): BindingRef | null {
         return null;
     }
     const position = form.receiver.position;
-    return loose.any(position) && order.whole.at(position) === 0 ? form.receiver : null;
+    return loose.any(position) && (order.whole.at(position) === 0 || order.whenWhole() !== null) ? form.receiver : null;
 }
 
 export function openParts(reading: Reading, frame: mut<Frame>): void {
@@ -213,4 +218,5 @@ export function joinParts(reading: Reading, frame: mut<Frame>): void {
             frame.statement(new Assign(place, value));
         }
     }
+    frame.joined(id);
 }

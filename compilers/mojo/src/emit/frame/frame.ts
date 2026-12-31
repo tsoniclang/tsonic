@@ -186,6 +186,14 @@ export class Frame {
         this.unbuilt.append(field);
         this.unbuilt.append(value.position);
     }
+    // The object of the constructor is whole, and `self` reaches its fields from here on.
+    joined(this: mut<Frame>, root: BindingRef): void {
+        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 3) {
+            if (this.unbuilt.at(i) === root.position) {
+                this.unbuilt.replace(i, 0xffff_ffff);
+            }
+        }
+    }
     unfinishedParts(): uint32 {
         return this.unbuilt.count();
     }

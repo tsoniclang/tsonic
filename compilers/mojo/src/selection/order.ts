@@ -49,7 +49,7 @@ import {
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
-import type { Invocation, SelectedBody } from "@program/targets/control/bodies";
+import { ConstructorBody, type Form, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import {
     FieldPath,
     type ItemDelivery,
@@ -77,9 +77,19 @@ export class Order {
     jumps: Uint32Vector;
     // Order and binding of each move out of an owner and each store into it.
     changes: Uint32Vector;
+    // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
+    private readonly receiver: BindingRef | null;
+    private first: uint32;
+    private joint: StatementRef | null;
+    private start: uint32;
 
     constructor(body: SelectedBody) {
         const count = rowCount(body.bindings);
+        const form: borrow<Form> = body.form;
+        this.receiver = is<ConstructorBody>(form) ? form.receiver : null;
+        this.first = 0;
+        this.joint = null;
+        this.start = 0;
         this.order = 0;
         this.declared = zeros(count);
         this.whole = zeros(count);
@@ -111,6 +121,22 @@ export class Order {
     read(this: mut<Order>, id: BindingRef): void {
         const now = this.next();
         this.whole.replace(id.position, now);
+        if (this.first === 0 && this.receiver !== null && this.receiver.position === id.position) {
+            this.first = now;
+        }
+    }
+    // Statements inside others come first, so the outermost one of the root sequence stays.
+    passed(this: mut<Order>, id: StatementRef, from: uint32): void {
+        if (this.first > from) {
+            this.joint = id;
+            this.start = from;
+        }
+    }
+    // The statement before which the object of the constructor is whole, null if it has no whole use. No statement from
+    // there on writes a field, or the object is never known to be whole.
+    whenWhole(): StatementRef | null {
+        const receiver = this.receiver;
+        return receiver === null || this.refilled.at(receiver.position) > this.start ? null : this.joint;
     }
     change(this: mut<Order>, id: BindingRef): void {
         const now = this.next();
@@ -308,7 +334,10 @@ function visitUses(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use
 function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind<Use, Suspension, ItemDelivery>): void {
     if (is<Sequence>(node)) {
         for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
-            visit(body, walk, rowAt(node.children, i));
+            const from = walk.order;
+            const child = rowAt(node.children, i);
+            visit(body, walk, child);
+            walk.passed(child, from);
         }
     } else if (is<Branch<Use>>(node)) {
         visit(body, walk, node.yes);

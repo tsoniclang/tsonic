@@ -10,6 +10,10 @@
         {
           "name": "only-the-complete-constructor-runs-the-hook", "boundary": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [true], "gives": [7, 9], "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": [9], "evaluation": "CONST03" }]
+        },
+        {
+          "name": "a-method-on-the-filled-object", "boundary": true, "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true, 0], "gives": [1, 23, 7, 2, 3], "evaluation": "CONST03" }, { "call": "run", "with": [true, 1], "gives": [1, 9], "evaluation": "CONST03" }, { "call": "run", "with": [true, 2], "gives": [1, 23, 7, 2, 3, 9], "evaluation": "CONST03" }, { "call": "run", "with": [false, 0], "gives": [23, 7, 2, 3], "evaluation": "CONST03" }, { "call": "run", "with": [false, 1], "gives": [9], "evaluation": "CONST03" }, { "call": "run", "with": [false, 2], "gives": [23, 7, 2, 3, 9], "evaluation": "CONST03" }]
         }
       ]
     },

@@ -143,6 +143,10 @@ export class Frame {
     part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
         design();
     }
+    /** [lld] Drop the parts of this root: the object is whole, and its own name reaches the fields from here on. */
+    joined(this: mut<Frame>, root: BindingRef): void {
+        design();
+    }
     /** [lld] The mark that finishParts returns to. Constructions nest, so the parts form a stack. */
     unfinishedParts(): uint32 {
         design();

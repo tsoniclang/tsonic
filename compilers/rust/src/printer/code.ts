@@ -61,7 +61,7 @@ import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskRe
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32, type borrow } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
@@ -109,7 +109,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return ifValue(out, tree, row, propagate);
     }
     if (is<Instruction>(row)) {
-        return new MachinePrinter(expression, block).instruction(out, tree, row, propagate);
+        return new MachinePrinter(expression).instruction(out, tree, row, propagate);
     }
     if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
@@ -127,7 +127,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Global>(row)) {
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
-        new MachinePrinter(expression, block).atomic(out, tree, row);
+        new MachinePrinter(expression).atomic(out, tree, row);
     } else if (is<Adapt>(row)) {
         adapt(out, tree, row);
     } else if (is<JobValue>(row)) {

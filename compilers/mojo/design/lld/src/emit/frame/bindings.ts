@@ -91,18 +91,24 @@ function union(link: Link, type: TypeId): boolean {
     design();
 }
 
-/** [lld] The bindings whose whole end stands under a flag, in an ordered end with a condition or in an arm of a guarded step. */
-function flagged(cleanup: Cleanup, count: uint32): Uint32Vector {
+/** [lld] The bindings whose whole end stands under a flag, in an ordered end with a condition or in an arm of a guarded step. A field that ends so is entered in `loose`. */
+function flagged(cleanup: Cleanup, count: uint32, loose: mut<Loose>): Uint32Vector {
     design();
 }
 
 /** [lld] Follow the steps of one arm up to its join. A nested guarded step continues at its own join, and its arms are read by `flagged`. */
-function markArm(steps: List<Step>, first: StepRef | null, join: StepRef | null, marks: mut<Uint32Vector>): void {
+function markArm(
+    steps: List<Step>,
+    first: StepRef | null,
+    join: StepRef | null,
+    marks: mut<Uint32Vector>,
+    loose: mut<Loose>,
+): void {
     design();
 }
 
-/** [lld] Mark the root of an end without a path. */
-function markEnd(work: Work, marks: mut<Uint32Vector>): void {
+/** [lld] Mark the root of an end without a path. An end of one field of a record is entered in `loose` instead. */
+function markEnd(work: Work, marks: mut<Uint32Vector>, loose: mut<Loose>): void {
     design();
 }
 

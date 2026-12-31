@@ -46,7 +46,7 @@ import {
 } from "@core/operations/machine";
 
 import { kindArray } from "@types/domains/domains";
-import { Error, is, move, type origins, type owned, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type origins, type owned, type mut, type uint32, type borrow } from "@platform/core";
 import { endCall, endTail } from "./release/header.js";
 import { MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
 function order(value: MemoryOrder): string {
@@ -74,20 +74,16 @@ import { atomicEnd } from "./runtime.js";
 import { ioConstructor } from "./foreign.js";
 import { narrow, quote } from "./words.js";
 import { routinePath } from "./names.js";
-import type { Writer } from "./writer.js";
+import type { BlockPrinter, Writer } from "./writer.js";
 import { AtomicMethod, TextValue, type Instruction, type Expression } from "../tree/expression.js";
-import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
-type PrintBlock = (out: mut<Writer>, tree: Tree, rows: Block) => void;
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 // Machine operands are expressions. The outer printer supplies their recursive operation.
 export class MachinePrinter {
     private readonly expression: origins<Print, expression>;
-    private readonly block: origins<PrintBlock, block>;
-    constructor(expression: owned<Print>, block: owned<PrintBlock>) {
-        this.block = move(block);
+    constructor(expression: owned<Print>) {
         this.expression = move(expression);
     }
 
@@ -288,7 +284,8 @@ export class MachinePrinter {
                     out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
                 } else {
                     out.text(" { Ok(v) => v, Err(ts0_error) => ");
-                    this.block(out, tree, failure);
+                    const blocks: borrow<BlockPrinter> = out.blocks;
+                    blocks.block(out, tree, failure);
                     out.text(" }");
                 }
             }

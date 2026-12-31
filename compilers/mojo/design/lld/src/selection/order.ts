@@ -56,6 +56,14 @@ export class Order {
     loop(this: mut<Order>, id: StatementRef, from: uint32): void {
         design();
     }
+    /** [lld] Call after each child of a sequence, with the number before it. Keep the child if the first whole use of the object of a constructor lies in it. The outermost child comes last. */
+    passed(this: mut<Order>, id: StatementRef, from: uint32): void {
+        design();
+    }
+    /** [lld] The outermost statement with the first whole use of the object of a constructor, if no statement from there on writes a field. The object is whole before it. */
+    whenWhole(): StatementRef | null {
+        design();
+    }
     /** [lld] Whether a reachable continue of the source goes to this loop. */
     continued(loop: StatementRef): boolean {
         design();
