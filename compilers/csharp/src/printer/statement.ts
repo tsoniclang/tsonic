@@ -175,8 +175,8 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         }
         call = `Work<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
     }
-    if (value.free) {
-        call += place + ".End(" + symbols.executor.policy(value.element) + ");";
+    if (!value.endMethod.isEmpty()) {
+        call += place + "." + value.endMethod + "(" + symbols.executor.policy(value.element) + ");";
     }
     return collect(symbols, call, value.collect);
 }

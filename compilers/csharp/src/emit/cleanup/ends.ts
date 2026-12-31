@@ -109,26 +109,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         return;
     }
     if (is<EndRange>(end)) {
-        const list = frame.homes.local(end.source);
-        const value = frame.add(new Reference(list));
-        const range = eventAt(source.body, end.bounds);
-        const check: borrow<Fault | BoundCheck | null> = range.check;
-        if (!is<BoundCheck>(check)) {
-            throw new Error("Missing detached range bounds");
-        }
-        const high = bound(frame, source, check.length);
-        const low = bound(frame, source, check.index);
-        const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
-        frame.emit(new Declare(cursor, high, false));
-        const index = frame.add(new Reference(cursor));
-        const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
-        const block = frame.routine.child();
-        frame.routine.enter(block);
-        const type = armType(source.layout.shapes, end.element);
-        const call = frame.add(new Syntax([`${type.keyword}.End(ref `, "[(int)--", "])"], [value, index]));
-        frame.emit(new Evaluate(call));
-        frame.routine.leave();
-        frame.emit(new While(more, block, false));
+        endRange(frame, source, end);
         return;
     }
     const owner = is<EndOffer>(end) ? end.value : end.binding;
@@ -145,6 +126,29 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const reference = frame.add(new Reference(index));
     const call = endOwner(frame, source, type, reference, release);
     frame.emit(new Evaluate(call));
+}
+
+function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
+    const list = frame.homes.local(end.source);
+    const value = frame.add(new Reference(list));
+    const range = eventAt(source.body, end.bounds);
+    const check: borrow<Fault | BoundCheck | null> = range.check;
+    if (!is<BoundCheck>(check)) {
+        throw new Error("Missing detached range bounds");
+    }
+    const high = bound(frame, source, check.length);
+    const low = bound(frame, source, check.index);
+    const cursor = frame.temporary(new Type("uint"), indexRole.names(null));
+    frame.emit(new Declare(cursor, high, false));
+    const index = frame.add(new Reference(cursor));
+    const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const type = armType(source.layout.shapes, end.element);
+    const call = frame.add(new Syntax([`${type.keyword}.End(ref `, "[(int)--", "])"], [value, index]));
+    frame.emit(new Evaluate(call));
+    frame.routine.leave();
+    frame.emit(new While(more, block, false));
 }
 
 // What a function or an implementation holds can need the executor of the caller for its own end.

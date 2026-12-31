@@ -209,8 +209,9 @@ export class ReleaseValue {
     collect: boolean;
     readonly place: Reference;
     readonly hook: uint32 | null;
-    readonly free: boolean;
-    constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
+    /** [lld] Empty for no physical end. Use the physical declaration’s selected operation, including for a nested field. */
+    readonly endMethod: string;
+    constructor(place: owned<Reference>, hook: uint32 | null, endMethod: string) {
         design();
     }
 }

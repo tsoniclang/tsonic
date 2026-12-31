@@ -836,7 +836,13 @@ function memberGroups(
 ): Map<uint32, Members> {
     let members = new Map<uint32, Members>();
     for (const candidate of candidates) {
-        members.set(candidate.key, new Members());
+        const type = new Id<TypeRow>(candidate.key);
+        let paths: string[] = [];
+        for (let i: uint32 = 0; i < shapes.program.types.argumentCount(type); i += 1) {
+            const arg = shapes.program.types.argument(type, i);
+            paths.push(`${shapes.table.releasePaths.at(arg.position)}`);
+        }
+        members.set(candidate.key, new Members(paths.join(",")));
     }
     const definitions: borrow<Definitions> = shapes.table.definitions;
     for (let i: uint32 = 0; i < shapes.program.instances(); i += 1) {
@@ -902,7 +908,7 @@ function compatible(leaders: mut<Map<uint32, Members>>, next: Members, type: uin
             return owner;
         }
     }
-    let first = new Members();
+    let first = new Members(next.releases);
     first.constructorGroup = next.constructorGroup;
     first.join(next);
     leaders.set(type, move(first));

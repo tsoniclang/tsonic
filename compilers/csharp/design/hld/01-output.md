@@ -723,3 +723,13 @@ An overload with arguments can coexist with the ordinary storage names.
 Explicit implementations of StoredValue use the selected operations.
 A reference describes a place. Only the access selected for its use may
 request a copy or move.
+
+### Cleanup at a type parameter
+
+Use the release path classes from shared for the actual arguments of
+both a nominal layout and a routine, in declaration order. Mark observable
+ends and platform ends that the writer must schedule. Native storage
+operations remain the responsibility of the selected item policy. Only
+join compatible path sequences subject to the existing physical, calling
+and bound checks. Pass each remaining split through shared refinement so
+nested layouts and callers respect it.

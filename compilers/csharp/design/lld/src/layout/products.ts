@@ -45,9 +45,11 @@ export class Product {
 
 /** [lld] One compatible surface of selected constructors and instance methods. Key members by declaration origin within a nominal owner. Extra method demand adds a declaration. A different selected group for the same member splits the surface. */
 export class Members {
+    /** [lld] Compare the shared release class for every nominal argument before joining the member signatures. */
+    readonly releases: string;
     constructorGroup: uint32;
     methods: Map<uint32, uint32>;
-    constructor() {
+    constructor(releases: string) {
         design();
     }
     join(this: mut<Members>, next: Members): boolean {

@@ -153,16 +153,18 @@ export class Product {
 // Disjoint method demand is compatible. Only the same declared member
 // can have competing selected implementations on a nominal family.
 export class Members {
+    readonly releases: string;
     constructorGroup: uint32;
     methods: Map<uint32, uint32>;
 
-    constructor() {
+    constructor(releases: string) {
+        this.releases = releases;
         this.constructorGroup = 0;
         this.methods = new Map<uint32, uint32>();
     }
 
     join(this: mut<Members>, next: Members): boolean {
-        if (this.constructorGroup !== next.constructorGroup) {
+        if (this.releases !== next.releases || this.constructorGroup !== next.constructorGroup) {
             return false;
         }
         for (const entry of next.methods) {

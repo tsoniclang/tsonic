@@ -747,3 +747,35 @@ export function main(): void {
     assert.match(code, /internal Buffer TakeStorage2\(\)/);
     assert.match(code, /\.EndStorage2\(\)/);
 });
+
+test("a generic array keeps equivalent item releases together and distinct paths apart", () => {
+    const code = run(`import { drop } from "lang:classes";
+class Left {
+    n: int32;
+    constructor() { this.n = 1; }
+    @drop end(this: mut<Left>): void { this.n = 0; }
+}
+class Right {
+    n: int32;
+    constructor() { this.n = 2; }
+    @drop end(this: mut<Right>): void { this.n = 0; }
+}
+class Rows<E> {
+    data: E[];
+    constructor() { this.data = []; }
+}
+function count<E>(rows: Rows<E>): uint32 { return rows.data.len(); }
+export function main(): void {
+    let a = new Rows<Left>();
+    let b = new Rows<Right>();
+    let c = new Rows<int32>();
+    let d = new Rows<boolean>();
+    a.data.push(new Left());
+    b.data.push(new Right());
+    c.data.push(3);
+    d.data.push(true);
+    if (count(a) + count(b) + count(c) + count(d) !== 4) throw new Error("rows");
+}`);
+    assert.equal([...code.matchAll(/internal struct Rows\w*<T, TItems>/g)].length, 2);
+    assert.equal([...code.matchAll(/uint Count\w*<T, TItems>\(/g)].length, 2);
+});

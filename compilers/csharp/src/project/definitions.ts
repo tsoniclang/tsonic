@@ -39,6 +39,7 @@ class Parameters {
     fixed: Set<uint32>;
     names: string[];
     actuals: string[];
+    releases: string[];
     slots: Map<uint32, string>;
     reads: Set<uint32>;
     result: string;
@@ -54,6 +55,7 @@ class Parameters {
         this.fixed = new Set<uint32>();
         this.names = [];
         this.actuals = [];
+        this.releases = [];
         this.slots = new Map<uint32, string>();
         this.reads = new Set<uint32>();
         this.result = "";
@@ -345,6 +347,7 @@ function parameters(
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
         plan.actuals.push(argumentName(program, table, arg));
+        plan.releases.push(`${table.releasePaths.at(arg.position)}`);
         if (varying !== null && !varying.contains(i)) {
             plan.fixed.insert(i);
             plan.names.push(plan.actuals[i]);
@@ -834,6 +837,7 @@ function representation(row: Routine, plan: Parameters): string {
         row.result.refReturn,
         plan.result,
         plan.constraints(),
+        plan.releases.join(","),
         plan.transfer.isEmpty() ? "" : "take",
     ];
     for (const slot of row.inputs) {

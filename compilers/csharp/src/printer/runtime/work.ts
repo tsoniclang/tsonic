@@ -49,7 +49,7 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     lines.push("    {");
     lines.push("        public static bool Releases => true;");
     if (row.result.copyMethod()) {
-        const copy = row.result.storage() ? "value.Copy()" : "value";
+        const copy = row.result.storage() ? "value" + row.result.operation("Copy") : "value";
         lines.push(`        public static ${type} Copy(${type} value) => ${copy};`);
     }
     if (demanded) {

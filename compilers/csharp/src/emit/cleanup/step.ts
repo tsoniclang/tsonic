@@ -131,7 +131,7 @@ export function stepRelease(
         expand(steps, type, place, routine, false);
         return;
     }
-    let call = new ReleaseValue(location(place), null, false);
+    let call = new ReleaseValue(location(place), null, "");
     if (target === null) {
         call.policy = type.position;
         routine.endPolicies.push(type.position);
@@ -174,11 +174,11 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     if (carrier !== null) {
         const item = carrier.element;
         if (carrierBlock.same(carrier.kind)) {
-            let release = new ReleaseValue(location(place), null, false);
+            let release = new ReleaseValue(location(place), null, "");
             release.block = true;
             routine.add(move(release), new Line("", 1, 1, true));
         } else if (carrierUnsafeCell.same(carrier.kind) && (releasing.has(item) || storage(steps.shapes, item))) {
-            let release = new ReleaseValue(location(place), null, false);
+            let release = new ReleaseValue(location(place), null, "");
             release.retire = item.position;
             release.collect = routine.collecting && releasing.throws(item);
             routine.endPolicies.push(item.position);
@@ -191,7 +191,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         const hook = cleanup.hook;
         if (hook !== null) {
             const body = steps.shapes.selected.facts.bodies.instance(hook);
-            let invoke = new ReleaseValue(location(place), body, false);
+            let invoke = new ReleaseValue(location(place), body, "");
             const selected = steps.shapes.selected.body(body, new Host());
             const formal = selected.signature.receiver;
             if (formal !== null) {
@@ -207,7 +207,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
         const kind = program.types.kind(type);
         const binding = kind.same(kindInterface) || kind.same(kindCallable);
-        let end = new ReleaseValue(location(place), null, !binding);
+        let end = new ReleaseValue(location(place), null, binding ? "" : "End");
         if (binding) {
             end.binding = true;
             end.group = type.position;
@@ -243,7 +243,8 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         physicalParts(steps, type, place, routine);
     }
     if (free && !(clears && covered(steps, type))) {
-        routine.add(new ReleaseValue(location(place), null, true), new Line("", 1, 1, true));
+        const method = "End" + armType(steps.shapes, type).storageSuffix;
+        routine.add(new ReleaseValue(location(place), null, method), new Line("", 1, 1, true));
     }
 }
 

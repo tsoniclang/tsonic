@@ -235,8 +235,8 @@ export class ReleaseValue {
     collect: boolean;
     readonly place: Reference;
     readonly hook: uint32 | null;
-    readonly free: boolean;
-    constructor(place: owned<Reference>, hook: uint32 | null, free: boolean) {
+    readonly endMethod: string;
+    constructor(place: owned<Reference>, hook: uint32 | null, endMethod: string) {
         this.place = move(place);
         this.block = false;
         this.retire = null;
@@ -249,7 +249,7 @@ export class ReleaseValue {
         this.collect = false;
         this.storedReceiver = null;
         this.hook = hook;
-        this.free = free;
+        this.endMethod = endMethod;
     }
 }
 
