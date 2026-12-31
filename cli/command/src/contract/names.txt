@@ -333,3 +333,91 @@ export function main(): void {
 $ check
 > Checked 1 modules
 = 0
+
+== returning to the checked library through a dependency preserves one nominal type
+-- tsonic.json
+{ "name": "home:", "targets": ["x"] }
+-- installed
+peer@1 peer
+-- src/item.ts
+export class Item { n: int32; constructor() { this.n = 2; } }
+-- src/use.ts
+import { Item } from "./item";
+import { value } from "peer";
+export function use(item: Item): int32 { return value(item); }
+-- peer/tsonic.json
+{ "name": "peer", "targets": ["x"] }
+-- peer/installed
+home@1 ..
+-- peer/src/index.ts
+import { Item } from "home:item";
+export function value(item: Item): int32 { return item.n; }
+$ check
+> Checked 3 modules
+= 0
+
+== a separate installation of the same library still owns its modules
+-- tsonic.json
+{ "name": "home:", "targets": ["x"] }
+-- package.json
+{ "name": "home", "version": "1", "dependencies": { "peer": "1" } }
+-- src/use.ts
+import { value } from "peer";
+export function use(): int32 { return value(); }
+-- node_modules/peer/package.json
+{ "name": "peer", "version": "1", "dependencies": { "home": "1" } }
+-- node_modules/peer/tsonic.json
+{ "name": "peer", "targets": ["x"] }
+-- node_modules/peer/src/index.ts
+export { value } from "home:other";
+-- node_modules/home/package.json
+{ "name": "home", "version": "1" }
+-- node_modules/home/tsonic.json
+{ "name": "home:", "targets": ["x"] }
+-- node_modules/home/src/other.ts
+export function value(): int32 { return 9; }
+$ check
+> Checked 3 modules
+= 0
+
+== a dependency returning to the root cannot see project development packages
+-- tsonic.json
+{ "name": "home:", "targets": ["x"] }
+-- package.json
+{ "name": "home", "version": "1", "dependencies": { "peer": "1" }, "devDependencies": { "extra": "1" } }
+-- src/item.ts
+export function first(): int32 { return 1; }
+-- src/use.ts
+import { value } from "peer";
+export function use(): int32 { return value(); }
+-- node_modules/extra/package.json
+{ "name": "extra", "version": "1" }
+-- node_modules/extra/tsonic.json
+{ "name": "extra", "targets": ["x"] }
+-- node_modules/extra/src/index.ts
+export function other(): int32 { return 9; }
+-- node_modules/peer/installed
+home@1 ../..
+-- node_modules/peer/package.json
+{ "name": "peer", "version": "1" }
+-- node_modules/peer/tsonic.json
+{ "name": "peer", "targets": ["x"] }
+-- node_modules/peer/src/index.ts
+import { first } from "home:item";
+import { other } from "extra";
+export function value(): int32 { return first() + other(); }
+$ check
+! node_modules/peer/src/index.ts:2:23 LINK07 "extra" No installed library and no library of the target has this name. The platform x has no extra.
+= 1
+
+== an application cannot supply its own installed source library without a name
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+app@1 .
+-- src/main.ts
+import { value } from "app";
+export function main(): void { value(); }
+$ check
+! tsonic.json:1:26 SET03 A library needs the field name.
+= 1
