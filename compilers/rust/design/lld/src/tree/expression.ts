@@ -308,7 +308,6 @@ export type Expression =
     | Converted
     | Tuple
     | NativeField
-    | Lent
     | Global
     | Adapt
     | JobValue
@@ -438,13 +437,6 @@ export class Extract implements ImplicitlyCopyable {
     readonly consume: boolean;
     readonly boxed: boolean;
     constructor(value: Id<Expression>, tag: VariantPath, write: boolean, consume: boolean, boxed: boolean) {
-        design();
-    }
-}
-
-export class Lent implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
         design();
     }
 }
