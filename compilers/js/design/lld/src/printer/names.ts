@@ -17,7 +17,13 @@ export class Names {
         design();
     }
 
-    give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
+    /** [lld] Record a declaration in the current scope, in source order. */
+    add(this: mut<Names>, id: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Count preferred stems from mark, reserve authored names and unique generated names, then assign only unresolved names a free suffix. Undo reservations on leave. */
+    assign(this: mut<Names>, mark: uint32, bindings: Rows<Binding>): void {
         design();
     }
 

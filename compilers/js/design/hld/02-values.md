@@ -48,7 +48,7 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | slice | an object `{ data, start, count }` ([section 6](#slices)) | the array with a start and an end |
 | Block, UnsafeCell, Word | [part 10](10-machine.md) selects slots, addresses and aligned words | arrays, fields and typed storage |
 | function | function. If the closure owns something that has to be released, it has a property `release`. | function |
-| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise own `value` and a shared `methods` table per delivery, with `$mN`, `release` or `step` as required | dispatch table of part 4 |
+| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise own `value` and a shared `methods` table per delivery, with the declared method names and a reserved `release` or `step` entry | dispatch table of part 4 |
 | task | an observed promise with the closing contract in [part 5](05-tasks-and-threads.md) | Promise |
 | sequence | a generator object | the same |
 | async sequence | unprimed async generator, guarded when inputs require it, or native iterable (part 5) | async generator |

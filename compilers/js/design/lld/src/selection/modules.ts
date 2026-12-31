@@ -17,12 +17,22 @@ export class OutputModule {
     constants: IdList<ModuleConstantKey>;
     notes: Uint32Vector;
 
-    constructor(module: ModuleId, position: uint32) {
+    constructor(module: ModuleId, stem: string) {
+        design();
+    }
+
+    /** [lld] Shortest relative ES specifier from this module to a root-relative output path. Protect URL delimiters in path components. */
+    relative(path: string): string {
+        design();
+    }
+
+    /** [lld] Rebase an already encoded relative native link supplied for the output root. Keep bare and absolute specifiers. */
+    library(specifier: string): string {
         design();
     }
 }
 
-/** [lld] Group selected definitions by their declared source module, preserving every hostNumber beside the ordinary closed instances. Lexical closures belong to their creation sites. */
+/** [lld] Group selected definitions by the shared logical path of their declaring module, preserving every hostNumber beside the ordinary closed instances. Lexical closures belong to their creation sites. */
 export class OutputModules {
     constructor(program: Program, selection: Selection) {
         design();

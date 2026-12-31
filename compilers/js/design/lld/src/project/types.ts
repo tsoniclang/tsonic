@@ -41,7 +41,7 @@ export function property(out: mut<Writer>, name: string): void {
     design();
 }
 
-/** [lld] Use Facts.names and the selected public signatures before escaping and qualifying native names. */
+/** [lld] Keep the selected alias and parameter names, qualify links from the current declaration file, and name private shapes and handles by their shared type. The quoted brand alone carries the identity code. */
 export class PublicTypes {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
