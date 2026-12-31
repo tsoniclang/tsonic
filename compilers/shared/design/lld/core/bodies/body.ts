@@ -89,7 +89,7 @@ export class BodyRows {
      * Append a proof row and its link in the same position. Check the owner
      * and reject a repeated or gapped ordinal before either append. Block order is independent of this dense index.
      */
-    record(this: mut<BodyRows>, row: OperationRow, link: Link): OperationId {
+    record(this: mut<BodyRows>, row: owned<OperationRow>, link: Link): OperationId {
         design();
     }
 
