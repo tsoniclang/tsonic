@@ -241,6 +241,8 @@ Use `Optional[T]` for a whole saved position that can be vacant. Initialize once
 
 **Kept storage.** An owned variable or input whose type Mojo ends by itself is an ordinary `var`. This also holds when a branch, a loop or a `try` takes it or one of its fields and fills it again. Mojo follows the variable and each field of it on every way, and the checked program always fills a missing field before the variable is used or ends.
 
+An ordinary synchronous owner that backs a loan from a choice has its declaration before the choice. Initialize it only on the path that supplies it. This gives the loan the origin of the local itself. Projecting through an optional that is filled in just one arm would give the loan an interior origin invalidated at the join. The support selected by shared determines which owners need enclosing declarations.
+
 `Keep[T]` holds an owned variable for one of three reasons only:
 
 - The storage lives over a wait. Mojo does not follow a field of a frame.

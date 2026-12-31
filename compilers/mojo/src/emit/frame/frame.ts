@@ -184,7 +184,7 @@ export class Frame {
         this.unbuilt.truncate(first);
     }
 
-    reserve(this: mut<Frame>, id: BindingRef): boolean {
+    reserve(this: mut<Frame>, id: BindingRef, kept: boolean): boolean {
         const position = id.position;
         if (
             this.names.at(position) !== 0 ||
@@ -194,14 +194,15 @@ export class Frame {
         ) {
             return false;
         }
-        this.outer.replace(position, 1);
+        // A native backing needs a declaration outside the choice, but no Keep access.
+        this.outer.replace(position, kept ? 1 : 2);
         return true;
     }
     kept(id: BindingRef): boolean {
         if (this.aliases.at(id.position) !== 0) {
             return this.captured.at(id.position) !== 0;
         }
-        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
+        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) === 1;
     }
     // The arrow of a local that is only called.
     arrow(id: BindingRef): ClosureId | null {

@@ -30,7 +30,7 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
     design();
 }
 
-/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+/** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }
@@ -55,7 +55,7 @@ export function lentConstant(reading: Reading, frame: Frame, use: Use, id: Bindi
     design();
 }
 
-/** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
+/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. For an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }

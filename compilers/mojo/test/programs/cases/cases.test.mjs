@@ -18,8 +18,8 @@ test("the output of every shared case gives the results of its calls", async con
         [
             "records/part-calls:an-assignment",
             [
-                "app/entry.mojo:6:9: warning: assignment to 'a' was never used; assign to '_' instead?",
-                "app/entry.mojo:7:9: warning: assignment to 'b' was never used; assign to '_' instead?",
+                "app/entry.mojo:6:89: warning: assignment to 'a' was never used; assign to '_' instead?",
+                "app/entry.mojo:7:89: warning: assignment to 'b' was never used; assign to '_' instead?",
             ],
         ],
         ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:12: warning: Try double"]],
