@@ -65,8 +65,8 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
     assert.equal(code.match(/fn choose<T>\(/g)?.length, 1);
-    assert.match(code, /c\.choose::<i32>\(2i32\)/);
-    assert.match(code, /c\.choose::<bool>\(true\)/);
+    assert.match(code, /c\.choose\(2i32\)/);
+    assert.match(code, /c\.choose\(true\)/);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
     assert.equal(child.status, 0, child.stderr);
@@ -81,8 +81,8 @@ test("a source suffix stays reserved alongside a generic routine and a keyword k
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(body.match(/pub fn score<T>\(/g)?.length, 1);
-    assert.match(body, /score::<i32>\(0i32, 2i32\)/);
-    assert.match(body, /score::<bool>\(true, 3i32\)/);
+    assert.match(body, /score\(0i32, 2i32\)/);
+    assert.match(body, /score\(true, 3i32\)/);
     for (const name of ["score_2", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
         assert.equal(body.split(name + "(").length, 3, body);
@@ -106,9 +106,9 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     assert.match(code, /fn pass<T>\(value: T\) -> T/);
     assert.match(code, /fn relay<T>\(value: T\) -> T/);
     assert.match(code, /fn second<T, U>\(\s*#\[allow\(unused_variables\)\]\s*x: T,\s*y: U,\s*\) -> U/);
-    assert.match(code, /pass::<T>\(value\)/);
-    assert.match(code, /relay::<bool>/);
-    assert.match(code, /relay::<i32>/);
+    assert.match(code, /pass\(value\)/);
+    assert.match(code, /relay\(second\(false, true\)\)/);
+    assert.match(code, /relay\(second\(1i32, 41i32\)\)/);
     assert.doesNotMatch(code, /T: (?:Copy|Clone)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
@@ -160,4 +160,17 @@ test("an owned union argument can use the same generic push as a scalar", () => 
     assert.match(code, /fn put<T>\(/);
     assert.equal(code.match(/fn put\w*[(<]/g)?.length, 1);
     runClient(project, "fn main(){assert_eq!(library::run(),2);}");
+});
+
+test("a generic parameter absent from the inputs keeps its explicit owner at a call", () => {
+    const { project, diagnostic } = emit(`
+        function constant<T>(n:int32):int32 {return n;}
+        export function run():int32 {
+            return constant<int32>(19)+constant<boolean>(23);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /constant::<i32>\(19i32\)/);
+    assert.match(code, /constant::<bool>\(23i32\)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

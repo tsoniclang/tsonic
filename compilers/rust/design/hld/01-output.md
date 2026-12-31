@@ -566,7 +566,7 @@ Rule 62. An owned type parameter transferred directly to another owner retains i
 
 Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with missing or unused binders, target-specific storage, lifetime and cleanup obligations. A closed method requires its specific receiver when its implementation cannot name the owner's parameters. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
 
-Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and keep the actuals at each reference. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
+Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and preserve the actuals at each reference. Omit explicit arguments at a call only if every routine parameter occurs in an input whose Rust expression determines its type. Follow the open declaration through a list or a retained generic struct. Exclude the enclosing owner’s parameters. An absent payload, an empty collection or an erased type by itself supplies no evidence. Result context alone does not discharge an input. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
 
 ### Declaration loans and comments
 
@@ -581,6 +581,10 @@ Rules 16, 33, 41, 43 and 75. A deferred call input that requires its own home ta
 ### Payload conversion
 
 Rules 39–40, 43, 47 and 75. Perform a selected scalar read, clone, rebox or loan in the destination variant itself. Match the source once and bind only its actual payload. A terminating arm can be a direct exit or a sequence. In either spelling the selected decision must justify any binding that continues after the test.
+
+### Tail calls returning unit
+
+Rules 31, 40 and 43. At a routine tail, a propagating invocation returning unit immediately followed by an empty success returns the call's result directly. This requires an unannotated evaluation, the same failure channel and no intervening action or comment. Preserve the explicit discard of non-unit results, catches, deferred releases and any operation after the call.
 
 ## 7. Runtime
 

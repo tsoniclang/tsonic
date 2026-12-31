@@ -24,7 +24,7 @@ import {
 } from "@program/targets/control/events";
 import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
-import { kindUnion } from "@types/domains/domains";
+import { kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
 import { borrowPlace, readsUnion } from "./places.js";
@@ -576,7 +576,10 @@ function application(
             frame.recurse();
         }
         let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
-        invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination);
+        invocationRow.unit = page.program.types
+            .kind(page.program.instance(destination).signature.result)
+            .same(kindVoid);
+        invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);
         result = frame.expression(invocationRow);
     } else {
         const path = is<Id<ClosureKey>>(destination)

@@ -48,7 +48,8 @@ test("only bare caller errors propagate directly, at the original operation", ()
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /\bspread\(3i32\)\? != 3/);
-    assert.match(code, /^\s*validate\(n\)\?;/m);
+    assert.match(code, /fn discard\([^)]*\) -> Result<\(\), Failure> \{\s*validate\(n\)\s*\}/);
+    assert.match(code, /fn validate\([^)]*\) -> Result<\(\), Failure> \{\s*check\(n\)\?;\s*Ok\(\(\)\)/);
     assert.match(code, /\(0, Err\(ts0_error\)\) => \{\s*return Err\(ts0_error\);/);
     assert.match(code, /Err\(ts0_error\) => \{\s*break 'catch/);
     const folder = application(project);

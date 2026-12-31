@@ -1,3 +1,8 @@
+import { Host } from "@program/targets/control/bodies";
+import { rowAt, rowCount } from "@platform/list";
+import { Address, Field, Invoke, Load, Truth, Variable as Local } from "../../tree/expression.js";
+import { Literal } from "../../tree/literal.js";
+import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -186,12 +191,83 @@ export function bindRoutine(
     item.parameters = parameters(tree, offset, count, requirements);
 }
 
-export function callTypes(tree: mut<Tree>, page: Source, point: Point, id: InstanceId): Run<Type> | null {
+// A typed place or scalar fixes its own type without the callee's help.
+// Contextual constructors such as None and an empty Vec do not.
+function determines(tree: Tree, id: Id<Expression>): boolean {
+    const value = tree.expressionAt(id);
+    if (is<Address>(value)) {
+        return determines(tree, value.place);
+    }
+    if (is<Load>(value)) {
+        return value.safe && determines(tree, value.pointer);
+    }
+    if (is<Field>(value)) {
+        return value.storage === "direct";
+    }
+    return is<Literal | Truth | Local | Invoke>(value);
+}
+
+function constrains(forms: Forms, owner: TypeId | null, open: TypeId, closed: TypeId, slot: uint32): boolean {
+    const shape = forms.program.types.at(open).shape;
+    if (is<Variable>(shape)) {
+        return !shape.asked && indexOf(forms, owner, shape) === slot;
+    }
+    const kind = forms.program.types.kind(open);
+    if (!kind.same(kindList) && !(kind.same(kindNominal) && forms.layout.families.applied(closed))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(open); i += 1) {
+        const child = forms.program.types.argument(open, i);
+        if (constrains(forms, owner, child, forms.program.types.argument(closed, i), slot)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expression>, count: uint32): boolean {
+    const body = page.layout.selection.body(id.position, new Host());
+    const offset: uint32 = body.signature.receiver === null ? 0 : 1;
+    const size = rowCount(body.signature.parameters);
+    if (size + offset !== inputs.count) {
+        return false;
+    }
+    const owner = receiver(page, id);
+    const start: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const forms = new Forms(page.program, page.layout);
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        let found = false;
+        for (let i: uint32 = 0; i < size; i += 1) {
+            const parameter = body.binding(rowAt(body.signature.parameters, i));
+            const open = parameter.declared;
+            if (
+                open !== null &&
+                constrains(forms, owner, open, parameter.type, start + slot) &&
+                determines(tree, tree.expressions.item(inputs, offset + i))
+            ) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function callTypes(
+    tree: mut<Tree>,
+    page: Source,
+    point: Point,
+    id: InstanceId,
+    inputs: Run<Expression>,
+): Run<Type> | null {
     if (!page.layout.families.generic(id)) {
         return null;
     }
     const actuals = page.program.instance(id).application.actuals;
-    if (actuals.count === 0) {
+    if (actuals.count === 0 || inferred(tree, page, id, inputs, actuals.count)) {
         return null;
     }
     const key = page.body.id;

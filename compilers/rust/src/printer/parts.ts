@@ -1,3 +1,4 @@
+import type { Block } from "../tree/block.js";
 import type { Run } from "../tree/run.js";
 import type { Branch, CheckedPayload } from "../tree/statement.js";
 import {
@@ -6,7 +7,8 @@ import {
     type BindingPattern,
     type Decompose,
     Destroy,
-    type Evaluate,
+    Evaluate,
+    Return,
     type Grow,
     type Hold,
     Initialize,
@@ -24,6 +26,7 @@ import {
     Field,
     Global,
     Instruction,
+    Invoke,
     Load,
     Matches,
     Method,
@@ -39,7 +42,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import { assembledPart } from "./access.js";
-import { expression } from "./code.js";
+import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName, payloadBinding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -353,6 +356,35 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     out.text(row.borrowed ? ".extend_from_slice(" : ".extend(");
     expression(out, tree, row.suffix);
     out.text(");");
+}
+
+export function tailUnit(out: mut<Writer>, tree: Tree, body: Block, position: uint32): boolean {
+    const row = tree.statement(body, position);
+    const next = tree.statement(body, position + 1);
+    if (
+        !is<Evaluate>(row) ||
+        row.annotation !== null ||
+        !is<Return>(next) ||
+        next.value !== null ||
+        !next.success ||
+        next.failure
+    ) {
+        return false;
+    }
+    const call = tree.expressionAt(row.value);
+    if (!is<Invoke>(call) || !call.unit || !call.fails) {
+        return false;
+    }
+    const last = tree.statementPosition(body, position + 1);
+    if (
+        tree.notes.lookup(tree.statementPosition(body, position), 2) !== null ||
+        tree.notes.lookup(last, 1) !== null ||
+        tree.notes.lookup(last, 2) !== null
+    ) {
+        return false;
+    }
+    printExpression(out, tree, row.value, false);
+    return true;
 }
 
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {

@@ -23,6 +23,7 @@ import type { Block } from "../tree/block.js";
 import {
     collecting,
     evaluate,
+    tailUnit,
     presentPattern,
     payloadPattern,
     payloadPair,
@@ -131,6 +132,9 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
                 i += 1;
                 continue;
             }
+        }
+        if (tail && i + 2 === body.count && tailUnit(out, tree, body, i)) {
+            break;
         }
         if (tail && i + 1 === body.count && is<Return>(row)) {
             returned(out, tree, row, true);

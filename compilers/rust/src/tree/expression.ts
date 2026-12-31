@@ -112,12 +112,14 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
+    unit: boolean;
     actuals: Run<Type> | null;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
     constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
         this.actuals = null;
+        this.unit = false;
         this.fails = fails;
         this.item = item;
         this.inputs = inputs;
