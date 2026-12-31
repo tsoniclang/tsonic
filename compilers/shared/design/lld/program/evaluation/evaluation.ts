@@ -22,9 +22,10 @@ import type { Quotations } from "../../types/formation/quotations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Demand } from "../applications/demand.js";
 import type { ProgramRows } from "../rows/program.js";
+import type { EvaluationRoot } from "./private.js";
 
 export class Evaluation implements Source {
-    constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex, calls: Demand) {
+    constructor(rows: ProgramRows, types: Types, root: EvaluationRoot, ready: PairIndex, calls: Demand) {
         design();
     }
 

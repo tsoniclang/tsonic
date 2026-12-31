@@ -77,7 +77,6 @@ export function checkPairedBody(
     headers: mut<Headers>,
     id: DeclarationId,
     body: DeclarationId,
-    device: boolean,
     reports: mut<Reports>,
 ): boolean {
     design();

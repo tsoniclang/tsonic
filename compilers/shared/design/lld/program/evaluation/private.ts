@@ -72,6 +72,16 @@ export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList
     design();
 }
 
+/** [lld] Keep the verified body and its evaluation mode together at the request that chose both. */
+export class EvaluationRoot implements ImplicitlyCopyable {
+    readonly instance: InstanceId;
+    readonly operand: boolean;
+
+    constructor(instance: InstanceId, operand: boolean) {
+        design();
+    }
+}
+
 /** [lld]
  * Use Bodies.searchFragment and searchDefinition for trial activation,
  * and Bodies.lowerOperand for each committed operand. Both paths borrow
@@ -139,6 +149,10 @@ export class PrivateGroup {
     }
 
     root(position: uint32): InstanceId | null {
+        design();
+    }
+
+    evaluationRoot(position: uint32): EvaluationRoot {
         design();
     }
 
