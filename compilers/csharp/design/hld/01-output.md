@@ -359,6 +359,15 @@ statement. Include indentation, the enclosing statement and any task
 retention suffix when deciding whether it fits. Render a nested operand
 with its original precedence and evaluation order. A compact block
 candidate stays flat until the block printer decides whether it fits.
+Measure expressions in their statement context. When a choice does
+not fit, align its two alternatives below the condition, preserving
+both ref markers for a ref choice. For a chain of the same lazy Boolean
+operation, continue below the preceding operator. Keep parentheses
+required by a different precedence or grouping. Split wide union
+initializers at the tag and data members. Use the same layout at a
+return, declaration, assignment and inside an alternative. Break a
+wide conversion switch by arm in tag order. Never split a literal,
+inspect the emitted spelling for operators or change evaluation.
 In a public union value switch, put each alternative and the fallback
 on its own line in tag order.
 

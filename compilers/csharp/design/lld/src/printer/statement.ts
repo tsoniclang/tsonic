@@ -22,8 +22,3 @@ export function extent(symbols: Symbols, slot: uint32): string {
 export function statement(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
     design();
 }
-
-/** [lld] Keep the original direct expression for a noncall. Format a root call with its enclosing prefix and one closing delimiter. */
-function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
-    design();
-}

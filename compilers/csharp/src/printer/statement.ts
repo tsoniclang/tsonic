@@ -2,9 +2,10 @@ import { initializer } from "./numbers.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal, FieldAccess, Binary, Child, Invoke, type Operand } from "../tree/expression.js";
+import { Reference, Literal, FieldAccess, Binary, Child, Invoke, Cast, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { referenceCode, childCode, directCode, declarationCode, initialAddress, invocation } from "./code.js";
+import { referenceCode } from "./loan.js";
+import { childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -38,11 +39,6 @@ function label(row: Routine, number: uint32): string {
 export function extent(symbols: Symbols, slot: uint32): string {
     const home = symbols.lists.get(slot);
     return symbols.slots[slot] + (home !== null && home === "list" ? ".Count" : ".Length");
-}
-
-function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
-    const item: borrow<Expression> = row.expressions[index];
-    return is<Invoke>(item) ? invocation(symbols, row, item, lead, indent) : directCode(symbols, row, index);
 }
 
 export function statement(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
@@ -126,7 +122,7 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 }
 
 function release(symbols: Symbols, value: ReleaseValue): string {
-    const place = referenceCode(symbols, null, value.place);
+    const place = referenceCode(symbols, value.place);
     if (value.block) {
         return place + ".Free();";
     }
@@ -225,11 +221,11 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         const bind = byref.isEmpty() ? "" : "ref ";
         const lead = `${prefix}${type} ${name} = ${bind}`;
         const source =
-            !byref.isEmpty() || is<Invoke>(item)
-                ? lineValue(symbols, row, initial, lead, indent)
-                : is<Literal>(item)
-                  ? initializer(item, symbols, type)
-                  : declarationCode(symbols, row, initial, type);
+            byref.isEmpty() && is<Literal>(item)
+                ? initializer(item, symbols, type)
+                : byref.isEmpty() && is<Cast>(item)
+                  ? declarationCode(symbols, row, initial, type)
+                  : lineValue(symbols, row, initial, lead, indent);
         return lead + source;
     }
     if (is<Evaluate>(value)) {

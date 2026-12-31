@@ -497,3 +497,33 @@ export function main(): void {
         /return Sum\(\n {12}firstContributionIncludingAdjustments,\n {12}Next\(secondContributionIncludingAdjustments\),\n {12}thirdContributionIncludingAdjustments\);/,
     );
 });
+
+test("wide logical chains, conditional arms and union payloads break at expression boundaries", () => {
+    const code = run(`type Amount = int32 | null;
+function choose(
+    firstContributionIncludingAdjustments: int32,
+    secondContributionIncludingAdjustments: int32,
+    thirdContributionIncludingAdjustments: int32
+): Amount {
+    if (firstContributionIncludingAdjustments < 0 || secondContributionIncludingAdjustments < 0 || thirdContributionIncludingAdjustments < 0)
+        return null;
+    return firstContributionIncludingAdjustments > secondContributionIncludingAdjustments
+        ? firstContributionIncludingAdjustments
+        : thirdContributionIncludingAdjustments;
+}
+export function main(): void {
+    const a = choose(1, 2, 3);
+    const b = choose(2, 1, 3);
+    if (a === null || a !== 3 || b === null || b !== 2 || choose(1, -1, 2) !== null)
+        throw new Error("grouping");
+}`);
+    const body = code.match(/\bChoose\(\n[^]*?\n    \}/)?.[0];
+    assert.ok(body, code);
+    assert.match(body, /\|\|\n {12}secondContributionIncludingAdjustments/);
+    assert.match(body, /\n +Tag = [^\n]+,\n +Data = new /);
+    assert.match(body, /\n +\? [^]*?\n +: /);
+    assert.deepEqual(
+        body.split("\n").filter(line => line.length > 120),
+        [],
+    );
+});

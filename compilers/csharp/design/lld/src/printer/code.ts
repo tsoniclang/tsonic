@@ -20,15 +20,6 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
     design();
 }
 
-/** [lld] A proven reference and a release place share this renderer without conversion to a wider operand. Keep cell, arm, loan, nullable and field selection intact. */
-export function referenceCode(symbols: Symbols, row: Routine | null, value: Reference): string {
-    design();
-}
-
-export function projection(symbols: Symbols, row: Routine | null, base: string, value: Reference): string {
-    design();
-}
-
 /** [lld] Pass a projected receiver to Loan.From with the byref adapter as its projection. Other calls invoke the selected method directly. Append the selected static worker method, when present, after all written adapter arguments. */
 /** [lld] An extension call evaluates the same first argument with the selected loan conversion, then the remaining arguments. All indirect entries retain the original static signature. */
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
@@ -123,5 +114,15 @@ function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: b
 
 /** [lld] Print a parenthesized list from individual arguments. Count the supplied surrounding text, including indentation and the suffix, before deciding to break after the opening delimiter and each comma. Indent continuation lines one level beyond the opening statement. */
 export function parameterList(head: string, inputs: string[], tail: string, indent: string): string {
+    design();
+}
+
+/** [lld] Measure an expression together with its statement prefix, indentation and closing delimiter. Keep a fitting expression compact. For a longer expression break at typed child boundaries. Continue a Boolean chain at the same operator, preserving every differently grouped child. A conditional keeps both arms lazy and places both ref modifiers inside a grouped ref choice. Give each conversion switch arm its own line. A null indent requests the compact candidate for an enclosing writer. */
+export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
+    design();
+}
+
+/** [lld] The tag and data of a present union are one initializer. In a broken initializer put each field on its own line, with the payload field one level deeper. Preserve separate-class and inline payload layouts. */
+function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, indent: string | null): string {
     design();
 }

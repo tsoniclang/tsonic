@@ -15,13 +15,12 @@ import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
 import { MachineUnit } from "../tree/expression.js";
-import { retainedPlace } from "./loan.js";
+import { retainedPlace, referenceCode } from "./loan.js";
 import { type Symbols, typeName, siteArgument } from "./types.js";
 import type { Type } from "../tree/type.js";
 import {
     View,
     Environment,
-    type Member,
     TextLiteral,
     TextCall,
     OptionalElement,
@@ -74,7 +73,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return aggregateCode(symbols, row, value);
     }
     if (is<Reference>(value)) {
-        return referenceCode(symbols, row, value);
+        return referenceCode(symbols, value);
     }
     return numberText(value, symbols);
 }
@@ -120,99 +119,6 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
         items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
     }
     return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
-}
-
-export function referenceCode(symbols: Symbols, row: Routine | null, value: Reference): string {
-    if (value.lend) {
-        return `${symbols.support("UnionLoan")}.From(${retainedPlace(symbols, value)})`;
-    }
-    if (value.arm !== null && !value.scalarArm) {
-        return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
-    }
-    const cell =
-        value.constant && symbols.constantCells.contains(value.slot) && symbols.constantOwners.containsKey(value.slot);
-    const base = value.constant ? symbols.constant(value.slot) + (cell ? ".value" : "") : symbols.slots[value.slot];
-    if (!value.constant && symbols.nullable.contains(value.slot) && value.fields.len() !== 0) {
-        return base + ".GetValueOrDefault()";
-    }
-    return projection(symbols, row, base, value);
-}
-
-export function projection(symbols: Symbols, row: Routine | null, base: string, value: Reference): string {
-    const native = !value.constant && symbols.lists.containsKey(value.slot);
-    let name = base;
-    let selection = "";
-    for (const member of value.fields) {
-        if (member.name === "emptyArm" || member.name === "absence") {
-            name = symbols.support("UnionLoan") + ".Absent";
-            continue;
-        }
-        if (member.name === "selected") {
-            name = selection;
-            selection = "";
-            continue;
-        }
-        const object = member.position;
-        if (member.name === "object" && object !== null) {
-            name += `.Data<${symbols.spelling(symbols.product(object))}>()`;
-            continue;
-        }
-        const type = member.armType;
-        if (member.name === "payload" && type !== null) {
-            name += type.scalar
-                ? `.Read<${symbols.spelling(typeName(type))}>()`
-                : `.As<${symbols.spelling(typeName(type))}>()`;
-            continue;
-        }
-        const index = member.index;
-        const armIndex = member.position;
-        if (member.name === "common" && armIndex !== null && index !== null) {
-            const arm =
-                type === null
-                    ? `${name}.Data.${symbols.arm(armIndex)}`
-                    : `${name}.As<${symbols.spelling(typeName(type))}>()`;
-            const objectId = member.payload;
-            const payload = objectId === null ? arm : `${arm}.Data<${symbols.spelling(symbols.product(objectId))}>()`;
-            const field = `${payload}.${symbols.member(member.product, index)}`;
-            selection =
-                selection === ""
-                    ? field
-                    : `(${name}.Tag == ${symbols.tag(armIndex)} ? ref ${field} : ref ${selection})`;
-            continue;
-        }
-        if (index !== null) {
-            name += indexAccess(symbols, member, index, native && name === base);
-            continue;
-        }
-        if (member.name === "a" && armIndex !== null) {
-            name += "." + symbols.arm(armIndex);
-            continue;
-        }
-        if (member.name === "f" && member.position !== null) {
-            name += "." + symbols.member(member.product, member.position);
-            continue;
-        }
-        name += member.name === "cell" ? ".Value" : "." + member.name;
-        const position = member.position;
-        if (position !== null) {
-            name += `${position}`;
-        }
-    }
-    const arm = value.arm;
-    if (arm !== null && value.scalarArm) {
-        return `${symbols.support("UnionLoan")}.Scalar(${symbols.tag(arm)}, ${name})`;
-    }
-    const materialize = value.materialize;
-    if (materialize !== null) {
-        return `${symbols.qualifier(symbols.product(materialize))}.Read(${name})`;
-    }
-    if (native && value.fields.len() === 0) {
-        return name;
-    }
-    if (value.retain) {
-        return name + ".Copy()";
-    }
-    return value.take ? name + ".Take()" : name;
 }
 
 function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32): string {
@@ -298,6 +204,61 @@ export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site
         args.push(operand(symbols, row, arg));
     }
     return machineCall(symbols, value, args, site, kept);
+}
+
+function logicalLines(symbols: Symbols, row: Routine, value: Binary, continuation: string): string {
+    const left: borrow<Operand> = value.left;
+    let first = "";
+    if (is<Child>(left)) {
+        const previous: borrow<Expression> = row.expressions[left.index];
+        if (is<Binary>(previous) && previous.operator === value.operator) {
+            first = logicalLines(symbols, row, previous, continuation);
+        }
+    }
+    if (first.isEmpty()) {
+        first = binaryOperand(symbols, row, left, value, false);
+    }
+    return first + " " + value.operator + "\n" + continuation + binaryOperand(symbols, row, value.right, value, true);
+}
+
+export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
+    const value: borrow<Expression> = row.expressions[index];
+    if (is<Invoke>(value)) {
+        return invocation(symbols, row, value, lead, indent);
+    }
+    const flat = directCode(symbols, row, index);
+    if (indent === null || (indent + lead + flat).characterCount() < 120) {
+        return flat;
+    }
+    const next = indent + "    ";
+    if (is<Binary>(value) && (value.operator === "&&" || value.operator === "||")) {
+        return logicalLines(symbols, row, value, next);
+    }
+    if (is<Conditional>(value)) {
+        const test = is<Conditional>(row.expressions[value.condition])
+            ? childCode(symbols, row, value.condition)
+            : lineValue(symbols, row, value.condition, lead, indent);
+        const prefix = value.byRef ? "ref " : "";
+        const yes = value.byRef ? childCode(symbols, row, value.yes) : lineValue(symbols, row, value.yes, "? ", next);
+        const no = value.byRef ? childCode(symbols, row, value.no) : lineValue(symbols, row, value.no, ": ", next);
+        const body = test + "\n" + next + "? " + prefix + yes + "\n" + next + ": " + prefix + no;
+        return value.byRef ? "(" + body + ")" : body;
+    }
+    if (is<Widening>(value)) {
+        return convert(symbols, operand(symbols, row, value.source), value.destination, value.tags, indent);
+    }
+    if (is<Aggregate>(value)) {
+        const arm = value.armIndex;
+        if (arm !== null && arm !== 0) {
+            const item: borrow<Operand> = value.items[0];
+            const member = value.type.separate ? "Item" : symbols.arm(arm);
+            const content = is<Child>(item)
+                ? lineValue(symbols, row, item.index, member + " = ", next + "    ")
+                : operand(symbols, row, item);
+            return presentArm(symbols, value.type, arm, content, indent);
+        }
+    }
+    return flat;
 }
 
 export function directCode(symbols: Symbols, row: Routine, index: uint32): string {
@@ -497,7 +458,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return value.keyword.isEmpty() ? "default" : "default(" + symbols.spelling(value.keyword) + ")";
     }
     if (is<Reference>(value)) {
-        return referenceCode(symbols, row, value);
+        return referenceCode(symbols, value);
     }
     if (is<Literal>(value)) {
         return numberText(value, symbols);
@@ -556,24 +517,57 @@ export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: st
     if (armIndex === 0) {
         return symbols.absent.contains(type.keyword) ? symbols.qualifier(type.keyword) + ".Absent" : `default(${name})`;
     }
-    const fieldName = symbols.arm(armIndex);
-    const field = type.separate ? `.Case${armIndex} { Item` : ` { ${fieldName}`;
-    return `new ${name} { Tag = ${symbols.tag(armIndex)}, Data = new ${name}.Payload${field} = ${value} } }`;
+    return presentArm(symbols, type, armIndex, value, null);
+}
+
+function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, indent: string | null): string {
+    const name = symbols.spelling(type.keyword);
+    const kind = type.separate ? `.Case${arm}` : "";
+    const member = type.separate ? "Item" : symbols.arm(arm);
+    const tag = symbols.tag(arm);
+    if (indent === null) {
+        return `new ${name} { Tag = ${tag}, Data = new ${name}.Payload${kind} { ${member} = ${value} } }`;
+    }
+    const next = indent + "    ";
+    return [
+        "new " + name,
+        indent + "{",
+        next + "Tag = " + tag + ",",
+        next + "Data = new " + name + ".Payload" + kind,
+        next + "{",
+        next + "    " + member + " = " + value,
+        next + "}",
+        indent + "}",
+    ].join("\n");
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {
-    return convert(symbols, operand(symbols, row, data.source), data.destination, data.tags);
+    return convert(symbols, operand(symbols, row, data.source), data.destination, data.tags, null);
 }
 
-function convert(symbols: Symbols, source: string, type: Type | null, tags: uint32[]): string {
+function convert(symbols: Symbols, source: string, type: Type | null, tags: uint32[], indent: string | null): string {
     const local = symbols.patternLocal;
     let arms: string[] = [];
     for (const armIndex of tags) {
         const item = armIndex === 0 ? "(byte)0" : `${local}.Data.${symbols.arm(armIndex)}`;
-        const value = type === null ? item : tagged(symbols, type, armIndex, item);
-        arms.push(`{ Tag: ${symbols.tag(armIndex)} } ${local} => ${value}`);
+        const pattern = `{ Tag: ${symbols.tag(armIndex)} } ${local} => `;
+        let value = type === null ? item : tagged(symbols, type, armIndex, item);
+        if (
+            indent !== null &&
+            type !== null &&
+            armIndex !== 0 &&
+            (indent + pattern + value).characterCount() + 5 > 120
+        ) {
+            value = presentArm(symbols, type, armIndex, item, indent + "    ");
+        }
+        arms.push(pattern + value);
     }
     arms.push("_ => throw new global::System.Diagnostics.UnreachableException()");
+    if (indent !== null) {
+        const line = "\n" + indent;
+        const next = line + "    ";
+        return "(" + source + " switch" + line + "{" + next + arms.join("," + next) + line + "})";
+    }
     return `(${source} switch { ${arms.join(", ")} })`;
 }
 
@@ -934,15 +928,6 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
     return `${receiver}.${value.method}(${inputs.join(", ")})`;
 }
 
-function indexAccess(symbols: Symbols, member: Member, index: uint32, native: boolean): string {
-    const slot = member.name === "variable";
-    if (!native && !member.inline) {
-        return slot ? `.Element(${symbols.slots[index]})` : `.Element(${index}U)`;
-    }
-    const offset = slot ? `(int)${symbols.slots[index]}` : `${index}`;
-    return native ? `[${offset}]` : `.Data[${offset}]`;
-}
-
 function viewBinding(symbols: Symbols, value: View): string {
     const source = symbols.slots[value.source];
     if (value.type.view) {
@@ -965,7 +950,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
             ? item
             : value.tags.len() === 0
               ? tagged(symbols, value.type, value.armIndex, item)
-              : convert(symbols, item, value.type, value.tags);
+              : convert(symbols, item, value.type, value.tags, null);
         return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
@@ -975,7 +960,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
         ? item
         : value.tags.len() === 0
           ? tagged(symbols, value.type, value.armIndex, item)
-          : convert(symbols, item, value.type, value.tags);
+          : convert(symbols, item, value.type, value.tags, null);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }
 
