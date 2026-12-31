@@ -472,8 +472,7 @@
     "family": "io",
     "types": [
       "Endpoint",
-      "Lease",
-      "File"
+      "Lease"
     ],
     "targets": [
       "rust",
@@ -483,7 +482,7 @@
     "timeoutMs": 10000,
     "use": "io/use.ts",
     "refused": "io/refused.ts",
-    "reason": "The file loan cannot escape the local registration lease.",
+    "reason": "A loan of a local registration lease cannot escape through a different lease.",
     "independent": "io/independent.ts",
     "speed": "io/speed.ts",
     "operation": "Acquire and inspect the standard output descriptor",

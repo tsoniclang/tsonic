@@ -16,7 +16,7 @@ class Local<T extends Clone> {
         this.value = null;
         this.busy = false;
     }
-    get(this: mut<Local<T>>, make: owned<() => T>): T {
+    get(this: mut<Local<T>>, make: owned<() => T>): origins<T, this> {
         if (this.busy) {
             throw new Error("Recursive");
         }

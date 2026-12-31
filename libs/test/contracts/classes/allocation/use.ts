@@ -6,7 +6,7 @@ export function main(): void {
     const alias = first;
     const other = unsafe(() => new Allocation<uint32, uint32>(8, 41));
     const observed: uint32 = unsafe(() => alias.value());
-    const same = first.ptrEq(alias) && !first.ptrEq(other);
+    const same = first === alias && first !== other;
     const x = unsafe(() => first.take());
     const header: uint32 = unsafe(() => alias.header());
     const a = unsafe(() => alias.release());

@@ -323,7 +323,7 @@ const fields = new Map([
     [
         "Facts",
         words(`entries demand index contents bodies loans outside dispatch failures ends names kernels attributes driver
-        needsProgramThread needsExecutor needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
+        needsProgramThread needsExecutor needsExecutorExternal needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
         endWork environmentFree hasDuty providerIssue`),
     ],
     ["Instance", words("origin module name application signature")],

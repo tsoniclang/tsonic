@@ -1,7 +1,7 @@
+import { checkMemoryUsage } from "./memory";
 import { isEmpty } from "common:text";
 import {
     CpuUsage,
-    MemoryUsage,
     ProcessEnv,
     ReadStream,
     ResourceUsage,
@@ -29,7 +29,6 @@ import {
     hrtime,
     initgroups,
     kill,
-    memoryUsage,
     onBeforeExit,
     onExit,
     onSignal,
@@ -60,6 +59,7 @@ import {
 } from "node:process";
 
 export function main(): void {
+    checkMemoryUsage();
     let words = argv();
     if (words.len() < 2 || words[0] !== execPath() || words[1].isEmpty()) {
         throw new Error("missing process or entry path");
@@ -84,24 +84,6 @@ function checkCpuUsageFields(subject: CpuUsage): void {
 
 function checkCpuUsageConstruction(user: int64, system: int64): void {
     new CpuUsage(user, system);
-}
-
-function checkMemoryUsageFields(subject: MemoryUsage): void {
-    observe(subject.rss);
-    observe(subject.heapTotal);
-    observe(subject.heapUsed);
-    observe(subject.external);
-    observe(subject.arrayBuffers);
-}
-
-function checkMemoryUsageConstruction(
-    rss: int64,
-    heapTotal: int64,
-    heapUsed: int64,
-    external: int64,
-    arrayBuffers: int64,
-): void {
-    new MemoryUsage(rss, heapTotal, heapUsed, external, arrayBuffers);
 }
 
 function checkProcessEnvGet(subject: ProcessEnv, name: string): void {
@@ -359,11 +341,6 @@ function checkInitgroups(user: string, extraGroup: uint32): void {
 }
 function checkKill(pid: int32, signal: string): void {
     kill(pid, signal);
-}
-
-function checkMemoryUsage(): void {
-    const report = memoryUsage();
-    observe(report.rss);
 }
 
 function checkOnBeforeExit(listener: owned<(code: int32) => void>): void {
