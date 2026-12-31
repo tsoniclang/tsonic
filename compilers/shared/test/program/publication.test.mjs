@@ -724,3 +724,18 @@ test("source comments ignore directives and strings and survive speculative pars
     assert.deepEqual(commentsAt(program, source, "compare"), []);
     assert.deepEqual(commentsAt(program, source, "return x < /* one */ y && y > 0;"), [[false, true, ["one"]]]);
 });
+
+test("a final comment inside a class follows its last member without crossing the closing brace", () => {
+    const source = [
+        "export class End {",
+        "    constructor() {}",
+        "    // Inside",
+        "}",
+        "/** Outside */",
+        "export function after(): void {}",
+    ].join("\n");
+    const program = candidate(source);
+    assert.deepEqual(commentsAt(program, source, "constructor() {}"), [[false, true, ["Inside"]]]);
+    assert.deepEqual(commentsAt(program, source, "End"), []);
+    assert.deepEqual(commentsAt(program, source, "after"), [[true, false, ["Outside"]]]);
+});
