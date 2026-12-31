@@ -136,7 +136,8 @@ export class ConditionTerm implements ImplicitlyCopyable {
     readonly test: Id<Expression>;
     readonly taken: boolean;
     payload: CheckedPayload | null;
-    exported: boolean;
+    /** [lld] Number of continuation reads of the bound payload left after consuming nested selections in this chain. */
+    uses: uint32;
     constructor(test: Id<Expression>, taken: boolean, payload: CheckedPayload | null) {
         design();
     }

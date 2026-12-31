@@ -765,3 +765,32 @@ test("disjunctions keep conjunctions together and typed additions use inferred l
         "assert_eq!(library::run(false,false,false,true),0);assert_eq!(library::run(false,false,true,true),1);",
     );
 });
+
+test("a nested guard exports the child alone unless the continuation reads the parent", () => {
+    const { body, project } = example(`
+        type Left={n:int32};
+        type Right={other:int32};
+        type Group={value:Left|Right, offset:int32};
+        type Missing={empty:boolean};
+        function child(x:Group|Missing):int32 {
+            if(!is<Group>(x)||!is<Left>(x.value)){return 0;}
+            return x.value.n + x.value.n;
+        }
+        function both(x:Group|Missing):int32 {
+            if(!is<Group>(x)||!is<Left>(x.value)){return 0;}
+            return x.offset + x.value.n + x.offset;
+        }
+        export function run():int32 {
+            const left:Left={n:6};const right:Right={other:2};
+            const a:Group={value:left,offset:3};const b:Group={value:right,offset:4};
+            const c:Missing={empty:true};
+            return child(a)+both(a)+child(b)+both(b)+child(c)+both(c);
+        }
+    `);
+    const child = body.match(/fn child\([^]*?\n\}/)[0];
+    const both = body.match(/fn both\([^]*?\n\}/)[0];
+    assert.match(child, /let (\w+) = if let .*&& let .*::Left\(\1\)/);
+    assert.match(both, /let \(\w+, \w+\) = if let /);
+    assert.doesNotMatch(child + both, /unreachable!\(\)|\.unwrap\(\)/);
+    checkClient(project, "assert_eq!(library::run()?,24);");
+});

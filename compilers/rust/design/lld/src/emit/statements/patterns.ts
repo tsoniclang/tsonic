@@ -3,6 +3,7 @@ import type { Use } from "@program/targets/control/events";
 import type { ArmSource } from "../values/arm.js";
 import type { TypeId } from "@types/rows/type-rows";
 /** [lld]
+ * When a projection uses a binding already established by the same condition, consume exactly the pending parent read that supplied its place. Retain independent uses of each payload.
  * Owns: Rust pattern bindings for the true arm of an optional test.
  * Use a narrowing only at its own selected decision and outcome, and only at an identical native place. Bind once, preserving the original loan form.
  * The loan in a successful pattern is a safe Rust reference. Dereference it for a value and reuse it directly for a read.

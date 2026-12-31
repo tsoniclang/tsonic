@@ -301,6 +301,34 @@ function equivalent(tree: Tree, term: ConditionTerm, pattern: RequiredPattern, p
     return term.taken ? sameTag(tag, found) : pair && !tag.optional && !found.optional && found.path !== tag.path;
 }
 
+// A later projection can use an earlier pattern's binding to identify the
+// same place. That particular read disappears when we reuse the child.
+function consumeParent(tree: mut<Tree>, test: ExpressionId, place: ExpressionId): void {
+    const row = tree.expressionAt(place);
+    if (is<Field>(row) && row.storage === "direct") {
+        consumeParent(tree, test, row.object);
+        return;
+    }
+    if (is<Load>(row) && row.safe) {
+        consumeParent(tree, test, row.pointer);
+        return;
+    }
+    const chain = tree.chain(test);
+    if (!is<Variable>(row) || chain === null) {
+        return;
+    }
+    for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
+        const id = tree.terms.item(chain.terms, i);
+        let term = tree.terms.at(id);
+        const bound = term.payload;
+        if (bound !== null && bound.name.same(row.name) && term.uses !== 0) {
+            term.uses -= 1;
+            tree.terms.replace(id, term);
+            return;
+        }
+    }
+}
+
 function chainTerm(
     tree: mut<Tree>,
     test: ExpressionId,
@@ -453,7 +481,8 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             frame.origins.suggest(binding, choices);
         }
         term.payload = new CheckedPayload(owner.value, tag, binding, address, term.taken);
-        term.exported = true;
+        consumeParent(frame.tree, test, owner.value);
+        term.uses += 1;
         frame.tree.terms.replace(id, term);
         const result = frame.tree.read(binding);
         return armPlace(frame, page, owner, arm, result);

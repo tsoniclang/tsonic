@@ -933,3 +933,8 @@ concrete throughout the body and its calls. An implementation still
 supplies all the arguments of a shared struct, including fixed ones.
 Separate the owner's and member's binders by their declarations, even
 when the two actual types coincide.
+
+A compound guard exports only payloads the continuation consumes.
+Selecting a nested payload reuses its parent inside the guard. That
+selection does not itself use the parent after the guard. Independent
+reads of either payload still require their bindings.

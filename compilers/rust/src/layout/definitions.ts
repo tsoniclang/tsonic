@@ -201,8 +201,8 @@ function variation(program: Program, groups: Representatives): PairIndex {
         if (first.same(id)) {
             continue;
         }
-        const a: borrow<InstanceKey> = program.instance(first).application;
-        const b: borrow<InstanceKey> = program.instance(id).application;
+        const a = program.instance(first).application;
+        const b = program.instance(id).application;
         const left = a.owner;
         const right = b.owner;
         let offset: uint32 = 0;

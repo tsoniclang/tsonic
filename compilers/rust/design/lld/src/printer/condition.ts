@@ -2,6 +2,7 @@ import type { Remap } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Branch } from "../tree/statement.js";
 /** [lld]
+ * Export the members with remaining continuation demand, in condition order. One result has no tuple.
  * Owns: Native conditions and choices resulting in an expression.
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
  * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.

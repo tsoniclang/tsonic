@@ -224,7 +224,7 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
 function exportsOf(out: mut<Writer>, tree: Tree, chain: ConditionChain): void {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
-        if (tree.terms.at(tree.terms.item(chain.terms, i)).exported) {
+        if (tree.terms.at(tree.terms.item(chain.terms, i)).uses !== 0) {
             count += 1;
         }
     }
@@ -235,7 +235,7 @@ function exportsOf(out: mut<Writer>, tree: Tree, chain: ConditionChain): void {
     for (let i: uint32 = 0; i < chain.terms.count; i += 1) {
         const term = tree.terms.at(tree.terms.item(chain.terms, i));
         const payload = term.payload;
-        if (term.exported && payload !== null) {
+        if (term.uses !== 0 && payload !== null) {
             if (!first) {
                 out.text(", ");
             }

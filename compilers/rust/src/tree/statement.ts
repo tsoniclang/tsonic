@@ -138,12 +138,12 @@ export class ConditionTerm implements ImplicitlyCopyable {
     readonly test: Id<Expression>;
     readonly taken: boolean;
     payload: CheckedPayload | null;
-    exported: boolean;
+    uses: uint32;
     constructor(test: Id<Expression>, taken: boolean, payload: CheckedPayload | null) {
         this.test = test;
         this.taken = taken;
         this.payload = payload;
-        this.exported = false;
+        this.uses = 0;
     }
 }
 
