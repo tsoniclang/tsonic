@@ -12,7 +12,7 @@ import { Task, SequenceBody, AsyncSequence, signalCompleted } from "@program/tar
 import { rowAt, rowCount } from "@platform/list";
 import type { Frame } from "../frame/frame.js";
 import type { Suspension } from "@program/targets/control/events";
-import { Await } from "../../tree/expression.js";
+import { Await, Syntax } from "../../tree/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import { completedAt } from "../cleanup/entries.js";
@@ -20,15 +20,16 @@ import { Request } from "@core/bodies/structure";
 
 export function execution(source: Source, routine: Routine): Execution {
     const form = source.body.form;
-    if (is<Task>(form) && !source.body.canSuspend) {
+    if (is<Task>(form)) {
+        for (const value of routine.expressions) {
+            if (is<Await>(value)) {
+                return new AsyncTask();
+            }
+        }
         return new ReadyTask();
     }
-    const sequence = is<SequenceBody>(form) || is<AsyncSequence>(form);
-    if (!sequence && !is<Task>(form)) {
+    if (!is<SequenceBody | AsyncSequence>(form)) {
         return new Direct();
-    }
-    if (!sequence) {
-        return new AsyncTask();
     }
     const asyncRequest = is<AsyncSequence>(form);
     if (routine.gated) {
@@ -44,7 +45,11 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
             frame.routine.gated = true;
         }
     }
-    const awaited = frame.add(new Await(value, job));
+    // Only shared can prove that the child completed before this wait.
+    const awaited =
+        job && wait.immediate !== null
+            ? frame.add(new Syntax(["(", ").ReadReady()"], [value]))
+            : frame.add(new Await(value, job));
     const result = protectedValue(frame, source, wait, awaited, "");
     return resume(frame, source, wait, result);
 }

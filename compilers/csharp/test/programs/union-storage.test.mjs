@@ -706,20 +706,35 @@ test("a call that cannot wait returns an ended job and the computed result", () 
     const code = run(`async function seed():Task<int32> { return 5; }
 async function nested():Task<int32> { const n = await seed(); return n+1; }
 export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }`);
-    // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
+    // Shared proves both waits immediate. Neither method needs a CLR state machine.
     assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
-    assert.match(code, /M0\.seed\(\);/);
-    assert.match(code, /\.Wait\(ref flow\)/);
-    assert.match(code, /\.Start\(Run\(\), flow\)/);
-    assert.doesNotMatch(code, /new Execution</);
-    // A body that waits gets the executor of its caller, which closes it.
-    assert.match(code, /M0\.nested\(__executor\);/);
-    assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
+    assert.match(code, /M0\.seed\(\)/);
+    assert.match(code, /M0\.nested\(__executor\)/);
+    assert.equal(code.match(/\.ReadReady\(\)/g)?.length, 2);
+    assert.doesNotMatch(code, /\.Wait\(|\.Start\(Run\(|new Execution<|async global::System\.Threading\.Tasks\.Task/);
     for (const name of ["seed", "nested", "main"]) {
         const body = code.match(new RegExp("internal static Job<[^\\n]*> " + name + "\\([^]*?\\n    \\}"))?.[0];
         assert.ok(body, name);
         assert.doesNotMatch(body, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
     }
+});
+
+test("a caught immediate failure and an unknown child keep their own delivery paths", () => {
+    const code = run(`async function early(): Task<int32> { throw new Error("early"); }
+async function tail(): Task<int32> { return 7; }
+async function mixed(child: owned<Task<int32>>): Task<int32> {
+    let total: int32 = 0;
+    try { total = await early(); }
+    catch (error) { if (error.message !== "early") throw move(error); total = 5; }
+    return total + (await move(child));
+}
+export async function main(): Task<void> {
+    if (await mixed(tail()) !== 12) throw new Error("mixed");
+}`);
+    assert.match(code, /\.ReadReady\(\)/);
+    assert.match(code, /\.Wait\(ref flow\)/);
+    assert.match(code, /\.Start\(Run\(\), flow\)/);
+    assert.doesNotMatch(code, /new Execution</);
 });
 
 test("R7 R12 keep function, argument and local spelling and pass scalar literals directly", () => {

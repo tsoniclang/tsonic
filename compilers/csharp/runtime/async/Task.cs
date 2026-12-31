@@ -66,6 +66,13 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
         return job.completed ?? job.execution!.Body;
     }
 
+    internal T ReadReady()
+    {
+        var task = TakeForWait(out var pending);
+        if (pending != null) throw new InvalidOperationException("Incomplete immediate task");
+        return task.GetAwaiter().GetResult();
+    }
+
     internal Wait<T> Wait(Flow caller)
     {
         var task = TakeForWait(out var pending);
