@@ -80,6 +80,14 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     design();
 }
 
+/** [lld] Evaluate a result that nobody reads. Omit quiet expressions. For an implicit
+ * copy, observe the original place once by shared reference. Calls, checked projections,
+ * failures and transfers keep their order. An explicit clone remains a call.
+ */
+export function discard(frame: mut<Frame>, value: ExpressionId): void {
+    design();
+}
+
 /** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. */
 export function borrowPlace(
     frame: mut<Frame>,

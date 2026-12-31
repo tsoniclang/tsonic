@@ -125,14 +125,6 @@ export class Frame {
     lentChange(page: Source, name: Id<Binding>): boolean {
         design();
     }
-    /** [lld] Keep the effects of a value that nothing reads. A quiet value gives no statement.
-     * A discarded implicit copy needs only the observation of its source.
-     * Evaluate the place once as a shared loan, preserving any call, check
-     * or failure. An explicit clone call and a transferred owner still run.
-     * Called for evaluated statements, ignored results and tests with a fixed answer. */
-    discard(this: mut<Frame>, value: ExpressionId): void {
-        design();
-    }
     /** [lld] Record a call of this body itself at the current place. It counts only outside a block and before the first exit.
      * Called by expressions/calls at a direct call. */
     recurse(this: mut<Frame>): void {
