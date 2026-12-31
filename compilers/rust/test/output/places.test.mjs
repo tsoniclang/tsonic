@@ -229,7 +229,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
             const a: Pair = { x, y };
             return same(a.x, a.y);
         }`);
-    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /= crate::main::Pair \{ x: \w+, y: \w+ \}/);
     assert.match(body, /&(\w+)\.x, &\1\.y/);
     assert.doesNotMatch(body, /unsafe \{|&raw/);
     checkClient(
@@ -254,7 +254,7 @@ test("record stores keep source order through failure of the second argument", (
                 return log * 100 + p.x * 10 + p.y;
             } catch (e) { return log; }
         }`);
-    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /= crate::main::Pair \{ x: \w+, y: \w+ \}/);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
 
@@ -295,7 +295,7 @@ test("a fully consumed record moves both layout fields in one pattern", () => {
             const { x, y } = move(pair);
             return x * 10 + y;
         }`);
-    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x, y(?:, \.\.)? \} = pair;/);
+    assert.match(body, /let crate::main::Pair \{ x, y(?:, \.\.)? \} = pair;/);
     assert.doesNotMatch(body, /source\.field/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });

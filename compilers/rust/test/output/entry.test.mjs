@@ -258,7 +258,12 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        assert.match(file("lib.rs"), /pub type Sequence = tsonic_runtime::sequence::Sequence<::std::boxed::Box<dyn /);
+        const sequence = name.includes("async-generator") ? "AsyncSequence" : "Sequence";
+        assert.ok(
+            file("lib.rs").includes(
+                "pub type " + sequence + " = tsonic_runtime::sequence::" + sequence + "<::std::boxed::Box<dyn ",
+            ),
+        );
     }
 });
 

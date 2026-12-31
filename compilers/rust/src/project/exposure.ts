@@ -39,7 +39,7 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
     const nominal: borrow<ClassLayout | null> = program.classLayout(type);
     const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
     if (nominal !== null || view !== null) {
-        const source = names.plainType(type);
+        const source = layout.structs.source(type);
         if (nominal !== null) {
             const home = program.module(program.site(nominal.origin).module);
             return new Projection(type, home, source, layout.structs.path(type), "class");

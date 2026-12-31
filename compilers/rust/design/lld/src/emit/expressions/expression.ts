@@ -76,12 +76,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
 }
 
 /** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Complete acquire after selection and do not repeat an effectful index. */
-function writeProjection(
-    frame: mut<Frame>,
-    page: Source,
-    id: ExpressionRef,
-    node: Projection<Use>,
-): ExpressionId | null {
+function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
     design();
 }
 

@@ -171,8 +171,8 @@ test("an owned read capture uses a typed receiver after leaving its maker", () =
 function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
 function apply(f: owned<() => int32>): int32 { return f(); }
 export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
-    assert.match(code, /return [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\);/);
-    assert.match(code, /environment\d+: & [\w:]*Captures\d+/);
+    assert.match(code, /\n    [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\)\n\}/);
+    assert.match(code, /environment: & [\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
     run(project);
@@ -186,7 +186,7 @@ export function main(): void {
     if (next() !== 1 || next() !== 2) throw new Error("counter");
 }`);
     assert.match(code, /let mut next = [\w:]+::Captures\d+ \{ field0: n \};/);
-    assert.match(code, /environment\d+: &mut [\w:]*Captures\d+/);
+    assert.match(code, /environment: &mut [\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     run(project);
 });
@@ -204,7 +204,7 @@ export function main(): void {
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /let a = [\w:]+::Plain\(crate::main::one\);\s*let b = [\w:]+::Plain\(closure_\d+\);/);
-    assert.match(body, /-> [\w:]+ \{\s*return [\w:]+::Captures\d+\(/);
+    assert.match(body, /-> [\w:]+ \{\s*[\w:]+::Captures\d+\(/);
     assert.doesNotMatch(body, /Box::new\(|try_release|expect\(/);
     run(project);
 });
@@ -291,7 +291,7 @@ export function main(): void {
     const local = erase(move(shape));
     if (local.area() !== 5) throw new Error("shape");
 }`);
-    assert.match(types, /trait View_\d+: Send \+ View_\d+ \{/);
+    assert.match(types, /trait Shape: Send \+ crate::main::Shape_2 \{/);
     run(project);
 });
 

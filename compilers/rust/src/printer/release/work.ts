@@ -2,38 +2,14 @@ import { type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Queue, Work } from "../../tree/work.js";
-import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
 import { renderType } from "../types.js";
-import { endCall, stepsType } from "./header.js";
+import { endCall, stepsType, tied } from "./header.js";
 
 export function queues(out: mut<Writer>, tree: Tree): void {
     for (let i: uint32 = 0; i < tree.queues.groups.count(); i += 1) {
         queue(out, tree, tree.queues.groups.row(i));
     }
-}
-
-function carriesLifetime(tree: Tree, type: Type): boolean {
-    const inner = type.inner;
-    const second = type.second;
-    return (
-        type.lifetimes !== 0 ||
-        type.name === "&" ||
-        type.name === "&mut" ||
-        (inner !== null && carriesLifetime(tree, tree.types.at(inner))) ||
-        (second !== null && carriesLifetime(tree, tree.types.at(second)))
-    );
-}
-
-// Whether a value on the work stack of the group holds a loan.
-export function tied(tree: Tree, name: string): boolean {
-    for (let i: uint32 = 0; i < tree.queues.work.count(); i += 1) {
-        const row = tree.queues.work.row(i);
-        if (row.queue.name === name && carriesLifetime(tree, row.type)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 function queue(out: mut<Writer>, tree: Tree, group: Queue): void {

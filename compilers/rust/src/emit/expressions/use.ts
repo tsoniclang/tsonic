@@ -4,7 +4,7 @@ import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { ConstructorBody } from "@program/targets/control/bodies";
+import { ConstructorBody, signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import {
     ArmPath,
@@ -19,7 +19,8 @@ import {
 import type { Location, Suspension, Use } from "@program/targets/control/events";
 import { kindUnion, kindNever } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { proceed } from "../cleanup/entries.js";
+import { Prepared } from "../cleanup/input.js";
+import { entryBlock, proceed, splitSignal } from "../cleanup/entries.js";
 import {
     borrowPlace,
     ownerValue,
@@ -32,7 +33,7 @@ import {
     readsUnion,
 } from "./places.js";
 import { afterValue } from "./results.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, outcomesAt, handled } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { ArmSource } from "../values/arm.js";
@@ -326,6 +327,26 @@ function lendAtActivation(frame: mut<Frame>, page: Source, use: Use, place: Expr
     return borrowPlace(frame, page, use, selectedPlace, true);
 }
 
+// A native consumer takes the saved value directly. The staging slot can
+// still be occupied on a back edge. Its selected replacement owns the
+// guard snapshot, any displaced ends and completion of the installation.
+function handoff(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): void {
+    const event = eventAt(page.body, use.handoff);
+    if (!event.reachable) {
+        return;
+    }
+    const key = outcomesAt(page.body, event, frame.context).replacement;
+    if (key === null) {
+        return proceed(frame, page, use.handoff);
+    }
+    let delivery = new Prepared(value, value, 0, null);
+    delivery.installed = true;
+    if (!splitSignal(frame, page, event, signalReplacement, delivery)) {
+        entryBlock(frame, page, key, delivery);
+        handled(frame, page, event, signalReplacement, writtenSignal);
+    }
+}
+
 export function finishUse(
     frame: mut<Frame>,
     page: Source,
@@ -364,7 +385,7 @@ export function finishUse(
             proceed(frame, page, conversion);
         }
         if (separate) {
-            proceed(frame, page, use.handoff);
+            handoff(frame, page, use, value);
         }
         return value;
     }
@@ -432,7 +453,7 @@ export function finishUse(
         if (temporary === null) {
             return afterValue(frame, page, delivered, use.handoff);
         }
-        proceed(frame, page, use.handoff);
+        handoff(frame, page, use, delivered);
     }
     return delivered;
 }

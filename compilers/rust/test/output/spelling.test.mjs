@@ -280,7 +280,7 @@ export function main(): void {
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
     assert.match(body, /let part_\d+: i32;\s*let part_\d+: i32;/);
-    assert.match(body, /let mut ([a-zA-Z_]\w*): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*return \1;/);
+    assert.match(body, /let mut ([a-zA-Z_]\w*): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
@@ -292,7 +292,7 @@ test("scalar calls and direct results use their granted expressions", () => {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /\n    \(?\w+ \* 3i32\)?\n\}/);
-    assert.match(body, /return .* \+ /);
+    assert.match(body, /crate::main::triple\(n\) \+ crate::main::triple\(\w+\)\s*\}/);
     assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
 });
 
@@ -366,8 +366,8 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     );
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub struct Cell \{/);
-    assert.match(types, /pub struct Cell_3 \{/);
+    assert.match(types, /pub struct Cell_int32 \{/);
+    assert.match(types, /pub struct Cell_boolean \{/);
     assert.match(types, /pub struct Cell_2;/);
     assert.match(types, /pub struct r#match;/);
     const body = project.files.find(file => file.path === "app/main.rs").text;

@@ -53,6 +53,7 @@ export class Forms {
     readonly implicit: Set<string>;
     choice: AddressChoice;
     plainSelf: boolean;
+    // A Copy implementation does not permit lending the receiver's storage.
     copiedSelf: boolean;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {

@@ -5,6 +5,7 @@
 
 import { design } from "../../../design.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
@@ -68,5 +69,15 @@ export function endStep(out: mut<Writer>, tied: boolean, executor: string | null
 
 /** [lld] The input type and the result of a step of this queue. */
 export function stepsType(queue: string, executor: string | null): string {
+    design();
+}
+
+/** [lld] Whether a value on the work stack of the group holds a loan. */
+export function tied(tree: Tree, name: string): boolean {
+    design();
+}
+
+/** All Step implementations use the lifetime of the same work queue, including callable values. */
+export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
     design();
 }
